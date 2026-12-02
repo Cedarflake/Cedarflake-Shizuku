@@ -1,0 +1,65 @@
+# Verification and toolchain workflow
+
+Status: binding verification requirements under [AGENTS.md](../../AGENTS.md)
+
+## Select useful evidence
+
+Match checks to the changed responsibility and an actual failure they can detect:
+
+| Change | Useful check |
+| --- | --- |
+| Domain or workflow policy | Observable decisions at meaningful success and failure boundaries |
+| Persistence or source adapter | Small real fixtures for transactions, identity, permissions and recovery |
+| Async resource lifetime | Cancellation, supersession, cleanup and rejected stale publication |
+| User interaction | Real entry, action, result, keyboard access and return path |
+| Documentation | Relative links, routing, encoding and whitespace |
+
+Reuse existing coverage before creating another fixture or harness. Expected outcomes come from
+requirements or independently known fixtures, not from duplicating the implementation in a test.
+Mocks control collaborators; they do not establish real storage, audio-device or platform behavior.
+
+Pure wording, icons, font weights, colors, spacing and static alignment are temporary visual checks.
+Do not freeze them in permanent source-text tests, goldens or CI. Retain tests for actual behavior,
+accessibility, clipping/hit testing, scrolling, data safety and state transitions. A wording-only edit
+must not fail an unrelated behavior test.
+
+Use explicit synchronization rather than arbitrary sleeps. Keep fixture data, execution time and
+cleanup bounded. Diagnose a failing check before weakening or deleting it.
+
+## Local execution
+
+Before Flutter work, inspect the selected SDK, lockfiles, available disk space and existing
+task-owned processes. Once the runnable application is created, pin the SDK and dependencies in
+tracked configuration and use that selection consistently in development and CI.
+
+Use Flutter and Dart from the same SDK; local installation paths belong in environment/local
+configuration. Run selected builds and tests serially. Do not remove SDK locks or kill unrelated
+processes to recover a stalled command. A wrapper is justified when there is a recurring lock or
+ownership invariant, not solely to rename a standard command.
+
+Use isolated, ignored scratch data for destructive or failure-injection checks. Do not start playback,
+scan private collections, change audio devices or mutate real media as a side effect of routine
+automated checks. An explicitly requested real-device workflow retains its authorized scope.
+
+## Checks after the application scaffold exists
+
+Use the pinned SDK for formatting, static analysis and affected behavioral tests. The usual Flutter
+entrypoints are `dart format`, `flutter analyze` and `flutter test`; select existing paths and
+required device options rather than copying a command for an absent directory.
+
+UI changes additionally require the affected real interaction, including relevant hover, focus,
+keyboard, resizing and disposal paths. Use Profile/Release evidence for performance claims;
+Debug timing alone is not a performance baseline.
+
+Add CI with the first executable workflow. Use minimal token permissions, pinned actions and
+redistributable fixtures. Do not expose local media or credentials to pull-request jobs.
+Inspect results for the submitted revision before authorized merge/publication.
+
+## Stop and deliver
+
+Reuse applicable successful checks while inputs remain unchanged. Re-run affected checks for a
+reproduced failure, meaningful source/toolchain change or missing evidence. Do not repeatedly run
+an entire suite for a new commit, context resumption or an unrelated document change.
+
+Report completed behavior and actual checks, with any remaining limitations. Do not label a workflow
+complete based only on source existence, compilation, screenshots or a mocked demonstration.

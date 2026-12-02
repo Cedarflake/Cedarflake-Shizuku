@@ -1,0 +1,43 @@
+# Repository layout
+
+This layout follows Ame's feature ownership while retaining Flutter's tool conventions.
+The [architecture decision](../architecture/0001-flutter-application-boundaries.md) owns dependencies.
+
+## Application source
+
+| Path | Owner |
+| --- | --- |
+| `lib/main.dart` | Application entrypoint |
+| `lib/app/bootstrap` | Production composition, startup and joined shutdown |
+| `lib/app/presentation` | Feature-independent theme and visual primitives |
+| `lib/app/window` | Desktop window contracts and platform integration, when applicable |
+| `lib/features/<feature>/domain` | Product values and invariants |
+| `lib/features/<feature>/application` | Use cases, state owners and external ports |
+| `lib/features/<feature>/adapters` | Concrete external implementations and type mapping |
+| `lib/features/<feature>/presentation` | Pages, widgets and view-only coordination |
+| `lib/l10n` | Flutter localization resources, when introduced |
+| `test` | Behavioral tests mirroring their source owners |
+| `integration_test` | Device-backed workflows and private support |
+| `tool` | Recurring contributor and CI command entrypoints |
+| `docs` | Requirements, decisions, delivery plan and contributor guidance |
+
+The table is a placement contract, not a checklist of directories to create. Small features may
+keep cohesive files directly in their owning layer. Introduce subdirectories when collaborators
+have a clear shared responsibility; avoid generic `utils`, `helpers` and `services` dumping grounds.
+
+Flutter platform directories appear only for supported targets. If a Rust core is admitted, use
+`rust/src/{domain,application,ports,adapters,api}` and keep generated Dart bindings under
+`lib/src/rust`. Generated output follows its generator's conventions and is not edited by hand.
+
+## Tools and local material
+
+Use descriptive ownership prefixes for recurring scripts and CI workflows: `quality_`,
+`integration_`, `performance_`, `release_` or `bridge_`. Prefer a direct standard tool command
+until a wrapper has an actual shared invariant to own.
+
+Local media collections, prototype tooling, migration records and downloaded tools are excluded
+from the application and Git. Keep data fixtures small and redistributable; tests must not depend
+on a particular developer's music collection.
+
+Build outputs, package caches, virtual environments, catalogs and logs remain ignored.
+Do not create placeholder directories or commit `.gitkeep` files to reproduce this planned tree.
