@@ -51,7 +51,8 @@ cancellation and explicit result ownership.
 
 For scanning and synchronization, adapt Ame's implemented workflows and regression scenarios to
 Dart. Music-specific inspection, identities, relationships and persistence remain Shizuku-owned.
-The [R0 evaluation plan](../plans/r0-technology-evaluation.md) owns reuse and capability checks.
+The active stage plan owns its reuse and capability checks; the
+[candidate registry](../development/dependency-candidates.md) records options for later evaluation.
 
 ## Scope of this decision
 

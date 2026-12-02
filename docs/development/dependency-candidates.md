@@ -1,0 +1,24 @@
+# Dependency candidates
+
+Candidates are options, not admitted dependencies. Each active stage plan selects and validates
+what its workflow needs. Inspect the actual resolved versions, native artifacts, licensing,
+resource behavior and replacement cost before admission.
+
+| Stage | Capability | Candidates |
+| --- | --- | --- |
+| R1 | Metadata/artwork/lyrics | TagLib through `flutter_taglib` |
+| R1 | Persistence | Drift and SQLite |
+| R1 | Folder selection and paths | `file_selector`, `path_provider` |
+| R1 onward | State/composition | Built-in Dart/Flutter ownership; Riverpod when it simplifies a real shared state boundary |
+| R2 | Playback | `mpv_audio_kit`, `media_kit`, `flutter_soloud`; BASS only if it materially reduces total work |
+| R5 | Synchronization | Dart workflows informed by Ame, with narrow Windows file-identity/change adapters |
+| R8-R10 | Transitions, processing and devices | Validate the selected backend at the relevant stage; keep engine types inside its adapter |
+| R12 | System media/tray | Selected backend media-session integration, `audio_service_win`, `tray_manager` |
+
+Open source is preferred. Closed-source integration requires a concrete maintenance advantage.
+Do not infer a native binary's license or capabilities from the Dart wrapper's license alone.
+
+The current Ame reference starts at `rust/src/application/scan_library.rs` and
+`rust/src/application/library_synchronization.rs`, plus their identity, checkpoint, cancellation
+and recovery collaborators. Adapt their behavior to Dart-owned music workflows; the reference's
+photo schema, dependencies and measured performance are not Shizuku requirements.

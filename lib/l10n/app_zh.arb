@@ -1,0 +1,12 @@
+{
+  "@@locale": "zh",
+  "appName": "Shizuku",
+  "appDescription": "本地音乐播放器",
+  "aboutApp": "关于 Shizuku",
+  "minimizeWindow": "最小化",
+  "maximizeWindow": "最大化",
+  "restoreWindow": "还原窗口",
+  "closeWindow": "关闭",
+  "closeFailed": "暂时无法关闭窗口，请重试",
+  "retry": "重试"
+}

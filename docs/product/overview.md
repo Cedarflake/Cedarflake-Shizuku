@@ -1,6 +1,6 @@
 # Shizuku product scope and requirements
 
-Status: accepted functional scope; detailed interaction specification pending
+Status: accepted functional scope and regular-player interaction baseline
 
 ## Scope and platform
 
@@ -14,7 +14,7 @@ development paths, source collections and unbundled developer tools.
 
 The [roadmap](../roadmap.md) owns delivery order. The
 [architecture decision](../architecture/0001-flutter-application-boundaries.md) owns implementation
-boundaries, and the [technology plan](../plans/r0-technology-evaluation.md) owns dependency candidates.
+boundaries, and the [candidate registry](../development/dependency-candidates.md) lists dependency options.
 
 ## Capabilities
 
@@ -38,8 +38,8 @@ boundaries, and the [technology plan](../plans/r0-technology-evaluation.md) owns
 
 ## Required presentation surfaces
 
-The following surfaces are required. Layout geometry, information density, navigation transitions
-and component styling remain unspecified.
+The following surfaces are required. The [interaction specification](interaction.md) owns the
+accepted navigation, regular-player layout, now-playing entry/return and lyric-following behavior.
 
 - Home: continue listening, recently played and recently added music.
 - Library: tracks, albums, artists, genres and folders.
@@ -64,7 +64,7 @@ must cover keyboard access, focus, text scaling and reduced-motion behavior.
 - Artwork: image quality, color transitions and text contrast remain consistent across layouts.
 - Playback continuity: scrolling, animation and library work do not interrupt audio delivery.
 
-R0 defines measurable budgets against representative music fixtures and admitted hardware.
+Each stage defines measurable budgets for its delivered behavior and representative fixtures.
 Ame's measurements are reference evidence, not acceptance results for Shizuku.
 
 ## Scope boundaries

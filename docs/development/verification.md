@@ -55,6 +55,33 @@ Add CI with the first executable workflow. Use minimal token permissions, pinned
 redistributable fixtures. Do not expose local media or credentials to pull-request jobs.
 Inspect results for the submitted revision before authorized merge/publication.
 
+## Stage implementation plan
+
+Before implementing a roadmap stage, write or update its scoped plan under `docs/plans`. Include
+the intended complete outcome, dependencies, explicit scope, implementation sequence, affected
+owners, meaningful acceptance scenarios and exit criteria. Resolve the next stage's concrete
+choices when it becomes active rather than expanding the entire roadmap into implementation steps.
+
+After context recovery, recover the latest task instructions and corrections, read the active
+stage plan and acceptance record, and inspect the working diff before continuing. Reuse completed
+work and applicable checks; report new progress rather than repeating a previous delivery.
+
+## Stage exit review
+
+Before advancing to the next roadmap stage:
+
+1. Check each exit condition against the integrated implementation and record the actual result.
+2. Operate the affected entry, success, failure/retry, cancellation, return and shutdown paths.
+   Include keyboard/focus, resizing, text scale and reduced motion when the stage changes UI.
+3. Review async ownership and data integrity, including superseded operations and unavailable media.
+4. Resolve crashes, data loss, blocked primary actions, misleading completion, broken navigation
+   and other major experience or interaction defects. Recheck the affected path after repair.
+5. Keep necessary measurements and unresolved minor limitations in the stage's acceptance owner.
+   An unverified required capability keeps the stage open; a later stage cannot hide that gap.
+
+The roadmap records stage status. Acceptance records distinguish executed checks, source/API
+inspection, mocked checks and checks awaiting a real supported environment.
+
 ## Stop and deliver
 
 Reuse applicable successful checks while inputs remain unchanged. Re-run affected checks for a

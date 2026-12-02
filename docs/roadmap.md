@@ -4,16 +4,19 @@ Status: canonical delivery plan
 
 ## Execution state
 
-Functional scope and stage order are recorded. Application implementation has not started;
-R0 through R15 remain planned. The current planning task is interface specification.
-Application work starts with R0 dependency and platform validation.
+The regular-player interaction baseline is accepted. R0 engineering foundation is complete;
+its [acceptance record](acceptance/r0-foundation.md) records the executed checks and qualification
+boundary. R1 through R15 remain planned. Advance only after the current stage's integrated exit
+conditions and [stage review](development/verification.md#stage-exit-review) pass.
 
 This document owns stage order, dependencies and exit conditions. Its supporting owners are:
 
 - [Product overview](product/overview.md): intended users, platform scope and product capabilities.
+- [Interaction specification](product/interaction.md): navigation, now-playing layout and lyric behavior.
 - [Application architecture](architecture/0001-flutter-application-boundaries.md): Dart ownership,
   feature boundaries and dependency direction.
-- [Technology evaluation](plans/r0-technology-evaluation.md): candidates and their admission checks.
+- [R0 acceptance](acceptance/r0-foundation.md): delivered engineering-foundation checks.
+- [Dependency candidates](development/dependency-candidates.md): options evaluated when their stage starts.
 - [Verification workflow](development/verification.md): meaningful checks and execution rules.
 
 ## Delivery sequence
@@ -23,8 +26,8 @@ verification. Exit conditions apply to the integrated implementation, including 
 
 | Stage | Delivery | Exit condition |
 | --- | --- | --- |
-| R0 | Technology validation | Bounded probes establish the playback, processing, transition, device and Windows filesystem capabilities needed by later stages. Select the SDK and admitted dependencies, record packaging constraints, and establish measurable performance budgets. |
-| R1 | Application and library foundation | Composition and the import entrypoint connect source registration, metadata/artwork inspection and persistence. Scan progress, per-file failures, cancellation and retained checkpoints are integrated. Source files remain in place. |
+| R0 | Engineering foundation | Pin the SDK and current UI dependencies, establish the Windows runner, composition, shared theme/localization and custom window shell. Formatting, analysis, behavioral checks and a real Windows launch/close workflow pass; contributor and CI entrypoints exist. |
+| R1 | Library foundation | Validate current metadata/storage/filesystem choices, then connect the import entrypoint to source registration, metadata/artwork inspection and persistence. Scan progress, per-file failures, cancellation and retained checkpoints are integrated. Source files remain in place. |
 | R2 | Basic playback | The backend adapter implements play, pause, seek and independent volume. Loading, invalid media and output failures produce explicit session states and recovery operations without blocking the UI isolate. |
 | R3 | Playback session | One owner controls queue edits, play-next, previous/next navigation, shuffle and repeat. Rapid or superseded commands cannot restore stale playback state. |
 | R4 | Browsing and search | Tracks, albums, artists, genres and folders support browsing, sorting and immediate search over the library, with bounded queries and rendering. |
@@ -51,8 +54,9 @@ verification. Exit conditions apply to the integrated implementation, including 
 
 ## Dependencies across stages
 
-- R0 checks R8-R10 feasibility before committing the playback integration. Those later stages own
-  feature integration and its acceptance; backend capability gaps must be resolved during admission.
+- Each stage validates the dependencies and native capabilities needed for its own complete
+  workflow. R2 admits basic playback; R8-R10 validate transitions, processing and device management
+  when implemented. Keep replacement boundaries explicit so later findings can change an adapter.
 - R1 and R5 share a Dart-owned scan model informed by Ame. Adapt its lifecycle, identity,
   synchronization and recovery scenarios; adapt media inspection and persistence to music.
 - R1-R4 include the regular-player presentation and its interaction contracts. R13 adds alternate
@@ -61,7 +65,7 @@ verification. Exit conditions apply to the integrated implementation, including 
   recovery checks when introduced.
 - Performance, source-data safety, accessibility, cancellation and failure handling apply from
   each feature's first implementation. R14 qualifies their combined behavior across supported PCs.
-- Define Windows versions and processor architectures during R0 admission. R14 and R15 use that
+- Define the initial Windows versions and processor architectures during R0. R14 and R15 use that
   matrix, including clean installations without the development environment.
 
 ## Scope control
