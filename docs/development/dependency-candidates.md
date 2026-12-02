@@ -6,13 +6,14 @@ resource behavior and replacement cost before admission.
 
 | Stage | Capability | Candidates |
 | --- | --- | --- |
-| R1 | Metadata/artwork/lyrics | TagLib through `flutter_taglib` |
+| R1 | Metadata and artwork | TagLib through `flutter_taglib` |
 | R1 | Persistence | Drift and SQLite |
 | R1 | Folder selection and paths | `file_selector`, `path_provider` |
 | R1 onward | State/composition | Built-in Dart/Flutter ownership; Riverpod when it simplifies a real shared state boundary |
 | R2 | Playback | `mpv_audio_kit`, `media_kit`, `flutter_soloud`; BASS only if it materially reduces total work |
 | R5 | Synchronization | Dart workflows informed by Ame, with narrow Windows file-identity/change adapters |
 | R8-R10 | Transitions, processing and devices | Validate the selected backend at the relevant stage; keep engine types inside its adapter |
+| R11 | Lyrics sources and parsing | Selected metadata adapter for embedded lyrics; a maintained Dart LRC parser or a small product-owned parser |
 | R12 | System media/tray | Selected backend media-session integration, `audio_service_win`, `tray_manager` |
 
 Open source is preferred. Closed-source integration requires a concrete maintenance advantage.

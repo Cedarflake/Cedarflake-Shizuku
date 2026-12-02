@@ -6,7 +6,9 @@ Status: canonical delivery plan
 
 The regular-player interaction baseline is accepted. R0 engineering foundation is complete;
 its [acceptance record](acceptance/r0-foundation.md) records the executed checks and qualification
-boundary. R1 through R15 remain planned. Advance only after the current stage's integrated exit
+boundary. The [R1 implementation plan](plans/r1-library-foundation.md) is prepared; R1 dependency
+admission and implementation have not started. R2 through R15 remain planned.
+Advance only after the current stage's integrated exit
 conditions and [stage review](development/verification.md#stage-exit-review) pass.
 
 This document owns stage order, dependencies and exit conditions. Its supporting owners are:
