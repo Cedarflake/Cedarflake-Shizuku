@@ -1,0 +1,81 @@
+# Shizuku product scope and requirements
+
+Status: accepted functional scope; detailed interaction specification pending
+
+## Scope and platform
+
+Shizuku is a local music catalog and playback application for Windows. Functional scope covers
+indexing, browsing, playback sessions, personal collections and operating-system integration.
+Supported Windows versions and processor architectures require technical admission.
+
+Library roots are registered through explicit folder selection. Catalog data, settings and caches
+use application-scoped storage. Runtime configuration and distribution must be independent of
+development paths, source collections and unbundled developer tools.
+
+The [roadmap](../roadmap.md) owns delivery order. The
+[architecture decision](../architecture/0001-flutter-application-boundaries.md) owns implementation
+boundaries, and the [technology plan](../plans/r0-technology-evaluation.md) owns dependency candidates.
+
+## Capabilities
+
+| Area | Required behavior |
+| --- | --- |
+| Music library | Folder registration/import, incremental scanning and automatic synchronization, including interruption, source unavailability and source relocation. |
+| Metadata and artwork | Music-tag and embedded-artwork extraction; original-language metadata preservation; derived-artwork cache separated from durable application data. |
+| Browsing | Tracks, albums, artists, genres and folders, with sorting and immediate track/album/artist search. |
+| Formats | MP3, FLAC, WAV, AAC, Opus and Ogg as baseline fixtures; validate their actual containers and codecs during backend admission. |
+| Playback | Play/pause, seek, independent volume, sequential and shuffled playback, track and queue repeat. |
+| Queue | Play next, reorder, remove and clear, with predictable current-track and previous/next behavior. |
+| Output | Output-device selection, disconnection handling and replacement recovery. |
+| Listening quality | Gapless playback, crossfade, loudness handling, equalizer presets, preamp gain and clipping protection. |
+| Personal collections | Playlist creation/editing, M3U/M3U8 import/export, and track/album favorites. |
+| Lyrics | Embedded lyrics and local LRC, synchronized scrolling, manual browsing and timing-offset adjustment. |
+| History | Recently played music and play counts. |
+| Restoration | Playback queue, current position, volume, available settings and window state; recover after interrupted execution. |
+| Windows integration | Media keys, system media controls and tray behavior. |
+| Player forms | Regular, mini and fullscreen players. |
+| Personalization | Themes, artwork-derived colors, typography and lyric styling. |
+
+## Required presentation surfaces
+
+The following surfaces are required. Layout geometry, information density, navigation transitions
+and component styling remain unspecified.
+
+- Home: continue listening, recently played and recently added music.
+- Library: tracks, albums, artists, genres and folders.
+- Favorites: liked music.
+- Playlists: user-created collections.
+- Now playing: artwork, lyrics and the playback queue.
+- Settings: music sources, audio output, appearance and behavior.
+
+The regular window includes a persistent bottom playback control bar. Component and motion
+baselines follow the architecture decision, with established Material icons. Presentation contracts
+must cover keyboard access, focus, text scaling and reduced-motion behavior.
+
+## Quality constraints
+
+- Transitions: bounded command latency and no unintended clicks, decoder stalls or silence;
+  acceptance includes continuous-album fixtures.
+- Library scale: bounded scan work, query windows and rendering; acceptance measures input and
+  search latency while background indexing is active.
+- Queue consistency: mutations preserve defined current-track, upcoming-order and navigation rules.
+- Lyric synchronization: seeking and manual scrolling preserve the configured timing offset and
+  provide a defined return to the active line.
+- Artwork: image quality, color transitions and text contrast remain consistent across layouts.
+- Playback continuity: scrolling, animation and library work do not interrupt audio delivery.
+
+R0 defines measurable budgets against representative music fixtures and admitted hardware.
+Ame's measurements are reference evidence, not acceptance results for Shizuku.
+
+## Scope boundaries
+
+Platform scope is Windows. Other operating systems and cross-device account or library
+synchronization are outside the committed delivery scope.
+
+Global shortcuts beyond media keys, file associations, application-level backup/restore and automatic
+application updates remain candidates requiring a separate scope decision. Installation, upgrade
+compatibility and data migrations are part of release qualification.
+
+Cataloging and playback preserve source files. Tag editing, source-file organization and deletion
+are outside the agreed feature set. Local music and extracted third-party artwork remain development
+material and are excluded from distribution.

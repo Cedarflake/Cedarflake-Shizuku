@@ -14,7 +14,11 @@ Their implementation, storage format and navigation do not constrain the applica
 
 ## Decision
 
-Use Flutter and Dart for presentation, with Flutter Material 3 components and shared theme ownership.
+Use Flutter with Material 3 components and shared theme ownership. Implement presentation, domain
+rules and application workflows in Dart, including library scanning, synchronization, playback
+sessions and restoration. Reuse specialized audio, metadata and Windows capabilities through
+plugins or FFI adapters; Dart owns their orchestration and product policy.
+
 Organize source by feature, then by responsibility:
 
 | Owner | Responsibility and allowed dependencies |
@@ -31,19 +35,35 @@ Use `lib/app/bootstrap` for production assembly and
 Keep a feature's public domain/application contracts explicit and its adapters private.
 Shared presentation primitives remain independent of feature policy.
 
+Within presentation, separate pages and feature widgets when those responsibilities have real
+content. Application services belong to their feature's application layer; concrete external
+services belong to adapters. Keep common visual primitives in `lib/app/presentation`.
+
 Application constructors receive external capabilities through contracts. Concrete selection stays
 in composition. Every player, worker, subscription and storage connection has one close/dispose
 owner; stale requests cannot regain publication authority after replacement or disposal.
 
+Place abstractions at credible external or replaceable boundaries such as playback, persistence,
+filesystem access and Windows integration. Ordinary internal functions can be called directly.
+Widgets use application operations and state; they do not scan folders, issue SQL or own the
+playback backend. Run expensive media/library work outside the UI isolate, with bounded work,
+cancellation and explicit result ownership.
+
+For scanning and synchronization, adapt Ame's implemented workflows and regression scenarios to
+Dart. Music-specific inspection, identities, relationships and persistence remain Shizuku-owned.
+The [R0 evaluation plan](../plans/r0-technology-evaluation.md) owns reuse and capability checks.
+
 ## Scope of this decision
 
-Flutter, Material 3 and the ownership model are accepted. Exact SDK revisions, state-management
-packages, audio engines, Rust integration, database selection and supported platforms require their
-own concrete admission when the first workflow is scoped.
+Flutter, Dart-owned application logic, Material 3 and the ownership model are accepted. Windows is
+the [product target](../product/overview.md#scope-and-platform); supported versions and processor
+architectures require R0 admission. Exact SDK revisions, state-management packages, audio engines
+and database selection remain candidates until their integration checks are complete.
 
 Reusing Ame's organization does not import its dependency graph, platform patches, gallery schema,
-release credentials or measured performance claims. A native core, if introduced, must remain
-independently testable with generated bridge code outside its domain/application boundary.
+release credentials or measured performance claims. Native plugin/FFI access remains a narrow
+capability boundary. Replacing Dart-owned workflows with a Rust application core would require a
+new accepted decision and is outside the current implementation direction.
 
 ## Alternatives and consequences
 
