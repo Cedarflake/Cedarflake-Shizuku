@@ -110,6 +110,7 @@ class _VolumeSlider extends StatelessWidget {
           Expanded(
             child: Slider(
               key: const ValueKey('playback-volume'),
+              padding: const EdgeInsetsDirectional.only(start: 8, end: 20),
               autofocus: showValue,
               value: value,
               label: '${(value * 100).round()}%',

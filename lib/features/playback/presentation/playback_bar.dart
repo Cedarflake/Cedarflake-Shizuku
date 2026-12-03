@@ -127,7 +127,7 @@ class _PlaybackBarState extends State<PlaybackBar> {
         borderRadius: BorderRadius.circular(28),
         clipBehavior: Clip.antiAlias,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final wide =
@@ -198,7 +198,6 @@ class _PlaybackBarState extends State<PlaybackBar> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
                   PlaybackProgress(
                     state: state,
                     onSeek: widget.controller.seek,

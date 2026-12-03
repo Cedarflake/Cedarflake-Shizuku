@@ -10,7 +10,7 @@ class PlaybackSeekTrack extends StatefulWidget {
     super.key,
   });
 
-  static const verticalOffset = 14.0;
+  static const verticalOffset = 10.0;
   final bool playing;
   final Slider child;
 
@@ -74,7 +74,7 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
   @override
   Widget build(BuildContext context) => RepaintBoundary(
     child: SizedBox(
-      height: 48,
+      height: 40,
       child: AnimatedBuilder(
         animation: _phase,
         child: widget.child,
