@@ -364,7 +364,7 @@ abstract class AppLocalizations {
   /// No description provided for @chooseTrack.
   ///
   /// In zh, this message translates to:
-  /// **'选择一首歌曲开始播放'**
+  /// **'选择歌曲'**
   String get chooseTrack;
 
   /// No description provided for @play.
