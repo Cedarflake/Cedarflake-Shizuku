@@ -1,0 +1,162 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../domain/library_snapshot.dart';
+import 'library_gateway.dart';
+
+class LibraryController extends ChangeNotifier {
+  LibraryController(this._open);
+  final Future<LibraryGateway> Function() _open;
+  LibraryGateway? _gateway;
+  StreamSubscription<void>? _subscription;
+  LibrarySnapshot snapshot = const LibrarySnapshot();
+  String? failure;
+  bool loading = true;
+  bool stopping = false;
+  bool importing = false;
+  bool _disposed = false;
+  bool _retiring = false;
+  bool get isRetiring => _retiring;
+  bool get isReady =>
+      _gateway != null && !loading && !_retiring && failure != 'storage';
+  String? _lastImport;
+  int _revision = 0;
+  Future<void>? _initializing;
+  Future<void>? _retirement;
+
+  Future<void> initialize() {
+    if (_disposed || _retiring || _gateway != null) return Future<void>.value();
+    return _initializing ??= _initialize();
+  }
+
+  Future<void> _initialize() async {
+    loading = true;
+    failure = null;
+    _notify();
+    try {
+      final gateway = await _open();
+      if (_disposed || _retiring) {
+        await gateway.close();
+        return;
+      }
+      _gateway = gateway;
+      _subscription = gateway.changes.listen((_) => unawaited(refresh()));
+      await refresh();
+    } catch (_) {
+      failure = 'storage';
+    } finally {
+      loading = false;
+      _initializing = null;
+      _notify();
+    }
+  }
+
+  Future<void> refresh({int? page}) async {
+    if (_disposed || _retiring) return;
+    final revision = ++_revision;
+    try {
+      final value = await _gateway?.snapshot(page ?? snapshot.page);
+      if (!_disposed && !_retiring && revision == _revision && value != null) {
+        snapshot = value;
+        failure = null;
+      }
+    } catch (_) {
+      if (revision == _revision) failure = 'storage';
+    }
+    _notify();
+  }
+
+  Future<void> importFolder(String path) async {
+    if (_gateway == null ||
+        importing ||
+        snapshot.scanning ||
+        _retiring ||
+        _disposed) {
+      return;
+    }
+    importing = true;
+    _lastImport = path;
+    failure = null;
+    _notify();
+    try {
+      await _gateway!.importFolder(path);
+      await refresh();
+    } catch (error) {
+      failure = error is LibraryFailure ? error.code : 'storage';
+    } finally {
+      importing = false;
+      _notify();
+    }
+  }
+
+  void selectionFailed() {
+    failure = 'selection';
+    _notify();
+  }
+
+  Future<void> retry() async {
+    if (_disposed || _retiring || loading || importing) return;
+    if (failure == 'storage') {
+      loading = true;
+      ++_revision;
+      _notify();
+      try {
+        await _subscription?.cancel();
+        await _gateway?.close();
+        _gateway = null;
+        await initialize();
+      } catch (_) {
+        failure = 'storage';
+        loading = false;
+        _notify();
+      }
+    } else if (_lastImport case final path?) {
+      await importFolder(path);
+    } else {
+      await initialize();
+    }
+  }
+
+  Future<void> stop() async {
+    if (stopping || _disposed || _retiring) return;
+    stopping = true;
+    _notify();
+    try {
+      await _gateway?.stop();
+      await refresh();
+    } catch (_) {
+      failure = 'storage';
+    } finally {
+      stopping = false;
+      _notify();
+    }
+  }
+
+  Future<void> retire() =>
+      _retirement ??= _retire().catchError((Object error, StackTrace stack) {
+        _retirement = null;
+        _retiring = false;
+        _notify();
+        Error.throwWithStackTrace(error, stack);
+      });
+  Future<void> _retire() async {
+    _retiring = true;
+    _notify();
+    await _initializing;
+    await _subscription?.cancel();
+    await _gateway?.close();
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    unawaited(retire());
+    super.dispose();
+  }
+}

@@ -37,7 +37,7 @@ class WindowFrame extends StatelessWidget {
         ),
       ),
     );
-    final content = ColoredBox(
+    final content = Material(
       color: colors.surface,
       child: Column(
         children: [

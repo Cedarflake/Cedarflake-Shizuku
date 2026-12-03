@@ -2,12 +2,16 @@
 
 A Windows local music player implemented with Flutter and Dart. The
 [roadmap](docs/roadmap.md) records delivered stages and remaining work. The current application
-is an engineering foundation; music import and playback are introduced by later stages.
+includes folder import and a persistent local catalog under R1 verification; playback follows in R2.
 
 ## Development
 
-Use Flutter **3.50.0**, revision `ab2912035e160d9cad6306df307576da6128ebdb`, and its bundled
-Dart SDK. `.fvmrc` records the version; using FVM is optional. Windows builds require Visual Studio
+Use Flutter **3.51.0-1.0.pre-357**, revision `06f1c24345a29b26fc388ca8072f2b03a36a4d82`, and its bundled
+Dart SDK. `.fvmrc` records the version; it does not change the SDK selected by a direct `flutter`
+command or an absolute executable path. When using FVM, run `fvm flutter` and `fvm dart` instead.
+Otherwise, select the pinned SDK's `bin` directory in the terminal and editor. Confirm that
+`flutter --version` reports the selected revision before running the commands below. This SDK includes
+the Windows ANGLE/D3D11 concurrency fix; Flutter 3.50.0 is not supported. Windows builds require Visual Studio
 with Desktop development with C++. See the [verification workflow](docs/development/verification.md).
 
 Run commands serially from the repository root:
@@ -35,3 +39,7 @@ edited manually. UI/package choices are recorded in
 - [Per-stage implementation and acceptance](docs/development/verification.md#stage-implementation-plan)
 
 Local music, extracted artwork and development tools are excluded from source and release packages.
+
+For an isolated acceptance catalog, set `SHIZUKU_DATA_DIRECTORY` for the application process to an
+empty scratch directory. Normal startup uses the platform application-support directory. Do not
+point this setting at a source music folder. Synthetic test audio lives under `test/fixtures`.

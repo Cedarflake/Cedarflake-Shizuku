@@ -1,6 +1,3 @@
-// Flutter 3.50 generates legacy delegates; the app supplies Material UI delegates.
-// ignore_for_file: deprecated_member_use
-
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
 
@@ -38,4 +35,95 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get retry => '重试';
+
+  @override
+  String get navigation => '展开导航';
+
+  @override
+  String get importFolder => '导入文件夹';
+
+  @override
+  String get library => '音乐库';
+
+  @override
+  String get musicSources => '音乐来源';
+
+  @override
+  String trackCount(int count) {
+    return '$count 首歌曲';
+  }
+
+  @override
+  String get stoppingScan => '正在停止扫描';
+
+  @override
+  String scanningFiles(int count) {
+    return '正在扫描，已检查 $count 个文件和文件夹';
+  }
+
+  @override
+  String get stopScan => '停止';
+
+  @override
+  String get scanAgain => '重新扫描';
+
+  @override
+  String get resumeScan => '继续扫描';
+
+  @override
+  String get scanIssues => '扫描中遇到的问题（最多显示 100 项）';
+
+  @override
+  String get skippedFile => '已跳过链接或尚未下载的文件';
+
+  @override
+  String get unreadableMetadata => '无法完整读取歌曲信息';
+
+  @override
+  String get emptySources => '从左侧导入存放音乐的文件夹';
+
+  @override
+  String get emptyLibrary => '把喜欢的音乐放在这里';
+
+  @override
+  String get emptyLibraryHint => '从左侧导入文件夹，歌曲会保留在原来的位置';
+
+  @override
+  String get unknownArtist => '未知艺人';
+
+  @override
+  String get previousPage => '上一页';
+
+  @override
+  String get nextPage => '下一页';
+
+  @override
+  String get overlappingSource => '这个文件夹与已添加的音乐来源重叠，请选择其他文件夹';
+
+  @override
+  String get folderSelectionFailed => '无法选择文件夹，请重新导入';
+
+  @override
+  String get scanBusy => '正在扫描其他文件夹';
+
+  @override
+  String get sourceLimit => '音乐来源已达到 128 个';
+
+  @override
+  String get libraryUnavailable => '暂时无法打开音乐库，请重试';
+
+  @override
+  String get scanRunning => '正在扫描';
+
+  @override
+  String get scanComplete => '扫描完成';
+
+  @override
+  String get scanStopped => '已停止，可继续扫描';
+
+  @override
+  String get sourceUnavailable => '无法访问这个文件夹，请连接设备后重试';
+
+  @override
+  String get scanInterrupted => '上次扫描未完成，可继续扫描';
 }

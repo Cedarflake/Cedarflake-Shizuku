@@ -1,0 +1,63 @@
+# ADR 0003: Local library storage and inspection
+
+- Status: Accepted for R1 implementation
+- Date: 2026-12-03
+
+## Context and decision
+
+Library import needs persistent identity, bounded background inspection and recovery without changing
+source media. Use a Dart-owned local catalog capability through `LibraryGateway`; presentation
+consumes typed source, track and issue summaries. `LibraryController` owns user operations and
+shutdown. The gateway's isolated worker owns file traversal, parser execution, its SQLite connection
+and transactional publication. Keep playback and later session policy outside this worker.
+
+| Dependency | Selected version | License | Responsibility |
+| --- | --- | --- | --- |
+| `audio_metadata_reader` | 1.8.1 with the documented local Buffer patch | MIT | Read-only music tags, duration and embedded images |
+| `sqlite3` | 3.9.2 | MIT wrapper; SQLite public domain | Catalog and retained scan work |
+| `file_selector` | 1.1.0 | BSD-3-Clause | Native folder selection |
+| `path_provider` | 2.1.6 | BSD-3-Clause | Default application storage |
+| `path` | 1.9.1 | BSD-3-Clause | Platform paths |
+| `ffi` | 2.2.0 | BSD-3-Clause | Read Windows file attributes without hydrating cloud files |
+
+`flutter_taglib` 1.7.0 requires `code_assets` 1.x, while the admitted window stack requires 2.x.
+The chosen Dart parser resolves with the existing dependency graph and can be exercised with small
+fixtures. Its [upstream package](https://pub.dev/packages/audio_metadata_reader/versions/1.8.1)
+supports the required tagged containers. Raw AAC retains its original filename with unknown tags.
+
+Drift remains a candidate if relational queries and reactive storage need it. The initial schema
+uses the maintained SQLite binding directly, avoiding a second generated database model while
+retaining transactions, unique constraints and an explicit repository boundary.
+
+## Resource and data boundaries
+
+- One import runs at a time. Durable work is held in SQLite; result pages contain at most 100 tracks
+  and 100 issues, and source registration is limited to 128 roots. Progress publication is throttled.
+- Publication writes track metadata and retires the work item in one transaction. Artwork I/O
+  completes before that transaction. Re-import preserves track IDs and skips unchanged files.
+- Stop and shutdown join active work before retiring the worker and database. Interrupted or
+  unavailable sources retain their catalog and work; unavailable sources are not reported complete.
+- Reparse points and offline/recall placeholders are skipped. Root overlap is rejected. Source files
+  are opened for reading only, and no tag-writing API is exposed.
+- Derived artwork is stored separately, with a 256 MiB cleanup budget. The adapter retains at most
+  8 MiB per image and admits PNG/JPEG headers within 4096 × 4096 and 16 Mi pixels. Other artwork
+  retains the track with an inspection warning and the default image.
+- Catalog version 1 is the first application schema. A newer schema is refused rather than silently
+  overwritten. Future persistent changes require a forward migration.
+
+The parser originally allocated directly from declared tag lengths. A local copy applies allocation
+and cumulative-read limits at its shared Buffer boundary; the original license is retained. The
+[upstream record](../../third_party/audio_metadata_reader/UPSTREAM.md) owns the patch, limits and
+removal condition. This avoids implementing separate format parsers in the application.
+
+## Validation and replacement
+
+Use redistributable fixtures for Unicode metadata, container support, source preservation, corrupt
+lengths, artwork selection/dimensions and parser budgets. Exercise the actual SQLite worker for
+stable IDs, interruption, cancellation, unavailable roots and bounded result pages. Test application
+recovery and keyboard/focus behavior through their public operations.
+
+The [R1 plan](../plans/r1-library-foundation.md) owns integrated Windows acceptance and its exit gate.
+Replacing inspection or storage preserves the product contracts and durable IDs. Expand scanning
+policy through an application coordinator when R5 adds reconciliation and automatic synchronization;
+do not mix that new policy into presentation or playback.

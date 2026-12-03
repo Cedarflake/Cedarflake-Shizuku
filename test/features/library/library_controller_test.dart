@@ -1,0 +1,143 @@
+import 'dart:async';
+
+import 'package:cedarflake_shizuku/features/library/application/library_controller.dart';
+import 'package:cedarflake_shizuku/features/library/application/library_gateway.dart';
+import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test(
+    'initialize shares the pending open and retains the connected gateway',
+    () async {
+      final opened = Completer<LibraryGateway>();
+      final gateway = _Gateway();
+      var openCalls = 0;
+      final controller = LibraryController(() {
+        openCalls++;
+        return opened.future;
+      });
+      addTearDown(() async {
+        await controller.retire();
+        controller.dispose();
+      });
+
+      final first = controller.initialize();
+      final second = controller.initialize();
+      expect(openCalls, 1);
+      expect(controller.loading, isTrue);
+      opened.complete(gateway);
+      await Future.wait([first, second]);
+
+      expect(controller.isReady, isTrue);
+      expect(gateway.snapshotCalls, 1);
+      await controller.initialize();
+      expect(openCalls, 1);
+      expect(gateway.snapshotCalls, 1);
+      expect(gateway.closeCalls, 0);
+    },
+  );
+
+  test(
+    'retire during storage recovery never opens a replacement worker',
+    () async {
+      final closeStarted = Completer<void>();
+      final closeCompleted = Completer<void>();
+      final gateway = _Gateway(
+        onClose: () {
+          if (!closeStarted.isCompleted) closeStarted.complete();
+          return closeCompleted.future;
+        },
+      );
+      var openCalls = 0;
+      final controller = LibraryController(() async {
+        openCalls++;
+        return gateway;
+      });
+      addTearDown(() async {
+        if (!closeCompleted.isCompleted) closeCompleted.complete();
+        await controller.retire();
+        controller.dispose();
+      });
+      await controller.initialize();
+      gateway.snapshotFailure = StateError('Catalog read failed');
+      await controller.refresh();
+      expect(controller.failure, 'storage');
+
+      final recovery = controller.retry();
+      await closeStarted.future;
+      expect(controller.loading, isTrue);
+      var retired = false;
+      final retirement = controller.retire().then((_) => retired = true);
+      expect(controller.isRetiring, isTrue);
+      expect(retired, isFalse);
+      closeCompleted.complete();
+      await Future.wait([recovery, retirement]);
+
+      expect(retired, isTrue);
+      expect(openCalls, 1);
+      expect(controller.isReady, isFalse);
+      await controller.initialize();
+      expect(openCalls, 1);
+    },
+  );
+
+  test('failed retirement can retry closing the same gateway', () async {
+    var attempts = 0;
+    final gateway = _Gateway(
+      onClose: () async {
+        if (++attempts == 1) throw StateError('Close failed');
+      },
+    );
+    var openCalls = 0;
+    final controller = LibraryController(() async {
+      openCalls++;
+      return gateway;
+    });
+    addTearDown(() async {
+      await controller.retire();
+      controller.dispose();
+    });
+    await controller.initialize();
+
+    await expectLater(controller.retire(), throwsStateError);
+    expect(controller.isRetiring, isFalse);
+    expect(gateway.closeCalls, 1);
+    await controller.retire();
+
+    expect(gateway.closeCalls, 2);
+    expect(openCalls, 1);
+    expect(controller.isRetiring, isTrue);
+    expect(controller.isReady, isFalse);
+  });
+}
+
+class _Gateway implements LibraryGateway {
+  _Gateway({this.onClose});
+
+  final Future<void> Function()? onClose;
+  Object? snapshotFailure;
+  int snapshotCalls = 0;
+  int closeCalls = 0;
+
+  @override
+  Stream<void> get changes => const Stream<void>.empty();
+
+  @override
+  Future<LibrarySnapshot> snapshot(int page) async {
+    snapshotCalls++;
+    if (snapshotFailure case final error?) throw error;
+    return const LibrarySnapshot();
+  }
+
+  @override
+  Future<void> importFolder(String path) async {}
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  Future<void> close() async {
+    closeCalls++;
+    await onClose?.call();
+  }
+}

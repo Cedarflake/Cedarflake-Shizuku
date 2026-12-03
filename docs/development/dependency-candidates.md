@@ -6,8 +6,8 @@ resource behavior and replacement cost before admission.
 
 | Stage | Capability | Candidates |
 | --- | --- | --- |
-| R1 | Metadata and artwork | TagLib through `flutter_taglib` |
-| R1 | Persistence | Drift and SQLite |
+| R1 | Metadata and artwork | `audio_metadata_reader` admitted with bounded-read patch; TagLib deferred due to build-hook incompatibility |
+| R1 | Persistence | Direct SQLite admitted; Drift remains an option for later relational/reactive requirements |
 | R1 | Folder selection and paths | `file_selector`, `path_provider` |
 | R1 onward | State/composition | Built-in Dart/Flutter ownership; Riverpod when it simplifies a real shared state boundary |
 | R2 | Playback | `mpv_audio_kit`, `media_kit`, `flutter_soloud`; BASS only if it materially reduces total work |
@@ -23,3 +23,5 @@ The current Ame reference starts at `rust/src/application/scan_library.rs` and
 `rust/src/application/library_synchronization.rs`, plus their identity, checkpoint, cancellation
 and recovery collaborators. Adapt their behavior to Dart-owned music workflows; the reference's
 photo schema, dependencies and measured performance are not Shizuku requirements.
+
+[ADR 0003](../architecture/0003-local-library-storage.md) records the R1 choices and their boundaries.

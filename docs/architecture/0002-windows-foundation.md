@@ -11,10 +11,19 @@ metadata, persistence and audio are evaluated in their own stages.
 
 ## Decision
 
-Target Windows 10/11 x64 initially. Pin Flutter 3.50.0 at revision
-`ab2912035e160d9cad6306df307576da6128ebdb`, with Dart 3.14.0. Use the SDK's generated Windows runner
-and commit the application dependency lockfile. The installed newer development SDK is not the
-selected project toolchain.
+Target Windows 10/11 x64 initially. Pin the complete official Flutter SDK at
+`06f1c24345a29b26fc388ca8072f2b03a36a4d82` (`3.51.0-1.0.pre-357`), with Dart
+`3.15.0-177.0.dev` and engine content hash `8704787395874d2ec76656b8703cc5ddb1ec3527`.
+Use the SDK's generated Windows runner and commit the application dependency lockfile.
+
+This revision contains the Windows ANGLE/D3D11 multithread protection from
+[Flutter PR 196897](https://github.com/flutter/flutter/pull/196897). Flutter 3.50.0 has a known
+native crash when raster presentation and IO texture uploads run concurrently; its
+[stable backport](https://github.com/flutter/flutter/pull/196991) describes the defect and mitigation.
+The patch is present in the selected source and engine revision, which Ame has also qualified.
+Shizuku validates its own window and library workflows on the complete SDK. Keep `.fvmrc`, CI,
+generated files and the lockfile aligned; never mix engine binaries and Dart payloads.
+Prefer a fixed stable release containing the repair after its Shizuku checks pass.
 
 | Dependency | Version | Responsibility | License |
 | --- | --- | --- | --- |
@@ -37,9 +46,8 @@ deferral. A successful submission keeps controls in the closing state until Wind
 
 The first supported UI language is Simplified Chinese. ARB resources and Flutter's `gen-l10n`
 generate application messages. The application explicitly supplies the official Material UI
-localization delegates. Flutter 3.50's generator still emits unused references to deprecated
-framework delegates, so its generated header suppresses that deprecation diagnostic only in
-generated files. Remove this header when a selected SDK generator uses the new delegates.
+localization delegates. The selected generator uses the Material UI delegates directly; the old
+generator's deprecation-suppression header is removed.
 
 ## Alternatives and consequences
 

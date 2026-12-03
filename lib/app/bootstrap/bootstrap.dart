@@ -1,4 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/widgets.dart';
+import 'package:file_selector/file_selector.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:path/path.dart' as p;
+
+import '../../features/library/application/library_controller.dart';
+import '../../features/library/adapters/sqlite_library_gateway.dart';
 
 import '../presentation/shizuku_app.dart';
 import '../window/native_window_backend.dart';
@@ -18,23 +26,39 @@ class _ApplicationHost extends StatefulWidget {
 
 class _ApplicationHostState extends State<_ApplicationHost> {
   late final WindowController _window;
+  late final LibraryController _library;
 
   @override
   void initState() {
     super.initState();
     final backend = NativeWindowBackend.create();
-    _window = WindowController(backend);
+    _library = LibraryController(() async {
+      final acceptanceDirectory =
+          Platform.environment['SHIZUKU_DATA_DIRECTORY'];
+      if (acceptanceDirectory != null && acceptanceDirectory.isNotEmpty) {
+        return SqliteLibraryGateway.open(p.absolute(acceptanceDirectory));
+      }
+      final directory = await getApplicationSupportDirectory();
+      return SqliteLibraryGateway.open(p.join(directory.path, 'Shizuku'));
+    });
+    _window = WindowController(backend, beforeClose: _library.retire);
+    _library.initialize();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) backend.show();
     });
   }
 
   @override
-  Widget build(BuildContext context) => ShizukuApp(window: _window);
+  Widget build(BuildContext context) => ShizukuApp(
+    window: _window,
+    library: _library,
+    selectFolder: () => getDirectoryPath(),
+  );
 
   @override
   void dispose() {
     _window.dispose();
+    _library.dispose();
     super.dispose();
   }
 }

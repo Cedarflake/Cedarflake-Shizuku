@@ -1,0 +1,384 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:cedarflake_shizuku/features/library/adapters/dart_audio_metadata_reader.dart';
+import 'package:cedarflake_shizuku/features/library/domain/inspected_audio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as paths;
+
+void main() {
+  late Directory temporary;
+  const reader = DartAudioMetadataReader();
+
+  setUp(() {
+    temporary = Directory.systemTemp.createTempSync('shizuku_metadata_');
+  });
+  tearDown(() => temporary.deleteSync(recursive: true));
+
+  File fixtureCopy(String name) =>
+      File(paths.join('test', 'fixtures', 'audio_metadata', name))
+          .copySync(paths.join(temporary.path, '音楽 – $name'));
+
+  for (final extension in ['mp3', 'flac', 'm4a', 'ogg', 'opus']) {
+    test(
+      'reads $extension tags and timing without modifying Unicode paths',
+      () {
+        final file = fixtureCopy('tagged.$extension');
+        final original = file.readAsBytesSync();
+
+        final inspected = reader.read(file.path);
+
+        expect(inspected.title, '星の航路');
+        expect(inspected.artist, 'Shizuku Fixture');
+        expect(inspected.album, 'Fixture Album');
+        expect(inspected.genre, 'Test');
+        expect(inspected.durationMs, inInclusiveRange(2800, 3300));
+        expect(inspected.warnings, isEmpty);
+        expect(file.readAsBytesSync(), original);
+      },
+    );
+  }
+
+  test('uses the original filename and unknown fields for untagged WAV', () {
+    final file = File(paths.join(temporary.path, '名前のない曲.wav'));
+    final original = _silentWav();
+    file.writeAsBytesSync(original);
+
+    final inspected = reader.read(file.path);
+
+    expect(inspected.title, '名前のない曲.wav');
+    expect(inspected.artist, isNull);
+    expect(inspected.album, isNull);
+    expect(inspected.genre, isNull);
+    expect(inspected.durationMs, 1000);
+    expect(inspected.artworkData, isNull);
+    expect(file.readAsBytesSync(), original);
+  });
+
+  test('preserves title text and uses track artist ahead of album artist', () {
+    final file = fixtureCopy('tagged.mp3');
+    final bytes = file.readAsBytesSync();
+    final oldTagSize =
+        (bytes[6] << 21) | (bytes[7] << 14) | (bytes[8] << 7) | bytes[9];
+    final frames = BytesBuilder(copy: false)
+      ..add(_id3TextFrame('TIT2', '  星の航路  '))
+      ..add(_id3TextFrame('TPE1', '曲の歌手'))
+      ..add(_id3TextFrame('TPE2', 'Various Artists'));
+    final tag = frames.takeBytes();
+    file.writeAsBytesSync([
+      ...ascii.encode('ID3'),
+      4,
+      0,
+      0,
+      ..._synchsafe(tag.length),
+      ...tag,
+      ...bytes.sublist(10 + oldTagSize),
+    ]);
+    final original = file.readAsBytesSync();
+
+    final inspected = reader.read(file.path);
+
+    expect(inspected.title, '  星の航路  ');
+    expect(inspected.artist, '曲の歌手');
+    expect(file.readAsBytesSync(), original);
+  });
+
+  test('selects the front cover instead of an earlier back cover', () {
+    final file = fixtureCopy('tagged.flac');
+    final cover = File(
+      paths.join('test', 'fixtures', 'audio_metadata', 'cover.png'),
+    ).readAsBytesSync();
+    final backCover = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jUioAAAAASUVORK5CYII=',
+    );
+    file.writeAsBytesSync(
+      _prependFlacPicture(file.readAsBytesSync(), backCover),
+    );
+    final original = file.readAsBytesSync();
+
+    final inspected = reader.read(file.path);
+
+    expect(inspected.artworkData, cover);
+    expect(inspected.artworkMimeType, 'image/png');
+    expect(file.readAsBytesSync(), original);
+  });
+
+  test(
+    'retains tags and warns when the selected artwork exceeds the limit',
+    () {
+      final file = fixtureCopy('tagged.flac');
+      const limitedReader = DartAudioMetadataReader(maxArtworkBytes: 100);
+
+      final inspected = limitedReader.read(file.path);
+
+      expect(inspected.title, '星の航路');
+      expect(inspected.artworkData, isNull);
+      expect(inspected.artworkMimeType, isNull);
+      expect(inspected.warnings, [AudioInspectionWarning.artworkTooLarge]);
+    },
+  );
+
+  test('can inspect tags without requesting artwork', () {
+    final file = fixtureCopy('tagged.flac');
+    const textOnlyReader = DartAudioMetadataReader(maxArtworkBytes: 0);
+
+    final inspected = textOnlyReader.read(file.path);
+
+    expect(inspected.title, '星の航路');
+    expect(inspected.artworkData, isNull);
+    expect(inspected.warnings, isEmpty);
+  });
+
+  test('accepts a bounded JPEG cover from its image header', () {
+    final file = fixtureCopy('tagged.flac');
+    final jpeg = File(
+      paths.join('test', 'fixtures', 'audio_metadata', 'cover.jpg'),
+    ).readAsBytesSync();
+    file.writeAsBytesSync(
+      _prependFlacPicture(
+        file.readAsBytesSync(),
+        jpeg,
+        pictureType: 3,
+        mimeType: 'image/jpeg',
+      ),
+    );
+
+    final inspected = reader.read(file.path);
+
+    expect(inspected.artworkData, jpeg);
+    expect(inspected.artworkMimeType, 'image/jpeg');
+    expect(inspected.warnings, isEmpty);
+  });
+
+  test(
+    'rejects tiny compressed artwork declaring excessive pixel dimensions',
+    () {
+      final file = fixtureCopy('tagged.flac');
+      final png = File(
+        paths.join('test', 'fixtures', 'audio_metadata', 'cover.png'),
+      ).readAsBytesSync();
+      ByteData.sublistView(png).setUint32(16, 0xffffffff);
+      file.writeAsBytesSync(
+        _prependFlacPicture(file.readAsBytesSync(), png, pictureType: 3),
+      );
+
+      final inspected = reader.read(file.path);
+
+      expect(inspected.title, '星の航路');
+      expect(inspected.artworkData, isNull);
+      expect(inspected.artworkMimeType, isNull);
+      expect(inspected.warnings, [AudioInspectionWarning.artworkTooLarge]);
+    },
+  );
+
+  test('retains a track with an unsupported cover format', () {
+    final file = fixtureCopy('tagged.flac');
+    final gif = base64Decode(
+      'R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==',
+    );
+    file.writeAsBytesSync(
+      _prependFlacPicture(
+        file.readAsBytesSync(),
+        gif,
+        pictureType: 3,
+        mimeType: 'image/gif',
+      ),
+    );
+
+    final inspected = reader.read(file.path);
+
+    expect(inspected.title, '星の航路');
+    expect(inspected.artworkData, isNull);
+    expect(inspected.warnings, [AudioInspectionWarning.unsupportedArtwork]);
+  });
+
+  test('retains a track when a JPEG cover has a truncated segment', () {
+    final file = fixtureCopy('tagged.flac');
+    final invalid = Uint8List.fromList([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8]);
+    file.writeAsBytesSync(
+      _prependFlacPicture(
+        file.readAsBytesSync(),
+        invalid,
+        pictureType: 3,
+        mimeType: 'image/jpeg',
+      ),
+    );
+
+    final inspected = reader.read(file.path);
+
+    expect(inspected.title, '星の航路');
+    expect(inspected.artworkData, isNull);
+    expect(inspected.warnings, [AudioInspectionWarning.invalidArtwork]);
+  });
+
+  for (final name in ['declared_4gib_picture.flac', 'declared_2gib_id3.mp3']) {
+    test('rejects $name before allocating its declared payload', () {
+      final file = fixtureCopy(name);
+
+      expect(
+        () => reader.read(file.path),
+        throwsA(
+          isA<AudioInspectionException>()
+              .having(
+                (error) => error.reason,
+                'reason',
+                AudioInspectionFailure.invalidData,
+              )
+              .having(
+                (error) => error.details,
+                'details',
+                contains('remaining file'),
+              ),
+        ),
+      );
+    });
+  }
+
+  test('retains raw AAC with an explicit unsupported metadata warning', () {
+    final file = fixtureCopy('raw.aac');
+    final original = file.readAsBytesSync();
+
+    final inspected = reader.read(file.path);
+
+    expect(inspected.title, paths.basename(file.path));
+    expect(inspected.artist, isNull);
+    expect(inspected.album, isNull);
+    expect(inspected.genre, isNull);
+    expect(inspected.durationMs, isNull);
+    expect(inspected.artworkData, isNull);
+    expect(inspected.warnings, [AudioInspectionWarning.unsupportedMetadata]);
+    expect(file.readAsBytesSync(), original);
+  });
+
+  test('reports corrupt files through the product-owned failure type', () {
+    final file = File(paths.join(temporary.path, 'broken.mp3'));
+    final original = Uint8List.fromList([0x49, 0x44, 0x33, 0xff, 0, 0xff]);
+    file.writeAsBytesSync(original);
+
+    expect(
+      () => reader.read(file.path),
+      throwsA(
+        isA<AudioInspectionException>()
+            .having((error) => error.path, 'path', file.path)
+            .having(
+              (error) => error.reason,
+              'reason',
+              AudioInspectionFailure.invalidData,
+            ),
+      ),
+    );
+    expect(file.readAsBytesSync(), original);
+  });
+
+  test(
+    'does not retain an empty AAC file as an unsupported valid candidate',
+    () {
+      final file = File(paths.join(temporary.path, 'empty.aac'))..createSync();
+
+      expect(
+        () => reader.read(file.path),
+        throwsA(
+          isA<AudioInspectionException>().having(
+            (error) => error.reason,
+            'reason',
+            AudioInspectionFailure.invalidData,
+          ),
+        ),
+      );
+    },
+  );
+
+  test('distinguishes unavailable files from malformed audio', () {
+    final path = paths.join(temporary.path, 'missing.mp3');
+
+    expect(
+      () => reader.read(path),
+      throwsA(
+        isA<AudioInspectionException>().having(
+          (error) => error.reason,
+          'reason',
+          AudioInspectionFailure.unavailable,
+        ),
+      ),
+    );
+  });
+}
+
+Uint8List _silentWav() {
+  const sampleRate = 8000;
+  const dataLength = sampleRate * 2;
+  final bytes = Uint8List(44 + dataLength);
+  final header = ByteData.sublistView(bytes);
+  bytes.setRange(0, 4, ascii.encode('RIFF'));
+  header.setUint32(4, bytes.length - 8, Endian.little);
+  bytes.setRange(8, 16, ascii.encode('WAVEfmt '));
+  header.setUint32(16, 16, Endian.little);
+  header.setUint16(20, 1, Endian.little);
+  header.setUint16(22, 1, Endian.little);
+  header.setUint32(24, sampleRate, Endian.little);
+  header.setUint32(28, sampleRate * 2, Endian.little);
+  header.setUint16(32, 2, Endian.little);
+  header.setUint16(34, 16, Endian.little);
+  bytes.setRange(36, 40, ascii.encode('data'));
+  header.setUint32(40, dataLength, Endian.little);
+  return bytes;
+}
+
+List<int> _synchsafe(int value) => [
+  (value >> 21) & 0x7f,
+  (value >> 14) & 0x7f,
+  (value >> 7) & 0x7f,
+  value & 0x7f,
+];
+
+List<int> _id3TextFrame(String name, String text) {
+  final payload = [3, ...utf8.encode(text)];
+  return [
+    ...ascii.encode(name),
+    ..._synchsafe(payload.length),
+    0,
+    0,
+    ...payload,
+  ];
+}
+
+Uint8List _prependFlacPicture(
+  Uint8List original,
+  Uint8List image, {
+  int pictureType = 4,
+  String mimeType = 'image/png',
+}) {
+  final payload = BytesBuilder(copy: false);
+  void integer(int value) {
+    final bytes = ByteData(4)..setUint32(0, value);
+    payload.add(bytes.buffer.asUint8List());
+  }
+
+  integer(pictureType);
+  final mime = ascii.encode(mimeType);
+  integer(mime.length);
+  payload.add(mime);
+  integer(0);
+  integer(1);
+  integer(1);
+  integer(24);
+  integer(0);
+  integer(image.length);
+  payload.add(image);
+  final block = payload.takeBytes();
+
+  // STREAMINFO must remain the first FLAC block.
+  final streamInfoLength =
+      (original[5] << 16) | (original[6] << 8) | original[7];
+  final offset = 8 + streamInfoLength;
+  return Uint8List.fromList([
+    ...original.sublist(0, offset),
+    6,
+    (block.length >> 16) & 0xff,
+    (block.length >> 8) & 0xff,
+    block.length & 0xff,
+    ...block,
+    ...original.sublist(offset),
+  ]);
+}

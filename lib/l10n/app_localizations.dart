@@ -1,11 +1,8 @@
-// Flutter 3.50 generates legacy delegates; the app supplies Material UI delegates.
-// ignore_for_file: deprecated_member_use
-
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_zh.dart';
@@ -80,8 +77,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -89,9 +85,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -150,6 +144,180 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'重试'**
   String get retry;
+
+  /// No description provided for @navigation.
+  ///
+  /// In zh, this message translates to:
+  /// **'展开导航'**
+  String get navigation;
+
+  /// No description provided for @importFolder.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入文件夹'**
+  String get importFolder;
+
+  /// No description provided for @library.
+  ///
+  /// In zh, this message translates to:
+  /// **'音乐库'**
+  String get library;
+
+  /// No description provided for @musicSources.
+  ///
+  /// In zh, this message translates to:
+  /// **'音乐来源'**
+  String get musicSources;
+
+  /// No description provided for @trackCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 首歌曲'**
+  String trackCount(int count);
+
+  /// No description provided for @stoppingScan.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在停止扫描'**
+  String get stoppingScan;
+
+  /// No description provided for @scanningFiles.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在扫描，已检查 {count} 个文件和文件夹'**
+  String scanningFiles(int count);
+
+  /// No description provided for @stopScan.
+  ///
+  /// In zh, this message translates to:
+  /// **'停止'**
+  String get stopScan;
+
+  /// No description provided for @scanAgain.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新扫描'**
+  String get scanAgain;
+
+  /// No description provided for @resumeScan.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续扫描'**
+  String get resumeScan;
+
+  /// No description provided for @scanIssues.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫描中遇到的问题（最多显示 100 项）'**
+  String get scanIssues;
+
+  /// No description provided for @skippedFile.
+  ///
+  /// In zh, this message translates to:
+  /// **'已跳过链接或尚未下载的文件'**
+  String get skippedFile;
+
+  /// No description provided for @unreadableMetadata.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法完整读取歌曲信息'**
+  String get unreadableMetadata;
+
+  /// No description provided for @emptySources.
+  ///
+  /// In zh, this message translates to:
+  /// **'从左侧导入存放音乐的文件夹'**
+  String get emptySources;
+
+  /// No description provided for @emptyLibrary.
+  ///
+  /// In zh, this message translates to:
+  /// **'把喜欢的音乐放在这里'**
+  String get emptyLibrary;
+
+  /// No description provided for @emptyLibraryHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'从左侧导入文件夹，歌曲会保留在原来的位置'**
+  String get emptyLibraryHint;
+
+  /// No description provided for @unknownArtist.
+  ///
+  /// In zh, this message translates to:
+  /// **'未知艺人'**
+  String get unknownArtist;
+
+  /// No description provided for @previousPage.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一页'**
+  String get previousPage;
+
+  /// No description provided for @nextPage.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一页'**
+  String get nextPage;
+
+  /// No description provided for @overlappingSource.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个文件夹与已添加的音乐来源重叠，请选择其他文件夹'**
+  String get overlappingSource;
+
+  /// No description provided for @folderSelectionFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法选择文件夹，请重新导入'**
+  String get folderSelectionFailed;
+
+  /// No description provided for @scanBusy.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在扫描其他文件夹'**
+  String get scanBusy;
+
+  /// No description provided for @sourceLimit.
+  ///
+  /// In zh, this message translates to:
+  /// **'音乐来源已达到 128 个'**
+  String get sourceLimit;
+
+  /// No description provided for @libraryUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂时无法打开音乐库，请重试'**
+  String get libraryUnavailable;
+
+  /// No description provided for @scanRunning.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在扫描'**
+  String get scanRunning;
+
+  /// No description provided for @scanComplete.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫描完成'**
+  String get scanComplete;
+
+  /// No description provided for @scanStopped.
+  ///
+  /// In zh, this message translates to:
+  /// **'已停止，可继续扫描'**
+  String get scanStopped;
+
+  /// No description provided for @sourceUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法访问这个文件夹，请连接设备后重试'**
+  String get sourceUnavailable;
+
+  /// No description provided for @scanInterrupted.
+  ///
+  /// In zh, this message translates to:
+  /// **'上次扫描未完成，可继续扫描'**
+  String get scanInterrupted;
 }
 
 class _AppLocalizationsDelegate

@@ -4,8 +4,8 @@ publish_to: 'none'
 version: 0.1.0+1
 
 environment:
-  sdk: ^3.14.0
-  flutter: ">=3.50.0 <3.51.0"
+  sdk: ">=3.15.0-177.0.dev <4.0.0"
+  flutter: ">=3.51.0-1.0.pre-357 <3.52.0"
 
 dependencies:
   flutter:
@@ -15,6 +15,13 @@ dependencies:
   material_ui: 1.12.0
   material_symbols_icons: 4.2960.0
   window_manager: 0.7.0
+  sqlite3: 3.9.2
+  audio_metadata_reader:
+    path: third_party/audio_metadata_reader
+  file_selector: 1.1.0
+  path_provider: 2.1.6
+  path: 1.9.1
+  ffi: 2.2.0
 
 dev_dependencies:
   flutter_test:

@@ -1,0 +1,48 @@
+import 'dart:typed_data';
+
+enum AudioInspectionWarning {
+  unsupportedMetadata,
+  artworkTooLarge,
+  invalidArtwork,
+  unsupportedArtwork,
+}
+
+enum AudioInspectionFailure { unavailable, invalidData, unsupportedFormat }
+
+class InspectedAudio {
+  const InspectedAudio({
+    required this.title,
+    this.artist,
+    this.album,
+    this.genre,
+    this.durationMs,
+    this.artworkData,
+    this.artworkMimeType,
+    this.warnings = const [],
+  });
+
+  final String title;
+  final String? artist;
+  final String? album;
+  final String? genre;
+  final int? durationMs;
+  final Uint8List? artworkData;
+  final String? artworkMimeType;
+  final List<AudioInspectionWarning> warnings;
+}
+
+class AudioInspectionException implements Exception {
+  const AudioInspectionException({
+    required this.path,
+    required this.reason,
+    this.details,
+  });
+
+  final String path;
+  final AudioInspectionFailure reason;
+  final String? details;
+
+  @override
+  String toString() =>
+      'AudioInspectionException(${reason.name}, $path, $details)';
+}

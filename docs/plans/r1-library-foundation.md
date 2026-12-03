@@ -1,6 +1,6 @@
 # R1 library foundation
 
-Status: implementation plan prepared; dependency admission and implementation pending
+Status: active implementation plan
 
 ## Outcome and boundary
 
