@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 
 import '../../../l10n/app_localizations.dart';
 import '../domain/library_snapshot.dart';
+import 'library_empty_state.dart';
 
 class LibrarySourcesView extends StatelessWidget {
   const LibrarySourcesView({
@@ -18,6 +19,12 @@ class LibrarySourcesView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
+    final emptyState = LibraryEmptyState(
+      icon: Symbols.folder_rounded,
+      title: strings.emptySourcesTitle,
+      description: strings.emptySources,
+    );
+    if (snapshot.sources.isEmpty && snapshot.issues.isEmpty) return emptyState;
     return ListView(
       key: const PageStorageKey('library-folders'),
       children: [
@@ -88,11 +95,7 @@ class LibrarySourcesView extends StatelessWidget {
                 ),
             ],
           ),
-        if (snapshot.sources.isEmpty)
-          Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(strings.emptySources),
-          ),
+        if (snapshot.sources.isEmpty) emptyState,
       ],
     );
   }

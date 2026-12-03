@@ -58,9 +58,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get folders => '文件夹';
 
   @override
-  String get addedMusicFolders => '已添加的音乐文件夹';
-
-  @override
   String trackCount(int count) {
     return '$count 首歌曲';
   }
@@ -92,7 +89,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get unreadableMetadata => '无法完整读取歌曲信息';
 
   @override
-  String get emptySources => '从左侧导入存放音乐的文件夹';
+  String get emptySourcesTitle => '从一个文件夹开始';
+
+  @override
+  String get emptySources => '从左侧导入文件夹，在这里查看扫描状态';
 
   @override
   String get emptyLibrary => '把喜欢的音乐放在这里';

@@ -23,12 +23,18 @@ components and verify the actual window against the reference at each affected d
   Folders are Library subviews. Registered music sources and their scan/recovery actions belong
   to the Folders tab inside Library; Settings does not contain source management. Folder entries
   show their name, original path and actual scan state. Import remains the rail action.
+  Place the song count beside the Library heading. Library subviews have no separate descriptive
+  subtitle row between the heading and tabs.
 - The rail has a menu control and a prominent folder-import action below it, followed by a 24dp
   gap before primary destinations. A collapsed rail displays labels below icons; expanded
   navigation uses a full-row selection pill with labels beside icons. The menu and import icon
   keep the same horizontal and vertical anchors while the rail
   expands. At constrained widths, expanded navigation overlays content with a scrim, closes on
   selection/Escape and restores focus.
+- Settings follows Ame's page composition: a centered content column up to 980dp wide, an icon
+  beside the heading, and grouped rounded Material list cards. Keep the shared content surface
+  across destinations; use `surfaceContainer` for setting cards. Hover, focus and activation remain component-owned.
+  Only implemented settings are shown.
 - Pointer clicks retain logical focus for return paths without keeping a keyboard focus highlight.
   Keyboard input restores visible focus cues; hovering does not change the input mode.
 - Search belongs to the browsing header. The rail import action invokes source registration.
@@ -69,6 +75,8 @@ operation summary; a single unreadable file does not fail all other files.
 Display original tag text and user-entered names. Fall back to the original filename when a title
 is absent. Artwork comes from admitted embedded or local sources; placeholder artwork is visibly
 generic. Source registration does not move, rename or duplicate the original collection.
+
+Library subviews share a centered empty-state layout with an icon, title and action guidance.
 
 Navigation preserves the active library subview, search/filter context and reading position.
 Loading, an empty library, no search results and unavailable sources have separate states and

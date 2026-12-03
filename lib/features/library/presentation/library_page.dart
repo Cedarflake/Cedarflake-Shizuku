@@ -5,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../../app/presentation/shizuku_layout.dart';
+import '../../settings/presentation/settings_page.dart';
 import '../application/library_controller.dart';
 import '../domain/library_snapshot.dart';
+import 'library_empty_state.dart';
 import 'library_navigation.dart';
 import 'library_sources_view.dart';
 
@@ -101,221 +103,230 @@ class _LibraryPageState extends State<LibraryPage> {
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(28),
                                 ),
-                                child: Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    24,
-                                    24,
-                                    24,
-                                    20,
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      ListenableBuilder(
-                                        listenable: DefaultTabController.of(
-                                          context,
+                                child: _settings
+                                    ? const SettingsPage()
+                                    : Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          24,
+                                          24,
+                                          24,
+                                          20,
                                         ),
-                                        builder: (context, _) {
-                                          final songsSelected =
-                                              DefaultTabController.of(context)
-                                                  .index ==
-                                              0;
-                                          return Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              ConstrainedBox(
-                                                constraints:
-                                                    const BoxConstraints(
-                                                      minHeight: 56,
-                                                    ),
-                                                child: Align(
-                                                  alignment:
-                                                      AlignmentDirectional
-                                                          .centerStart,
-                                                  child: Row(
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment
-                                                            .baseline,
-                                                    textBaseline:
-                                                        TextBaseline.alphabetic,
-                                                    children: [
-                                                      Text(
-                                                        _settings
-                                                            ? strings.settings
-                                                            : strings.library,
-                                                        style: Theme.of(context)
-                                                            .textTheme
-                                                            .headlineMedium,
-                                                      ),
-                                                      if (!_settings &&
-                                                          songsSelected) ...[
-                                                        const SizedBox(
-                                                          width: 16,
-                                                        ),
-                                                        Flexible(
-                                                          child: Text(
-                                                            strings.trackCount(
-                                                              snapshot.total,
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            ListenableBuilder(
+                                              listenable:
+                                                  DefaultTabController.of(
+                                                    context,
+                                                  ),
+                                              builder: (context, _) {
+                                                final songsSelected =
+                                                    DefaultTabController.of(
+                                                      context,
+                                                    ).index ==
+                                                    0;
+                                                return Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    ConstrainedBox(
+                                                      constraints:
+                                                          const BoxConstraints(
+                                                            minHeight: 56,
+                                                          ),
+                                                      child: Align(
+                                                        alignment:
+                                                            AlignmentDirectional
+                                                                .centerStart,
+                                                        child: Row(
+                                                          crossAxisAlignment:
+                                                              CrossAxisAlignment
+                                                                  .baseline,
+                                                          textBaseline:
+                                                              TextBaseline
+                                                                  .alphabetic,
+                                                          children: [
+                                                            Text(
+                                                              strings.library,
+                                                              style:
+                                                                  Theme.of(
+                                                                        context,
+                                                                      )
+                                                                      .textTheme
+                                                                      .headlineMedium,
                                                             ),
-                                                            style:
-                                                                Theme.of(
-                                                                      context,
-                                                                    )
-                                                                    .textTheme
-                                                                    .bodyMedium
-                                                                    ?.copyWith(
-                                                                      color: colors
-                                                                          .onSurfaceVariant,
-                                                                    ),
+                                                            if (songsSelected) ...[
+                                                              const SizedBox(
+                                                                width: 16,
+                                                              ),
+                                                              Flexible(
+                                                                child: Text(
+                                                                  strings.trackCount(
+                                                                    snapshot
+                                                                        .total,
+                                                                  ),
+                                                                  style:
+                                                                      Theme.of(
+                                                                        context,
+                                                                      ).textTheme.bodyMedium?.copyWith(
+                                                                        color: colors
+                                                                            .onSurfaceVariant,
+                                                                      ),
+                                                                ),
+                                                              ),
+                                                            ],
+                                                          ],
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                );
+                                              },
+                                            ),
+                                            if (controller.loading)
+                                              const LinearProgressIndicator(),
+                                            if (controller.failure != null)
+                                              Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      vertical: 12,
+                                                    ),
+                                                child: Wrap(
+                                                  crossAxisAlignment:
+                                                      WrapCrossAlignment.center,
+                                                  spacing: 12,
+                                                  children: [
+                                                    Text(
+                                                      _failure(
+                                                        strings,
+                                                        controller.failure!,
+                                                      ),
+                                                    ),
+                                                    if (controller.failure !=
+                                                            'busy' &&
+                                                        controller.failure !=
+                                                            'schema')
+                                                      TextButton(
+                                                        onPressed:
+                                                            controller
+                                                                    .loading ||
+                                                                controller
+                                                                    .isRetiring ||
+                                                                _picking
+                                                            ? null
+                                                            : _needsFolderSelection(
+                                                                controller
+                                                                    .failure!,
+                                                              )
+                                                            ? _import
+                                                            : controller.retry,
+                                                        child: Text(
+                                                          _needsFolderSelection(
+                                                                controller
+                                                                    .failure!,
+                                                              )
+                                                              ? strings
+                                                                    .importFolder
+                                                              : strings.retry,
+                                                        ),
+                                                      ),
+                                                  ],
+                                                ),
+                                              ),
+                                            if ((snapshot.scanning ||
+                                                controller.stopping))
+                                              Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      vertical: 12,
+                                                    ),
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    const LinearProgressIndicator(
+                                                      key: ValueKey(
+                                                        'scan-progress',
+                                                      ),
+                                                    ),
+                                                    const SizedBox(height: 8),
+                                                    Wrap(
+                                                      crossAxisAlignment:
+                                                          WrapCrossAlignment
+                                                              .center,
+                                                      spacing: 12,
+                                                      children: [
+                                                        Text(
+                                                          controller.stopping
+                                                              ? strings
+                                                                    .stoppingScan
+                                                              : strings.scanningFiles(
+                                                                  snapshot
+                                                                      .sources
+                                                                      .where(
+                                                                        (
+                                                                          source,
+                                                                        ) =>
+                                                                            source.state ==
+                                                                            SourceScanState.scanning,
+                                                                      )
+                                                                      .fold<
+                                                                        int
+                                                                      >(
+                                                                        0,
+                                                                        (
+                                                                          count,
+                                                                          s,
+                                                                        ) =>
+                                                                            count +
+                                                                            s.visited,
+                                                                      ),
+                                                                ),
+                                                        ),
+                                                        TextButton(
+                                                          key: const ValueKey(
+                                                            'stop-scan',
+                                                          ),
+                                                          onPressed:
+                                                              controller
+                                                                      .stopping ||
+                                                                  controller
+                                                                      .isRetiring
+                                                              ? null
+                                                              : controller.stop,
+                                                          child: Text(
+                                                            strings.stopScan,
                                                           ),
                                                         ),
                                                       ],
-                                                    ],
-                                                  ),
+                                                    ),
+                                                  ],
                                                 ),
                                               ),
-                                              if (!_settings &&
-                                                  !songsSelected) ...[
-                                                const SizedBox(height: 8),
-                                                Text(strings.addedMusicFolders),
+                                            const SizedBox(height: 4),
+                                            TabBar(
+                                              isScrollable: true,
+                                              tabAlignment: TabAlignment.start,
+                                              tabs: [
+                                                Tab(
+                                                  key: const ValueKey(
+                                                    'library-songs-tab',
+                                                  ),
+                                                  text: strings.songs,
+                                                ),
+                                                Tab(
+                                                  key: const ValueKey(
+                                                    'library-folders-tab',
+                                                  ),
+                                                  text: strings.folders,
+                                                ),
                                               ],
-                                            ],
-                                          );
-                                        },
-                                      ),
-                                      if (!_settings && controller.loading)
-                                        const LinearProgressIndicator(),
-                                      if (!_settings &&
-                                          controller.failure != null)
-                                        Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            vertical: 12,
-                                          ),
-                                          child: Wrap(
-                                            crossAxisAlignment:
-                                                WrapCrossAlignment.center,
-                                            spacing: 12,
-                                            children: [
-                                              Text(
-                                                _failure(
-                                                  strings,
-                                                  controller.failure!,
-                                                ),
-                                              ),
-                                              if (controller.failure !=
-                                                      'busy' &&
-                                                  controller.failure !=
-                                                      'schema')
-                                                TextButton(
-                                                  onPressed:
-                                                      controller.loading ||
-                                                          controller
-                                                              .isRetiring ||
-                                                          _picking
-                                                      ? null
-                                                      : _needsFolderSelection(
-                                                          controller.failure!,
-                                                        )
-                                                      ? _import
-                                                      : controller.retry,
-                                                  child: Text(
-                                                    _needsFolderSelection(
-                                                          controller.failure!,
-                                                        )
-                                                        ? strings.importFolder
-                                                        : strings.retry,
-                                                  ),
-                                                ),
-                                            ],
-                                          ),
-                                        ),
-                                      if (!_settings &&
-                                          (snapshot.scanning ||
-                                              controller.stopping))
-                                        Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            vertical: 12,
-                                          ),
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              const LinearProgressIndicator(
-                                                key: ValueKey('scan-progress'),
-                                              ),
-                                              const SizedBox(height: 8),
-                                              Wrap(
-                                                crossAxisAlignment:
-                                                    WrapCrossAlignment.center,
-                                                spacing: 12,
-                                                children: [
-                                                  Text(
-                                                    controller.stopping
-                                                        ? strings.stoppingScan
-                                                        : strings.scanningFiles(
-                                                            snapshot.sources
-                                                                .where(
-                                                                  (source) =>
-                                                                      source
-                                                                          .state ==
-                                                                      SourceScanState
-                                                                          .scanning,
-                                                                )
-                                                                .fold<int>(
-                                                                  0,
-                                                                  (count, s) =>
-                                                                      count +
-                                                                      s.visited,
-                                                                ),
-                                                          ),
-                                                  ),
-                                                  TextButton(
-                                                    key: const ValueKey(
-                                                      'stop-scan',
-                                                    ),
-                                                    onPressed:
-                                                        controller.stopping ||
-                                                            controller
-                                                                .isRetiring
-                                                        ? null
-                                                        : controller.stop,
-                                                    child: Text(
-                                                      strings.stopScan,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      if (!_settings) ...[
-                                        const SizedBox(height: 12),
-                                        TabBar(
-                                          isScrollable: true,
-                                          tabAlignment: TabAlignment.start,
-                                          tabs: [
-                                            Tab(
-                                              key: const ValueKey(
-                                                'library-songs-tab',
-                                              ),
-                                              text: strings.songs,
                                             ),
-                                            Tab(
-                                              key: const ValueKey(
-                                                'library-folders-tab',
-                                              ),
-                                              text: strings.folders,
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                      const SizedBox(height: 16),
-                                      Expanded(
-                                        child: _settings
-                                            ? _settingsView(strings)
-                                            : TabBarView(
+                                            const SizedBox(height: 16),
+                                            Expanded(
+                                              child: TabBarView(
                                                 children: [
                                                   _songsView(
                                                     context,
@@ -333,10 +344,10 @@ class _LibraryPageState extends State<LibraryPage> {
                                                   ),
                                                 ],
                                               ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
-                                    ],
-                                  ),
-                                ),
                               ),
                             ),
                           ),
@@ -361,22 +372,6 @@ class _LibraryPageState extends State<LibraryPage> {
     );
   }
 
-  Widget _settingsView(AppLocalizations strings) => ListView(
-    key: const PageStorageKey('settings'),
-    children: [
-      ListTile(
-        key: const ValueKey('about'),
-        leading: const Icon(Symbols.info_rounded),
-        title: Text(strings.aboutApp),
-        onTap: () => showAboutDialog(
-          context: context,
-          applicationName: strings.appName,
-          applicationVersion: '0.1.0',
-        ),
-      ),
-    ],
-  );
-
   Widget _songsView(
     BuildContext context,
     LibraryController controller,
@@ -388,29 +383,10 @@ class _LibraryPageState extends State<LibraryPage> {
       children: [
         Expanded(
           child: snapshot.total == 0
-              ? Center(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Symbols.library_music_rounded,
-                          size: 64,
-                          color: colors.primary,
-                        ),
-                        const SizedBox(height: 20),
-                        Text(
-                          strings.emptyLibrary,
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          strings.emptyLibraryHint,
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  ),
+              ? LibraryEmptyState(
+                  icon: Symbols.library_music_rounded,
+                  title: strings.emptyLibrary,
+                  description: strings.emptyLibraryHint,
                 )
               : FocusTraversalGroup(
                   child: ListView.builder(

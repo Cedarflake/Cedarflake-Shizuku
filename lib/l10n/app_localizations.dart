@@ -187,12 +187,6 @@ abstract class AppLocalizations {
   /// **'文件夹'**
   String get folders;
 
-  /// No description provided for @addedMusicFolders.
-  ///
-  /// In zh, this message translates to:
-  /// **'已添加的音乐文件夹'**
-  String get addedMusicFolders;
-
   /// No description provided for @trackCount.
   ///
   /// In zh, this message translates to:
@@ -247,10 +241,16 @@ abstract class AppLocalizations {
   /// **'无法完整读取歌曲信息'**
   String get unreadableMetadata;
 
+  /// No description provided for @emptySourcesTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'从一个文件夹开始'**
+  String get emptySourcesTitle;
+
   /// No description provided for @emptySources.
   ///
   /// In zh, this message translates to:
-  /// **'从左侧导入存放音乐的文件夹'**
+  /// **'从左侧导入文件夹，在这里查看扫描状态'**
   String get emptySources;
 
   /// No description provided for @emptyLibrary.
