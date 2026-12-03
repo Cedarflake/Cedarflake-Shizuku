@@ -114,6 +114,10 @@ A future native bridge remains a thin translation boundary, not a second policy 
   checks when persistent schemas exist; do not invent compatibility with an unshipped format.
 - Keep caches, catalogs, downloaded tools and generated outputs outside source folders. Local paths,
   account identities and credentials stay in ignored local configuration.
+- For new audio, metadata, storage or Windows capabilities, check the admitted engine/plugin and
+  existing adapter before writing a replacement. Evaluate a maintained specialized dependency for
+  a verified gap; keep playback and library policy application-owned. An integration defect needs
+  diagnosis before backend replacement.
 - Review dependency licenses, maintenance, APIs, packaging, resource limits and failure behavior
   before admission. Pin admitted versions and preserve required notices.
 - Local possession of music, artwork, game data or third-party source does not grant redistribution.
@@ -124,27 +128,38 @@ A future native bridge remains a thin translation boundary, not a second policy 
 
 ## 6. Flutter presentation and product wording
 
-Use the admitted `material_ui` components and shared theme as the presentation baseline.
-Before implementing or changing an interface, read the relevant official component documentation
-and examples, compare them with the accepted sketches, and inspect the installed library version's
-API or source. Confirm that the chosen component and variant support the intended layout, state
-transitions, motion and theme behavior before editing code. Check the effective defaults and any
-required version or variant opt-in. Do not implement from memory or visual
-guesswork and consult the documentation only after a defect is reported.
+Use the admitted `material_ui` components and shared theme. Start from the affected music workflow
+and its [interaction specification](docs/product/interaction.md), accepted sketch and owning ADR.
+Keep browsing, transport controls, now-playing content and supporting panels consistent with those
+owners; visual references do not authorize new playback, queue or navigation behavior.
 
-Reuse available components and their built-in behavior. Preserve default shapes, dimensions and
-state effects unless a confirmed requirement or applicable specification calls for a change.
-Use supported theme and layout properties first; extend only the verified missing capability,
-keeping the component's input, focus and accessibility behavior. Do not hand-build an existing
-control or switch component types merely to approximate collapsed and expanded states.
-Custom composition or a substitute requires a verified capability gap and a documented reason;
-identify that gap and the proposed fallback before implementation. If the official example cannot
-be inspected, state the missing evidence rather than claiming conformance. Use applicable
-Google/Windows guidance, and compare the actual interaction with the reference before delivery.
+Before selecting or materially changing a component or variant, read its official documentation
+and example, then check the installed version's API/source, effective defaults and required opt-ins.
+For a new component choice or custom extension, briefly identify the component/version, supported
+configuration and any verified capability gap before implementation. Link the relevant evidence;
+"documentation reviewed" alone does not establish suitability. Reuse valid findings for unchanged
+components. Ordinary parameter tuning needs no separate report or approval within accepted scope.
+If an example is inaccessible, name the evidence gap and use available official API/source without
+claiming the example was inspected.
 
-Design for the admitted platforms and input devices. Verify keyboard access, focus restoration,
-accessible names, text scaling, window resizing and reachable actions. Keep feature-specific widgets
-with their feature; shared primitives cannot depend on feature policy.
+Prefer existing project and library components, supported theme/layout parameters, ordinary
+composition, and documented extension points, in that order. This is a reuse priority, not a
+requirement to build and discard each option. Normal layout composition needs no capability-gap
+justification. A replacement control or custom behavior needs a verified unmet requirement; explain
+its boundary before implementation and record lasting technical decisions in the owning ADR.
+
+Default visual dimensions are a starting point. Fit the accepted player density and proportions
+through supported parameters, considering track, handle, icon, typography and surrounding space
+together. Keep adequate hit areas and accessible focus cues when reducing visible dimensions.
+Do not equate component reuse with fixed default pixels, or a visual mismatch with a need to replace
+the control. Preserve built-in pointer/keyboard input, focus, semantics, state effects and motion
+where they meet the accepted behavior. Extend only the missing capability through the component's
+public extension points; a custom track does not require custom Slider input or value indicators.
+
+Use Material guidance for component behavior and Windows guidance for host integration. Confirm
+suitability in the actual affected page before spreading a new pattern across the player, following
+[UI integration checks](docs/development/verification.md#ui-integration-checks). Keep feature widgets
+with their feature; shared primitives cannot depend on playback or library policy.
 
 Motion communicates continuity: preserve displayed positions during interruption, respect reduced
 motion, and avoid per-frame unbounded layout, decoding or I/O. Preserve existing valid content during

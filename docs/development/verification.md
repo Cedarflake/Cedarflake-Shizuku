@@ -47,13 +47,32 @@ Use the pinned SDK for formatting, static analysis and affected behavioral tests
 entrypoints are `dart format`, `flutter analyze` and `flutter test`; select existing paths and
 required device options rather than copying a command for an absent directory.
 
-UI changes additionally require the affected real interaction, including relevant hover, focus,
-keyboard, resizing and disposal paths. Use Profile/Release evidence for performance claims;
-Debug timing alone is not a performance baseline.
+UI changes follow the [UI integration checks](#ui-integration-checks). Use Profile/Release evidence
+for performance claims; Debug timing alone is not a performance baseline.
 
 Add CI with the first executable workflow. Use minimal token permissions, pinned actions and
 redistributable fixtures. Do not expose local media or credentials to pull-request jobs.
 Inspect results for the submitted revision before authorized merge/publication.
+
+## UI integration checks
+
+Apply the [component selection rules](../../AGENTS.md#6-flutter-presentation-and-product-wording)
+and the affected [interaction contract](../product/interaction.md). For new or materially changed
+component patterns, inspect the smallest affected composition in its actual page early, before
+replicating it or completing broad integration. Simple adjustments can combine this with final
+interaction verification; no separate demo application, permanent harness or duplicate build is required.
+
+Judge proportions and available space together with adjacent controls. Select relevant states such
+as hover, press, keyboard focus, disabled/loading, narrow windows, text scaling and long music metadata.
+Inspect the actual result against the accepted layout; passing compilation or a behavior test does
+not establish visual suitability. Correct evident mismatches within accepted scope before delivery.
+
+Verify the affected user action through the real application owner. For seek changes, check drag
+preview, release, position feedback and keyboard operation; for transport or queue changes, check
+play/pause, track replacement and relevant supersession; for navigation, check playback continuity
+and return focus. Volume and lyric changes use their own state and interaction paths. Select only
+cases affected by the change, preserve the local-execution safety rules, and reuse valid results.
+Keep permanent tests for behavior and lifetime; visual tuning follows the temporary-check policy above.
 
 ## Stage implementation plan
 
