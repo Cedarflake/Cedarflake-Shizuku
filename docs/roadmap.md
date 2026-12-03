@@ -7,8 +7,8 @@ Status: canonical delivery plan
 The regular-player interaction baseline is accepted. R0 engineering foundation and R1 library
 foundation are complete. Their [R0](acceptance/r0-foundation.md) and
 [R1](acceptance/r1-library-foundation.md) acceptance records own the executed checks and qualification
-boundaries. R2 basic playback is next and requires its scoped implementation plan; R3 through R15
-remain planned.
+boundaries. R2 basic playback is in progress under its [implementation plan](plans/r2-basic-playback.md).
+R3 through R15 remain planned.
 Advance only after the current stage's integrated exit
 conditions and [stage review](development/verification.md#stage-exit-review) pass.
 
