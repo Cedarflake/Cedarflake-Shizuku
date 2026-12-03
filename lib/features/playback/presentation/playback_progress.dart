@@ -1,0 +1,212 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../l10n/app_localizations.dart';
+import '../domain/playback_state.dart';
+import 'playback_seek_track.dart';
+
+String playbackTime(Duration value) {
+  final seconds = value.inSeconds.clamp(0, 359999);
+  final hours = seconds ~/ 3600;
+  return '${hours > 0 ? '$hours:' : ''}${(seconds ~/ 60 % 60).toString().padLeft(hours > 0 ? 2 : 1, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
+}
+
+class PlaybackProgress extends StatefulWidget {
+  const PlaybackProgress({
+    required this.state,
+    required this.onSeek,
+    super.key,
+  });
+
+  final PlaybackSnapshot state;
+  final ValueChanged<Duration> onSeek;
+
+  @override
+  State<PlaybackProgress> createState() => _PlaybackProgressState();
+}
+
+class _PlaybackProgressState extends State<PlaybackProgress>
+    with SingleTickerProviderStateMixin {
+  // Bound prediction when the backend stops reporting its playback clock.
+  static const _prediction = Duration(milliseconds: 500);
+  late final _position = AnimationController.unbounded(
+    vsync: this,
+    animationBehavior: AnimationBehavior.preserve,
+  );
+  late final AppLifecycleListener _lifecycle;
+  double? _drag;
+  PlaybackTrack? _dragTrack;
+  bool _visible = true;
+  bool _motionEnabled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    _visible = lifecycle == null || _isVisible(lifecycle);
+    _lifecycle = AppLifecycleListener(
+      onStateChange: (state) {
+        _visible = _isVisible(state);
+        _sync(reset: true);
+      },
+    );
+  }
+
+  bool _isVisible(AppLifecycleState state) =>
+      state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _motionEnabled =
+        TickerMode.valuesOf(context).enabled &&
+        !MediaQuery.disableAnimationsOf(context) &&
+        !MediaQuery.reduceMotionOf(context);
+    _sync(reset: true);
+  }
+
+  @override
+  void didUpdateWidget(PlaybackProgress oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final old = oldWidget.state;
+    final state = widget.state;
+    final changedTrack = old.track != state.track;
+    if (changedTrack || !state.canSeek) {
+      _drag = null;
+      _dragTrack = null;
+    }
+    if (changedTrack ||
+        old.position != state.position ||
+        old.phase != state.phase ||
+        old.duration != state.duration ||
+        old.pendingSeek != state.pendingSeek ||
+        old.buffering != state.buffering ||
+        old.canSeek != state.canSeek) {
+      _sync(
+        reset:
+            changedTrack ||
+            old.phase == PlaybackPhase.loading ||
+            state.position < old.position ||
+            old.pendingSeek != state.pendingSeek ||
+            old.buffering != state.buffering ||
+            (state.position.inMilliseconds - _position.value).abs() > 1000,
+      );
+    }
+  }
+
+  void _sync({required bool reset}) {
+    final state = widget.state;
+    final maximum = state.duration.inMilliseconds.toDouble().clamp(
+      1.0,
+      double.infinity,
+    );
+    final reported =
+        (_drag ??
+                (state.pendingSeek ?? state.position).inMilliseconds.toDouble())
+            .clamp(0.0, maximum);
+    final advancing =
+        state.canSeek &&
+        state.phase == PlaybackPhase.playing &&
+        !state.buffering &&
+        state.pendingSeek == null &&
+        _drag == null &&
+        _visible &&
+        _motionEnabled;
+    if (!advancing) {
+      _position.value = reported;
+      return;
+    }
+    if (reset) _position.value = reported;
+    final target = (reported + _prediction.inMilliseconds).clamp(0.0, maximum);
+    if (target <= _position.value) {
+      _position.stop();
+      return;
+    }
+    // Retarget from the displayed value; ordinary clock samples never jump back.
+    _position.animateTo(
+      target,
+      duration: Duration(microseconds: ((target - reported) * 1000).round()),
+      curve: Curves.linear,
+    );
+  }
+
+  void _startPreview(double value) {
+    _dragTrack = widget.state.track;
+    _preview(value);
+  }
+
+  void _preview(double value) {
+    if (_dragTrack == null || _dragTrack != widget.state.track) return;
+    _position.stop();
+    setState(() => _drag = value);
+  }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: AnimatedBuilder(
+      animation: _position,
+      builder: (context, _) {
+        final state = widget.state;
+        final strings = AppLocalizations.of(context);
+        final maximum = state.duration.inMilliseconds.toDouble().clamp(
+          1.0,
+          double.infinity,
+        );
+        final value = (_drag ?? _position.value).clamp(0.0, maximum);
+        final label = playbackTime(Duration(milliseconds: value.round()));
+        return Row(
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(
+                top: PlaybackSeekTrack.verticalOffset * 2,
+              ),
+              child: Text(label, style: Theme.of(context).textTheme.labelSmall),
+            ),
+            Expanded(
+              child: PlaybackSeekTrack(
+                playing:
+                    state.phase == PlaybackPhase.playing && !state.buffering,
+                child: Slider(
+                  key: const ValueKey('playback-seek'),
+                  value: value,
+                  max: maximum,
+                  label: label,
+                  semanticFormatterCallback: (value) =>
+                      '${strings.playbackPosition} ${playbackTime(Duration(milliseconds: value.round()))}',
+                  onChangeStart: state.canSeek ? _startPreview : null,
+                  onChanged: state.canSeek ? _preview : null,
+                  onChangeEnd: state.canSeek
+                      ? (value) {
+                          if (_dragTrack == null || _dragTrack != state.track) {
+                            return;
+                          }
+                          _dragTrack = null;
+                          setState(() => _drag = null);
+                          _position.value = value;
+                          widget.onSeek(Duration(milliseconds: value.round()));
+                        }
+                      : null,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(
+                top: PlaybackSeekTrack.verticalOffset * 2,
+              ),
+              child: Text(
+                playbackTime(state.duration),
+                style: Theme.of(context).textTheme.labelSmall,
+              ),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    _position.dispose();
+    super.dispose();
+  }
+}

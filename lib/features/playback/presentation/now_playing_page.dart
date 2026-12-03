@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../app/window/window_app_bar.dart';
 import '../application/playback_controller.dart';
-import 'playback_bar.dart';
+import 'playback_progress.dart';
 import 'track_artwork.dart';
 
 class NowPlayingPage extends StatelessWidget {

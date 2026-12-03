@@ -52,6 +52,9 @@ components and verify the actual window against the reference at each affected d
   controls' top inset. The played segment uses a thin wave that moves only during playback;
   pausing freezes its current shape and phase, and resuming continues from that phase.
   Reduced motion also freezes the wave. The remaining segment and volume use thin straight tracks.
+  The progress handle advances smoothly between playback-clock updates. Pause and buffering stop
+  prediction; dragging, seeking and track changes take priority immediately. Predictions are bounded
+  when the clock stops updating, and reduced motion uses reported positions directly.
   Slider input, focus, semantics and drag value indicators remain component-owned. At narrow widths
   or increased text scale, the volume button opens a compact anchored panel above it with a volume
   icon, horizontal slider and numeric value. It has no modal scrim or confirmation action. Outside
@@ -81,6 +84,9 @@ operation summary; a single unreadable file does not fail all other files.
 Display original tag text and user-entered names. Fall back to the original filename when a title
 is absent. Artwork comes from admitted embedded or local sources; placeholder artwork is visibly
 generic. Source registration does not move, rename or duplicate the original collection.
+
+The tab divider spans the content surface. The first tab label aligns with the library heading;
+page content retains its horizontal insets.
 
 Library subviews share an optically centered empty-state layout with an icon, title and action guidance.
 

@@ -106,11 +106,9 @@ class _LibraryPageState extends State<LibraryPage> {
                                 child: _settings
                                     ? const SettingsPage()
                                     : Padding(
-                                        padding: const EdgeInsets.fromLTRB(
-                                          24,
-                                          32,
-                                          24,
-                                          20,
+                                        padding: const EdgeInsets.only(
+                                          top: 32,
+                                          bottom: 20,
                                         ),
                                         child: Column(
                                           crossAxisAlignment:
@@ -127,70 +125,81 @@ class _LibraryPageState extends State<LibraryPage> {
                                                       context,
                                                     ).index ==
                                                     0;
-                                                return Column(
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  children: [
-                                                    ConstrainedBox(
-                                                      constraints:
-                                                          const BoxConstraints(
-                                                            minHeight: 40,
-                                                          ),
-                                                      child: Align(
-                                                        alignment:
-                                                            AlignmentDirectional
-                                                                .centerStart,
-                                                        child: Row(
-                                                          crossAxisAlignment:
-                                                              CrossAxisAlignment
-                                                                  .baseline,
-                                                          textBaseline:
-                                                              TextBaseline
-                                                                  .alphabetic,
-                                                          children: [
-                                                            Text(
-                                                              strings.library,
-                                                              style:
-                                                                  Theme.of(
-                                                                        context,
-                                                                      )
-                                                                      .textTheme
-                                                                      .headlineMedium,
+                                                return Padding(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 24,
+                                                      ),
+                                                  child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    children: [
+                                                      ConstrainedBox(
+                                                        constraints:
+                                                            const BoxConstraints(
+                                                              minHeight: 40,
                                                             ),
-                                                            if (songsSelected) ...[
-                                                              const SizedBox(
-                                                                width: 16,
+                                                        child: Align(
+                                                          alignment:
+                                                              AlignmentDirectional
+                                                                  .centerStart,
+                                                          child: Row(
+                                                            crossAxisAlignment:
+                                                                CrossAxisAlignment
+                                                                    .baseline,
+                                                            textBaseline:
+                                                                TextBaseline
+                                                                    .alphabetic,
+                                                            children: [
+                                                              Text(
+                                                                strings.library,
+                                                                style: Theme.of(
+                                                                  context,
+                                                                ).textTheme.headlineMedium,
                                                               ),
-                                                              Flexible(
-                                                                child: Text(
-                                                                  strings.trackCount(
-                                                                    snapshot
-                                                                        .total,
-                                                                  ),
-                                                                  style:
-                                                                      Theme.of(
-                                                                        context,
-                                                                      ).textTheme.bodyMedium?.copyWith(
-                                                                        color: colors
-                                                                            .onSurfaceVariant,
-                                                                      ),
+                                                              if (songsSelected) ...[
+                                                                const SizedBox(
+                                                                  width: 16,
                                                                 ),
-                                                              ),
+                                                                Flexible(
+                                                                  child: Text(
+                                                                    strings.trackCount(
+                                                                      snapshot
+                                                                          .total,
+                                                                    ),
+                                                                    style:
+                                                                        Theme.of(
+                                                                          context,
+                                                                        ).textTheme.bodyMedium?.copyWith(
+                                                                          color:
+                                                                              colors.onSurfaceVariant,
+                                                                        ),
+                                                                  ),
+                                                                ),
+                                                              ],
                                                             ],
-                                                          ],
+                                                          ),
                                                         ),
                                                       ),
-                                                    ),
-                                                  ],
+                                                    ],
+                                                  ),
                                                 );
                                               },
                                             ),
                                             if (controller.loading)
-                                              const LinearProgressIndicator(),
+                                              const Padding(
+                                                padding: EdgeInsets.symmetric(
+                                                  horizontal: 24,
+                                                ),
+                                                child:
+                                                    LinearProgressIndicator(),
+                                              ),
                                             if (controller.failure != null)
                                               Padding(
                                                 padding:
                                                     const EdgeInsets.symmetric(
+                                                      horizontal: 24,
                                                       vertical: 12,
                                                     ),
                                                 child: Wrap(
@@ -240,6 +249,7 @@ class _LibraryPageState extends State<LibraryPage> {
                                               Padding(
                                                 padding:
                                                     const EdgeInsets.symmetric(
+                                                      horizontal: 24,
                                                       vertical: 12,
                                                     ),
                                                 child: Column(
@@ -306,6 +316,11 @@ class _LibraryPageState extends State<LibraryPage> {
                                                 ),
                                               ),
                                             TabBar(
+                                              padding:
+                                                  const EdgeInsetsDirectional.only(
+                                                    start: 8,
+                                                    end: 24,
+                                                  ),
                                               isScrollable: true,
                                               tabAlignment: TabAlignment.start,
                                               tabs: [
@@ -325,23 +340,29 @@ class _LibraryPageState extends State<LibraryPage> {
                                             ),
                                             const SizedBox(height: 16),
                                             Expanded(
-                                              child: TabBarView(
-                                                children: [
-                                                  _songsView(
-                                                    context,
-                                                    controller,
-                                                    snapshot,
-                                                  ),
-                                                  LibrarySourcesView(
-                                                    snapshot: snapshot,
-                                                    onRescan: busy
-                                                        ? null
-                                                        : (path) => controller
-                                                              .importFolder(
-                                                                path,
-                                                              ),
-                                                  ),
-                                                ],
+                                              child: Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 24,
+                                                    ),
+                                                child: TabBarView(
+                                                  children: [
+                                                    _songsView(
+                                                      context,
+                                                      controller,
+                                                      snapshot,
+                                                    ),
+                                                    LibrarySourcesView(
+                                                      snapshot: snapshot,
+                                                      onRescan: busy
+                                                          ? null
+                                                          : (path) => controller
+                                                                .importFolder(
+                                                                  path,
+                                                                ),
+                                                    ),
+                                                  ],
+                                                ),
                                               ),
                                             ),
                                           ],

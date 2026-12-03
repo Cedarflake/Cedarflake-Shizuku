@@ -4,15 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/playback_controller.dart';
 import '../domain/playback_state.dart';
-import 'playback_seek_track.dart';
+import 'playback_progress.dart';
 import 'playback_volume_control.dart';
 import 'track_artwork.dart';
-
-String playbackTime(Duration value) {
-  final seconds = value.inSeconds.clamp(0, 359999);
-  final hours = seconds ~/ 3600;
-  return '${hours > 0 ? '$hours:' : ''}${(seconds ~/ 60 % 60).toString().padLeft(hours > 0 ? 2 : 1, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
-}
 
 class PlaybackBar extends StatefulWidget {
   const PlaybackBar({
@@ -30,9 +24,6 @@ class PlaybackBar extends StatefulWidget {
 }
 
 class _PlaybackBarState extends State<PlaybackBar> {
-  double? _drag;
-  PlaybackTrack? _dragTrack;
-
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.controller,
@@ -41,18 +32,6 @@ class _PlaybackBarState extends State<PlaybackBar> {
       final track = state.track;
       final strings = AppLocalizations.of(context);
       final colors = Theme.of(context).colorScheme;
-      if (_dragTrack != track || !state.canSeek) _drag = null;
-      final position =
-          (_drag ??
-                  (state.pendingSeek ?? state.position).inMilliseconds
-                      .toDouble())
-              .clamp(
-                0.0,
-                state.duration.inMilliseconds.toDouble().clamp(
-                  1,
-                  double.infinity,
-                ),
-              );
       final entry = Semantics(
         container: true,
         button: true,
@@ -143,64 +122,6 @@ class _PlaybackBarState extends State<PlaybackBar> {
                 ),
               ),
             );
-      final progress = Row(
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(
-              top: PlaybackSeekTrack.verticalOffset * 2,
-            ),
-            child: Text(
-              playbackTime(Duration(milliseconds: position.round())),
-              style: Theme.of(context).textTheme.labelSmall,
-            ),
-          ),
-          Expanded(
-            child: PlaybackSeekTrack(
-              playing: state.phase == PlaybackPhase.playing,
-              child: Slider(
-                key: const ValueKey('playback-seek'),
-                value: position.toDouble(),
-                max: state.duration.inMilliseconds.toDouble().clamp(
-                  1,
-                  double.infinity,
-                ),
-                label: playbackTime(Duration(milliseconds: position.round())),
-                semanticFormatterCallback: (value) =>
-                    '${strings.playbackPosition} ${playbackTime(Duration(milliseconds: value.round()))}',
-                onChangeStart: state.canSeek
-                    ? (value) => setState(() {
-                        _dragTrack = track;
-                        _drag = value;
-                      })
-                    : null,
-                onChanged: state.canSeek
-                    ? (value) => setState(() {
-                        _dragTrack = track;
-                        _drag = value;
-                      })
-                    : null,
-                onChangeEnd: state.canSeek
-                    ? (value) {
-                        setState(() => _drag = null);
-                        widget.controller.seek(
-                          Duration(milliseconds: value.round()),
-                        );
-                      }
-                    : null,
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(
-              top: PlaybackSeekTrack.verticalOffset * 2,
-            ),
-            child: Text(
-              playbackTime(state.duration),
-              style: Theme.of(context).textTheme.labelSmall,
-            ),
-          ),
-        ],
-      );
       return Material(
         color: colors.surfaceContainer,
         borderRadius: BorderRadius.circular(28),
@@ -278,7 +199,10 @@ class _PlaybackBarState extends State<PlaybackBar> {
                     ],
                   ),
                   const SizedBox(height: 4),
-                  progress,
+                  PlaybackProgress(
+                    state: state,
+                    onSeek: widget.controller.seek,
+                  ),
                   if (state.buffering && state.canControl)
                     LinearProgressIndicator(
                       semanticsLabel: strings.bufferingTrack,
