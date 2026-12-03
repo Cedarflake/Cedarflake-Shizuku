@@ -82,10 +82,11 @@ class _PlaybackBarState extends State<PlaybackBar> {
             child: Padding(
               padding: const EdgeInsets.all(4),
               child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   TrackArtwork(path: track?.artworkPath, size: 48),
                   const SizedBox(width: 12),
-                  Expanded(
+                  Flexible(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
@@ -252,7 +253,12 @@ class _PlaybackBarState extends State<PlaybackBar> {
                   if (wide)
                     Row(
                       children: [
-                        Expanded(child: entry),
+                        Expanded(
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: entry,
+                          ),
+                        ),
                         const SizedBox(width: 20),
                         transport,
                         const SizedBox(width: 20),
@@ -272,7 +278,12 @@ class _PlaybackBarState extends State<PlaybackBar> {
                   else ...[
                     Row(
                       children: [
-                        Expanded(child: entry),
+                        Expanded(
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: entry,
+                          ),
+                        ),
                         const SizedBox(width: 12),
                         transport,
                         const SizedBox(width: 8),

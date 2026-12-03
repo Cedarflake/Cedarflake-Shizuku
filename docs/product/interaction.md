@@ -34,7 +34,9 @@ components and verify the actual window against the reference at each affected d
   application session owns playback independently of navigation and widget lifetime.
 - Browsing content sits in a rounded surface beside the rail. The rounded playback bar shares
   that content column, leaving navigation full-height. The first row contains track identity,
-  transport and volume controls. The second row places the seek slider across the available width,
+  transport and volume controls. The track entry, including its hover and hit area, fits the artwork
+  and text up to its available width; long text truncates without displacing transport controls.
+  The second row places the seek slider across the available width,
   with elapsed time and duration at its ends. At narrow widths or increased text scale, volume
   opens a dialog so the first-row controls remain reachable.
 
