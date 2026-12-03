@@ -108,7 +108,7 @@ class _LibraryPageState extends State<LibraryPage> {
                                     : Padding(
                                         padding: const EdgeInsets.fromLTRB(
                                           24,
-                                          24,
+                                          32,
                                           24,
                                           20,
                                         ),
@@ -134,7 +134,7 @@ class _LibraryPageState extends State<LibraryPage> {
                                                     ConstrainedBox(
                                                       constraints:
                                                           const BoxConstraints(
-                                                            minHeight: 56,
+                                                            minHeight: 40,
                                                           ),
                                                       child: Align(
                                                         alignment:
@@ -305,7 +305,6 @@ class _LibraryPageState extends State<LibraryPage> {
                                                   ],
                                                 ),
                                               ),
-                                            const SizedBox(height: 4),
                                             TabBar(
                                               isScrollable: true,
                                               tabAlignment: TabAlignment.start,

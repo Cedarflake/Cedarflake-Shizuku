@@ -203,6 +203,95 @@ void main() {
     controller.dispose();
   });
 
+  test('mute and slider zero restore the last nonzero volume', () async {
+    final backend = FakePlaybackBackend();
+    final controller = PlaybackController(
+      () async => backend,
+      initialVolume: 0.35,
+    );
+    addTearDown(() async {
+      await controller.retire();
+      controller.dispose();
+    });
+    await controller.playTrack(track(1));
+
+    await controller.toggleMute();
+    expect(controller.snapshot.volume, 0);
+    expect(controller.snapshot.phase, PlaybackPhase.playing);
+    await controller.toggleMute();
+    expect(controller.snapshot.volume, 0.35);
+
+    await controller.setVolume(0.2);
+    await controller.setVolume(0);
+    await controller.setVolume(0);
+    await controller.toggleMute();
+    expect(controller.snapshot.volume, 0.2);
+    expect(backend.volumes, [0.35, 0, 0.35, 0.2, 0, 0.2]);
+    expect(backend.playing, [true]);
+  });
+
+  test(
+    'muted startup restores the default without creating a player',
+    () async {
+      var creates = 0;
+      final controller = PlaybackController(() async {
+        creates++;
+        return FakePlaybackBackend();
+      }, initialVolume: 0);
+      addTearDown(() async {
+        await controller.retire();
+        controller.dispose();
+      });
+
+      await controller.toggleMute();
+      expect(controller.snapshot.volume, 0.7);
+      await controller.toggleMute();
+      expect(controller.snapshot.volume, 0);
+      await controller.toggleMute();
+      expect(controller.snapshot.volume, 0.7);
+      expect(controller.snapshot.phase, PlaybackPhase.idle);
+      expect(creates, 0);
+    },
+  );
+
+  test('mute requests converge and remain inert after retirement', () async {
+    final backend = FakePlaybackBackend();
+    final controller = PlaybackController(() async => backend);
+    final blocked = Completer<void>();
+    addTearDown(() async {
+      if (!blocked.isCompleted) blocked.complete();
+      await controller.retire();
+      controller.dispose();
+    });
+    await controller.playTrack(track(1));
+    final started = Completer<void>();
+    backend.onVolume = () {
+      if (!started.isCompleted) {
+        started.complete();
+        return blocked.future;
+      }
+      return Future<void>.value();
+    };
+
+    final muting = controller.toggleMute();
+    await started.future;
+    unawaited(controller.toggleMute());
+    unawaited(controller.setVolume(0.45));
+    unawaited(controller.toggleMute());
+    unawaited(controller.toggleMute());
+    blocked.complete();
+    await muting;
+    expect(controller.snapshot.volume, 0.45);
+    expect(backend.volumes, [0.7, 0, 0.45]);
+
+    await controller.retire();
+    await controller.toggleMute();
+    controller.dispose();
+    await controller.toggleMute();
+    expect(controller.snapshot.volume, 0.45);
+    expect(backend.volumes, [0.7, 0, 0.45]);
+  });
+
   test(
     'missing source exposes failure and retry reopens the same selection',
     () async {

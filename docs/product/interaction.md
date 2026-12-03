@@ -42,7 +42,10 @@ components and verify the actual window against the reference at each affected d
   application session owns playback independently of navigation and widget lifetime.
 - Browsing content sits in a rounded surface beside the rail. The rounded playback bar shares
   that content column, leaving navigation full-height. The first row contains track identity,
-  transport and volume controls. The track entry, including its hover and hit area, fits the artwork
+  transport and volume controls. Keep the transport group centered at all supported widths,
+  with track information and volume in equally sized flexible regions on either side.
+  Previous/play/next share that central group as playback-session controls are delivered.
+  The track entry, including its hover and hit area, fits the artwork
   and text up to its available width; long text truncates without displacing transport controls.
   The second row places the seek slider across the available width,
   with elapsed time and duration at its ends. The seek handle's bottom inset matches the first-row
@@ -50,8 +53,11 @@ components and verify the actual window against the reference at each affected d
   pausing freezes its current shape and phase, and resuming continues from that phase.
   Reduced motion also freezes the wave. The remaining segment and volume use thin straight tracks.
   Slider input, focus, semantics and drag value indicators remain component-owned. At narrow widths
-  or increased text scale, volume
-  opens a dialog so the first-row controls remain reachable.
+  or increased text scale, the volume button opens a compact anchored panel above it with a volume
+  icon, horizontal slider and numeric value. It has no modal scrim or confirmation action. Outside
+  clicks and Escape dismiss it; keyboard dismissal restores focus to the volume button.
+  The volume icon beside the slider toggles mute and restores the last nonzero volume. The compact
+  panel's anchor button only opens or closes it. Noninteractive panel space uses the arrow cursor.
 
 ## Launching and external files
 
@@ -76,7 +82,7 @@ Display original tag text and user-entered names. Fall back to the original file
 is absent. Artwork comes from admitted embedded or local sources; placeholder artwork is visibly
 generic. Source registration does not move, rename or duplicate the original collection.
 
-Library subviews share a centered empty-state layout with an icon, title and action guidance.
+Library subviews share an optically centered empty-state layout with an icon, title and action guidance.
 
 Navigation preserves the active library subview, search/filter context and reading position.
 Loading, an empty library, no search results and unavailable sources have separate states and

@@ -112,50 +112,80 @@ void main() {
     },
   );
 
-  testWidgets(
-    'volume dialog blocks underlying actions and seek responds to keyboard',
-    (tester) async {
-      final backend = FakePlaybackBackend();
-      final playback = await pumpPlayer(tester, backend);
-      await tester.tap(find.byKey(const ValueKey('track-0')));
-      await finishTransitions(tester);
-      await tester.tap(find.byKey(const ValueKey('volume-settings')));
-      await finishTransitions(tester);
-      expect(find.byType(AlertDialog), findsOneWidget);
-      expect(find.byKey(const ValueKey('track-0')).hitTestable(), findsNothing);
-      final volume = find.byKey(const ValueKey('playback-volume'));
-      await tester.tapAt(tester.getCenter(volume) - const Offset(30, 0));
-      await finishTransitions(tester);
-      expect(playback.snapshot.volume, lessThan(0.7));
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await finishTransitions(tester);
-      expect(find.byType(AlertDialog), findsNothing);
-      final seek = find.byKey(const ValueKey('playback-seek'));
-      await tester.tap(seek);
-      await finishTransitions(tester);
-      final previous = backend.seeks.last;
-      final focusedSlider = find.descendant(
-        of: seek,
-        matching: find.byWidgetPredicate(
-          (widget) =>
-              widget is Focus && (widget.focusNode?.hasPrimaryFocus ?? false),
-        ),
-      );
-      for (
-        var step = 0;
-        step < 50 && focusedSlider.evaluate().isEmpty;
-        step++
-      ) {
-        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-        await tester.pump();
-      }
-      expect(focusedSlider, findsOneWidget);
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-      await finishTransitions(tester);
-      expect(backend.seeks.last, greaterThan(previous));
-      expect(tester.takeException(), isNull);
-    },
-  );
+  testWidgets('volume popover adjusts, dismisses and retires across resizing', (
+    tester,
+  ) async {
+    final backend = FakePlaybackBackend();
+    final playback = await pumpPlayer(tester, backend);
+    await tester.tap(find.byKey(const ValueKey('track-0')));
+    await finishTransitions(tester);
+    await tester.tap(find.byKey(const ValueKey('volume-settings')));
+    await finishTransitions(tester);
+    final popover = find.byKey(const ValueKey('volume-popover'));
+    expect(popover.hitTestable(), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byKey(const ValueKey('track-0')).hitTestable(), findsOneWidget);
+    final volume = find.byKey(const ValueKey('playback-volume'));
+    await tester.tapAt(tester.getCenter(volume) - const Offset(30, 0));
+    await finishTransitions(tester);
+    expect(playback.snapshot.volume, lessThan(0.7));
+    final previousVolume = playback.snapshot.volume;
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await finishTransitions(tester);
+    expect(playback.snapshot.volume, greaterThan(previousVolume));
+    final audibleVolume = playback.snapshot.volume;
+    final mute = find.byKey(const ValueKey('mute-volume'));
+    await tester.tap(mute);
+    await finishTransitions(tester);
+    expect(playback.snapshot.volume, 0);
+    expect(popover.hitTestable(), findsOneWidget);
+    await tester.tap(mute);
+    await finishTransitions(tester);
+    expect(playback.snapshot.volume, audibleVolume);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await finishTransitions(tester);
+    expect(popover, findsNothing);
+    final volumeButton = find.byKey(const ValueKey('volume-settings'));
+    expect(tester.widget<IconButton>(volumeButton).focusNode?.hasFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await finishTransitions(tester);
+    expect(popover.hitTestable(), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('play-pause')));
+    await finishTransitions(tester);
+    expect(popover, findsNothing);
+    expect(playback.snapshot.phase, PlaybackPhase.paused);
+    await tester.tap(volumeButton);
+    await finishTransitions(tester);
+    expect(popover.hitTestable(), findsOneWidget);
+    tester.view.physicalSize = const Size(1000, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await finishTransitions(tester);
+    expect(popover, findsNothing);
+    expect(volumeButton, findsNothing);
+    expect(volume.hitTestable(), findsOneWidget);
+    final seek = find.byKey(const ValueKey('playback-seek'));
+    await tester.tap(seek);
+    await finishTransitions(tester);
+    final previous = backend.seeks.last;
+    final focusedSlider = find.descendant(
+      of: seek,
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Focus && (widget.focusNode?.hasPrimaryFocus ?? false),
+      ),
+    );
+    for (var step = 0; step < 50 && focusedSlider.evaluate().isEmpty; step++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    expect(focusedSlider, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await finishTransitions(tester);
+    expect(backend.seeks.last, greaterThan(previous));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'interrupted page transition can return without duplicate controls',

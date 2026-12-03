@@ -5,6 +5,7 @@ import '../../../l10n/app_localizations.dart';
 import '../application/playback_controller.dart';
 import '../domain/playback_state.dart';
 import 'playback_seek_track.dart';
+import 'playback_volume_control.dart';
 import 'track_artwork.dart';
 
 String playbackTime(Duration value) {
@@ -31,23 +32,6 @@ class PlaybackBar extends StatefulWidget {
 class _PlaybackBarState extends State<PlaybackBar> {
   double? _drag;
   PlaybackTrack? _dragTrack;
-
-  Future<void> _volume() => showDialog<void>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(AppLocalizations.of(context).volume),
-      content: SizedBox(
-        width: 280,
-        child: _VolumeControl(controller: widget.controller),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(AppLocalizations.of(context).done),
-        ),
-      ],
-    ),
-  );
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -264,58 +248,35 @@ class _PlaybackBarState extends State<PlaybackBar> {
                         ),
                       ),
                     ),
-                  if (wide)
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: entry,
-                          ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: entry,
                         ),
-                        const SizedBox(width: 20),
-                        transport,
-                        const SizedBox(width: 20),
-                        Expanded(
-                          child: Align(
-                            alignment: AlignmentDirectional.centerEnd,
-                            child: SizedBox(
-                              width: 180,
-                              child: _VolumeControl(
-                                controller: widget.controller,
-                              ),
-                            ),
-                          ),
+                      ),
+                      SizedBox(width: wide ? 20 : 12),
+                      transport,
+                      SizedBox(width: wide ? 20 : 12),
+                      Expanded(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: wide
+                              ? SizedBox(
+                                  width: 180,
+                                  child: PlaybackVolumeControl(
+                                    controller: widget.controller,
+                                  ),
+                                )
+                              : PlaybackVolumeControl(
+                                  controller: widget.controller,
+                                  compact: true,
+                                ),
                         ),
-                      ],
-                    )
-                  else ...[
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: entry,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        transport,
-                        const SizedBox(width: 8),
-                        IconButton(
-                          key: const ValueKey('volume-settings'),
-                          tooltip: strings.volume,
-                          onPressed: widget.controller.isRetiring
-                              ? null
-                              : _volume,
-                          icon: Icon(
-                            state.volume == 0
-                                ? Symbols.volume_off_rounded
-                                : Symbols.volume_up_rounded,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 4),
                   progress,
                   if (state.buffering && state.canControl)
@@ -327,33 +288,6 @@ class _PlaybackBarState extends State<PlaybackBar> {
             },
           ),
         ),
-      );
-    },
-  );
-}
-
-class _VolumeControl extends StatelessWidget {
-  const _VolumeControl({required this.controller});
-  final PlaybackController controller;
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: controller,
-    builder: (context, _) {
-      final value = controller.snapshot.volume;
-      return Row(
-        children: [
-          const Icon(Symbols.volume_up_rounded),
-          Expanded(
-            child: Slider(
-              key: const ValueKey('playback-volume'),
-              value: value,
-              label: '${(value * 100).round()}%',
-              semanticFormatterCallback: (value) =>
-                  '${AppLocalizations.of(context).volume} ${(value * 100).round()}%',
-              onChanged: controller.isRetiring ? null : controller.setVolume,
-            ),
-          ),
-        ],
       );
     },
   );

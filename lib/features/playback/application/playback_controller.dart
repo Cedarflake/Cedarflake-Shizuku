@@ -6,8 +6,12 @@ import '../domain/playback_state.dart';
 import 'playback_backend.dart';
 
 class PlaybackController extends ChangeNotifier {
-  PlaybackController(this._create, {double initialVolume = 0.7})
-    : _volume = initialVolume.clamp(0, 1);
+  PlaybackController(this._create, {double initialVolume = _defaultVolume})
+    : _volume = initialVolume.clamp(0, 1) {
+    if (_volume > 0) _lastNonZeroVolume = _volume;
+  }
+
+  static const _defaultVolume = 0.7;
 
   final Future<PlaybackBackend> Function() _create;
   PlaybackBackend? _backend;
@@ -24,6 +28,7 @@ class PlaybackController extends ChangeNotifier {
   bool _playing = false;
   bool _completed = false;
   double _volume;
+  double _lastNonZeroVolume = _defaultVolume;
   double? _appliedVolume;
   int _generation = 0;
   int _loadedGeneration = -1;
@@ -92,8 +97,18 @@ class PlaybackController extends ChangeNotifier {
   Future<void> setVolume(double volume) {
     if (_inactive || !volume.isFinite) return Future<void>.value();
     _volume = volume.clamp(0, 1);
+    if (_volume > 0) _lastNonZeroVolume = _volume;
     _notify();
     return _schedule();
+  }
+
+  Future<void> toggleMute() {
+    if (_inactive) return Future<void>.value();
+    if (_volume > 0) {
+      _lastNonZeroVolume = _volume;
+      return setVolume(0);
+    }
+    return setVolume(_lastNonZeroVolume);
   }
 
   Future<void> retry() =>

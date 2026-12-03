@@ -409,6 +409,18 @@ abstract class AppLocalizations {
   /// **'音量'**
   String get volume;
 
+  /// No description provided for @mute.
+  ///
+  /// In zh, this message translates to:
+  /// **'静音'**
+  String get mute;
+
+  /// No description provided for @unmute.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复音量'**
+  String get unmute;
+
   /// No description provided for @done.
   ///
   /// In zh, this message translates to:

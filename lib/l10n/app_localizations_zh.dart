@@ -173,6 +173,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get volume => '音量';
 
   @override
+  String get mute => '静音';
+
+  @override
+  String get unmute => '恢复音量';
+
+  @override
   String get done => '完成';
 
   @override
