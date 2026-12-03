@@ -79,6 +79,96 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('narrow navigation closes by Escape, selection and scrim', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(720, 560);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _pumpLibrary(tester, _Gateway(_library(SourceScanState.complete)));
+    final menu = find.byKey(const ValueKey('navigation-menu'));
+    final drawer = find.byKey(const ValueKey('navigation-drawer'));
+    final trackPosition = tester.getTopLeft(find.text('星の航路'));
+
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    expect(drawer.hitTestable(), findsOneWidget);
+    expect(
+      tester
+          .widget<NavigationRail>(
+            find.byKey(const ValueKey('modal-navigation-rail')),
+          )
+          .extended,
+      isTrue,
+    );
+    expect(tester.getTopLeft(find.text('星の航路')), trackPosition);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(drawer, findsNothing);
+    expect(tester.widget<IconButton>(menu).focusNode?.hasFocus, isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    final source = find.byKey(const ValueKey('drawer-sources-destination'));
+    await tester.ensureVisible(source);
+    await tester.pumpAndSettle();
+    expect(source.hitTestable(), findsOneWidget);
+    await tester.tap(source);
+    await tester.pumpAndSettle();
+    expect(drawer, findsNothing);
+    expect(find.text(_sourcePath), findsOneWidget);
+    expect(tester.widget<IconButton>(menu).focusNode?.hasFocus, isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(drawer.hitTestable(), findsOneWidget);
+    final bounds = tester.getRect(find.byType(Scaffold).last);
+    await tester.tapAt(Offset(bounds.right - 16, bounds.center.dy));
+    await tester.pumpAndSettle();
+    expect(drawer, findsNothing);
+    expect(tester.widget<IconButton>(menu).focusNode?.hasFocus, isTrue);
+    expect(find.text(_sourcePath), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('wide navigation stays inline and retires a resized overlay', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1100, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await _pumpLibrary(tester, _Gateway(_library(SourceScanState.complete)));
+    final menu = find.byKey(const ValueKey('navigation-menu'));
+    final inlineRail = find.byKey(const ValueKey('navigation-rail'));
+    final drawer = find.byKey(const ValueKey('navigation-drawer'));
+
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    expect(tester.widget<NavigationRail>(inlineRail).extended, isTrue);
+    expect(drawer, findsNothing);
+    await tester.tap(find.byKey(const ValueKey('sources-destination')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<NavigationRail>(inlineRail).extended, isTrue);
+    expect(find.text(_sourcePath), findsOneWidget);
+
+    tester.view.physicalSize = const Size(720, 560);
+    await tester.pumpAndSettle();
+    expect(tester.widget<NavigationRail>(inlineRail).extended, isFalse);
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    expect(drawer.hitTestable(), findsOneWidget);
+    tester.view.physicalSize = const Size(1100, 760);
+    await tester.pumpAndSettle();
+    expect(drawer, findsNothing);
+    expect(tester.widget<NavigationRail>(inlineRail).extended, isTrue);
+    expect(tester.widget<IconButton>(menu).focusNode?.hasFocus, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('scan issues can expand, collapse and return to the library', (
     tester,
   ) async {

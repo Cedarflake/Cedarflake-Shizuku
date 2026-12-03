@@ -9,12 +9,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
+import 'package:window_manager/window_manager.dart' as desktop;
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('real library import, sources, rescan and persistence', (
+  testWidgets('scaled native library import, issues, rescan and persistence', (
     tester,
   ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(
+          reduceMotion: true,
+          disableAnimations: true,
+        );
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     final scratch = await Directory.systemTemp.createTemp(
       'shizuku-integration-',
     );
@@ -50,22 +59,82 @@ void main() {
       ),
     );
     backend.show();
+    final nativeWindow = desktop.WindowManager.instance.getCurrent();
+    if (nativeWindow == null) throw StateError('The native window is missing.');
+    const targetSize = Size(720, 560);
+    nativeWindow.setSize(targetSize.toNative(), false);
+    await waitForWindowSize(tester, nativeWindow, targetSize);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('import-folder')));
+    final context = tester.element(find.byType(Scaffold).last);
+    expect(MediaQuery.textScalerOf(context).scale(14), 28);
+    expect(MediaQuery.reduceMotionOf(context), isTrue);
+    expect(MediaQuery.disableAnimationsOf(context), isTrue);
+    expect(tester.takeException(), isNull);
+    final importFolder = find.byKey(const ValueKey('import-folder'));
+    await tester.ensureVisible(importFolder);
+    await tester.pumpAndSettle();
+    expect(importFolder.hitTestable(), findsOneWidget);
+    await tester.tap(importFolder);
     await settledScan(tester, library);
     expect(library.snapshot.total, 6);
     expect(find.text('星の航路'), findsWidgets);
     expect(tester.takeException(), isNull);
     final ids = library.snapshot.tracks.map((t) => t.id).toSet();
-    await tester.tap(find.text('音乐来源'));
+    final menu = find.byKey(const ValueKey('navigation-menu'));
+    await tester.ensureVisible(menu);
     await tester.pumpAndSettle();
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    final sources = find.byKey(const ValueKey('drawer-sources-destination'));
+    await tester.ensureVisible(sources);
+    await tester.pumpAndSettle();
+    expect(sources.hitTestable(), findsOneWidget);
+    await tester.tap(sources);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('navigation-drawer')), findsNothing);
+    expect(tester.widget<IconButton>(menu).focusNode?.hasFocus, isTrue);
     expect(find.text(music.path), findsOneWidget);
-    await tester.tap(find.text('重新扫描'));
+    expect(library.snapshot.issues, isNotEmpty);
+    final issuePath = library.snapshot.issues.first.path;
+    final issueDetails = find.text(issuePath);
+    final issueToggle = find
+        .descendant(
+          of: find.byType(ExpansionTile),
+          matching: find.byType(ListTile),
+        )
+        .first;
+    await tester.ensureVisible(issueToggle);
+    await tester.pumpAndSettle();
+    expect(issueToggle.hitTestable(), findsOneWidget);
+    expect(issueDetails, findsNothing);
+    await tester.tap(issueToggle);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(issueDetails);
+    await tester.pumpAndSettle();
+    expect(issueDetails.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(issueToggle);
+    await tester.pumpAndSettle();
+    await tester.tap(issueToggle);
+    await tester.pumpAndSettle();
+    expect(issueDetails, findsNothing);
+    final rescan = find.text('重新扫描');
+    await tester.ensureVisible(rescan);
+    await tester.pumpAndSettle();
+    expect(rescan.hitTestable(), findsOneWidget);
+    await tester.tap(rescan);
     await settledScan(tester, library);
     expect(library.snapshot.tracks.map((t) => t.id).toSet(), ids);
-    await tester.tap(find.text('音乐库'));
+    final libraryDestination = find.byKey(
+      const ValueKey('library-destination'),
+    );
+    await tester.ensureVisible(libraryDestination);
+    await tester.pumpAndSettle();
+    expect(libraryDestination.hitTestable(), findsOneWidget);
+    await tester.tap(libraryDestination);
     await tester.pumpAndSettle();
     expect(find.text('星の航路'), findsWidgets);
+    expect(tester.takeException(), isNull);
     await library.retire();
     final reopened = await SqliteLibraryGateway.open(data);
     try {
@@ -75,6 +144,28 @@ void main() {
     }
     expect(tester.takeException(), isNull);
   });
+}
+
+Future<void> waitForWindowSize(
+  WidgetTester tester,
+  desktop.Window window,
+  Size target,
+) async {
+  bool matches() {
+    final actual = window.size.toSize();
+    return (actual.width - target.width).abs() <= 1 &&
+        (actual.height - target.height).abs() <= 1;
+  }
+
+  final deadline = DateTime.now().add(const Duration(seconds: 5));
+  while (!matches() && DateTime.now().isBefore(deadline)) {
+    await tester.pump(const Duration(milliseconds: 20));
+  }
+  expect(
+    matches(),
+    isTrue,
+    reason: 'The native window did not resize to $target.',
+  );
 }
 
 Future<void> settledScan(WidgetTester tester, LibraryController library) async {

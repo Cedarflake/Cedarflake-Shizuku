@@ -122,7 +122,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scanStopped => '已停止，可继续扫描';
 
   @override
-  String get sourceUnavailable => '无法访问这个文件夹，请连接设备后重试';
+  String get sourceUnavailable => '无法访问这个文件夹，请检查位置或设备连接后重试';
+
+  @override
+  String get libraryInUse => '另一个 Shizuku 窗口正在使用音乐库，关闭该窗口后重试';
+
+  @override
+  String get collapseNavigation => '收起导航';
+
+  @override
+  String get newerLibrarySchema => '此音乐库由更新版本创建，请使用更新版本的 Shizuku 打开';
 
   @override
   String get scanInterrupted => '上次扫描未完成，可继续扫描';

@@ -310,8 +310,26 @@ abstract class AppLocalizations {
   /// No description provided for @sourceUnavailable.
   ///
   /// In zh, this message translates to:
-  /// **'无法访问这个文件夹，请连接设备后重试'**
+  /// **'无法访问这个文件夹，请检查位置或设备连接后重试'**
   String get sourceUnavailable;
+
+  /// No description provided for @libraryInUse.
+  ///
+  /// In zh, this message translates to:
+  /// **'另一个 Shizuku 窗口正在使用音乐库，关闭该窗口后重试'**
+  String get libraryInUse;
+
+  /// No description provided for @collapseNavigation.
+  ///
+  /// In zh, this message translates to:
+  /// **'收起导航'**
+  String get collapseNavigation;
+
+  /// No description provided for @newerLibrarySchema.
+  ///
+  /// In zh, this message translates to:
+  /// **'此音乐库由更新版本创建，请使用更新版本的 Shizuku 打开'**
+  String get newerLibrarySchema;
 
   /// No description provided for @scanInterrupted.
   ///

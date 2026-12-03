@@ -38,6 +38,9 @@
   "scanRunning": "正在扫描",
   "scanComplete": "扫描完成",
   "scanStopped": "已停止，可继续扫描",
-  "sourceUnavailable": "无法访问这个文件夹，请连接设备后重试",
+  "sourceUnavailable": "无法访问这个文件夹，请检查位置或设备连接后重试",
+  "libraryInUse": "另一个 Shizuku 窗口正在使用音乐库，关闭该窗口后重试",
+  "collapseNavigation": "收起导航",
+  "newerLibrarySchema": "此音乐库由更新版本创建，请使用更新版本的 Shizuku 打开",
   "scanInterrupted": "上次扫描未完成，可继续扫描"
 }
