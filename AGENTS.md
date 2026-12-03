@@ -119,10 +119,19 @@ A future native bridge remains a thin translation boundary, not a second policy 
 
 ## 6. Flutter presentation and product wording
 
-Use Flutter's Material 3 components and shared theme as the presentation baseline. Reuse coherent
-controls, focus behavior, scrolling, menus and feedback before introducing custom widgets. Confirm
-SDK capabilities before implementing a substitute; document a material workaround and its removal
-condition. Use the applicable Google/Windows UI guidance for actual interface work.
+Use the admitted `material_ui` components and shared theme as the presentation baseline.
+Before implementing or changing an interface, read the relevant official component documentation
+and examples, compare them with the accepted sketches, and inspect the installed library version's
+API or source. Confirm that the chosen component and variant support the intended layout, state
+transitions, motion and theme behavior before editing code. Do not implement from memory or visual
+guesswork and consult the documentation only after a defect is reported.
+
+Reuse available components and their built-in behavior. Do not hand-build an existing control or
+switch between different component types merely to approximate its collapsed and expanded states.
+Custom composition or a substitute requires a verified capability gap and a documented reason;
+identify that gap and the proposed fallback before implementation. If the official example cannot
+be inspected, state the missing evidence rather than claiming conformance. Use applicable
+Google/Windows guidance, and compare the actual interaction with the reference before delivery.
 
 Design for the admitted platforms and input devices. Verify keyboard access, focus restoration,
 accessible names, text scaling, window resizing and reachable actions. Keep feature-specific widgets
