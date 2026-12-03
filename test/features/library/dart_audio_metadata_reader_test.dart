@@ -84,6 +84,81 @@ void main() {
     expect(file.readAsBytesSync(), original);
   });
 
+  test('skips a bounded sequence of replacement ID3 tags', () {
+    final file = fixtureCopy('tagged.mp3');
+    final bytes = file.readAsBytesSync();
+    final firstTagEnd =
+        10 + (bytes[6] << 21) + (bytes[7] << 14) + (bytes[8] << 7) + bytes[9];
+    final original = Uint8List.fromList([
+      ...bytes.sublist(0, firstTagEnd),
+      ..._emptyId3Header,
+      ..._emptyId3Header,
+      ...bytes.sublist(firstTagEnd),
+    ]);
+    file.writeAsBytesSync(original);
+
+    final inspected = reader.read(file.path);
+
+    expect(inspected.title, '星の航路');
+    expect(inspected.artist, 'Shizuku Fixture');
+    expect(inspected.durationMs, inInclusiveRange(2800, 3300));
+    expect(file.readAsBytesSync(), original);
+  });
+
+  test('rejects a repeated ID3 header stream and releases the file', () {
+    final file = File(paths.join(temporary.path, 'repeated_headers.mp3'));
+    final original = Uint8List(_emptyId3Header.length * 129);
+    for (var offset = 0; offset < original.length; offset += 10) {
+      original.setRange(offset, offset + 10, _emptyId3Header);
+    }
+    file.writeAsBytesSync(original);
+
+    expect(
+      () => reader.read(file.path),
+      throwsA(
+        isA<AudioInspectionException>()
+            .having(
+              (error) => error.reason,
+              'reason',
+              AudioInspectionFailure.invalidData,
+            )
+            .having(
+              (error) => error.details,
+              'details',
+              contains('leading ID3 tag limit'),
+            ),
+      ),
+    );
+    expect(file.readAsBytesSync(), original);
+    file.deleteSync();
+  });
+
+  test('bounds MPEG resynchronization after a valid ID3 header', () {
+    final file = File(paths.join(temporary.path, 'invalid_frame_prefix.mp3'));
+    final original =
+        (BytesBuilder(copy: false)
+              ..add(_emptyId3Header)
+              ..add(Uint8List(2 * 1024 * 1024))
+              ..add(fixtureCopy('tagged.mp3').readAsBytesSync()))
+            .takeBytes();
+    file.writeAsBytesSync(original);
+
+    expect(
+      () => reader.read(file.path),
+      throwsA(
+        isA<AudioInspectionException>()
+            .having(
+              (error) => error.reason,
+              'reason',
+              AudioInspectionFailure.invalidData,
+            )
+            .having((error) => error.details, 'details', contains('limit')),
+      ),
+    );
+    expect(file.readAsBytesSync(), original);
+    file.deleteSync();
+  });
+
   test('selects the front cover instead of an earlier back cover', () {
     final file = fixtureCopy('tagged.flac');
     final cover = File(
@@ -304,6 +379,8 @@ void main() {
     );
   });
 }
+
+const _emptyId3Header = [0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 0];
 
 Uint8List _silentWav() {
   const sampleRate = 8000;

@@ -6,6 +6,7 @@ import 'package:cedarflake_shizuku/features/library/application/library_gateway.
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:sqlite3/sqlite3.dart';
 
 void main() {
   late Directory scratch;
@@ -19,6 +20,67 @@ void main() {
   tearDown(() async {
     await scratch.delete(recursive: true);
   });
+
+  test(
+    'catalog lease excludes another window and releases after close',
+    () async {
+      final first = await SqliteLibraryGateway.open(catalog);
+      try {
+        await expectLater(
+          SqliteLibraryGateway.open(catalog),
+          throwsA(
+            isA<LibraryFailure>().having(
+              (error) => error.code,
+              'code',
+              'inUse',
+            ),
+          ),
+        );
+        expect((await first.snapshot(0)).total, 0);
+      } finally {
+        await first.close();
+      }
+      final reopened = await SqliteLibraryGateway.open(catalog);
+      await reopened.close();
+    },
+    skip: !Platform.isWindows,
+  );
+
+  test(
+    'newer catalog is refused without mutation or a retained lease',
+    () async {
+      await Directory(catalog).create();
+      final databasePath = p.join(catalog, 'library.sqlite');
+      final newer = sqlite3.open(databasePath);
+      newer.execute(
+        'PRAGMA user_version=2; CREATE TABLE future_data(value TEXT);',
+      );
+      newer.execute("INSERT INTO future_data VALUES('retained')");
+      newer.close();
+      for (var attempt = 0; attempt < 2; attempt++) {
+        await expectLater(
+          SqliteLibraryGateway.open(catalog),
+          throwsA(
+            isA<LibraryFailure>().having(
+              (error) => error.code,
+              'code',
+              'schema',
+            ),
+          ),
+        );
+      }
+      final untouched = sqlite3.open(databasePath);
+      try {
+        expect(untouched.select('PRAGMA user_version').single.values.single, 2);
+        expect(
+          untouched.select('SELECT value FROM future_data').single['value'],
+          'retained',
+        );
+      } finally {
+        untouched.close();
+      }
+    },
+  );
 
   test(
     'real import preserves originals, IDs, issues and reopened catalog',

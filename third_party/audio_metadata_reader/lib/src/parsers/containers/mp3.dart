@@ -8,6 +8,7 @@ import 'package:audio_metadata_reader/src/parsers/tags/id3v2.dart';
 import 'package:audio_metadata_reader/src/parsers/tags/tag_parser.dart';
 import 'package:audio_metadata_reader/src/utils/bit_manipulator.dart';
 import 'package:audio_metadata_reader/src/utils/buffer.dart';
+import 'package:audio_metadata_reader/src/utils/metadata_parser_exception.dart';
 
 /// Container-level parser for MP3 files.
 ///
@@ -51,6 +52,10 @@ import 'package:audio_metadata_reader/src/utils/buffer.dart';
 /// which matters for large ID3v2 tags containing embedded pictures.
 class MP3Parser extends TagParser<Mp3Metadata> {
   MP3Parser({super.fetchImage = false});
+
+  static const _maximumLeadingTags = 128;
+  static const _maximumFrameSearchBytes = 1024 * 1024;
+  static const _maximumInspectionTime = Duration(milliseconds: 500);
 
   @override
   Mp3Metadata parse(RandomAccessFile reader) {
@@ -187,22 +192,31 @@ class MP3Parser extends TagParser<Mp3Metadata> {
     const id3v2HeaderSize = 10;
     const id3v2FooterSize = 10;
     final fileLength = reader.lengthSync();
+    final inspectionClock = Stopwatch()..start();
 
     // [parse] reached this method only after checking the first three bytes
     // for `ID3`. Preserve the existing first-tag behavior even if the tag is
     // malformed; validation is only needed for optional following tags.
     reader.setPositionSync(0);
-    final firstHeader = reader.readSync(id3v2HeaderSize);
+    final buffer = Buffer(randomAccessFile: reader);
+    final firstHeader = buffer.read(id3v2HeaderSize);
     var offset = id3v2HeaderSize +
         _getID3v2TagSize(firstHeader) +
         (_hasID3v2Footer(firstHeader) ? id3v2FooterSize : 0);
+    var tagCount = 1;
 
     while (offset <= fileLength - id3v2HeaderSize) {
-      reader.setPositionSync(offset);
-      final header = reader.readSync(id3v2HeaderSize);
+      _checkInspectionTime(inspectionClock);
+      buffer.setPositionSync(offset);
+      final header = buffer.read(id3v2HeaderSize);
 
       if (!_isValidID3v2Header(header)) {
         break;
+      }
+      if (++tagCount > _maximumLeadingTags) {
+        throw MetadataParserException(
+            track: File(''),
+            message: 'MP3 exceeds the 128 leading ID3 tag limit');
       }
 
       final tagSize = _getID3v2TagSize(header);
@@ -331,9 +345,14 @@ class MP3Parser extends TagParser<Mp3Metadata> {
   /// or 0xFF, so the candidate is validated against MPEG version/layer,
   /// bitrate, sample rate, and emphasis flags before being accepted.
   _Mp3Frame? _findFirstMp3Frame(Buffer buffer) {
+    final inspectionClock = Stopwatch()..start();
     final frameHeader = buffer.readAtMost(4);
+    var searchedBytes = 0;
 
     while (frameHeader.length == 4) {
+      if ((searchedBytes & 0xfff) == 0) {
+        _checkInspectionTime(inspectionClock);
+      }
       if (frameHeader[0] == 0xFF) {
         final word = (frameHeader[0] << 24) |
             (frameHeader[1] << 16) |
@@ -347,6 +366,11 @@ class MP3Parser extends TagParser<Mp3Metadata> {
           );
         }
       }
+      if (searchedBytes >= _maximumFrameSearchBytes) {
+        throw MetadataParserException(
+            track: File(''),
+            message: 'MP3 frame search exceeds the 1 MiB limit');
+      }
 
       final nextByte = buffer.readByteOrNull();
       if (nextByte == null) {
@@ -357,9 +381,18 @@ class MP3Parser extends TagParser<Mp3Metadata> {
       frameHeader[1] = frameHeader[2];
       frameHeader[2] = frameHeader[3];
       frameHeader[3] = nextByte;
+      searchedBytes++;
     }
 
     return null;
+  }
+
+  void _checkInspectionTime(Stopwatch clock) {
+    if (clock.elapsed > _maximumInspectionTime) {
+      throw MetadataParserException(
+          track: File(''),
+          message: 'MP3 inspection exceeds the 500 ms work limit');
+    }
   }
 
   static bool _isValidFrameHeader(int word) {

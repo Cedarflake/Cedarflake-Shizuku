@@ -43,8 +43,8 @@ class LibraryController extends ChangeNotifier {
       _gateway = gateway;
       _subscription = gateway.changes.listen((_) => unawaited(refresh()));
       await refresh();
-    } catch (_) {
-      failure = 'storage';
+    } catch (error) {
+      failure = error is LibraryFailure ? error.code : 'storage';
     } finally {
       loading = false;
       _initializing = null;

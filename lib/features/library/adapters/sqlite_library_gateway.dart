@@ -11,7 +11,8 @@ import 'dart_audio_metadata_reader.dart';
 import 'local_file_access.dart';
 
 class SqliteLibraryGateway implements LibraryGateway {
-  SqliteLibraryGateway._();
+  SqliteLibraryGateway._(this._lease);
+  final RandomAccessFile _lease;
   final _responses = ReceivePort();
   final _errors = ReceivePort();
   final _exits = ReceivePort();
@@ -23,24 +24,45 @@ class SqliteLibraryGateway implements LibraryGateway {
   var _nextId = 0;
   bool _closing = false;
   bool _dead = false;
+  bool _closed = false;
+  Future<void>? _closeFuture;
 
   static Future<SqliteLibraryGateway> open(String dataDirectory) async {
-    final gateway = SqliteLibraryGateway._();
+    await Directory(dataDirectory).create(recursive: true);
+    final lease = await File(p.join(dataDirectory, 'library.lock'))
+        .open(mode: FileMode.append);
+    try {
+      await lease.lock(FileLock.exclusive);
+    } on FileSystemException catch (error) {
+      await lease.close();
+      if (Platform.isWindows &&
+          (error.osError?.errorCode == 32 || error.osError?.errorCode == 33)) {
+        throw const LibraryFailure('inUse');
+      }
+      rethrow;
+    }
+    final gateway = SqliteLibraryGateway._(lease);
     gateway._responses.listen(gateway._receive);
     gateway._errors.listen((_) => gateway._fail());
     gateway._exits.listen((_) {
       gateway._fail();
       if (!gateway._exited.isCompleted) gateway._exited.complete();
     });
-    await Isolate.spawn(
-      _libraryWorker,
-      (gateway._responses.sendPort, dataDirectory),
-      onError: gateway._errors.sendPort,
-      onExit: gateway._exits.sendPort,
-    );
+    var spawned = false;
     try {
+      await Isolate.spawn(
+        _libraryWorker,
+        (gateway._responses.sendPort, dataDirectory),
+        onError: gateway._errors.sendPort,
+        onExit: gateway._exits.sendPort,
+      );
+      spawned = true;
       await gateway._ready.future;
     } catch (_) {
+      if (!spawned) {
+        gateway._dead = true;
+        gateway._exited.complete();
+      }
       await gateway.close();
       rethrow;
     }
@@ -54,6 +76,10 @@ class SqliteLibraryGateway implements LibraryGateway {
       return;
     }
     final map = message as Map;
+    if (map['startupError'] case final String code) {
+      _fail(code);
+      return;
+    }
     if (map['event'] == true) {
       if (!_closing) _changes.add(null);
       return;
@@ -67,10 +93,10 @@ class SqliteLibraryGateway implements LibraryGateway {
     }
   }
 
-  void _fail() {
+  void _fail([String code = 'storage']) {
     _dead = true;
     if (!_ready.isCompleted) {
-      _ready.completeError(const LibraryFailure('storage'));
+      _ready.completeError(LibraryFailure(code));
     }
     for (final pending in _pending.values) {
       if (_closing) {
@@ -109,20 +135,25 @@ class SqliteLibraryGateway implements LibraryGateway {
   }
 
   @override
-  Future<void> close() async {
-    if (_closing) {
-      await _exited.future;
-      return;
-    }
+  Future<void> close() =>
+      _closed ? Future<void>.value() : _closeFuture ??= _close();
+
+  Future<void> _close() async {
     _closing = true;
-    if (!_dead) {
-      await _call('close');
+    try {
+      if (!_dead) await _call('close');
+    } finally {
+      await _exited.future;
+      _responses.close();
+      _errors.close();
+      _exits.close();
+      try {
+        await _changes.close();
+      } finally {
+        await _lease.close();
+        _closed = true;
+      }
     }
-    await _exited.future;
-    _responses.close();
-    _errors.close();
-    _exits.close();
-    await _changes.close();
   }
 }
 
@@ -134,7 +165,8 @@ void _libraryWorker((SendPort, String) arguments) {
   final db = sqlite3.open(p.join(directory, 'library.sqlite'));
   if ((db.select('PRAGMA user_version').first['user_version'] as int) > 1) {
     db.close();
-    throw const LibraryFailure('schema');
+    reply.send({'startupError': 'schema'});
+    return;
   }
   db.execute(
     'PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000;',

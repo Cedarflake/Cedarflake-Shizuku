@@ -6,6 +6,25 @@ import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('catalog ownership failure remains specific and can retry', () async {
+    var attempts = 0;
+    final gateway = _Gateway();
+    final controller = LibraryController(() async {
+      if (attempts++ == 0) throw const LibraryFailure('inUse');
+      return gateway;
+    });
+    addTearDown(() async {
+      await controller.retire();
+      controller.dispose();
+    });
+    await controller.initialize();
+    expect(controller.failure, 'inUse');
+    expect(controller.isReady, isFalse);
+    await controller.retry();
+    expect(controller.failure, isNull);
+    expect(controller.isReady, isTrue);
+  });
+
   test(
     'initialize shares the pending open and retains the connected gateway',
     () async {

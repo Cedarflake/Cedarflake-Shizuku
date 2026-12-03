@@ -31,6 +31,10 @@ retaining transactions, unique constraints and an explicit repository boundary.
 
 ## Resource and data boundaries
 
+- The gateway holds an operating-system file lock for the catalog directory before starting its
+  worker. A second instance cannot reset scan state or publish competing IDs. Closing joins the
+  worker before releasing the lock; failed startup also releases it. Newer schemas are refused
+  with a distinct startup failure and are not rewritten.
 - One import runs at a time. Durable work is held in SQLite; result pages contain at most 100 tracks
   and 100 issues, and source registration is limited to 128 roots. Progress publication is throttled.
 - Publication writes track metadata and retires the work item in one transaction. Artwork I/O
