@@ -1,0 +1,65 @@
+enum PlaybackPhase {
+  idle,
+  loading,
+  paused,
+  playing,
+  completed,
+  failed,
+  closing,
+}
+
+enum PlaybackFailure {
+  missingFile,
+  invalidMedia,
+  output,
+  unavailable,
+  operation,
+}
+
+class PlaybackTrack {
+  const PlaybackTrack({
+    required this.id,
+    required this.path,
+    required this.title,
+    this.artist,
+    this.album,
+    this.artworkPath,
+  });
+
+  final int id;
+  final String path;
+  final String title;
+  final String? artist;
+  final String? album;
+  final String? artworkPath;
+}
+
+class PlaybackSnapshot {
+  const PlaybackSnapshot({
+    this.track,
+    this.phase = PlaybackPhase.idle,
+    this.position = Duration.zero,
+    this.duration = Duration.zero,
+    this.volume = 0.7,
+    this.buffering = false,
+    this.seekable = false,
+    this.pendingSeek,
+    this.failure,
+  });
+
+  final PlaybackTrack? track;
+  final PlaybackPhase phase;
+  final Duration position;
+  final Duration duration;
+  final double volume;
+  final bool buffering;
+  final bool seekable;
+  final Duration? pendingSeek;
+  final PlaybackFailure? failure;
+
+  bool get canControl =>
+      phase == PlaybackPhase.playing ||
+      phase == PlaybackPhase.paused ||
+      phase == PlaybackPhase.completed;
+  bool get canSeek => canControl && seekable && duration > Duration.zero;
+}

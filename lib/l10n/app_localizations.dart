@@ -336,6 +336,114 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'上次扫描未完成，可继续扫描'**
   String get scanInterrupted;
+
+  /// No description provided for @nowPlaying.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在播放'**
+  String get nowPlaying;
+
+  /// No description provided for @openNowPlaying.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开正在播放'**
+  String get openNowPlaying;
+
+  /// No description provided for @backToLibrary.
+  ///
+  /// In zh, this message translates to:
+  /// **'返回'**
+  String get backToLibrary;
+
+  /// No description provided for @chooseTrack.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择一首歌曲开始播放'**
+  String get chooseTrack;
+
+  /// No description provided for @play.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放'**
+  String get play;
+
+  /// No description provided for @pause.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂停'**
+  String get pause;
+
+  /// No description provided for @replay.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新播放'**
+  String get replay;
+
+  /// No description provided for @volume.
+  ///
+  /// In zh, this message translates to:
+  /// **'音量'**
+  String get volume;
+
+  /// No description provided for @done.
+  ///
+  /// In zh, this message translates to:
+  /// **'完成'**
+  String get done;
+
+  /// No description provided for @playbackPosition.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放进度'**
+  String get playbackPosition;
+
+  /// No description provided for @loadingTrack.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在打开歌曲'**
+  String get loadingTrack;
+
+  /// No description provided for @stoppingPlayback.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在停止播放'**
+  String get stoppingPlayback;
+
+  /// No description provided for @bufferingTrack.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在缓冲'**
+  String get bufferingTrack;
+
+  /// No description provided for @audioFileUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'找不到歌曲文件，请检查文件位置或设备连接后重试'**
+  String get audioFileUnavailable;
+
+  /// No description provided for @audioInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法读取这首歌曲，请检查文件是否完整'**
+  String get audioInvalid;
+
+  /// No description provided for @audioOutputFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'声音输出中断，请检查音频设备后重试'**
+  String get audioOutputFailed;
+
+  /// No description provided for @audioBackendUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂时无法启动播放，请重试'**
+  String get audioBackendUnavailable;
+
+  /// No description provided for @audioPlaybackFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放中断，请重试'**
+  String get audioPlaybackFailed;
 }
 
 class _AppLocalizationsDelegate

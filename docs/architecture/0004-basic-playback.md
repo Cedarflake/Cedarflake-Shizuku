@@ -1,0 +1,106 @@
+# ADR 0004: Basic playback and native retirement
+
+- Status: Accepted
+- Date: 2026-12-03
+
+## Context and drivers
+
+R1 supplies the persistent local catalog. R2 needs one Windows x64 playback
+workflow with pause, seek, volume, completion and error recovery. It must preserve
+the application's pinned Flutter SDK, keep native work off the UI isolate, and
+retire resources before replacement or shutdown. Prefer maintained open-source
+components with usable playback events and verifiable native artifacts.
+
+## Decision
+
+Use the Windows source snapshot of `mpv_audio_kit` 0.8.1 at
+`third_party/mpv_audio_kit`, including the joined-disposal patch, behind
+`PlaybackBackend` for R2. The application owns
+track selection, command ordering, failure recovery and presentation state.
+Engine types, decoder events, local-file URIs and native lifetime stay in the
+adapter. The existing `material_ui` presentation and patched Flutter revision
+remain unchanged.
+
+Each selected source has one backend lifetime. Replacement first joins the old
+backend's retirement, then creates the next one. Requests arriving during that
+work replace the pending selection; they do not create an unbounded queue of
+players. Generation checks prevent an obsolete operation or event from
+publishing track information. Seek and transport commands converge to the most
+recent accepted intent. A failure cannot be overwritten by a late command result.
+
+Opening is paused and the application volume is applied before playback begins.
+Use exact seeking and disable libmpv's silent null-output fallback: failure to
+open an output must produce a recoverable playback error. Application shutdown
+joins playback before closing the library and native window. Failed retirement
+retains ownership for the existing shutdown retry action.
+
+## Dependency admission
+
+| Candidate | R2 evaluation |
+| --- | --- |
+| [`mpv_audio_kit` 0.8.1](https://pub.dev/packages/mpv_audio_kit/versions/0.8.1) | Audio-specific libmpv wrapper with typed position, seek, completion and output events. Its native build hook fixes the artifact and SHA-256. Current SDK constraints resolve with the application. Selected subject to the Windows checks below and the retirement patch. |
+| [`media_kit` 1.2.6](https://pub.dev/documentation/media_kit/latest/media_kit/NativePlayer/dispose.html) | Provides the needed controls, but its published native dispose schedules destruction after five seconds without awaiting it. Switching would not resolve joined retirement. Its separate Windows audio artifact also needs independent license and packaging admission. |
+| [`flutter_soloud` 5.4.3](https://pub.dev/packages/flutter_soloud/versions/5.4.3) | Actively maintained alternative. Long music needs disk loading, separate source/voice ownership and position polling. Its [Xiph Windows prebuild](https://docs.page/alnitak/flutter_soloud_docs/get_started/xiph_libs) also needs an explicit artifact pin. These add work to the current workflow. |
+
+The selected wrapper is BSD-3-Clause. Its Windows x64 audio library is the
+LGPL-3.0-or-later build from
+[`libmpv-r27`](https://github.com/ales-drnz/mpv_audio_kit/releases/tag/libmpv-r27)
+(mpv 0.42.0 and FFmpeg 9.0.2), with artifact hashes in the retained build hook.
+The preserved [native license inventory](../../third_party/mpv_audio_kit/lib/src/internals/libmpv_licenses.dart)
+records the Windows build's components, source hashes and build-script revision.
+Each component retains its own license and notices. The [upstream licensing
+record](../../third_party/mpv_audio_kit/LICENSES.md) and [build documentation](https://github.com/ales-drnz/libmpv-scripts#licenses)
+describe the native library's notice, corresponding-source and replacement
+requirements. Preserve them for distribution; no native binary is committed to
+the repository.
+
+Application bootstrap registers native license texts in Flutter's `LicenseRegistry`
+before `runApp`, without creating a player or initializing libmpv. The package's
+`ensureInitialized` reuses that idempotent registration. Distribution still requires the
+matching source/build materials and verification that a compatible modified
+dynamic library can replace the bundled one. R2's backend selection does not
+complete that package-level review.
+
+## Joined-disposal patch
+
+Upstream 0.8.1 may finish `dispose` while a detached retry still owns the native
+core. Its off-main destruction helper also suppresses failures. A Windows-only
+source snapshot under `third_party/mpv_audio_kit` makes native retirement awaited,
+reports unconfirmed worker termination, and retains safe explicit retry state.
+Successful native destruction cannot run a second time. Initialization interrupted
+by close follows the same retirement owner.
+
+The Windows plugin also checks that its registrar-owned messenger is available
+before removing channel handlers during destruction. The selected Flutter engine
+invalidates that messenger before destroying plugins. Hub ownership is detached
+even when the engine's dispatcher has already taken over handler cleanup.
+
+The [patch record](../../third_party/mpv_audio_kit/SHIZUKU_PATCH.md) owns exact
+provenance, changed files, license preservation and the upstream replacement
+condition. Lifecycle regression tests accompany the patch. No timeout starts a
+second native free while the first native call is still running.
+
+R2 does not enable the package's OS media session, network sources, decoder
+effects or queue policy. Those capabilities require their own later-stage checks.
+
+## Consequences
+
+One native player exists at a time, and every replacement pays its initialization
+and retirement cost. This keeps request and resource ownership explicit for basic
+playback; R8 must reassess the lifetime for audio transitions. The local snapshot
+adds a narrowly owned maintenance obligation until upstream provides equivalent
+disposal. A native destroy already in progress remains awaited; it cannot be
+abandoned or retried concurrently without risking a second free.
+
+## Validation and replacement
+
+Verify MP3, FLAC, WAV, M4A/AAC, Opus and Ogg with project-owned fixtures on the
+selected Windows SDK. Exercise pause/resume, seek, natural completion, corrupt
+and missing files, source recovery, repeated replacement and closing during a
+load. Verify original bytes, shared UI state, keyboard return focus, scaled
+layouts and actual Release startup/shutdown.
+
+The [R2 acceptance record](../acceptance/r2-basic-playback.md) owns executed results. The application port permits
+replacing this backend without changing the library schema or UI commands.
+Restore a hosted dependency when upstream provides equivalent joined retirement
+and passes the retained lifecycle and Windows checks.

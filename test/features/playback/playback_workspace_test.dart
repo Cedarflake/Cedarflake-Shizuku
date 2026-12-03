@@ -1,0 +1,227 @@
+import 'package:cedarflake_shizuku/app/presentation/shizuku_app.dart';
+import 'package:cedarflake_shizuku/app/window/window_controller.dart';
+import 'package:cedarflake_shizuku/features/library/application/library_controller.dart';
+import 'package:cedarflake_shizuku/features/library/application/library_gateway.dart';
+import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
+import 'package:cedarflake_shizuku/features/playback/application/playback_backend.dart';
+import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
+import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../support/fake_playback_backend.dart';
+import '../../support/fake_window_backend.dart';
+
+void main() {
+  testWidgets(
+    'scaled playback navigation preserves the library and returns focus',
+    (tester) async {
+      tester.view.physicalSize = const Size(720, 560);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(
+            reduceMotion: true,
+            disableAnimations: true,
+          );
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      final backend = FakePlaybackBackend();
+      final playback = await pumpPlayer(tester, backend);
+      final track = find.byKey(const ValueKey('track-0'));
+      await tester.tap(track);
+      await tester.pumpAndSettle();
+      expect(playback.snapshot.phase, PlaybackPhase.playing);
+      expect(tester.takeException(), isNull);
+      final position = tester.getTopLeft(track);
+      final entry = find.byKey(const ValueKey('now-playing-entry'));
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('now-playing-back')).hitTestable(),
+        findsOneWidget,
+      );
+      expect(track.hitTestable(), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(const ValueKey('play-pause')));
+      await tester.pumpAndSettle();
+      expect(playback.snapshot.phase, PlaybackPhase.paused);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(track), position);
+      expect(tester.widget<InkWell>(entry).focusNode?.hasFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('now-playing-back')).hitTestable(),
+        findsOneWidget,
+      );
+      expect(backend.opened, hasLength(1));
+    },
+  );
+
+  testWidgets(
+    'volume dialog blocks underlying actions and seek responds to keyboard',
+    (tester) async {
+      final backend = FakePlaybackBackend();
+      final playback = await pumpPlayer(tester, backend);
+      await tester.tap(find.byKey(const ValueKey('track-0')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('volume-settings')));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.byKey(const ValueKey('track-0')).hitTestable(), findsNothing);
+      final volume = find.byKey(const ValueKey('playback-volume'));
+      await tester.tapAt(tester.getCenter(volume) - const Offset(30, 0));
+      await tester.pumpAndSettle();
+      expect(playback.snapshot.volume, lessThan(0.7));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      final seek = find.byKey(const ValueKey('playback-seek'));
+      await tester.tap(seek);
+      await tester.pumpAndSettle();
+      final previous = backend.seeks.last;
+      final focusedSlider = find.descendant(
+        of: seek,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Focus && (widget.focusNode?.hasPrimaryFocus ?? false),
+        ),
+      );
+      for (
+        var step = 0;
+        step < 50 && focusedSlider.evaluate().isEmpty;
+        step++
+      ) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+      }
+      expect(focusedSlider, findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(backend.seeks.last, greaterThan(previous));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'interrupted page transition can return without duplicate controls',
+    (tester) async {
+      final backend = FakePlaybackBackend();
+      await pumpPlayer(tester, backend);
+      await tester.tap(find.byKey(const ValueKey('track-0')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('now-playing-entry')));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('now-playing-back')), findsNothing);
+      expect(find.byKey(const ValueKey('play-pause')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('track-0')).hitTestable(),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('failure action reopens the selected source', (tester) async {
+    var failed = true;
+    final backends = <FakePlaybackBackend>[];
+    final playback = await pumpPlayer(
+      tester,
+      null,
+      factory: () async {
+        final backend = FakePlaybackBackend()
+          ..onOpen = () async {
+            if (failed) {
+              throw const PlaybackBackendException(PlaybackFailure.missingFile);
+            }
+          };
+        backends.add(backend);
+        return backend;
+      },
+    );
+    await tester.tap(find.byKey(const ValueKey('track-0')));
+    await tester.pumpAndSettle();
+    expect(playback.snapshot.phase, PlaybackPhase.failed);
+    expect(
+      find.byKey(const ValueKey('retry-playback')).hitTestable(),
+      findsOneWidget,
+    );
+    failed = false;
+    await tester.tap(find.byKey(const ValueKey('retry-playback')));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    for (
+      var step = 0;
+      step < 40 && playback.snapshot.phase != PlaybackPhase.playing;
+      step++
+    ) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(playback.snapshot.phase, PlaybackPhase.playing);
+    expect(find.byKey(const ValueKey('retry-playback')), findsNothing);
+    expect(backends.last.opened, backends.first.opened);
+  });
+}
+
+Future<PlaybackController> pumpPlayer(
+  WidgetTester tester,
+  FakePlaybackBackend? backend, {
+  Future<PlaybackBackend> Function()? factory,
+}) async {
+  final library = LibraryController(() async => _Gateway());
+  final playback = PlaybackController(factory ?? () async => backend!);
+  final window = WindowController(FakeWindowBackend());
+  addTearDown(() async {
+    await playback.retire();
+    playback.dispose();
+    await library.retire();
+    library.dispose();
+    await window.retire();
+    window.dispose();
+  });
+  await library.initialize();
+  await tester.pumpWidget(
+    ShizukuApp(
+      window: window,
+      library: library,
+      playback: playback,
+      nativeRegions: false,
+      selectFolder: () async => null,
+    ),
+  );
+  await tester.pumpAndSettle();
+  return playback;
+}
+
+class _Gateway implements LibraryGateway {
+  @override
+  Stream<void> get changes => const Stream.empty();
+  @override
+  Future<LibrarySnapshot> snapshot(int page) async => LibrarySnapshot(
+    total: 20,
+    tracks: List.generate(
+      20,
+      (id) => TrackSummary(
+        id: id,
+        sourceId: 1,
+        path: 'track-$id.flac',
+        title: '星の航路 — 長い原曲名が途中で切れても操作できる $id',
+        artist: 'Shizuku Fixture',
+      ),
+    ),
+  );
+  @override
+  Future<void> importFolder(String path) async {}
+  @override
+  Future<void> stop() async {}
+  @override
+  Future<void> close() async {}
+}

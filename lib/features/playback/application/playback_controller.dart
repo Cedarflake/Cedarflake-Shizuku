@@ -1,0 +1,315 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../domain/playback_state.dart';
+import 'playback_backend.dart';
+
+class PlaybackController extends ChangeNotifier {
+  PlaybackController(this._create, {double initialVolume = 0.7})
+    : _volume = initialVolume.clamp(0, 1);
+
+  final Future<PlaybackBackend> Function() _create;
+  PlaybackBackend? _backend;
+  StreamSubscription<PlaybackUpdate>? _subscription;
+  PlaybackTrack? _track;
+  PlaybackPhase _phase = PlaybackPhase.idle;
+  PlaybackFailure? _failure;
+  Duration _position = Duration.zero;
+  Duration _duration = Duration.zero;
+  Duration? _seek;
+  bool _seekable = false;
+  bool _buffering = false;
+  bool _wantPlaying = false;
+  bool _playing = false;
+  bool _completed = false;
+  double _volume;
+  double? _appliedVolume;
+  int _generation = 0;
+  int _loadedGeneration = -1;
+  int _seekRevision = 0;
+  Future<void>? _work;
+  Future<void>? _retirement;
+  bool _retiring = false;
+  bool _disposed = false;
+  bool _releaseFailed = false;
+
+  PlaybackSnapshot get snapshot => PlaybackSnapshot(
+    track: _track,
+    phase: _phase,
+    position: _position,
+    duration: _duration,
+    volume: _volume,
+    buffering: _buffering,
+    seekable: _seekable,
+    pendingSeek: _seek,
+    failure: _failure,
+  );
+
+  bool get isRetiring => _retiring;
+  bool get _inactive => _retiring || _disposed;
+
+  Future<void> playTrack(PlaybackTrack track) {
+    if (_inactive) return Future<void>.value();
+    _generation++;
+    _track = track;
+    _phase = PlaybackPhase.loading;
+    _failure = null;
+    _position = Duration.zero;
+    _duration = Duration.zero;
+    _seek = null;
+    _seekRevision++;
+    _seekable = false;
+    _buffering = false;
+    _wantPlaying = true;
+    _completed = false;
+    _notify();
+    return _schedule();
+  }
+
+  Future<void> togglePlaying() {
+    if (_inactive || !snapshot.canControl) return Future<void>.value();
+    if (_phase == PlaybackPhase.completed) {
+      _seek = Duration.zero;
+      _seekRevision++;
+      _wantPlaying = true;
+    } else {
+      _wantPlaying = !_wantPlaying;
+    }
+    return _schedule();
+  }
+
+  Future<void> seek(Duration position) {
+    if (_inactive || !snapshot.canSeek) return Future<void>.value();
+    _seek = Duration(
+      microseconds: position.inMicroseconds.clamp(0, _duration.inMicroseconds),
+    );
+    _seekRevision++;
+    _notify();
+    return _schedule();
+  }
+
+  Future<void> setVolume(double volume) {
+    if (_inactive || !volume.isFinite) return Future<void>.value();
+    _volume = volume.clamp(0, 1);
+    _notify();
+    return _schedule();
+  }
+
+  Future<void> retry() =>
+      _track != null && !_inactive ? playTrack(_track!) : Future<void>.value();
+
+  Future<void> _schedule() {
+    if (_work case final work?) return work;
+    final completion = Completer<void>();
+    _work = completion.future;
+    unawaited(_drain(completion));
+    return completion.future;
+  }
+
+  Future<void> _drain(Completer<void> completion) async {
+    try {
+      while (!_inactive && _track != null) {
+        if (_failure != null) break;
+        final generation = _generation;
+        final track = _track!;
+        try {
+          if (_loadedGeneration != generation) {
+            await _release();
+            if (_inactive || generation != _generation) continue;
+            final backend = await _create();
+            _backend = backend;
+            if (_inactive || generation != _generation) continue;
+            _playing = false;
+            _appliedVolume = null;
+            _subscription = backend.updates.listen(
+              (update) => _receive(update, generation),
+              onError: (Object error) => _receive(
+                const PlaybackUpdate(failure: PlaybackFailure.output),
+                generation,
+              ),
+            );
+            final initialVolume = _volume;
+            await backend.setVolume(initialVolume);
+            if (_inactive || generation != _generation) continue;
+            if (_failure != null) break;
+            _appliedVolume = initialVolume;
+            await backend.open(track.path);
+            if (_inactive || generation != _generation) continue;
+            if (_failure != null) break;
+            _loadedGeneration = generation;
+            _phase = PlaybackPhase.paused;
+          }
+          final backend = _backend!;
+          if (_failure != null) break;
+          if (_appliedVolume != _volume) {
+            final volume = _volume;
+            await backend.setVolume(volume);
+            if (_inactive || generation != _generation) continue;
+            if (_failure != null) break;
+            _appliedVolume = volume;
+          }
+          if (_seek case final target?) {
+            final revision = _seekRevision;
+            _completed = false;
+            await backend.seek(target);
+            if (_inactive || generation != _generation) continue;
+            if (_failure != null) break;
+            if (revision == _seekRevision) {
+              _position = target;
+              _seek = null;
+              if (_completed) {
+                _phase = PlaybackPhase.completed;
+                _playing = false;
+                _wantPlaying = false;
+              } else {
+                _phase = _playing
+                    ? PlaybackPhase.playing
+                    : PlaybackPhase.paused;
+              }
+            }
+          }
+          if (_playing != _wantPlaying) {
+            final playing = _wantPlaying;
+            await backend.setPlaying(playing);
+            if (_inactive || generation != _generation) continue;
+            if (_failure != null) break;
+            _playing = playing && !_completed;
+            if (_completed) _wantPlaying = false;
+            _phase = _completed
+                ? PlaybackPhase.completed
+                : playing
+                ? PlaybackPhase.playing
+                : PlaybackPhase.paused;
+          }
+          _notify();
+          if (_loadedGeneration == _generation &&
+              _seek == null &&
+              _appliedVolume == _volume &&
+              _playing == _wantPlaying) {
+            break;
+          }
+        } catch (error) {
+          if (!_inactive && generation == _generation) {
+            _fail(
+              error is PlaybackBackendException
+                  ? error.failure
+                  : PlaybackFailure.operation,
+            );
+          }
+          if (_releaseFailed || generation == _generation) break;
+        }
+      }
+      if (!_inactive && _failure != null && !_releaseFailed) {
+        try {
+          await _release();
+        } catch (_) {
+          /* Retain the backend for retry. */
+        }
+      }
+    } finally {
+      if (!_inactive &&
+          _failure == null &&
+          _track != null &&
+          (_loadedGeneration != _generation ||
+              _seek != null ||
+              _appliedVolume != _volume ||
+              _playing != _wantPlaying)) {
+        unawaited(_drain(completion));
+      } else {
+        _work = null;
+        _notify();
+        completion.complete();
+      }
+    }
+  }
+
+  void _receive(PlaybackUpdate update, int generation) {
+    if (_inactive || generation != _generation || _failure != null) return;
+    if (update.failure case final failure?) {
+      _fail(failure);
+      unawaited(_schedule());
+      return;
+    }
+    if (update.duration case final duration?) _duration = duration;
+    if (update.position case final position?) {
+      if (_seek == null) _position = position;
+    }
+    if (update.buffering case final buffering?) _buffering = buffering;
+    if (update.seekable case final seekable?) _seekable = seekable;
+    if (update.completed case final completed?) _completed = completed;
+    if (update.completed == true &&
+        _phase != PlaybackPhase.loading &&
+        _seek == null) {
+      _phase = PlaybackPhase.completed;
+      _wantPlaying = false;
+      _playing = false;
+      _position = _duration;
+    }
+    _notify();
+  }
+
+  void _fail(PlaybackFailure failure) {
+    _failure = failure;
+    _phase = PlaybackPhase.failed;
+    _wantPlaying = false;
+    _seek = null;
+    _buffering = false;
+    _notify();
+  }
+
+  Future<void> _release() async {
+    await _subscription?.cancel();
+    _subscription = null;
+    try {
+      await _backend?.close();
+      _backend = null;
+      _loadedGeneration = -1;
+      _releaseFailed = false;
+    } catch (_) {
+      _releaseFailed = true;
+      rethrow;
+    }
+  }
+
+  Future<void> retire() {
+    if (_retirement case final retirement?) return retirement;
+    _retiring = true;
+    _phase = PlaybackPhase.closing;
+    _generation++;
+    _notify();
+    return _retirement = _retire();
+  }
+
+  Future<void> _retire() async {
+    try {
+      await _work;
+      await _release();
+    } catch (_) {
+      _retirement = null;
+      rethrow;
+    }
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    unawaited(
+      retire().catchError((Object error, StackTrace stack) {
+        FlutterError.reportError(
+          FlutterErrorDetails(
+            exception: error,
+            stack: stack,
+            library: 'playback',
+          ),
+        );
+      }),
+    );
+    super.dispose();
+  }
+}

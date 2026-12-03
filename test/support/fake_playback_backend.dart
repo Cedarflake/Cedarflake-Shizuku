@@ -1,0 +1,56 @@
+import 'dart:async';
+
+import 'package:cedarflake_shizuku/features/playback/application/playback_backend.dart';
+
+class FakePlaybackBackend implements PlaybackBackend {
+  final events = StreamController<PlaybackUpdate>.broadcast(sync: true);
+  final opened = <String>[];
+  final seeks = <Duration>[];
+  final volumes = <double>[];
+  final playing = <bool>[];
+  Future<void> Function()? onOpen;
+  Future<void> Function()? onSeek;
+  Future<void> Function()? onPlaying;
+  Future<void> Function()? onVolume;
+  Future<void> Function()? onClose;
+  int closeCalls = 0;
+  bool closed = false;
+
+  @override
+  Stream<PlaybackUpdate> get updates => events.stream;
+  @override
+  Future<void> open(String path) async {
+    opened.add(path);
+    await onOpen?.call();
+    events.add(
+      const PlaybackUpdate(duration: Duration(minutes: 3), seekable: true),
+    );
+  }
+
+  @override
+  Future<void> setPlaying(bool value) async {
+    playing.add(value);
+    await onPlaying?.call();
+  }
+
+  @override
+  Future<void> seek(Duration position) async {
+    seeks.add(position);
+    await onSeek?.call();
+  }
+
+  @override
+  Future<void> setVolume(double volume) async {
+    volumes.add(volume);
+    await onVolume?.call();
+  }
+
+  @override
+  Future<void> close() async {
+    if (closed) return;
+    closeCalls++;
+    await onClose?.call();
+    closed = true;
+    await events.close();
+  }
+}

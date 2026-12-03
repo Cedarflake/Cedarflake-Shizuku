@@ -7,6 +7,8 @@ import 'package:path/path.dart' as p;
 
 import '../../features/library/application/library_controller.dart';
 import '../../features/library/adapters/sqlite_library_gateway.dart';
+import '../../features/playback/adapters/mpv_playback_backend.dart';
+import '../../features/playback/application/playback_controller.dart';
 
 import '../presentation/shizuku_app.dart';
 import '../window/native_window_backend.dart';
@@ -14,6 +16,7 @@ import '../window/window_controller.dart';
 
 void bootstrap() {
   WidgetsFlutterBinding.ensureInitialized();
+  MpvPlaybackBackend.registerLicenses();
   runApp(const _ApplicationHost());
 }
 
@@ -27,6 +30,7 @@ class _ApplicationHost extends StatefulWidget {
 class _ApplicationHostState extends State<_ApplicationHost> {
   late final WindowController _window;
   late final LibraryController _library;
+  late final PlaybackController _playback;
 
   @override
   void initState() {
@@ -41,7 +45,14 @@ class _ApplicationHostState extends State<_ApplicationHost> {
       final directory = await getApplicationSupportDirectory();
       return SqliteLibraryGateway.open(p.join(directory.path, 'Shizuku'));
     });
-    _window = WindowController(backend, beforeClose: _library.retire);
+    _playback = PlaybackController(MpvPlaybackBackend.create);
+    _window = WindowController(
+      backend,
+      beforeClose: () async {
+        await _playback.retire();
+        await _library.retire();
+      },
+    );
     _library.initialize();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) backend.show();
@@ -52,12 +63,14 @@ class _ApplicationHostState extends State<_ApplicationHost> {
   Widget build(BuildContext context) => ShizukuApp(
     window: _window,
     library: _library,
+    playback: _playback,
     selectFolder: () => getDirectoryPath(),
   );
 
   @override
   void dispose() {
     _window.dispose();
+    _playback.dispose();
     _library.dispose();
     super.dispose();
   }

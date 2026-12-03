@@ -1,0 +1,273 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:cedarflake_shizuku/app/presentation/shizuku_app.dart';
+import 'package:cedarflake_shizuku/app/window/native_window_backend.dart';
+import 'package:cedarflake_shizuku/app/window/window_controller.dart';
+import 'package:cedarflake_shizuku/features/library/adapters/sqlite_library_gateway.dart';
+import 'package:cedarflake_shizuku/features/library/application/library_controller.dart';
+import 'package:cedarflake_shizuku/features/playback/adapters/mpv_playback_backend.dart';
+import 'package:cedarflake_shizuku/features/playback/application/playback_backend.dart';
+import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
+import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:window_manager/window_manager.dart' as desktop;
+
+import '../test/support/silent_wav.dart';
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets('native decoding, playback, recovery and integrated navigation', (
+    tester,
+  ) async {
+    final scratch = await Directory.systemTemp.createTemp('shizuku-playback-');
+    final music = await Directory(p.join(scratch.path, '音楽 # % ü')).create();
+    final originals = <String, List<int>>{};
+    for (final name in [
+      'tagged.mp3',
+      'tagged.flac',
+      'tagged.m4a',
+      'tagged.opus',
+      'tagged.ogg',
+      'raw.aac',
+    ]) {
+      final source = File(p.absolute('test/fixtures/audio_metadata/$name'));
+      originals[source.path] = await source.readAsBytes();
+      await source.copy(
+        p.join(
+          music.path,
+          '星 [${p.basenameWithoutExtension(name)}]${p.extension(name)}',
+        ),
+      );
+    }
+    final wave = File(p.join(music.path, 'Silent.wav'));
+    final silence = silentWav();
+    await wave.writeAsBytes(silence);
+    addTearDown(() async {
+      await scratch.delete(recursive: true);
+    });
+
+    await tester.runAsync(() async {
+      for (final file
+          in await music
+              .list()
+              .where((entry) => entry is File)
+              .cast<File>()
+              .toList()) {
+        final backend = await MpvPlaybackBackend.create();
+        var position = Duration.zero;
+        var duration = Duration.zero;
+        var completed = false;
+        PlaybackFailure? failure;
+        final subscription = backend.updates.listen((update) {
+          position = update.position ?? position;
+          duration = update.duration ?? duration;
+          completed = update.completed ?? completed;
+          failure = update.failure ?? failure;
+        });
+        try {
+          await backend.setVolume(0);
+          await backend.open(file.path);
+          await until(() => duration > Duration.zero);
+          await backend.setPlaying(true);
+          await until(() => position > const Duration(milliseconds: 200));
+          expect(failure, isNull, reason: p.basename(file.path));
+          await backend.setPlaying(false);
+          await Future<void>.delayed(const Duration(milliseconds: 150));
+          final paused = position;
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+          expect(
+            (position - paused).abs(),
+            lessThan(const Duration(milliseconds: 100)),
+          );
+          final target = Duration(milliseconds: duration.inMilliseconds ~/ 2);
+          await backend.seek(target);
+          await until(
+            () => (position - target).abs() < const Duration(milliseconds: 350),
+          );
+          await backend.setPlaying(true);
+          await until(
+            () => position > target + const Duration(milliseconds: 100),
+          );
+          await backend.seek(duration - const Duration(milliseconds: 400));
+          await until(() => completed);
+          expect(failure, isNull, reason: p.basename(file.path));
+        } finally {
+          await subscription.cancel();
+          await backend.close();
+        }
+      }
+      final invalid = await File(p.join(scratch.path, 'invalid.flac'))
+          .writeAsString('not an audio stream');
+      final broken = await MpvPlaybackBackend.create();
+      try {
+        await broken.setVolume(0);
+        await expectLater(
+          broken.open(invalid.path),
+          throwsA(isA<PlaybackBackendException>()),
+        );
+      } finally {
+        await broken.close();
+      }
+    });
+
+    final native = NativeWindowBackend.create();
+    final library = LibraryController(
+      () => SqliteLibraryGateway.open(p.join(scratch.path, 'catalog')),
+    );
+    final playback = PlaybackController(
+      MpvPlaybackBackend.create,
+      initialVolume: 0,
+    );
+    final window = WindowController(
+      native,
+      beforeClose: () async {
+        await playback.retire();
+        await library.retire();
+      },
+    );
+    addTearDown(() async {
+      await playback.retire();
+      playback.dispose();
+      await library.retire();
+      library.dispose();
+      await window.retire();
+      window.dispose();
+    });
+    await library.initialize();
+    await tester.pumpWidget(
+      ShizukuApp(
+        window: window,
+        library: library,
+        playback: playback,
+        selectFolder: () async => music.path,
+      ),
+    );
+    native.show();
+    final nativeWindow = desktop.WindowManager.instance.getCurrent()!;
+    nativeWindow.setSize(const Size(1000, 720).toNative(), false);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('import-folder')));
+    await pumpUntil(
+      tester,
+      () =>
+          !library.importing &&
+          !library.snapshot.scanning &&
+          library.snapshot.total == 7,
+    );
+    final selected = library.snapshot.tracks.firstWhere(
+      (track) => track.path == wave.path,
+    );
+    await tester.tap(find.byKey(ValueKey('track-${selected.id}')));
+    await pumpUntil(
+      tester,
+      () => playback.snapshot.phase == PlaybackPhase.playing,
+    );
+    await pumpUntil(
+      tester,
+      () => playback.snapshot.position > const Duration(milliseconds: 200),
+    );
+    await tester.tap(find.byKey(const ValueKey('now-playing-entry')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('now-playing-back')).hitTestable(),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('play-pause')));
+    await pumpUntil(
+      tester,
+      () => playback.snapshot.phase == PlaybackPhase.paused,
+    );
+    await tester.tap(find.byKey(const ValueKey('playback-seek')));
+    await pumpUntil(
+      tester,
+      () =>
+          playback.snapshot.position > const Duration(seconds: 3) &&
+          playback.snapshot.pendingSeek == null,
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(ValueKey('track-${selected.id}')).hitTestable(),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<InkWell>(find.byKey(const ValueKey('now-playing-entry')))
+          .focusNode
+          ?.hasFocus,
+      isTrue,
+    );
+    await tester.tap(find.byKey(const ValueKey('sources-destination')));
+    await tester.pumpAndSettle();
+    expect(playback.snapshot.phase, PlaybackPhase.paused);
+    await tester.tap(find.byKey(const ValueKey('library-destination')));
+    await tester.pumpAndSettle();
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(
+          reduceMotion: true,
+          disableAnimations: true,
+        );
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    nativeWindow.setSize(const Size(720, 560).toNative(), false);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('now-playing-entry')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byKey(const ValueKey('now-playing-back')));
+    await tester.pumpAndSettle();
+
+    await tester.runAsync(() async {
+      final missing = PlaybackTrack(
+        id: 99,
+        path: p.join(scratch.path, 'restored.wav'),
+        title: '恢复检查',
+      );
+      await playback.playTrack(missing);
+      expect(playback.snapshot.failure, PlaybackFailure.missingFile);
+      await File(missing.path).writeAsBytes(silence);
+      await playback.retry();
+      expect(playback.snapshot.phase, PlaybackPhase.playing);
+      for (var index = 0; index < 6; index++) {
+        await playback.playTrack(missing);
+      }
+      final loading = playback.playTrack(missing);
+      final closing = playback.retire();
+      await loading;
+      await closing;
+      expect(playback.snapshot.phase, PlaybackPhase.closing);
+      for (final entry in originals.entries) {
+        expect(await File(entry.key).readAsBytes(), entry.value);
+      }
+      expect(await wave.readAsBytes(), silence);
+    });
+    expect(tester.takeException(), isNull);
+  });
+}
+
+Future<void> until(bool Function() condition) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 8));
+  while (!condition()) {
+    if (DateTime.now().isAfter(deadline)) {
+      throw TimeoutException('Playback state did not converge');
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 25));
+  }
+}
+
+Future<void> pumpUntil(WidgetTester tester, bool Function() condition) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 10));
+  while (!condition()) {
+    if (DateTime.now().isAfter(deadline)) {
+      throw TimeoutException('Playback UI did not converge');
+    }
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+  await tester.pump();
+}

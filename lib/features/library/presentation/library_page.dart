@@ -11,10 +11,12 @@ class LibraryPage extends StatefulWidget {
   const LibraryPage({
     required this.controller,
     required this.selectFolder,
+    this.playTrack,
     super.key,
   });
   final LibraryController controller;
   final Future<String?> Function() selectFolder;
+  final void Function(TrackSummary)? playTrack;
   @override
   State<LibraryPage> createState() => _LibraryPageState();
 }
@@ -321,6 +323,12 @@ class _LibraryPageState extends State<LibraryPage> {
                                           vertical: 4,
                                         ),
                                         child: ListTile(
+                                          key: ValueKey('track-${track.id}'),
+                                          onTap:
+                                              widget.playTrack == null ||
+                                                  controller.isRetiring
+                                              ? null
+                                              : () => widget.playTrack!(track),
                                           leading: ClipRRect(
                                             borderRadius: BorderRadius.circular(
                                               10,

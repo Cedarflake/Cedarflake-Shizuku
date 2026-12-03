@@ -1,0 +1,113 @@
+# Shizuku Windows snapshot
+
+Upstream: [mpv_audio_kit 0.8.1](https://pub.dev/packages/mpv_audio_kit/versions/0.8.1)
+from the published Pub archive, retrieved through Pub on 2026-12-03.
+Repository: <https://github.com/ales-drnz/mpv_audio_kit>.
+The package version remains `0.8.1`; this directory is a patched path dependency,
+not a new upstream release.
+
+## Scope and provenance
+
+The snapshot contains the original `lib`, `hook`, `windows` and `native_common`
+directories, `pubspec.yaml`, analyzer options, README, changelog, `LICENSE` and
+`LICENSES.md`. Examples, documentation images, other platform implementations and
+Web binaries are omitted. The manifest declares only Windows, removes the omitted
+Web asset and screenshot references, and sets `publish_to: none`. Original runtime
+dependency constraints are retained. Conditional Dart implementations for other
+targets remain in `lib` to keep upstream imports intact; those targets are not
+supported by this snapshot.
+
+Upstream code is BSD-3-Clause. Existing copyright headers and the complete license
+are retained. Local changes and tests use the same license. Generated filter
+documentation retains its upstream FFmpeg notices.
+
+The build hook and native release pins are unchanged. The Windows x64 library is
+the LGPL-3.0-or-later audio build from
+[libmpv-r27](https://github.com/ales-drnz/mpv_audio_kit/releases/tag/libmpv-r27),
+built by [libmpv-scripts](https://github.com/ales-drnz/libmpv-scripts). Its expected
+SHA-256 in `hook/build.dart` is
+`1b3d4a9711d03bb1e02c4db784acd1b56caec0512282ef8ab50f9a33638c0f66`.
+The hook downloads it during the Windows build; no native binary is committed in
+this directory. `LICENSES.md` and the retained license-registry sources describe
+the notices and source requirements. A distributable still needs the corresponding
+native release notices and source availability; the wrapper license does not
+replace those requirements.
+
+## Disposal patch
+
+The upstream implementation can finish `Player.dispose()` while a detached retry
+still owns the native core. It also logs and suppresses failure to run
+`mpv_terminate_destroy` in another isolate. This snapshot changes retirement,
+Windows plugin teardown and the supporting integration boundaries:
+
+- `player_base.part.dart`: concurrent callers share one attempt; a failed attempt
+  clears the cached future so an explicit retry can proceed. A successful attempt
+  stays cached. Normal player operations remain disabled once disposal starts.
+- `player_teardown.part.dart`: the disposer owns initialization interruption and
+  normal shutdown. Unconfirmed event-isolate or hook-worker exit throws
+  `TimeoutException`; destruction is never attempted while either may access the
+  handle. There is no detached fallback. Pending native client requests are closed
+  after the event bridge stops forwarding replies. The stop request is not sent
+  again on retry. A completed native destroy is recorded before later cleanup, so
+  a later failure cannot free the handle twice. Owned-entry release futures are
+  retained, including errors, rather than silently dropping a failed release.
+- `player_init.part.dart`: an interrupted initialization returns its session to
+  the waiting disposer; it no longer starts a separate cleanup operation.
+- `native_backend.dart`: ownership is recorded as soon as the init worker hands
+  over a handle, before main-side library/client setup. Failed initialization can
+  therefore still be joined safely. Request stop and client close tolerate absent
+  setup. Native destruction shares one future, retains its handle after failure,
+  and clears ownership only after the native call completes.
+- `library_loader.dart`: isolate-spawn and library-load failures from the off-main
+  destroy reach the caller. The function does not substitute logging for success.
+- `mpv_session.dart`: documents the failed-start and retry contract.
+- `player.dart`: a test-only session constructor permits deterministic lifecycle
+  checks without decoding audio.
+- `mpv_audio_kit.dart`: export the existing idempotent `registerLibmpvLicenses`
+  entrypoint. Shizuku registers native notices before `runApp`, without
+  initializing libmpv or constructing a player.
+- `windows/CMakeLists.txt`: compile the UTF-8 sources explicitly as UTF-8 with
+  MSVC. The upstream default interpreted comments in code page 936 and failed
+  this host's warning-as-error build with C4819.
+- `windows/media_session_channel_win.*` and registration entrypoints: retain the
+  registrar-owned core messenger and unregister channel handlers only while it
+  is available. Flutter invalidates the messenger before destroying plugins;
+  calling `SetMethodCallHandler` then dereferenced the retired engine during
+  actual Release exit. Hub ownership is detached in both cases.
+
+No timeout is placed around an already-started `mpv_terminate_destroy` call: a
+timeout cannot prove the native call stopped and must not start a second free.
+The joined future remains pending until that call returns. The bounded event/hook
+waits preserve their existing two-second limits. Fatal VM/native failures are not
+treated as recoverable Dart disposal errors.
+
+This patch qualifies the native playback core. The upstream optional OS media
+session remains best-effort on shutdown and is not enabled for Shizuku R2. It needs
+separate lifecycle admission if used in a later stage. Non-Windows behavior is not
+qualified by this snapshot.
+
+## Regression coverage and replacement
+
+`test/player_disposal_test.dart` covers concurrent joins, confirmed event-worker
+exit, hook-worker waits, client-close failure, destroy failure and retry,
+initialization interrupted by disposal, failed initialization, and propagation
+of an actual off-main library-load error. It does not load a decoder or play audio.
+
+Run from the Shizuku root after resolving the path dependency:
+
+```powershell
+flutter test third_party/mpv_audio_kit/test/player_disposal_test.dart
+```
+
+The application acceptance record owns execution results. These tests alone do
+not qualify native packaging or actual Windows disposal; normal playback, loading
+shutdown and repeated track replacement must also be exercised against the pinned
+library on the selected Flutter SDK.
+
+Remove this snapshot when a pinned upstream release provides joined native
+disposal, failure propagation, safe explicit retry and engine-safe channel teardown,
+and passes these lifecycle
+regressions plus the application's Windows acceptance. Compare the retained files
+against that published archive, restore the hosted dependency, and preserve the
+appropriate native notices and artifact pins. Do not carry this patch forward
+without rechecking changes to initialization, event workers and handle ownership.

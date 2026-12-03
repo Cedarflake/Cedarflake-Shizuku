@@ -1,0 +1,36 @@
+import '../domain/playback_state.dart';
+
+class PlaybackUpdate {
+  const PlaybackUpdate({
+    this.position,
+    this.duration,
+    this.playing,
+    this.buffering,
+    this.completed,
+    this.seekable,
+    this.failure,
+  });
+
+  final Duration? position;
+  final Duration? duration;
+  final bool? playing;
+  final bool? buffering;
+  final bool? completed;
+  final bool? seekable;
+  final PlaybackFailure? failure;
+}
+
+class PlaybackBackendException implements Exception {
+  const PlaybackBackendException(this.failure);
+  final PlaybackFailure failure;
+}
+
+/// A single source lifetime. Close joins native retirement and is retryable.
+abstract interface class PlaybackBackend {
+  Stream<PlaybackUpdate> get updates;
+  Future<void> open(String path);
+  Future<void> setPlaying(bool playing);
+  Future<void> seek(Duration position);
+  Future<void> setVolume(double volume);
+  Future<void> close();
+}

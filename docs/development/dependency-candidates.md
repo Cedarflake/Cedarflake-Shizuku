@@ -1,8 +1,9 @@
 # Dependency candidates
 
-Candidates are options, not admitted dependencies. Each active stage plan selects and validates
-what its workflow needs. Inspect the actual resolved versions, native artifacts, licensing,
-resource behavior and replacement cost before admission.
+The table records stage-specific admissions and remaining candidates. Each active stage plan selects
+and validates what its workflow needs. Admission applies to that workflow only. Inspect the actual
+resolved versions, native artifacts, licensing, resource behavior and replacement cost before
+extending a dependency's scope.
 
 | Stage | Capability | Candidates |
 | --- | --- | --- |
@@ -10,7 +11,7 @@ resource behavior and replacement cost before admission.
 | R1 | Persistence | Direct SQLite admitted; Drift remains an option for later relational/reactive requirements |
 | R1 | Folder selection and paths | `file_selector`, `path_provider` |
 | R1 onward | State/composition | Built-in Dart/Flutter ownership; Riverpod when it simplifies a real shared state boundary |
-| R2 | Playback | `mpv_audio_kit`, `media_kit`, `flutter_soloud`; BASS only if it materially reduces total work |
+| R2 | Playback | Patched `mpv_audio_kit` 0.8.1 admitted for Windows x64 integration under [ADR 0004](../architecture/0004-basic-playback.md); `media_kit` and `flutter_soloud` remain alternatives. BASS only if it materially reduces total work |
 | R5 | Synchronization | Dart workflows informed by Ame, with narrow Windows file-identity/change adapters |
 | R8-R10 | Transitions, processing and devices | Validate the selected backend at the relevant stage; keep engine types inside its adapter |
 | R11 | Lyrics sources and parsing | Selected metadata adapter for embedded lyrics; a maintained Dart LRC parser or a small product-owned parser |
@@ -25,3 +26,6 @@ and recovery collaborators. Adapt their behavior to Dart-owned music workflows; 
 photo schema, dependencies and measured performance are not Shizuku requirements.
 
 [ADR 0003](../architecture/0003-local-library-storage.md) records the R1 choices and their boundaries.
+[ADR 0004](../architecture/0004-basic-playback.md) records the playback candidate comparison,
+native artifact and license boundaries, joined-disposal patch and replacement conditions. R2 stage
+acceptance remains owned by the [roadmap](../roadmap.md).

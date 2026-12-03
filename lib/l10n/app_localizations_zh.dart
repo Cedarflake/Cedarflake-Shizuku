@@ -135,4 +135,58 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get scanInterrupted => '上次扫描未完成，可继续扫描';
+
+  @override
+  String get nowPlaying => '正在播放';
+
+  @override
+  String get openNowPlaying => '打开正在播放';
+
+  @override
+  String get backToLibrary => '返回';
+
+  @override
+  String get chooseTrack => '选择一首歌曲开始播放';
+
+  @override
+  String get play => '播放';
+
+  @override
+  String get pause => '暂停';
+
+  @override
+  String get replay => '重新播放';
+
+  @override
+  String get volume => '音量';
+
+  @override
+  String get done => '完成';
+
+  @override
+  String get playbackPosition => '播放进度';
+
+  @override
+  String get loadingTrack => '正在打开歌曲';
+
+  @override
+  String get stoppingPlayback => '正在停止播放';
+
+  @override
+  String get bufferingTrack => '正在缓冲';
+
+  @override
+  String get audioFileUnavailable => '找不到歌曲文件，请检查文件位置或设备连接后重试';
+
+  @override
+  String get audioInvalid => '无法读取这首歌曲，请检查文件是否完整';
+
+  @override
+  String get audioOutputFailed => '声音输出中断，请检查音频设备后重试';
+
+  @override
+  String get audioBackendUnavailable => '暂时无法启动播放，请重试';
+
+  @override
+  String get audioPlaybackFailed => '播放中断，请重试';
 }
