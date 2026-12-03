@@ -66,8 +66,13 @@ to repeat an already answered question.
   one maintainable outcome. Avoid unrelated redesign, framework replacement or speculative features.
 - Diagnose failures at the owning boundary. Retries, loading states and exception suppression cannot
   substitute for repairing the cause.
-- Resolve routine implementation choices independently. Ask only when missing information changes
-  product scope, architecture, source-data safety, licensing or external publication authority.
+- Check existing context before resolving unclear requirements, visual styles or interactions. If
+  uncertainty remains, ask a specific question and wait for the answer before implementing the
+  affected part. Do not fill the gap with an assumed preference or additional behavior. Apply
+  confirmed decisions without asking again; resolve routine technical details within those decisions.
+- Distinguish requests for discussion or explanation from instructions to modify code or documents.
+  An assistant proposal or an unanswered question does not establish an accepted requirement.
+  Continue previously authorized work only within its agreed scope, respecting an explicit pause.
 - Use independent, bounded delegation when it saves time or improves review. Default to one delegate;
   do not duplicate investigations, fan out routine reviews or delegate nested task chains.
 - Give a workflow and each resource one explicit owner. Split a growing controller at a real policy
@@ -123,11 +128,15 @@ Use the admitted `material_ui` components and shared theme as the presentation b
 Before implementing or changing an interface, read the relevant official component documentation
 and examples, compare them with the accepted sketches, and inspect the installed library version's
 API or source. Confirm that the chosen component and variant support the intended layout, state
-transitions, motion and theme behavior before editing code. Do not implement from memory or visual
+transitions, motion and theme behavior before editing code. Check the effective defaults and any
+required version or variant opt-in. Do not implement from memory or visual
 guesswork and consult the documentation only after a defect is reported.
 
-Reuse available components and their built-in behavior. Do not hand-build an existing control or
-switch between different component types merely to approximate its collapsed and expanded states.
+Reuse available components and their built-in behavior. Preserve default shapes, dimensions and
+state effects unless a confirmed requirement or applicable specification calls for a change.
+Use supported theme and layout properties first; extend only the verified missing capability,
+keeping the component's input, focus and accessibility behavior. Do not hand-build an existing
+control or switch component types merely to approximate collapsed and expanded states.
 Custom composition or a substitute requires a verified capability gap and a documented reason;
 identify that gap and the proposed fallback before implementation. If the official example cannot
 be inspected, state the missing evidence rather than claiming conformance. Use applicable
@@ -175,7 +184,9 @@ color checks are temporary delivery checks, not permanent source-string or scree
 
 A workflow is complete when its actual entry, operation, result, recovery and resource retirement
 work together. Compilation, fixtures and screenshots alone do not establish a complete interaction.
-Report what was checked and any remaining limitations accurately. Documentation-only changes use
+Report source changes, test results and observed application behavior distinctly. Before claiming
+that a visible issue is fixed, confirm that the running application loaded the change and inspect
+that interaction. Report remaining limitations accurately. Documentation-only changes use
 proportionate document checks.
 
 ## 9. Git and publication
