@@ -20,7 +20,9 @@ components and verify the actual window against the reference at each affected d
   controls remain above the bar's drag background. Now playing uses its own title without a brand.
 - Primary destinations are Home, Library, Favorites and Playlists. Settings remains an icon-only
   button with a tooltip at the bottom of the navigation rail. Songs, Albums, Artists, Genres and
-  Folders are Library subviews.
+  Folders are Library subviews. Registered music sources and their scan/recovery actions belong
+  to the Folders tab inside Library; Settings does not contain source management. Folder entries
+  show their name, original path and actual scan state. Import remains the rail action.
 - The rail has a menu control and a prominent folder-import action below it, followed by a 24dp
   gap before primary destinations. A collapsed rail displays labels below icons; expanded
   navigation uses a full-row selection pill with labels beside icons. The menu and import icon

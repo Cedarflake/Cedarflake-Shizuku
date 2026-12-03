@@ -175,6 +175,24 @@ abstract class AppLocalizations {
   /// **'音乐来源'**
   String get musicSources;
 
+  /// No description provided for @songs.
+  ///
+  /// In zh, this message translates to:
+  /// **'歌曲'**
+  String get songs;
+
+  /// No description provided for @folders.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件夹'**
+  String get folders;
+
+  /// No description provided for @addedMusicFolders.
+  ///
+  /// In zh, this message translates to:
+  /// **'已添加的音乐文件夹'**
+  String get addedMusicFolders;
+
   /// No description provided for @trackCount.
   ///
   /// In zh, this message translates to:

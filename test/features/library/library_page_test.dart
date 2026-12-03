@@ -15,63 +15,56 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/fake_window_backend.dart';
 
 void main() {
-  testWidgets(
-    'scaled settings exposes sources and About and returns to tracks',
-    (tester) async {
-      tester.view.physicalSize = const Size(720, 560);
-      tester.view.devicePixelRatio = 1;
-      tester.platformDispatcher.textScaleFactorTestValue = 2;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final gateway = _Gateway(_library(SourceScanState.complete));
-      await _pumpLibrary(tester, gateway);
+  testWidgets('scaled library tabs own sources while settings retains About', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(720, 560);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _pumpLibrary(tester, _Gateway(_library(SourceScanState.complete)));
 
-      expect(find.text('星の航路'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      await tester.tap(find.byKey(const ValueKey('settings')));
-      await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<nav.NavigationRail>(find.byType(nav.NavigationRail))
-            .selectedIndex,
-        isNull,
-      );
-      expect(find.text(_sourcePath), findsOneWidget);
-      expect(tester.takeException(), isNull);
+    expect(find.text('星の航路').hitTestable(), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('library-folders-tab')));
+    await tester.pumpAndSettle();
+    expect(find.text(_sourcePath).hitTestable(), findsOneWidget);
+    expect(
+      tester
+          .widget<nav.NavigationRail>(find.byType(nav.NavigationRail))
+          .selectedIndex,
+      0,
+    );
+    expect(tester.takeException(), isNull);
 
-      final about = find.byKey(const ValueKey('about'));
-      await tester.scrollUntilVisible(
-        about,
-        120,
-        scrollable: find
-            .descendant(
-              of: find.byType(ListView),
-              matching: find.byType(Scrollable),
-            )
-            .first,
-      );
-      await tester.pumpAndSettle();
-      expect(about.hitTestable(), findsOneWidget);
-      await tester.tap(about);
-      await tester.pumpAndSettle();
-      expect(find.byType(AboutDialog), findsOneWidget);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      expect(find.byType(AboutDialog), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('settings')));
+    await tester.pumpAndSettle();
+    expect(find.text(_sourcePath), findsNothing);
+    expect(find.byType(TabBar), findsNothing);
+    expect(
+      tester
+          .widget<nav.NavigationRail>(find.byType(nav.NavigationRail))
+          .selectedIndex,
+      isNull,
+    );
+    final about = find.byKey(const ValueKey('about'));
+    await tester.ensureVisible(about);
+    await tester.tap(about);
+    await tester.pumpAndSettle();
+    expect(find.byType(AboutDialog), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(AboutDialog), findsNothing);
 
-      await tester.tap(find.byKey(const ValueKey('library-destination')));
-      await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<nav.NavigationRail>(find.byType(nav.NavigationRail))
-            .selectedIndex,
-        0,
-      );
-      expect(find.text('星の航路'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    },
-  );
+    await tester.tap(find.byKey(const ValueKey('library-destination')));
+    await tester.pumpAndSettle();
+    expect(find.text(_sourcePath).hitTestable(), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('library-songs-tab')));
+    await tester.pumpAndSettle();
+    expect(find.text('星の航路').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('cancelled folder picker can reopen and submit a later choice', (
     tester,
@@ -159,7 +152,7 @@ void main() {
     expect(navigation.isOpen, isFalse);
     expect(tester.widget<IconButton>(menu).tooltip, strings.navigation);
     expect(navigation.isModal, isFalse);
-    expect(find.text(_sourcePath), findsOneWidget);
+    expect(find.byKey(const ValueKey('about')), findsOneWidget);
     expect(tester.widget<IconButton>(menu).focusNode?.hasFocus, isTrue);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -172,7 +165,7 @@ void main() {
     expect(tester.widget<IconButton>(menu).tooltip, strings.navigation);
     expect(navigation.isModal, isFalse);
     expect(tester.widget<IconButton>(menu).focusNode?.hasFocus, isTrue);
-    expect(find.text(_sourcePath), findsOneWidget);
+    expect(find.byKey(const ValueKey('about')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -223,7 +216,7 @@ void main() {
     expect(tester.widget<nav.NavigationRail>(rail).selectedIndex, isNull);
     expect(navigation.isOpen, isTrue);
     expect(tester.widget<IconButton>(menu).tooltip, strings.collapseNavigation);
-    expect(find.text(_sourcePath), findsOneWidget);
+    expect(find.byKey(const ValueKey('about')), findsOneWidget);
 
     tester.view.physicalSize = const Size(720, 560);
     await tester.pumpAndSettle();
@@ -271,7 +264,7 @@ void main() {
     );
     await _pumpLibrary(tester, gateway);
 
-    await tester.tap(find.byKey(const ValueKey('settings')));
+    await tester.tap(find.byKey(const ValueKey('library-folders-tab')));
     await tester.pumpAndSettle();
     final issues = find.byType(ExpansionTile);
     final issueToggle = find
@@ -289,7 +282,7 @@ void main() {
     await tester.tap(issueToggle);
     await tester.pumpAndSettle();
     expect(find.text(issuePath), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('library-destination')));
+    await tester.tap(find.byKey(const ValueKey('library-songs-tab')));
     await tester.pumpAndSettle();
     expect(find.text('星の航路'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -322,7 +315,7 @@ void main() {
       expect(controller.stopping, isFalse);
       expect(controller.snapshot.scanning, isFalse);
       expect(find.byKey(const ValueKey('scan-progress')), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('settings')));
+      await tester.tap(find.byKey(const ValueKey('library-folders-tab')));
       await tester.pumpAndSettle();
       final resume = find.descendant(
         of: find.byType(Card),

@@ -8,6 +8,7 @@ import '../../../app/presentation/shizuku_layout.dart';
 import '../application/library_controller.dart';
 import '../domain/library_snapshot.dart';
 import 'library_navigation.dart';
+import 'library_sources_view.dart';
 
 class LibraryPage extends StatefulWidget {
   const LibraryPage({
@@ -65,454 +66,432 @@ class _LibraryPageState extends State<LibraryPage> {
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
-    return ListenableBuilder(
-      listenable: widget.controller,
-      builder: (context, _) {
-        final controller = widget.controller;
-        final snapshot = controller.snapshot;
-        final busy =
-            _picking ||
-            !controller.isReady ||
-            controller.loading ||
-            controller.importing ||
-            controller.isRetiring ||
-            snapshot.scanning;
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final wide = constraints.maxWidth >= 1000;
-            return Row(
-              children: [
-                _navigationRail(busy: busy, wide: wide),
-                Expanded(
-                  child: Column(
-                    children: [
-                      widget.appBar ??
-                          const SizedBox(height: windowAppBarHeight),
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(0, 0, 16, 12),
-                          child: Card.filled(
-                            margin: EdgeInsets.zero,
-                            color: colors.surfaceContainerLow,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(28),
-                            ),
+    return DefaultTabController(
+      length: 2,
+      child: Builder(
+        builder: (context) => ListenableBuilder(
+          listenable: widget.controller,
+          builder: (context, _) {
+            final controller = widget.controller;
+            final snapshot = controller.snapshot;
+            final busy =
+                _picking ||
+                !controller.isReady ||
+                controller.loading ||
+                controller.importing ||
+                controller.isRetiring ||
+                snapshot.scanning;
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                final wide = constraints.maxWidth >= 1000;
+                return Row(
+                  children: [
+                    _navigationRail(busy: busy, wide: wide),
+                    Expanded(
+                      child: Column(
+                        children: [
+                          widget.appBar ??
+                              const SizedBox(height: windowAppBarHeight),
+                          Expanded(
                             child: Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                24,
-                                24,
-                                24,
-                                20,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  ConstrainedBox(
-                                    constraints: const BoxConstraints(
-                                      minHeight: 56,
-                                    ),
-                                    child: Align(
-                                      alignment:
-                                          AlignmentDirectional.centerStart,
-                                      child: Text(
-                                        _settings
-                                            ? strings.settings
-                                            : strings.library,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .headlineMedium,
-                                      ),
-                                    ),
+                              padding: const EdgeInsets.fromLTRB(0, 0, 16, 12),
+                              child: Card.filled(
+                                margin: EdgeInsets.zero,
+                                color: colors.surfaceContainerLow,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(28),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    24,
+                                    24,
+                                    24,
+                                    20,
                                   ),
-                                  const SizedBox(height: 8),
-                                  if (!_settings)
-                                    Text(strings.trackCount(snapshot.total)),
-                                  if (controller.loading)
-                                    const LinearProgressIndicator(),
-                                  if (controller.failure != null)
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 12,
-                                      ),
-                                      child: Wrap(
-                                        crossAxisAlignment:
-                                            WrapCrossAlignment.center,
-                                        spacing: 12,
-                                        children: [
-                                          Text(
-                                            _failure(
-                                              strings,
-                                              controller.failure!,
-                                            ),
-                                          ),
-                                          if (controller.failure != 'busy' &&
-                                              controller.failure != 'schema')
-                                            TextButton(
-                                              onPressed:
-                                                  controller.loading ||
-                                                      controller.isRetiring ||
-                                                      _picking
-                                                  ? null
-                                                  : _needsFolderSelection(
-                                                      controller.failure!,
-                                                    )
-                                                  ? _import
-                                                  : controller.retry,
-                                              child: Text(
-                                                _needsFolderSelection(
-                                                      controller.failure!,
-                                                    )
-                                                    ? strings.importFolder
-                                                    : strings.retry,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      ListenableBuilder(
+                                        listenable: DefaultTabController.of(
+                                          context,
+                                        ),
+                                        builder: (context, _) {
+                                          final songsSelected =
+                                              DefaultTabController.of(context)
+                                                  .index ==
+                                              0;
+                                          return Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              ConstrainedBox(
+                                                constraints:
+                                                    const BoxConstraints(
+                                                      minHeight: 56,
+                                                    ),
+                                                child: Align(
+                                                  alignment:
+                                                      AlignmentDirectional
+                                                          .centerStart,
+                                                  child: Row(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .baseline,
+                                                    textBaseline:
+                                                        TextBaseline.alphabetic,
+                                                    children: [
+                                                      Text(
+                                                        _settings
+                                                            ? strings.settings
+                                                            : strings.library,
+                                                        style: Theme.of(context)
+                                                            .textTheme
+                                                            .headlineMedium,
+                                                      ),
+                                                      if (!_settings &&
+                                                          songsSelected) ...[
+                                                        const SizedBox(
+                                                          width: 16,
+                                                        ),
+                                                        Flexible(
+                                                          child: Text(
+                                                            strings.trackCount(
+                                                              snapshot.total,
+                                                            ),
+                                                            style:
+                                                                Theme.of(
+                                                                      context,
+                                                                    )
+                                                                    .textTheme
+                                                                    .bodyMedium
+                                                                    ?.copyWith(
+                                                                      color: colors
+                                                                          .onSurfaceVariant,
+                                                                    ),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ],
+                                                  ),
+                                                ),
                                               ),
-                                            ),
-                                        ],
+                                              if (!_settings &&
+                                                  !songsSelected) ...[
+                                                const SizedBox(height: 8),
+                                                Text(strings.addedMusicFolders),
+                                              ],
+                                            ],
+                                          );
+                                        },
                                       ),
-                                    ),
-                                  if (snapshot.scanning || controller.stopping)
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 12,
-                                      ),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          const LinearProgressIndicator(
-                                            key: ValueKey('scan-progress'),
+                                      if (!_settings && controller.loading)
+                                        const LinearProgressIndicator(),
+                                      if (!_settings &&
+                                          controller.failure != null)
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 12,
                                           ),
-                                          const SizedBox(height: 8),
-                                          Wrap(
+                                          child: Wrap(
                                             crossAxisAlignment:
                                                 WrapCrossAlignment.center,
                                             spacing: 12,
                                             children: [
                                               Text(
-                                                controller.stopping
-                                                    ? strings.stoppingScan
-                                                    : strings.scanningFiles(
-                                                        snapshot.sources
-                                                            .where(
-                                                              (source) =>
-                                                                  source
-                                                                      .state ==
-                                                                  SourceScanState
-                                                                      .scanning,
-                                                            )
-                                                            .fold<int>(
-                                                              0,
-                                                              (count, s) =>
-                                                                  count +
-                                                                  s.visited,
-                                                            ),
-                                                      ),
-                                              ),
-                                              TextButton(
-                                                key: const ValueKey(
-                                                  'stop-scan',
+                                                _failure(
+                                                  strings,
+                                                  controller.failure!,
                                                 ),
-                                                onPressed:
-                                                    controller.stopping ||
-                                                        controller.isRetiring
-                                                    ? null
-                                                    : controller.stop,
-                                                child: Text(strings.stopScan),
                                               ),
+                                              if (controller.failure !=
+                                                      'busy' &&
+                                                  controller.failure !=
+                                                      'schema')
+                                                TextButton(
+                                                  onPressed:
+                                                      controller.loading ||
+                                                          controller
+                                                              .isRetiring ||
+                                                          _picking
+                                                      ? null
+                                                      : _needsFolderSelection(
+                                                          controller.failure!,
+                                                        )
+                                                      ? _import
+                                                      : controller.retry,
+                                                  child: Text(
+                                                    _needsFolderSelection(
+                                                          controller.failure!,
+                                                        )
+                                                        ? strings.importFolder
+                                                        : strings.retry,
+                                                  ),
+                                                ),
                                             ],
                                           ),
-                                        ],
-                                      ),
-                                    ),
-                                  const SizedBox(height: 16),
-                                  Expanded(
-                                    child: _settings
-                                        ? ListView(
+                                        ),
+                                      if (!_settings &&
+                                          (snapshot.scanning ||
+                                              controller.stopping))
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 12,
+                                          ),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
                                             children: [
-                                              Text(
-                                                strings.musicSources,
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .titleLarge,
+                                              const LinearProgressIndicator(
+                                                key: ValueKey('scan-progress'),
                                               ),
-                                              const SizedBox(height: 12),
-                                              Align(
-                                                alignment: AlignmentDirectional
-                                                    .centerStart,
-                                                child: FilledButton.tonalIcon(
-                                                  onPressed: busy
-                                                      ? null
-                                                      : _import,
-                                                  icon: const Icon(
-                                                    Symbols
-                                                        .create_new_folder_rounded,
-                                                  ),
-                                                  label: Text(
-                                                    strings.importFolder,
-                                                  ),
-                                                ),
-                                              ),
-                                              const SizedBox(height: 16),
-                                              for (final source
-                                                  in snapshot.sources)
-                                                Card(
-                                                  child: Padding(
-                                                    padding:
-                                                        const EdgeInsets.all(
-                                                          16,
-                                                        ),
-                                                    child: Column(
-                                                      crossAxisAlignment:
-                                                          CrossAxisAlignment
-                                                              .start,
-                                                      children: [
-                                                        Text(
-                                                          source.path,
-                                                          softWrap: true,
-                                                        ),
-                                                        const SizedBox(
-                                                          height: 8,
-                                                        ),
-                                                        Text(
-                                                          _state(
-                                                            strings,
-                                                            source.state,
-                                                          ),
-                                                        ),
-                                                        Align(
-                                                          alignment: Alignment
-                                                              .centerRight,
-                                                          child: TextButton(
-                                                            onPressed: busy
-                                                                ? null
-                                                                : () => controller
-                                                                      .importFolder(
-                                                                        source
-                                                                            .path,
-                                                                      ),
-                                                            child: Text(
-                                                              source.state ==
-                                                                      SourceScanState
-                                                                          .complete
-                                                                  ? strings
-                                                                        .scanAgain
-                                                                  : strings
-                                                                        .resumeScan,
-                                                            ),
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                ),
-                                              if (snapshot.issues.isNotEmpty)
-                                                ExpansionTile(
-                                                  title: Text(
-                                                    strings.scanIssues,
-                                                  ),
-                                                  children: [
-                                                    for (final issue
-                                                        in snapshot.issues)
-                                                      ListTile(
-                                                        title: Text(issue.path),
-                                                        subtitle: Text(
-                                                          issue.kind ==
-                                                                  ScanIssueKind
-                                                                      .skipped
-                                                              ? strings
-                                                                    .skippedFile
-                                                              : strings
-                                                                    .unreadableMetadata,
-                                                        ),
-                                                      ),
-                                                  ],
-                                                ),
-                                              if (snapshot.sources.isEmpty)
-                                                Padding(
-                                                  padding: const EdgeInsets.all(
-                                                    24,
-                                                  ),
-                                                  child: Text(
-                                                    strings.emptySources,
-                                                  ),
-                                                ),
-                                              const Divider(),
-                                              ListTile(
-                                                key: const ValueKey('about'),
-                                                leading: const Icon(
-                                                  Symbols.info_rounded,
-                                                ),
-                                                title: Text(strings.aboutApp),
-                                                onTap: () => showAboutDialog(
-                                                  context: context,
-                                                  applicationName:
-                                                      strings.appName,
-                                                  applicationVersion: '0.1.0',
-                                                ),
-                                              ),
-                                            ],
-                                          )
-                                        : snapshot.total == 0
-                                        ? Center(
-                                            child: SingleChildScrollView(
-                                              child: Column(
-                                                mainAxisSize: MainAxisSize.min,
+                                              const SizedBox(height: 8),
+                                              Wrap(
+                                                crossAxisAlignment:
+                                                    WrapCrossAlignment.center,
+                                                spacing: 12,
                                                 children: [
-                                                  Icon(
-                                                    Symbols
-                                                        .library_music_rounded,
-                                                    size: 64,
-                                                    color: colors.primary,
-                                                  ),
-                                                  const SizedBox(height: 20),
                                                   Text(
-                                                    strings.emptyLibrary,
-                                                    style: Theme.of(context)
-                                                        .textTheme
-                                                        .titleLarge,
+                                                    controller.stopping
+                                                        ? strings.stoppingScan
+                                                        : strings.scanningFiles(
+                                                            snapshot.sources
+                                                                .where(
+                                                                  (source) =>
+                                                                      source
+                                                                          .state ==
+                                                                      SourceScanState
+                                                                          .scanning,
+                                                                )
+                                                                .fold<int>(
+                                                                  0,
+                                                                  (count, s) =>
+                                                                      count +
+                                                                      s.visited,
+                                                                ),
+                                                          ),
                                                   ),
-                                                  const SizedBox(height: 12),
-                                                  Text(
-                                                    strings.emptyLibraryHint,
-                                                    textAlign: TextAlign.center,
+                                                  TextButton(
+                                                    key: const ValueKey(
+                                                      'stop-scan',
+                                                    ),
+                                                    onPressed:
+                                                        controller.stopping ||
+                                                            controller
+                                                                .isRetiring
+                                                        ? null
+                                                        : controller.stop,
+                                                    child: Text(
+                                                      strings.stopScan,
+                                                    ),
                                                   ),
                                                 ],
                                               ),
+                                            ],
+                                          ),
+                                        ),
+                                      if (!_settings) ...[
+                                        const SizedBox(height: 12),
+                                        TabBar(
+                                          isScrollable: true,
+                                          tabAlignment: TabAlignment.start,
+                                          tabs: [
+                                            Tab(
+                                              key: const ValueKey(
+                                                'library-songs-tab',
+                                              ),
+                                              text: strings.songs,
                                             ),
-                                          )
-                                        : ListView.builder(
-                                            itemCount: snapshot.tracks.length,
-                                            itemBuilder: (context, index) {
-                                              final track =
-                                                  snapshot.tracks[index];
-                                              final art = track.artworkPath;
-                                              final fallback = ColoredBox(
-                                                color: colors
-                                                    .surfaceContainerHighest,
-                                                child: const Center(
-                                                  child: Icon(
-                                                    Symbols.music_note_rounded,
-                                                  ),
-                                                ),
-                                              );
-                                              return Padding(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      vertical: 4,
-                                                    ),
-                                                child: ListTile(
-                                                  key: ValueKey(
-                                                    'track-${track.id}',
-                                                  ),
-                                                  onTap:
-                                                      widget.playTrack ==
-                                                              null ||
-                                                          controller.isRetiring
-                                                      ? null
-                                                      : () => widget.playTrack!(
-                                                          track,
-                                                        ),
-                                                  leading: ClipRRect(
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                          10,
-                                                        ),
-                                                    child: SizedBox.square(
-                                                      dimension: 52,
-                                                      child: art == null
-                                                          ? fallback
-                                                          : Image.file(
-                                                              File(art),
-                                                              cacheWidth: 104,
-                                                              fit: BoxFit.cover,
-                                                              errorBuilder: (
-                                                                _,
-                                                                error,
-                                                                stack,
-                                                              ) => fallback,
-                                                            ),
-                                                    ),
-                                                  ),
-                                                  title: Text(
-                                                    track.title,
-                                                    maxLines: 2,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                  ),
-                                                  subtitle: Text(
-                                                    [
-                                                      track.artist ??
-                                                          strings.unknownArtist,
-                                                      track.album,
-                                                    ].whereType<String>().join(
-                                                      ' · ',
-                                                    ),
-                                                    maxLines: 2,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                  ),
-                                                  trailing: Text(
-                                                    _duration(track.durationMs),
-                                                  ),
-                                                ),
-                                              );
-                                            },
-                                          ),
-                                  ),
-                                  if (!_settings && snapshot.total > 100)
-                                    Row(
-                                      mainAxisAlignment: MainAxisAlignment.end,
-                                      children: [
-                                        IconButton(
-                                          tooltip: strings.previousPage,
-                                          onPressed:
-                                              !controller.isRetiring &&
-                                                  snapshot.page > 0
-                                              ? () => controller.refresh(
-                                                  page: snapshot.page - 1,
-                                                )
-                                              : null,
-                                          icon: const Icon(
-                                            Symbols.chevron_left_rounded,
-                                          ),
-                                        ),
-                                        Text(
-                                          '${snapshot.page + 1} / ${(snapshot.total + 99) ~/ 100}',
-                                        ),
-                                        IconButton(
-                                          tooltip: strings.nextPage,
-                                          onPressed:
-                                              !controller.isRetiring &&
-                                                  (snapshot.page + 1) * 100 <
-                                                      snapshot.total
-                                              ? () => controller.refresh(
-                                                  page: snapshot.page + 1,
-                                                )
-                                              : null,
-                                          icon: const Icon(
-                                            Symbols.chevron_right_rounded,
-                                          ),
+                                            Tab(
+                                              key: const ValueKey(
+                                                'library-folders-tab',
+                                              ),
+                                              text: strings.folders,
+                                            ),
+                                          ],
                                         ),
                                       ],
-                                    ),
-                                ],
+                                      const SizedBox(height: 16),
+                                      Expanded(
+                                        child: _settings
+                                            ? _settingsView(strings)
+                                            : TabBarView(
+                                                children: [
+                                                  _songsView(
+                                                    context,
+                                                    controller,
+                                                    snapshot,
+                                                  ),
+                                                  LibrarySourcesView(
+                                                    snapshot: snapshot,
+                                                    onRescan: busy
+                                                        ? null
+                                                        : (path) => controller
+                                                              .importFolder(
+                                                                path,
+                                                              ),
+                                                  ),
+                                                ],
+                                              ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
                           ),
-                        ),
+                          if (widget.footer case final footer?)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                right: 16,
+                                bottom: 16,
+                              ),
+                              child: footer,
+                            ),
+                        ],
                       ),
-                      if (widget.footer case final footer?)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 16, bottom: 16),
-                          child: footer,
-                        ),
-                    ],
-                  ),
-                ),
-              ],
+                    ),
+                  ],
+                );
+              },
             );
           },
-        );
-      },
+        ),
+      ),
+    );
+  }
+
+  Widget _settingsView(AppLocalizations strings) => ListView(
+    key: const PageStorageKey('settings'),
+    children: [
+      ListTile(
+        key: const ValueKey('about'),
+        leading: const Icon(Symbols.info_rounded),
+        title: Text(strings.aboutApp),
+        onTap: () => showAboutDialog(
+          context: context,
+          applicationName: strings.appName,
+          applicationVersion: '0.1.0',
+        ),
+      ),
+    ],
+  );
+
+  Widget _songsView(
+    BuildContext context,
+    LibraryController controller,
+    LibrarySnapshot snapshot,
+  ) {
+    final strings = AppLocalizations.of(context);
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      children: [
+        Expanded(
+          child: snapshot.total == 0
+              ? Center(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Symbols.library_music_rounded,
+                          size: 64,
+                          color: colors.primary,
+                        ),
+                        const SizedBox(height: 20),
+                        Text(
+                          strings.emptyLibrary,
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          strings.emptyLibraryHint,
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : FocusTraversalGroup(
+                  child: ListView.builder(
+                    key: const PageStorageKey('library-songs'),
+                    itemCount: snapshot.tracks.length,
+                    itemBuilder: (context, index) {
+                      final track = snapshot.tracks[index];
+                      final art = track.artworkPath;
+                      final fallback = ColoredBox(
+                        color: colors.surfaceContainerHighest,
+                        child: const Center(
+                          child: Icon(Symbols.music_note_rounded),
+                        ),
+                      );
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: ListTile(
+                          key: ValueKey('track-${track.id}'),
+                          onTap:
+                              widget.playTrack == null || controller.isRetiring
+                              ? null
+                              : () => widget.playTrack!(track),
+                          leading: ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: SizedBox.square(
+                              dimension: 52,
+                              child: art == null
+                                  ? fallback
+                                  : Image.file(
+                                      File(art),
+                                      cacheWidth: 104,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, error, stack) =>
+                                          fallback,
+                                    ),
+                            ),
+                          ),
+                          title: Text(
+                            track.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(
+                            [
+                              track.artist ?? strings.unknownArtist,
+                              track.album,
+                            ].whereType<String>().join(' · '),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          trailing: Text(_duration(track.durationMs)),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+        ),
+        if (snapshot.total > 100)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              IconButton(
+                tooltip: strings.previousPage,
+                onPressed: !controller.isRetiring && snapshot.page > 0
+                    ? () => controller.refresh(page: snapshot.page - 1)
+                    : null,
+                icon: const Icon(Symbols.chevron_left_rounded),
+              ),
+              Text('${snapshot.page + 1} / ${(snapshot.total + 99) ~/ 100}'),
+              IconButton(
+                tooltip: strings.nextPage,
+                onPressed:
+                    !controller.isRetiring &&
+                        (snapshot.page + 1) * 100 < snapshot.total
+                    ? () => controller.refresh(page: snapshot.page + 1)
+                    : null,
+                icon: const Icon(Symbols.chevron_right_rounded),
+              ),
+            ],
+          ),
+      ],
     );
   }
 
@@ -545,12 +524,5 @@ class _LibraryPageState extends State<LibraryPage> {
     'inUse' => s.libraryInUse,
     'schema' => s.newerLibrarySchema,
     _ => s.libraryUnavailable,
-  };
-  String _state(AppLocalizations s, SourceScanState state) => switch (state) {
-    SourceScanState.scanning => s.scanRunning,
-    SourceScanState.complete => s.scanComplete,
-    SourceScanState.stopped => s.scanStopped,
-    SourceScanState.unavailable => s.sourceUnavailable,
-    SourceScanState.interrupted || SourceScanState.failed => s.scanInterrupted,
   };
 }

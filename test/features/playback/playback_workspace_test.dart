@@ -34,7 +34,14 @@ void main() {
       final backend = FakePlaybackBackend();
       final playback = await pumpPlayer(tester, backend);
       final track = find.byKey(const ValueKey('track-0'));
-      await tester.tap(track);
+      final viewport = find
+          .ancestor(of: track, matching: find.byType(Scrollable))
+          .first;
+      final visibleTrack = tester
+          .getRect(track)
+          .intersect(tester.getRect(viewport));
+      expect(visibleTrack.isEmpty, isFalse);
+      await tester.tapAt(visibleTrack.center);
       await finishTransitions(tester);
       expect(playback.snapshot.phase, PlaybackPhase.playing);
       expect(tester.takeException(), isNull);

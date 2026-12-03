@@ -52,6 +52,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get musicSources => '音乐来源';
 
   @override
+  String get songs => '歌曲';
+
+  @override
+  String get folders => '文件夹';
+
+  @override
+  String get addedMusicFolders => '已添加的音乐文件夹';
+
+  @override
   String trackCount(int count) {
     return '$count 首歌曲';
   }
