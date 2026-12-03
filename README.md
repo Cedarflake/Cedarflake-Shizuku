@@ -46,6 +46,7 @@ edited manually. UI/package choices are recorded in
 
 - [Product scope](docs/product/overview.md)
 - [Layout and interaction](docs/product/interaction.md)
+- [Current architecture and call paths](docs/architecture/README.md)
 - [Application boundaries](docs/architecture/0001-flutter-application-boundaries.md)
 - [Per-stage implementation and acceptance](docs/development/verification.md#stage-implementation-plan)
 

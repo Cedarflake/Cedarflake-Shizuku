@@ -14,6 +14,9 @@ Their implementation, storage format and navigation do not constrain the applica
 
 ## Decision
 
+The [current architecture map](README.md) locates the concrete modules and call paths that apply
+these boundaries. This ADR owns the rules rather than an implementation inventory.
+
 Use Flutter with Material 3 components and shared theme ownership. Implement presentation, domain
 rules and application workflows in Dart, including library scanning, synchronization, playback
 sessions and restoration. Reuse specialized audio, metadata and Windows capabilities through
@@ -56,10 +59,11 @@ The active stage plan owns its reuse and capability checks; the
 
 ## Scope of this decision
 
-Flutter, Dart-owned application logic, Material 3 and the ownership model are accepted. Windows is
-the [product target](../product/overview.md#scope-and-platform); supported versions and processor
-architectures require R0 admission. Exact SDK revisions, state-management packages, audio engines
-and database selection remain candidates until their integration checks are complete.
+This ADR establishes Flutter, Dart-owned workflows, Material presentation and feature boundaries.
+Subsequent decisions admit the concrete capabilities: [ADR 0002](0002-windows-foundation.md) owns
+the Windows target, pinned SDK and shell; [ADR 0003](0003-local-library-storage.md) owns local storage
+and inspection; [ADR 0004](0004-basic-playback.md) owns the playback engine. Remaining dependency
+options belong to the candidate registry until their relevant stage admits them.
 
 Reusing Ame's organization does not import its dependency graph, platform patches, gallery schema,
 release credentials or measured performance claims. Native plugin/FFI access remains a narrow

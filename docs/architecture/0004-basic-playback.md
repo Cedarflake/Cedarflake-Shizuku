@@ -121,3 +121,23 @@ and [separate wave amplitude and phase](https://github.com/androidx/androidx/blo
 The Dart track uses independently implemented sinusoidal cubic segments, bounded by visible width.
 The widget owns and disposes its phase controller; pause, reduced motion, hidden ticker mode and
 hidden application states freeze the displayed phase. Only the slider subtree animates.
+
+
+The continuous Slider in `material_ui` 1.12.0 applies programmatic values directly; its built-in
+value transition is for discrete steps. `PlaybackProgress` therefore supplies display values through
+Flutter's [AnimationController](https://api.flutter.dev/flutter/animation/AnimationController-class.html).
+This is presentation state: the backend remains authoritative, and the application controller does
+not receive predicted positions. New clock samples retarget from the displayed value with linear
+motion, bounded to 500 ms without another sample and to the track duration.
+
+Drag preview and pending seeks take priority. Track replacement and explicit position discontinuities
+reset the display; a drag belonging to a replaced track cannot seek the new track. Pause, buffering,
+hidden presentation and reduced motion stop prediction. Motion controllers and lifecycle listeners
+are widget-owned and disposed locally. Per-frame work stays inside the progress region and performs
+no metadata, database or audio I/O.
+
+## Volume control ownership
+
+`PlaybackVolumeControl` uses native Slider/IconButton and an anchored MenuAnchor in compact layouts.
+The panel owns focus and visibility; `PlaybackController` owns mute and last-nonzero-volume restoration
+through the same serialized volume operation. This remembered value is not persisted across launches.
