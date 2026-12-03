@@ -33,9 +33,32 @@ repository tooling, active plans, then general conventions. An Ame document does
 become a Shizuku requirement: applicable rules must have an owner in this repository.
 
 Before changing code, inspect Git state and relevant source, preserve unrelated edits, and identify
-the smallest complete outcome. Recover recent original task messages after resumption or compaction,
-including corrections and rejected approaches. Summaries and memories help discovery; current source,
-instructions and applicable evidence establish current status.
+the smallest complete outcome. Current instructions, source and applicable evidence establish status.
+
+### 2.1 Recovery before replying or continuing
+
+After context compaction or resumption, retrieve this task's recent original user messages together
+with the corresponding assistant replies before the first user-facing response, including a progress
+update, and before work beyond recovery reads. Use the available conversation-history tool or original
+session log. Reading this contract, a plan, memory or a compacted summary alone does not fulfill this step.
+
+Reconcile the recovered conversation internally:
+
+1. Identify the latest user request, subsequent corrections, accepted decisions and rejected approaches.
+2. Read both progress replies and final answers to distinguish unanswered questions from questions
+   already answered. A retained user message is not automatically a pending question.
+3. Separate completed work, work still running and remaining authorized work. Check relevant current
+   state where needed without repeating valid verification or restarting completed tasks.
+4. Answer a new request if one exists; otherwise resume the unfinished work. Do not re-answer an old
+   question, re-confirm an accepted choice or repeat an earlier status solely because context was reset.
+
+Keep this reconciliation internal rather than sending a recovery recap. Carry the answered/pending
+boundary and the next unfinished action into subsequent handoffs or compaction summaries, together
+with the active constraints. Such summaries remain discovery aids, not substitutes for original replies.
+
+If original history cannot be retrieved, state the specific gap without claiming it was read.
+Clarify only a missing decision that materially affects the next action; do not routinely ask the user
+to repeat an already answered question.
 
 ## 3. Scope and delivery
 
