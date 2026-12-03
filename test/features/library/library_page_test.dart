@@ -6,6 +6,7 @@ import 'package:cedarflake_shizuku/features/library/application/library_controll
 import 'package:cedarflake_shizuku/features/library/application/library_gateway.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_navigation/material_navigation.dart' as nav;
@@ -88,12 +89,17 @@ void main() {
     );
 
     final importButton = find.byKey(const ValueKey('import-folder'));
-    await tester.tap(importButton);
+    await tester.tap(importButton, kind: PointerDeviceKind.mouse);
     await tester.pump();
     expect(tester.widget<FloatingActionButton>(importButton).onPressed, isNull);
     firstChoice.complete(null);
     await tester.pumpAndSettle();
     expect(gateway.importedPaths, isEmpty);
+    expect(FocusManager.instance.highlightMode, FocusHighlightMode.touch);
+    expect(
+      tester.widget<FloatingActionButton>(importButton).focusNode?.hasFocus,
+      isTrue,
+    );
     expect(
       tester.widget<FloatingActionButton>(importButton).onPressed,
       isNotNull,
@@ -102,6 +108,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(pickerCalls, 2);
+    expect(FocusManager.instance.highlightMode, FocusHighlightMode.traditional);
     expect(gateway.importedPaths, [_sourcePath]);
     expect(tester.takeException(), isNull);
   });
@@ -123,16 +130,18 @@ void main() {
     expect(tester.widget<IconButton>(menu).tooltip, strings.navigation);
     final trackPosition = tester.getTopLeft(find.text('星の航路'));
 
-    await tester.tap(menu);
+    await tester.tap(menu, kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     expect(navigation.isOpen, isTrue);
     expect(tester.widget<IconButton>(menu).tooltip, strings.collapseNavigation);
     expect(navigation.isModal, isTrue);
+    expect(FocusManager.instance.highlightMode, FocusHighlightMode.touch);
     expect(menu.hitTestable(), findsOneWidget);
     expect(tester.widget<nav.NavigationRail>(rail).selectedIndex, 0);
     expect(tester.getTopLeft(find.text('星の航路')), trackPosition);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
+    expect(FocusManager.instance.highlightMode, FocusHighlightMode.traditional);
     expect(navigation.isOpen, isFalse);
     expect(tester.widget<IconButton>(menu).tooltip, strings.navigation);
     expect(navigation.isModal, isFalse);
@@ -181,13 +190,35 @@ void main() {
     final strings = AppLocalizations.of(tester.element(menu));
     expect(tester.widget<IconButton>(menu).tooltip, strings.navigation);
 
-    await tester.tap(menu);
+    await tester.tap(menu, kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     expect(rail, findsOneWidget);
     expect(navigation.isOpen, isTrue);
     expect(tester.widget<IconButton>(menu).tooltip, strings.collapseNavigation);
     expect(navigation.isModal, isFalse);
-    await tester.tap(find.byKey(const ValueKey('settings')));
+    expect(FocusManager.instance.highlightMode, FocusHighlightMode.touch);
+    expect(tester.widget<IconButton>(menu).focusNode?.hasFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(FocusManager.instance.highlightMode, FocusHighlightMode.traditional);
+    expect(
+      tester
+          .widget<FloatingActionButton>(
+            find.byKey(const ValueKey('import-folder')),
+          )
+          .focusNode
+          ?.hasFocus,
+      isTrue,
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.moveTo(tester.getCenter(menu));
+    await tester.pump();
+    expect(FocusManager.instance.highlightMode, FocusHighlightMode.traditional);
+    await mouse.removePointer();
+    await tester.tap(
+      find.byKey(const ValueKey('settings')),
+      kind: PointerDeviceKind.mouse,
+    );
     await tester.pumpAndSettle();
     expect(tester.widget<nav.NavigationRail>(rail).selectedIndex, isNull);
     expect(navigation.isOpen, isTrue);
@@ -201,7 +232,7 @@ void main() {
     expect(tester.widget<IconButton>(menu).tooltip, strings.navigation);
     expect(navigation.isModal, isFalse);
     expect(tester.widget<IconButton>(menu).focusNode?.hasFocus, isTrue);
-    await tester.tap(menu);
+    await tester.tap(menu, kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     expect(navigation.isOpen, isTrue);
     expect(tester.widget<IconButton>(menu).tooltip, strings.collapseNavigation);

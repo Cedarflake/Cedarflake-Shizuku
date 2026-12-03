@@ -31,7 +31,7 @@ class WindowFrame extends StatelessWidget {
         children: [
           FocusTraversalOrder(order: const NumericFocusOrder(1), child: child),
           Positioned(
-            top: (windowCaptionHeight - windowControlSize) / 2,
+            top: 8,
             right: 0,
             child: FocusTraversalOrder(
               order: const NumericFocusOrder(0),

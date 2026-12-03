@@ -9,6 +9,7 @@ import '../../features/playback/presentation/playback_workspace.dart';
 import '../window/window_controller.dart';
 import '../window/window_frame.dart';
 import '../window/window_app_bar.dart';
+import 'input_focus_policy.dart';
 import 'shizuku_theme.dart';
 
 class ShizukuApp extends StatelessWidget {
@@ -39,6 +40,7 @@ class ShizukuApp extends StatelessWidget {
     ],
     theme: shizukuTheme(Brightness.light),
     darkTheme: shizukuTheme(Brightness.dark),
+    builder: (context, child) => InputFocusPolicy(child: child!),
     home: _ApplicationShell(
       window: window,
       nativeRegions: nativeRegions,

@@ -87,10 +87,10 @@ class _LibraryPageState extends State<LibraryPage> {
                   child: Column(
                     children: [
                       widget.appBar ??
-                          const SizedBox(height: windowCaptionHeight),
+                          const SizedBox(height: windowAppBarHeight),
                       Expanded(
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(0, 8, 16, 12),
+                          padding: const EdgeInsets.fromLTRB(0, 0, 16, 12),
                           child: Card.filled(
                             margin: EdgeInsets.zero,
                             color: colors.surfaceContainerLow,
@@ -107,13 +107,22 @@ class _LibraryPageState extends State<LibraryPage> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    _settings
-                                        ? strings.settings
-                                        : strings.library,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .headlineMedium,
+                                  ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      minHeight: 56,
+                                    ),
+                                    child: Align(
+                                      alignment:
+                                          AlignmentDirectional.centerStart,
+                                      child: Text(
+                                        _settings
+                                            ? strings.settings
+                                            : strings.library,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .headlineMedium,
+                                      ),
+                                    ),
                                   ),
                                   const SizedBox(height: 8),
                                   if (!_settings)

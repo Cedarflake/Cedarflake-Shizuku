@@ -20,11 +20,16 @@ import '../window/window_controller.dart';
 void bootstrap() {
   WidgetsFlutterBinding.ensureInitialized();
   MpvPlaybackBackend.registerLicenses();
-  runApp(const _ApplicationHost());
+  // Native chrome and size changes synchronously dispatch window metrics.
+  // Configure the window before the widget tree starts building.
+  final backend = NativeWindowBackend.create();
+  runApp(_ApplicationHost(backend: backend));
 }
 
 class _ApplicationHost extends StatefulWidget {
-  const _ApplicationHost();
+  const _ApplicationHost({required this.backend});
+
+  final NativeWindowBackend backend;
 
   @override
   State<_ApplicationHost> createState() => _ApplicationHostState();
@@ -40,7 +45,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
   @override
   void initState() {
     super.initState();
-    final backend = NativeWindowBackend.create();
+    final backend = widget.backend;
     _library = LibraryController(() async {
       final acceptanceDirectory =
           Platform.environment['SHIZUKU_DATA_DIRECTORY'];

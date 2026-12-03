@@ -21,22 +21,26 @@ class WindowAppBar extends StatelessWidget {
     final brand = Text(AppLocalizations.of(context).appName);
     const dragSpace = SizedBox.expand();
     return SizedBox(
-      height: windowCaptionHeight,
-      child: AppBar(
-        primary: false,
-        automaticallyImplyLeading: false,
-        toolbarHeight: windowCaptionHeight,
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leadingWidth: 80,
-        leading: leading,
-        titleSpacing: leading == null ? 24 : 0,
-        title: title ?? (nativeRegions ? DragToMoveArea(child: brand) : brand),
-        flexibleSpace: nativeRegions
-            ? DragToMoveArea(child: dragSpace)
-            : dragSpace,
-        actions: const [SizedBox(width: windowControlsWidth)],
+      height: windowAppBarHeight,
+      child: Padding(
+        padding: const EdgeInsets.only(top: windowAppBarTopPadding),
+        child: AppBar(
+          primary: false,
+          automaticallyImplyLeading: false,
+          toolbarHeight: windowControlSize,
+          backgroundColor: Theme.of(context).colorScheme.surface,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          leadingWidth: 80,
+          leading: leading,
+          titleSpacing: leading == null ? 24 : 0,
+          title:
+              title ?? (nativeRegions ? DragToMoveArea(child: brand) : brand),
+          flexibleSpace: nativeRegions
+              ? DragToMoveArea(child: dragSpace)
+              : dragSpace,
+          actions: const [SizedBox(width: windowControlsWidth)],
+        ),
       ),
     );
   }

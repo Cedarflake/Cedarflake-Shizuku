@@ -11,20 +11,24 @@ components and verify the actual window against the reference at each affected d
 
 - Use Flutter Material 3 components, shared color/type/shape roles and Material Symbols Rounded.
   Icons use a thin rounded appearance, with filled selected states where the symbol supports them.
-- Use an 80dp application bar beside the full-height navigation rail. The Shizuku brand belongs
-  to this content-side bar, outside the rail. Reserve room for the standard search control in R4.
-  Align the rail menu and native window controls on the same horizontal centerline.
-  Align the content card's upper edge with the folder-import FAB's upper edge, 8dp below the bar.
+- Place the Shizuku brand in the content-side application bar, outside the full-height rail.
+  The rail menu remains centered at 40dp; the content surface starts at its button's lower edge,
+  64dp from the window top. Align the folder-import FAB with the content heading's center at
+  standard text scale, allowing the heading to grow with larger text. Window controls sit 8dp
+  from the upper edge. Reserve the browsing header's search entry for R4.
   Preserve Windows drag, resize, maximize/restore, system menu and window controls. Interactive
   controls remain above the bar's drag background. Now playing uses its own title without a brand.
 - Primary destinations are Home, Library, Favorites and Playlists. Settings remains an icon-only
   button with a tooltip at the bottom of the navigation rail. Songs, Albums, Artists, Genres and
   Folders are Library subviews.
-- The rail has a menu control and a prominent folder-import action below it. A collapsed rail
-  displays labels below icons; expanded navigation uses a full-row selection pill with labels beside
-  icons. The menu and import icon keep the same horizontal and vertical anchors while the rail
+- The rail has a menu control and a prominent folder-import action below it, followed by a 24dp
+  gap before primary destinations. A collapsed rail displays labels below icons; expanded
+  navigation uses a full-row selection pill with labels beside icons. The menu and import icon
+  keep the same horizontal and vertical anchors while the rail
   expands. At constrained widths, expanded navigation overlays content with a scrim, closes on
   selection/Escape and restores focus.
+- Pointer clicks retain logical focus for return paths without keeping a keyboard focus highlight.
+  Keyboard input restores visible focus cues; hovering does not change the input mode.
 - Search belongs to the browsing header. The rail import action invokes source registration.
 - The bottom playback bar persists across browsing and the full now-playing presentation. The
   application session owns playback independently of navigation and widget lifetime.
