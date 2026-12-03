@@ -8,6 +8,7 @@ import 'package:sqlite3/sqlite3.dart';
 import '../application/library_gateway.dart';
 import '../domain/library_snapshot.dart';
 import 'dart_audio_metadata_reader.dart';
+import 'library_artwork_cache.dart';
 import 'local_file_access.dart';
 
 class SqliteLibraryGateway implements LibraryGateway {
@@ -159,29 +160,50 @@ class SqliteLibraryGateway implements LibraryGateway {
 
 void _libraryWorker((SendPort, String) arguments) {
   final (reply, directory) = arguments;
+  String key(String path) =>
+      Platform.isWindows ? p.normalize(path).toLowerCase() : p.normalize(path);
   Directory(directory).createSync(recursive: true);
   final cache = Directory(p.join(directory, 'artwork'))
     ..createSync(recursive: true);
   final db = sqlite3.open(p.join(directory, 'library.sqlite'));
-  if ((db.select('PRAGMA user_version').first['user_version'] as int) > 1) {
+  final schemaVersion =
+      db.select('PRAGMA user_version').first['user_version'] as int;
+  if (schemaVersion > 2) {
     db.close();
     reply.send({'startupError': 'schema'});
     return;
   }
-  db.execute(
-    'PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000;',
-  );
-  db.execute('''
+  try {
+    db.execute(
+      'PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000;',
+    );
+    db.execute('BEGIN IMMEDIATE');
+    try {
+      db.execute('''
     CREATE TABLE IF NOT EXISTS sources(id INTEGER PRIMARY KEY, path TEXT NOT NULL, path_key TEXT NOT NULL UNIQUE, state TEXT NOT NULL DEFAULT 'interrupted', visited INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE IF NOT EXISTS tracks(id INTEGER PRIMARY KEY, source_id INTEGER NOT NULL REFERENCES sources(id), path TEXT NOT NULL, path_key TEXT NOT NULL UNIQUE, title TEXT NOT NULL, artist TEXT, album TEXT, genre TEXT, duration_ms INTEGER, artwork TEXT, size INTEGER NOT NULL, modified INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS work(source_id INTEGER NOT NULL REFERENCES sources(id), path TEXT NOT NULL, kind TEXT NOT NULL, PRIMARY KEY(source_id,path));
-    CREATE TABLE IF NOT EXISTS issues(source_id INTEGER NOT NULL REFERENCES sources(id), path TEXT NOT NULL, code TEXT NOT NULL, PRIMARY KEY(source_id,path));
     CREATE INDEX IF NOT EXISTS tracks_title ON tracks(title COLLATE NOCASE,id);
-    PRAGMA user_version=1;
-    UPDATE sources SET state='interrupted' WHERE state='scanning';
+    CREATE INDEX IF NOT EXISTS tracks_artwork ON tracks(artwork);
   ''');
+      _migrateIssues(db, schemaVersion, key);
+      db.execute('''
+        PRAGMA user_version=2;
+        UPDATE sources SET state='interrupted' WHERE state='scanning';
+        COMMIT;
+      ''');
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    }
+  } catch (_) {
+    db.close();
+    reply.send({'startupError': 'storage'});
+    return;
+  }
   final commands = ReceivePort();
   final reader = const DartAudioMetadataReader();
+  final artworkCache = LibraryArtworkCache(db, cache);
   Future<void>? active;
   var stopping = false;
   var retiring = false;
@@ -194,11 +216,10 @@ void _libraryWorker((SendPort, String) arguments) {
   }
 
   void issue(int source, String path, String code) => db.execute(
-    'INSERT OR REPLACE INTO issues VALUES(?,?,?)',
-    [source, path, code],
+    '''INSERT INTO issues(source_id,path,path_key,code) VALUES(?,?,?,?)
+       ON CONFLICT(source_id,path_key) DO UPDATE SET path=excluded.path,code=excluded.code''',
+    [source, path, key(path), code],
   );
-  String key(String path) =>
-      Platform.isWindows ? p.normalize(path).toLowerCase() : p.normalize(path);
   const extensions = {'.mp3', '.flac', '.wav', '.aac', '.m4a', '.opus', '.ogg'};
 
   Future<void> scan(int source, String root) async {
@@ -206,6 +227,7 @@ void _libraryWorker((SendPort, String) arguments) {
       if (!await Directory(root).exists()) {
         throw const LibraryFailure('unavailable');
       }
+      await artworkCache.initialize(() => stopping);
       while (!stopping) {
         final queue = db.select(
           'SELECT path,kind FROM work WHERE source_id=? LIMIT 1',
@@ -237,6 +259,10 @@ void _libraryWorker((SendPort, String) arguments) {
               changed();
             }
             if (stopping) break;
+            publish = () => db.execute(
+              'DELETE FROM issues WHERE source_id=? AND path_key=?',
+              [source, key(path)],
+            );
           } else {
             final stat = await File(path).stat();
             if (stat.type != FileSystemEntityType.file) {
@@ -249,7 +275,11 @@ void _libraryWorker((SendPort, String) arguments) {
             if (previous.isEmpty ||
                 previous.first['size'] != stat.size ||
                 previous.first['modified'] !=
-                    stat.modified.millisecondsSinceEpoch) {
+                    stat.modified.millisecondsSinceEpoch ||
+                db.select(
+                  'SELECT 1 FROM issues WHERE source_id=? AND path_key=? LIMIT 1',
+                  [source, key(path)],
+                ).isNotEmpty) {
               final audio = reader.read(path);
               final after = await File(path).stat();
               if (after.size != stat.size || after.modified != stat.modified) {
@@ -263,16 +293,22 @@ void _libraryWorker((SendPort, String) arguments) {
                         .first['id']
                   : previous.first['id'];
               String? art;
+              var artworkFailed = false;
               if (audio.artworkData case final bytes?) {
-                art = p.join(
-                  cache.path,
+                final stored = await artworkCache.store(
                   '$trackId-${stat.modified.millisecondsSinceEpoch}-${stat.size}.cover',
+                  bytes,
+                  () => stopping,
                 );
-                final temporary = File('$art.tmp');
-                await temporary.writeAsBytes(bytes, flush: true);
-                await temporary.rename(art);
+                if (stopping) break;
+                art = stored.path;
+                artworkFailed = stored.failed;
               }
               publish = () {
+                db.execute(
+                  'DELETE FROM issues WHERE source_id=? AND path_key=?',
+                  [source, key(path)],
+                );
                 db.execute(
                   '''INSERT INTO tracks(id,source_id,path,path_key,title,artist,album,genre,duration_ms,size,modified,artwork) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
                 ON CONFLICT(path_key) DO UPDATE SET title=excluded.title,artist=excluded.artist,album=excluded.album,genre=excluded.genre,duration_ms=excluded.duration_ms,size=excluded.size,modified=excluded.modified,artwork=excluded.artwork''',
@@ -291,10 +327,14 @@ void _libraryWorker((SendPort, String) arguments) {
                     art,
                   ],
                 );
-                if (audio.warnings.isNotEmpty) issue(source, path, 'metadata');
+                if (audio.warnings.isNotEmpty || artworkFailed) {
+                  issue(source, path, 'metadata');
+                }
               };
             }
           }
+        } on SqliteException {
+          rethrow;
         } catch (_) {
           if ((path == root && kind == 'directory') ||
               !await Directory(root).exists()) {
@@ -323,7 +363,6 @@ void _libraryWorker((SendPort, String) arguments) {
       if (!await Directory(root).exists()) {
         throw const LibraryFailure('unavailable');
       }
-      if (!stopping) await _trimArtwork(db, cache, () => stopping);
       db.execute('UPDATE sources SET state=? WHERE id=?', [
         stopping ? 'stopped' : 'complete',
         source,
@@ -406,7 +445,6 @@ void _libraryWorker((SendPort, String) arguments) {
               root,
               'directory',
             ]);
-            db.execute('DELETE FROM issues WHERE source_id=?', [source]);
             db.execute('UPDATE sources SET visited=0 WHERE id=?', [source]);
           }
           db.execute("UPDATE sources SET state='scanning' WHERE id=?", [
@@ -444,32 +482,43 @@ void _libraryWorker((SendPort, String) arguments) {
   reply.send(commands.sendPort);
 }
 
-Future<void> _trimArtwork(
+void _migrateIssues(
   Database db,
-  Directory cache,
-  bool Function() cancelled,
-) async {
-  const budget = 256 * 1024 * 1024;
-  var bytes = 0;
-  await for (final entry in cache.list(followLinks: false)) {
-    if (cancelled()) return;
-    if (entry is! File || !isLocalReadableEntry(entry.path)) continue;
-    if (db.select('SELECT 1 FROM tracks WHERE artwork=? LIMIT 1', [
-      entry.path,
-    ]).isEmpty) {
-      await entry.delete();
-    } else {
-      bytes += await entry.length();
+  int schemaVersion,
+  String Function(String) key,
+) {
+  if (schemaVersion == 2) return;
+  db.execute('''
+    CREATE TABLE issues_v2(
+      source_id INTEGER NOT NULL REFERENCES sources(id),
+      path TEXT NOT NULL,
+      path_key TEXT NOT NULL,
+      code TEXT NOT NULL,
+      PRIMARY KEY(source_id,path_key)
+    );
+  ''');
+  if (schemaVersion == 1) {
+    int? cursor;
+    while (true) {
+      final rows = db.select(
+        cursor == null
+            ? 'SELECT rowid AS legacy_id,source_id,path,code FROM issues ORDER BY rowid LIMIT 100'
+            : 'SELECT rowid AS legacy_id,source_id,path,code FROM issues WHERE rowid>? ORDER BY rowid LIMIT 100',
+        cursor == null ? [] : [cursor],
+      );
+      if (rows.isEmpty) break;
+      for (final row in rows) {
+        final path = row['path'] as String;
+        // Legacy issues have no timestamp; retain the greatest rowid per identity.
+        db.execute(
+          '''INSERT INTO issues_v2(source_id,path,path_key,code) VALUES(?,?,?,?)
+             ON CONFLICT(source_id,path_key) DO UPDATE SET path=excluded.path,code=excluded.code''',
+          [row['source_id'], path, key(path), row['code']],
+        );
+      }
+      cursor = rows.last['legacy_id'] as int;
     }
+    db.execute('DROP TABLE issues');
   }
-  if (bytes <= budget) return;
-  await for (final entry in cache.list(followLinks: false)) {
-    if (cancelled()) return;
-    if (bytes <= budget) break;
-    if (entry is! File || !isLocalReadableEntry(entry.path)) continue;
-    final length = await entry.length();
-    await entry.delete();
-    db.execute('UPDATE tracks SET artwork=NULL WHERE artwork=?', [entry.path]);
-    bytes -= length;
-  }
+  db.execute('ALTER TABLE issues_v2 RENAME TO issues');
 }

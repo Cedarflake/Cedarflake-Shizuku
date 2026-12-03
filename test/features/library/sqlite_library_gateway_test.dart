@@ -53,7 +53,7 @@ void main() {
       final databasePath = p.join(catalog, 'library.sqlite');
       final newer = sqlite3.open(databasePath);
       newer.execute(
-        'PRAGMA user_version=2; CREATE TABLE future_data(value TEXT);',
+        'PRAGMA user_version=3; CREATE TABLE future_data(value TEXT);',
       );
       newer.execute("INSERT INTO future_data VALUES('retained')");
       newer.close();
@@ -71,13 +71,155 @@ void main() {
       }
       final untouched = sqlite3.open(databasePath);
       try {
-        expect(untouched.select('PRAGMA user_version').single.values.single, 2);
+        expect(untouched.select('PRAGMA user_version').single.values.single, 3);
         expect(
           untouched.select('SELECT value FROM future_data').single['value'],
           'retained',
         );
       } finally {
         untouched.close();
+      }
+    },
+  );
+
+  test(
+    'version one migration preserves catalog and merges issue identities',
+    () async {
+      final legacy = await versionOneCatalog(catalog, music.path);
+      final upperPath = p.join(music.path, 'ÄLBUM.FLAC');
+      final lowerPath = p.join(music.path, 'älbum.flac');
+      final artworkPath = p.join(catalog, 'artwork', 'retained.cover');
+      try {
+        legacy.execute(
+          '''INSERT INTO tracks(id,source_id,path,path_key,title,artwork,size,modified)
+           VALUES(42,7,?,?,?,?,123,456)''',
+          [
+            upperPath,
+            Platform.isWindows ? upperPath.toLowerCase() : upperPath,
+            '元の曲名',
+            artworkPath,
+          ],
+        );
+        legacy.execute('INSERT INTO work VALUES(7,?,?)', [
+          music.path,
+          'directory',
+        ]);
+        legacy.execute('INSERT INTO issues VALUES(7,?,?)', [
+          upperPath,
+          'inspection',
+        ]);
+        for (var index = 0; index < 250; index++) {
+          legacy.execute('INSERT INTO issues VALUES(7,?,?)', [
+            p.join(music.path, 'track-$index.mp3'),
+            'inspection',
+          ]);
+        }
+        legacy.execute('INSERT INTO issues VALUES(7,?,?)', [
+          lowerPath,
+          'metadata',
+        ]);
+      } finally {
+        legacy.close();
+      }
+
+      for (var attempt = 0; attempt < 2; attempt++) {
+        final library = await SqliteLibraryGateway.open(catalog);
+        try {
+          final snapshot = await library.snapshot(0);
+          expect(snapshot.total, 1);
+          expect(snapshot.tracks.single.id, 42);
+          expect(snapshot.tracks.single.title, '元の曲名');
+          expect(snapshot.tracks.single.path, upperPath);
+          expect(snapshot.tracks.single.artworkPath, artworkPath);
+          expect(snapshot.sources.single.id, 7);
+          expect(snapshot.sources.single.visited, 9);
+          expect(snapshot.sources.single.state, SourceScanState.interrupted);
+          expect(snapshot.issues, hasLength(100));
+        } finally {
+          await library.close();
+        }
+      }
+      final migrated = sqlite3.open(p.join(catalog, 'library.sqlite'));
+      try {
+        expect(migrated.select('PRAGMA user_version').single.values.single, 2);
+        expect(
+          migrated.select('SELECT COUNT(*) AS n FROM issues').single['n'],
+          Platform.isWindows ? 251 : 252,
+        );
+        final identity = Platform.isWindows
+            ? lowerPath.toLowerCase()
+            : lowerPath;
+        final retained = migrated.select(
+          'SELECT path,code FROM issues WHERE source_id=7 AND path_key=?',
+          [identity],
+        );
+        expect(retained.single, {'path': lowerPath, 'code': 'metadata'});
+        expect(migrated.select('SELECT source_id,path,kind FROM work').single, {
+          'source_id': 7,
+          'path': music.path,
+          'kind': 'directory',
+        });
+        expect(migrated.select('PRAGMA foreign_key_check'), isEmpty);
+      } finally {
+        migrated.close();
+      }
+    },
+  );
+
+  test(
+    'failed migration rolls back and releases the catalog for retry',
+    () async {
+      final legacy = await versionOneCatalog(catalog, music.path);
+      final validPath = p.join(music.path, 'valid.mp3');
+      final invalidPath = p.join(music.path, 'invalid.mp3');
+      try {
+        legacy.execute('INSERT INTO issues VALUES(7,?,?)', [
+          validPath,
+          'inspection',
+        ]);
+        legacy.execute('INSERT INTO issues VALUES(99,?,?)', [
+          invalidPath,
+          'metadata',
+        ]);
+      } finally {
+        legacy.close();
+      }
+      await expectLater(
+        SqliteLibraryGateway.open(catalog),
+        throwsA(
+          isA<LibraryFailure>().having(
+            (error) => error.code,
+            'code',
+            'storage',
+          ),
+        ),
+      );
+
+      final unchanged = sqlite3.open(p.join(catalog, 'library.sqlite'));
+      try {
+        expect(unchanged.select('PRAGMA user_version').single.values.single, 1);
+        expect(unchanged.select('SELECT * FROM issues'), hasLength(2));
+        expect(
+          unchanged.select('SELECT state FROM sources').single['state'],
+          'scanning',
+        );
+        expect(
+          unchanged.select(
+            "SELECT name FROM sqlite_master WHERE name='issues_v2'",
+          ),
+          isEmpty,
+        );
+        unchanged.execute('DELETE FROM issues WHERE source_id=99');
+      } finally {
+        unchanged.close();
+      }
+      final recovered = await SqliteLibraryGateway.open(catalog);
+      try {
+        final snapshot = await recovered.snapshot(0);
+        expect(snapshot.sources.single.state, SourceScanState.interrupted);
+        expect(snapshot.issues.single.path, validPath);
+      } finally {
+        await recovered.close();
       }
     },
   );
@@ -169,6 +311,113 @@ void main() {
       await library.close();
     }
   });
+
+  for (final useCaseVariant in [false, true]) {
+    test(
+      useCaseVariant
+          ? 'Unicode Windows path casing retains identity when retrying artwork'
+          : 'artwork write failure retains track metadata and reports an issue',
+      () async {
+        final root = useCaseVariant
+            ? await Directory(p.join(music.path, 'ÄLBUM')).create()
+            : music;
+        final song = await File('test/fixtures/audio_metadata/tagged.flac')
+            .copy(p.join(root.path, '星の航路.flac'));
+        final stat = await song.stat();
+        final library = await SqliteLibraryGateway.open(catalog);
+        try {
+          final occupied = Directory(
+            p.join(
+              catalog,
+              'artwork',
+              '1-${stat.modified.millisecondsSinceEpoch}-${stat.size}.cover.tmp',
+            ),
+          );
+          await occupied.create();
+          await library.importFolder(root.path);
+          final snapshot = await finished(library);
+          expect(snapshot.total, 1);
+          expect(snapshot.tracks.single.title, '星の航路');
+          expect(snapshot.tracks.single.artworkPath, isNull);
+          expect(snapshot.issues.single.kind, ScanIssueKind.metadata);
+          expect(snapshot.issues.single.path, song.path);
+          expect(await occupied.exists(), isTrue);
+          final trackId = snapshot.tracks.single.id;
+          await occupied.delete();
+          await library.importFolder(
+            useCaseVariant ? root.path.toLowerCase() : root.path,
+          );
+          final recovered = await finished(library);
+          expect(recovered.sources, hasLength(1));
+          expect(recovered.total, 1);
+          expect(recovered.tracks.single.id, trackId);
+          expect(recovered.tracks.single.artworkPath, isNotNull);
+          expect(recovered.issues, isEmpty);
+        } finally {
+          await library.close();
+        }
+      },
+      skip: useCaseVariant && !Platform.isWindows,
+    );
+  }
+
+  test('database failure retains pending work until recovery', () async {
+    final album = await Directory(p.join(music.path, 'album')).create();
+    await File(p.join(album.path, 'song.wav')).writeAsBytes(waveBytes());
+    final library = await SqliteLibraryGateway.open(catalog);
+    final database = sqlite3.open(p.join(catalog, 'library.sqlite'));
+    try {
+      database.execute('''
+        CREATE TRIGGER reject_file_work BEFORE INSERT ON work
+        WHEN NEW.kind='file'
+        BEGIN SELECT RAISE(ABORT, 'Injected write failure'); END;
+      ''');
+      await library.importFolder(music.path);
+      final failed = await finished(library);
+      expect(failed.sources.single.state, SourceScanState.failed);
+      expect(failed.total, 0);
+      expect(failed.issues, isEmpty);
+      expect(
+        database.select('SELECT path FROM work').single['path'],
+        album.path,
+      );
+      database.execute('DROP TRIGGER reject_file_work');
+      await library.importFolder(music.path);
+      final recovered = await finished(library);
+      expect(recovered.sources.single.state, SourceScanState.complete);
+      expect(recovered.total, 1);
+      expect(database.select('SELECT * FROM work'), isEmpty);
+    } finally {
+      database.close();
+      await library.close();
+    }
+  });
+}
+
+Future<Database> versionOneCatalog(String catalog, String sourcePath) async {
+  await Directory(catalog).create();
+  final database = sqlite3.open(p.join(catalog, 'library.sqlite'));
+  try {
+    database.execute('''
+      PRAGMA foreign_keys=OFF;
+      CREATE TABLE sources(id INTEGER PRIMARY KEY, path TEXT NOT NULL, path_key TEXT NOT NULL UNIQUE, state TEXT NOT NULL DEFAULT 'interrupted', visited INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE tracks(id INTEGER PRIMARY KEY, source_id INTEGER NOT NULL REFERENCES sources(id), path TEXT NOT NULL, path_key TEXT NOT NULL UNIQUE, title TEXT NOT NULL, artist TEXT, album TEXT, genre TEXT, duration_ms INTEGER, artwork TEXT, size INTEGER NOT NULL, modified INTEGER NOT NULL);
+      CREATE TABLE work(source_id INTEGER NOT NULL REFERENCES sources(id), path TEXT NOT NULL, kind TEXT NOT NULL, PRIMARY KEY(source_id,path));
+      CREATE TABLE issues(source_id INTEGER NOT NULL REFERENCES sources(id), path TEXT NOT NULL, code TEXT NOT NULL, PRIMARY KEY(source_id,path));
+      PRAGMA user_version=1;
+    ''');
+    database.execute('INSERT INTO sources VALUES(7,?,?,?,9)', [
+      sourcePath,
+      Platform.isWindows
+          ? p.normalize(sourcePath).toLowerCase()
+          : p.normalize(sourcePath),
+      'scanning',
+    ]);
+    return database;
+  } catch (_) {
+    database.close();
+    rethrow;
+  }
 }
 
 Future<LibrarySnapshot> finished(SqliteLibraryGateway gateway) async {

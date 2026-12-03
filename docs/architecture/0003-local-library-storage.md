@@ -38,16 +38,23 @@ retaining transactions, unique constraints and an explicit repository boundary.
 - One import runs at a time. Durable work is held in SQLite; result pages contain at most 100 tracks
   and 100 issues, and source registration is limited to 128 roots. Progress publication is throttled.
 - Publication writes track metadata and retires the work item in one transaction. Artwork I/O
-  completes before that transaction. Re-import preserves track IDs and skips unchanged files.
+  completes before that transaction. Re-import preserves track IDs and skips unchanged files
+  without known inspection issues. A successful retry replaces the previous issue atomically.
+  Database failures retain current work and fail the scan instead of becoming file warnings.
 - Stop and shutdown join active work before retiring the worker and database. Interrupted or
   unavailable sources retain their catalog and work; unavailable sources are not reported complete.
 - Reparse points and offline/recall placeholders are skipped. Root overlap is rejected. Source files
   are opened for reading only, and no tag-writing API is exposed.
-- Derived artwork is stored separately, with a 256 MiB cleanup budget. The adapter retains at most
+- Derived artwork is stored separately, with 256 MiB and 4,096-file limits enforced before each
+  write, including the temporary file. Initialization removes orphaned and partial files;
+  cancellation does not postpone the budget. Eviction clears derived references while retaining
+  track metadata. A cover write failure reports an inspection issue and still publishes the track.
+  The adapter retains at most
   8 MiB per image and admits PNG/JPEG headers within 4096 × 4096 and 16 Mi pixels. Other artwork
   retains the track with an inspection warning and the default image.
-- Catalog version 1 is the first application schema. A newer schema is refused rather than silently
-  overwritten. Future persistent changes require a forward migration.
+- Catalog version 2 gives issues the same normalized path identity as tracks while retaining
+  original paths for display. The transactional version-1 migration copies bounded batches and
+  collapses duplicate path identities deterministically. A newer schema is refused without mutation.
 
 The parser originally allocated directly from declared tag lengths. A local copy applies allocation
 and cumulative-read limits at its shared Buffer boundary; the original license is retained. The
