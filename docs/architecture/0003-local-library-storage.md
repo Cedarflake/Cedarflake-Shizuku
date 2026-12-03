@@ -13,7 +13,7 @@ and transactional publication. Keep playback and later session policy outside th
 
 | Dependency | Selected version | License | Responsibility |
 | --- | --- | --- | --- |
-| `audio_metadata_reader` | 1.8.1 with the documented bounded-reader patch | MIT | Read-only music tags, duration and embedded images |
+| `audio_metadata_reader` | 1.8.1 with the documented local Buffer patch | MIT | Read-only music tags, duration and embedded images |
 | `sqlite3` | 3.9.2 | MIT wrapper; SQLite public domain | Catalog and retained scan work |
 | `file_selector` | 1.1.0 | BSD-3-Clause | Native folder selection |
 | `path_provider` | 2.1.6 | BSD-3-Clause | Default application storage |
@@ -41,8 +41,7 @@ retaining transactions, unique constraints and an explicit repository boundary.
   completes before that transaction. Re-import preserves track IDs and skips unchanged files
   without known inspection issues. A successful retry replaces the previous issue atomically.
   Database failures retain current work and fail the scan instead of becoming file warnings.
-- Stop joins active scanning and keeps the worker and database open for subsequent operations.
-  Shutdown joins active work, closes the database and retires the worker. Interrupted or
+- Stop and shutdown join active work before retiring the worker and database. Interrupted or
   unavailable sources retain their catalog and work; unavailable sources are not reported complete.
 - Reparse points and offline/recall placeholders are skipped. Root overlap is rejected. Source files
   are opened for reading only, and no tag-writing API is exposed.
@@ -58,8 +57,7 @@ retaining transactions, unique constraints and an explicit repository boundary.
   collapses duplicate path identities deterministically. A newer schema is refused without mutation.
 
 The parser originally allocated directly from declared tag lengths. A local copy applies allocation
-and cumulative-read limits at its shared Buffer boundary, plus bounded MP3 tag/frame traversal and
-cooperative MP3 loop deadlines; the original license is retained. The
+and cumulative-read limits at its shared Buffer boundary; the original license is retained. The
 [upstream record](../../third_party/audio_metadata_reader/UPSTREAM.md) owns the patch, limits and
 removal condition. This avoids implementing separate format parsers in the application.
 
