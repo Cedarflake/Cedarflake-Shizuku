@@ -1,6 +1,6 @@
 # ADR 0003: Local library storage and inspection
 
-- Status: Accepted for R1 implementation
+- Status: Accepted
 - Date: 2026-12-03
 
 ## Context and decision
@@ -68,7 +68,7 @@ lengths, artwork selection/dimensions and parser budgets. Exercise the actual SQ
 stable IDs, interruption, cancellation, unavailable roots and bounded result pages. Test application
 recovery and keyboard/focus behavior through their public operations.
 
-The [R1 plan](../plans/r1-library-foundation.md) owns integrated Windows acceptance and its exit gate.
+The [R1 acceptance record](../acceptance/r1-library-foundation.md) records integrated Windows checks.
 Replacing inspection or storage preserves the product contracts and durable IDs. Expand scanning
 policy through an application coordinator when R5 adds reconciliation and automatic synchronization;
 do not mix that new policy into presentation or playback.

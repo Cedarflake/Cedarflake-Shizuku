@@ -4,10 +4,11 @@ Status: canonical delivery plan
 
 ## Execution state
 
-The regular-player interaction baseline is accepted. R0 engineering foundation is complete;
-its [acceptance record](acceptance/r0-foundation.md) records the executed checks and qualification
-boundary. The [R1 implementation plan](plans/r1-library-foundation.md) is active; dependency
-admission and implementation are in progress. R2 through R15 remain planned.
+The regular-player interaction baseline is accepted. R0 engineering foundation and R1 library
+foundation are complete. Their [R0](acceptance/r0-foundation.md) and
+[R1](acceptance/r1-library-foundation.md) acceptance records own the executed checks and qualification
+boundaries. R2 basic playback is next and requires its scoped implementation plan; R3 through R15
+remain planned.
 Advance only after the current stage's integrated exit
 conditions and [stage review](development/verification.md#stage-exit-review) pass.
 
@@ -18,6 +19,7 @@ This document owns stage order, dependencies and exit conditions. Its supporting
 - [Application architecture](architecture/0001-flutter-application-boundaries.md): Dart ownership,
   feature boundaries and dependency direction.
 - [R0 acceptance](acceptance/r0-foundation.md): delivered engineering-foundation checks.
+- [R1 acceptance](acceptance/r1-library-foundation.md): delivered library and recovery checks.
 - [Dependency candidates](development/dependency-candidates.md): options evaluated when their stage starts.
 - [Verification workflow](development/verification.md): meaningful checks and execution rules.
 

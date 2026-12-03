@@ -2,7 +2,7 @@
 
 - Date: 2026-12-03
 - Result: passed for the implemented Windows shell
-- Toolchain: Flutter 3.50.0, Dart 3.14.0, locked application dependencies
+- Initial toolchain: Flutter 3.50.0, Dart 3.14.0, locked application dependencies
 
 ## Scope
 
@@ -27,6 +27,14 @@ belong to R1; playback admission belongs to R2. This record does not qualify tho
 Controller/widget evidence uses controlled collaborators. The Windows integration and Release
 checks exercise the real adapter. The Release exit results were observed after the native-close
 fix; earlier builds with the rejected close request are not acceptance evidence.
+
+## Patched SDK follow-up
+
+The original shell checks above predate SDK graphics admission. The current toolchain is the
+patched revision in [ADR 0002](../architecture/0002-windows-foundation.md); Flutter 3.50.0 is no longer
+selected. On the patched SDK, all 39 application tests and the native window integration passed,
+Release built successfully, and both Alt+F4 and the custom close button produced exit code 0.
+The [library acceptance](r1-library-foundation.md) records the affected Release workflow evidence.
 
 ## Reusable window check
 

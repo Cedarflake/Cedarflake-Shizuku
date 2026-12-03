@@ -2,7 +2,7 @@
 
 A Windows local music player implemented with Flutter and Dart. The
 [roadmap](docs/roadmap.md) records delivered stages and remaining work. The current application
-includes folder import and a persistent local catalog under R1 verification; playback follows in R2.
+includes verified folder import, a persistent local catalog and recoverable scanning; playback follows in R2.
 
 ## Development
 
@@ -23,6 +23,7 @@ dart format --output=none --set-exit-if-changed lib test integration_test
 flutter analyze
 flutter test
 flutter test integration_test/window_shell_test.dart -d windows
+flutter test integration_test/library_flow_test.dart -d windows
 flutter build windows --release
 flutter run -d windows
 ```
