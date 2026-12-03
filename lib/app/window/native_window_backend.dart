@@ -57,8 +57,9 @@ class NativeWindowBackend implements WindowBackend {
   @override
   Stream<void> get closeRequests => _closeRequests.stream;
 
-  void show() {
+  void show({bool restoreMinimized = false}) {
     if (_disposed) return;
+    if (restoreMinimized && _window.isMinimized) _window.restore();
     _window.show();
     _window.focus();
   }

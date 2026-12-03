@@ -68,147 +68,214 @@ class _PlaybackBarState extends State<PlaybackBar> {
                   double.infinity,
                 ),
               );
+      final entry = Semantics(
+        container: true,
+        button: true,
+        enabled: track != null,
+        child: Tooltip(
+          message: strings.openNowPlaying,
+          child: InkWell(
+            key: const ValueKey('now-playing-entry'),
+            focusNode: widget.entryFocus,
+            onTap: track == null ? null : widget.openNowPlaying,
+            borderRadius: BorderRadius.circular(16),
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: Row(
+                children: [
+                  TrackArtwork(path: track?.artworkPath, size: 48),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          track?.title ?? strings.chooseTrack,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                        if (track != null)
+                          Text(
+                            track.artist ?? strings.unknownArtist,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: colors.onSurfaceVariant),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      final transport =
+          state.phase == PlaybackPhase.loading ||
+              state.phase == PlaybackPhase.closing
+          ? Padding(
+              padding: const EdgeInsets.all(12),
+              child: SizedBox.square(
+                dimension: 24,
+                child: CircularProgressIndicator(
+                  semanticsLabel: state.phase == PlaybackPhase.loading
+                      ? strings.loadingTrack
+                      : strings.stoppingPlayback,
+                ),
+              ),
+            )
+          : IconButtonTheme(
+              data: const IconButtonThemeData(
+                variant: StyleVariant.material3Expressive,
+              ),
+              child: IconButton.filled(
+                key: const ValueKey('play-pause'),
+                tooltip: state.phase == PlaybackPhase.playing
+                    ? strings.pause
+                    : state.phase == PlaybackPhase.completed
+                    ? strings.replay
+                    : strings.play,
+                style: const ButtonStyle(
+                  sizeVariant: ButtonSizeVariant.medium,
+                  iconButtonWidth: IconButtonWidthVariant.wide,
+                  shapeVariant: ButtonShapeVariant.square,
+                ),
+                onPressed: state.canControl
+                    ? widget.controller.togglePlaying
+                    : null,
+                icon: Icon(
+                  state.phase == PlaybackPhase.playing
+                      ? Symbols.pause_rounded
+                      : state.phase == PlaybackPhase.completed
+                      ? Symbols.replay_rounded
+                      : Symbols.play_arrow_rounded,
+                  fill: 1,
+                  weight: 400,
+                ),
+              ),
+            );
+      final progress = Row(
+        children: [
+          Text(
+            playbackTime(Duration(milliseconds: position.round())),
+            style: Theme.of(context).textTheme.labelSmall,
+          ),
+          Expanded(
+            child: Slider(
+              key: const ValueKey('playback-seek'),
+              value: position.toDouble(),
+              max: state.duration.inMilliseconds.toDouble().clamp(
+                1,
+                double.infinity,
+              ),
+              label: playbackTime(Duration(milliseconds: position.round())),
+              semanticFormatterCallback: (value) =>
+                  '${strings.playbackPosition} ${playbackTime(Duration(milliseconds: value.round()))}',
+              onChangeStart: state.canSeek
+                  ? (value) => setState(() {
+                      _dragTrack = track;
+                      _drag = value;
+                    })
+                  : null,
+              onChanged: state.canSeek
+                  ? (value) => setState(() {
+                      _dragTrack = track;
+                      _drag = value;
+                    })
+                  : null,
+              onChangeEnd: state.canSeek
+                  ? (value) {
+                      setState(() => _drag = null);
+                      widget.controller.seek(
+                        Duration(milliseconds: value.round()),
+                      );
+                    }
+                  : null,
+            ),
+          ),
+          Text(
+            playbackTime(state.duration),
+            style: Theme.of(context).textTheme.labelSmall,
+          ),
+        ],
+      );
       return Material(
         color: colors.surfaceContainer,
+        borderRadius: BorderRadius.circular(28),
+        clipBehavior: Clip.antiAlias,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final showVolume =
-                  constraints.maxWidth >= 900 &&
+              final wide =
+                  constraints.maxWidth >= 760 &&
                   MediaQuery.textScalerOf(context).scale(14) < 22;
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (state.failure != null)
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 100),
-                      child: SingleChildScrollView(
-                        child: Row(
-                          children: [
-                            Icon(
-                              Symbols.error_outline_rounded,
-                              color: colors.error,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Semantics(
-                                liveRegion: true,
-                                child: Text(_failure(strings, state.failure!)),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 100),
+                        child: SingleChildScrollView(
+                          child: Row(
+                            children: [
+                              Icon(
+                                Symbols.error_outline_rounded,
+                                color: colors.error,
                               ),
-                            ),
-                            TextButton(
-                              key: const ValueKey('retry-playback'),
-                              onPressed: widget.controller.isRetiring
-                                  ? null
-                                  : widget.controller.retry,
-                              child: Text(strings.retry),
-                            ),
-                          ],
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Semantics(
+                                  liveRegion: true,
+                                  child: Text(
+                                    _failure(strings, state.failure!),
+                                  ),
+                                ),
+                              ),
+                              TextButton(
+                                key: const ValueKey('retry-playback'),
+                                onPressed: widget.controller.isRetiring
+                                    ? null
+                                    : widget.controller.retry,
+                                child: Text(strings.retry),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Semantics(
-                          container: true,
-                          button: true,
-                          enabled: track != null,
-                          child: Tooltip(
-                            message: strings.openNowPlaying,
-                            child: InkWell(
-                              key: const ValueKey('now-playing-entry'),
-                              focusNode: widget.entryFocus,
-                              onTap: track == null
-                                  ? null
-                                  : widget.openNowPlaying,
-                              borderRadius: BorderRadius.circular(12),
-                              child: Padding(
-                                padding: const EdgeInsets.all(4),
-                                child: Row(
-                                  children: [
-                                    TrackArtwork(
-                                      path: track?.artworkPath,
-                                      size: 48,
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            track?.title ?? strings.chooseTrack,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .titleSmall,
-                                          ),
-                                          if (track != null)
-                                            Text(
-                                              track.artist ??
-                                                  strings.unknownArtist,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .bodySmall,
-                                            ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                  if (wide)
+                    Row(
+                      children: [
+                        Expanded(child: entry),
+                        const SizedBox(width: 20),
+                        transport,
+                        const SizedBox(width: 20),
+                        Expanded(
+                          child: Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: SizedBox(
+                              width: 180,
+                              child: _VolumeControl(
+                                controller: widget.controller,
                               ),
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      if (state.phase == PlaybackPhase.loading ||
-                          state.phase == PlaybackPhase.closing)
-                        Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: SizedBox.square(
-                            dimension: 24,
-                            child: CircularProgressIndicator(
-                              semanticsLabel:
-                                  state.phase == PlaybackPhase.loading
-                                  ? strings.loadingTrack
-                                  : strings.stoppingPlayback,
-                            ),
-                          ),
-                        )
-                      else
-                        IconButton.filled(
-                          key: const ValueKey('play-pause'),
-                          tooltip: state.phase == PlaybackPhase.playing
-                              ? strings.pause
-                              : state.phase == PlaybackPhase.completed
-                              ? strings.replay
-                              : strings.play,
-                          onPressed: state.canControl
-                              ? widget.controller.togglePlaying
-                              : null,
-                          icon: Icon(
-                            state.phase == PlaybackPhase.playing
-                                ? Symbols.pause_rounded
-                                : state.phase == PlaybackPhase.completed
-                                ? Symbols.replay_rounded
-                                : Symbols.play_arrow_rounded,
-                            fill: 1,
-                            size: 30,
-                          ),
-                        ),
-                      const SizedBox(width: 8),
-                      if (showVolume)
-                        SizedBox(
-                          width: 180,
-                          child: _VolumeControl(controller: widget.controller),
-                        )
-                      else
+                      ],
+                    )
+                  else ...[
+                    Row(
+                      children: [
+                        Expanded(child: entry),
+                        const SizedBox(width: 12),
+                        transport,
+                        const SizedBox(width: 8),
                         IconButton(
                           key: const ValueKey('volume-settings'),
                           tooltip: strings.volume,
@@ -221,55 +288,11 @@ class _PlaybackBarState extends State<PlaybackBar> {
                                 : Symbols.volume_up_rounded,
                           ),
                         ),
-                    ],
-                  ),
-                  Row(
-                    children: [
-                      Text(
-                        playbackTime(Duration(milliseconds: position.round())),
-                        style: Theme.of(context).textTheme.labelSmall,
-                      ),
-                      Expanded(
-                        child: Slider(
-                          key: const ValueKey('playback-seek'),
-                          value: position.toDouble(),
-                          max: state.duration.inMilliseconds.toDouble().clamp(
-                            1,
-                            double.infinity,
-                          ),
-                          label: playbackTime(
-                            Duration(milliseconds: position.round()),
-                          ),
-                          semanticFormatterCallback: (value) =>
-                              '${strings.playbackPosition} ${playbackTime(Duration(milliseconds: value.round()))}',
-                          onChangeStart: state.canSeek
-                              ? (value) => setState(() {
-                                  _dragTrack = track;
-                                  _drag = value;
-                                })
-                              : null,
-                          onChanged: state.canSeek
-                              ? (value) => setState(() {
-                                  _dragTrack = track;
-                                  _drag = value;
-                                })
-                              : null,
-                          onChangeEnd: state.canSeek
-                              ? (value) {
-                                  setState(() => _drag = null);
-                                  widget.controller.seek(
-                                    Duration(milliseconds: value.round()),
-                                  );
-                                }
-                              : null,
-                        ),
-                      ),
-                      Text(
-                        playbackTime(state.duration),
-                        style: Theme.of(context).textTheme.labelSmall,
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 4),
+                  progress,
                   if (state.buffering && state.canControl)
                     LinearProgressIndicator(
                       semanticsLabel: strings.bufferingTrack,

@@ -8,6 +8,7 @@ The [architecture decision](../architecture/0001-flutter-application-boundaries.
 | Path | Owner |
 | --- | --- |
 | `lib/main.dart` | Application entrypoint |
+| `lib/app/activation` | Desktop launch arguments and their application handoff |
 | `lib/app/bootstrap` | Production composition, startup and joined shutdown |
 | `lib/app/presentation` | Feature-independent theme and visual primitives |
 | `lib/app/window` | Desktop window contracts and platform integration, when applicable |

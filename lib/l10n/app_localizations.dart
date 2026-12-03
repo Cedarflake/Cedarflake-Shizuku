@@ -163,6 +163,12 @@ abstract class AppLocalizations {
   /// **'音乐库'**
   String get library;
 
+  /// No description provided for @settings.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置'**
+  String get settings;
+
   /// No description provided for @musicSources.
   ///
   /// In zh, this message translates to:

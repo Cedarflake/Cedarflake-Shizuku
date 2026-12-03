@@ -5,45 +5,72 @@ import 'package:cedarflake_shizuku/app/window/window_controller.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_controller.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_gateway.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
+import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_navigation/material_navigation.dart' as nav;
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_window_backend.dart';
 
 void main() {
-  testWidgets('narrow scaled library can browse sources and return to tracks', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(720, 560);
-    tester.view.devicePixelRatio = 1;
-    tester.platformDispatcher.textScaleFactorTestValue = 2;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    final gateway = _Gateway(_library(SourceScanState.complete));
-    await _pumpLibrary(tester, gateway);
+  testWidgets(
+    'scaled settings exposes sources and About and returns to tracks',
+    (tester) async {
+      tester.view.physicalSize = const Size(720, 560);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final gateway = _Gateway(_library(SourceScanState.complete));
+      await _pumpLibrary(tester, gateway);
 
-    expect(find.text('星の航路'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-    await tester.tap(find.byKey(const ValueKey('sources-destination')));
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<NavigationRail>(find.byType(NavigationRail)).selectedIndex,
-      1,
-    );
-    expect(find.text(_sourcePath), findsOneWidget);
-    expect(tester.takeException(), isNull);
+      expect(find.text('星の航路'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(const ValueKey('settings')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<nav.NavigationRail>(find.byType(nav.NavigationRail))
+            .selectedIndex,
+        isNull,
+      );
+      expect(find.text(_sourcePath), findsOneWidget);
+      expect(tester.takeException(), isNull);
 
-    await tester.tap(find.byKey(const ValueKey('library-destination')));
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<NavigationRail>(find.byType(NavigationRail)).selectedIndex,
-      0,
-    );
-    expect(find.text('星の航路'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      final about = find.byKey(const ValueKey('about'));
+      await tester.scrollUntilVisible(
+        about,
+        120,
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
+      expect(about.hitTestable(), findsOneWidget);
+      await tester.tap(about);
+      await tester.pumpAndSettle();
+      expect(find.byType(AboutDialog), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(AboutDialog), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('library-destination')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<nav.NavigationRail>(find.byType(nav.NavigationRail))
+            .selectedIndex,
+        0,
+      );
+      expect(find.text('星の航路'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('cancelled folder picker can reopen and submit a later choice', (
     tester,
@@ -90,45 +117,51 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await _pumpLibrary(tester, _Gateway(_library(SourceScanState.complete)));
     final menu = find.byKey(const ValueKey('navigation-menu'));
-    final drawer = find.byKey(const ValueKey('navigation-drawer'));
+    final rail = find.byType(nav.NavigationRail);
+    final navigation = nav.NavigationRail.of(tester.element(menu));
+    final strings = AppLocalizations.of(tester.element(menu));
+    expect(tester.widget<IconButton>(menu).tooltip, strings.navigation);
     final trackPosition = tester.getTopLeft(find.text('星の航路'));
 
     await tester.tap(menu);
     await tester.pumpAndSettle();
-    expect(drawer.hitTestable(), findsOneWidget);
-    expect(
-      tester
-          .widget<NavigationRail>(
-            find.byKey(const ValueKey('modal-navigation-rail')),
-          )
-          .extended,
-      isTrue,
-    );
+    expect(navigation.isOpen, isTrue);
+    expect(tester.widget<IconButton>(menu).tooltip, strings.collapseNavigation);
+    expect(navigation.isModal, isTrue);
+    expect(menu.hitTestable(), findsOneWidget);
+    expect(tester.widget<nav.NavigationRail>(rail).selectedIndex, 0);
     expect(tester.getTopLeft(find.text('星の航路')), trackPosition);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(drawer, findsNothing);
+    expect(navigation.isOpen, isFalse);
+    expect(tester.widget<IconButton>(menu).tooltip, strings.navigation);
+    expect(navigation.isModal, isFalse);
     expect(tester.widget<IconButton>(menu).focusNode?.hasFocus, isTrue);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
-    final source = find.byKey(const ValueKey('drawer-sources-destination'));
-    await tester.ensureVisible(source);
+    expect(navigation.isModal, isTrue);
+    final settings = find.byKey(const ValueKey('settings'));
+    await tester.ensureVisible(settings);
     await tester.pumpAndSettle();
-    expect(source.hitTestable(), findsOneWidget);
-    await tester.tap(source);
+    expect(settings.hitTestable(), findsOneWidget);
+    await tester.tap(settings);
     await tester.pumpAndSettle();
-    expect(drawer, findsNothing);
+    expect(navigation.isOpen, isFalse);
+    expect(tester.widget<IconButton>(menu).tooltip, strings.navigation);
+    expect(navigation.isModal, isFalse);
     expect(find.text(_sourcePath), findsOneWidget);
     expect(tester.widget<IconButton>(menu).focusNode?.hasFocus, isTrue);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
-    expect(drawer.hitTestable(), findsOneWidget);
+    expect(navigation.isModal, isTrue);
     final bounds = tester.getRect(find.byType(Scaffold).last);
     await tester.tapAt(Offset(bounds.right - 16, bounds.center.dy));
     await tester.pumpAndSettle();
-    expect(drawer, findsNothing);
+    expect(navigation.isOpen, isFalse);
+    expect(tester.widget<IconButton>(menu).tooltip, strings.navigation);
+    expect(navigation.isModal, isFalse);
     expect(tester.widget<IconButton>(menu).focusNode?.hasFocus, isTrue);
     expect(find.text(_sourcePath), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -143,29 +176,49 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await _pumpLibrary(tester, _Gateway(_library(SourceScanState.complete)));
     final menu = find.byKey(const ValueKey('navigation-menu'));
-    final inlineRail = find.byKey(const ValueKey('navigation-rail'));
-    final drawer = find.byKey(const ValueKey('navigation-drawer'));
+    final rail = find.byType(nav.NavigationRail);
+    final navigation = nav.NavigationRail.of(tester.element(menu));
+    final strings = AppLocalizations.of(tester.element(menu));
+    expect(tester.widget<IconButton>(menu).tooltip, strings.navigation);
 
     await tester.tap(menu);
     await tester.pumpAndSettle();
-    expect(tester.widget<NavigationRail>(inlineRail).extended, isTrue);
-    expect(drawer, findsNothing);
-    await tester.tap(find.byKey(const ValueKey('sources-destination')));
+    expect(rail, findsOneWidget);
+    expect(navigation.isOpen, isTrue);
+    expect(tester.widget<IconButton>(menu).tooltip, strings.collapseNavigation);
+    expect(navigation.isModal, isFalse);
+    await tester.tap(find.byKey(const ValueKey('settings')));
     await tester.pumpAndSettle();
-    expect(tester.widget<NavigationRail>(inlineRail).extended, isTrue);
+    expect(tester.widget<nav.NavigationRail>(rail).selectedIndex, isNull);
+    expect(navigation.isOpen, isTrue);
+    expect(tester.widget<IconButton>(menu).tooltip, strings.collapseNavigation);
     expect(find.text(_sourcePath), findsOneWidget);
 
     tester.view.physicalSize = const Size(720, 560);
     await tester.pumpAndSettle();
-    expect(tester.widget<NavigationRail>(inlineRail).extended, isFalse);
+    expect(rail, findsOneWidget);
+    expect(navigation.isOpen, isFalse);
+    expect(tester.widget<IconButton>(menu).tooltip, strings.navigation);
+    expect(navigation.isModal, isFalse);
+    expect(tester.widget<IconButton>(menu).focusNode?.hasFocus, isTrue);
     await tester.tap(menu);
     await tester.pumpAndSettle();
-    expect(drawer.hitTestable(), findsOneWidget);
+    expect(navigation.isOpen, isTrue);
+    expect(tester.widget<IconButton>(menu).tooltip, strings.collapseNavigation);
+    expect(navigation.isModal, isTrue);
+
     tester.view.physicalSize = const Size(1100, 760);
     await tester.pumpAndSettle();
-    expect(drawer, findsNothing);
-    expect(tester.widget<NavigationRail>(inlineRail).extended, isTrue);
+    expect(rail, findsOneWidget);
+    expect(navigation.isOpen, isFalse);
+    expect(tester.widget<IconButton>(menu).tooltip, strings.navigation);
+    expect(navigation.isModal, isFalse);
     expect(tester.widget<IconButton>(menu).focusNode?.hasFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(navigation.isOpen, isTrue);
+    expect(tester.widget<IconButton>(menu).tooltip, strings.collapseNavigation);
+    expect(navigation.isModal, isFalse);
     expect(tester.takeException(), isNull);
   });
 
@@ -187,7 +240,7 @@ void main() {
     );
     await _pumpLibrary(tester, gateway);
 
-    await tester.tap(find.byKey(const ValueKey('sources-destination')));
+    await tester.tap(find.byKey(const ValueKey('settings')));
     await tester.pumpAndSettle();
     final issues = find.byType(ExpansionTile);
     final issueToggle = find
@@ -238,7 +291,7 @@ void main() {
       expect(controller.stopping, isFalse);
       expect(controller.snapshot.scanning, isFalse);
       expect(find.byKey(const ValueKey('scan-progress')), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('sources-destination')));
+      await tester.tap(find.byKey(const ValueKey('settings')));
       await tester.pumpAndSettle();
       final resume = find.descendant(
         of: find.byType(Card),

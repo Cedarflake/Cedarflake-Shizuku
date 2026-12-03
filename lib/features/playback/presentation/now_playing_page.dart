@@ -2,6 +2,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../../app/window/window_app_bar.dart';
 import '../application/playback_controller.dart';
 import 'playback_bar.dart';
 import 'track_artwork.dart';
@@ -11,11 +12,13 @@ class NowPlayingPage extends StatelessWidget {
     required this.controller,
     required this.onBack,
     required this.backFocus,
+    this.nativeRegions = true,
     super.key,
   });
   final PlaybackController controller;
   final VoidCallback onBack;
   final FocusNode backFocus;
+  final bool nativeRegions;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -28,25 +31,15 @@ class NowPlayingPage extends StatelessWidget {
         color: Theme.of(context).colorScheme.surface,
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Row(
-                children: [
-                  IconButton(
-                    key: const ValueKey('now-playing-back'),
-                    focusNode: backFocus,
-                    tooltip: strings.backToLibrary,
-                    onPressed: onBack,
-                    icon: const Icon(Symbols.arrow_back_rounded),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      strings.nowPlaying,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
-                ],
+            WindowAppBar(
+              nativeRegions: nativeRegions,
+              title: Text(strings.nowPlaying),
+              leading: IconButton(
+                key: const ValueKey('now-playing-back'),
+                focusNode: backFocus,
+                tooltip: strings.backToLibrary,
+                onPressed: onBack,
+                icon: const Icon(Symbols.arrow_back_rounded),
               ),
             ),
             Expanded(
@@ -55,71 +48,64 @@ class NowPlayingPage extends StatelessWidget {
                   final wide =
                       constraints.maxWidth >= 900 &&
                       MediaQuery.textScalerOf(context).scale(14) < 22;
-                  final artSize = wide
-                      ? (constraints.maxHeight - 48).clamp(180.0, 400.0)
-                      : (constraints.maxWidth - 64).clamp(120.0, 280.0);
-                  final info = Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: wide
-                        ? CrossAxisAlignment.start
-                        : CrossAxisAlignment.center,
-                    children: [
-                      SelectableText(
-                        track?.title ?? strings.chooseTrack,
-                        textAlign: wide ? TextAlign.start : TextAlign.center,
-                        style: Theme.of(context).textTheme.headlineMedium,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        track?.artist ?? strings.unknownArtist,
-                        textAlign: wide ? TextAlign.start : TextAlign.center,
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      if (track?.album case final album?)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: Text(
-                            album,
-                            textAlign: wide
-                                ? TextAlign.start
-                                : TextAlign.center,
-                          ),
-                        ),
-                      if (state.duration > Duration.zero)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 20),
-                          child: Text(
-                            playbackTime(state.duration),
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          ),
-                        ),
-                    ],
+                  final artSize = (constraints.maxWidth - 48).clamp(
+                    0.0,
+                    wide ? 360.0 : 300.0,
                   );
+                  final textTheme = Theme.of(context).textTheme;
+                  final secondaryColor = Theme.of(context)
+                      .colorScheme
+                      .onSurfaceVariant;
                   return SingleChildScrollView(
                     key: const ValueKey('now-playing-scroll'),
                     padding: const EdgeInsets.all(24),
-                    child: wide
-                        ? Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              TrackArtwork(
-                                path: track?.artworkPath,
-                                size: artSize,
+                    child: Center(
+                      child: SizedBox(
+                        width: artSize,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TrackArtwork(
+                              path: track?.artworkPath,
+                              size: artSize,
+                            ),
+                            const SizedBox(height: 24),
+                            SelectableText(
+                              track?.title ?? strings.chooseTrack,
+                              style: textTheme.headlineMedium,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              track?.artist ?? strings.unknownArtist,
+                              style: textTheme.titleMedium?.copyWith(
+                                color: secondaryColor,
                               ),
-                              const SizedBox(width: 48),
-                              Expanded(child: info),
-                            ],
-                          )
-                        : Column(
-                            children: [
-                              TrackArtwork(
-                                path: track?.artworkPath,
-                                size: artSize,
+                            ),
+                            if (track?.album case final album?)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(
+                                  album,
+                                  style: textTheme.bodyMedium?.copyWith(
+                                    color: secondaryColor,
+                                  ),
+                                ),
                               ),
-                              const SizedBox(height: 24),
-                              info,
-                            ],
-                          ),
+                            if (state.duration > Duration.zero)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 16),
+                                child: Text(
+                                  playbackTime(state.duration),
+                                  style: textTheme.bodyMedium?.copyWith(
+                                    color: secondaryColor,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
                   );
                 },
               ),

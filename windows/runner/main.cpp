@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include "flutter_window.h"
+#include "single_instance.h"
 #include "utils.h"
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
@@ -13,31 +14,41 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     CreateAndAttachConsole();
   }
 
+  SingleInstance activation;
+  const auto activation_result = activation.Start(GetCommandLineArguments());
+  if (activation_result == SingleInstance::StartResult::forwarded) {
+    return EXIT_SUCCESS;
+  }
+  if (activation_result == SingleInstance::StartResult::failed) {
+    const std::wstring message =
+        L"\u65e0\u6cd5\u542f\u52a8\u6216\u8054\u7cfb\u73b0\u6709 Shizuku \u7a97\u53e3\u3002"
+        L"\u8bf7\u7a0d\u540e\u91cd\u8bd5\u3002\n\n" + activation.error();
+    MessageBoxW(nullptr, message.c_str(), L"Shizuku", MB_OK | MB_ICONERROR);
+    return EXIT_FAILURE;
+  }
+
   // Initialize COM, so that it is available for use in the library and/or
   // plugins.
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
   flutter::DartProject project(L"data");
 
-  std::vector<std::string> command_line_arguments =
-      GetCommandLineArguments();
-
-  project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
-
-  FlutterWindow window(project);
+  FlutterWindow window(project, activation);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
   if (!window.Create(L"Shizuku", origin, size)) {
+    ::CoUninitialize();
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);
 
   ::MSG msg;
-  while (::GetMessage(&msg, nullptr, 0, 0)) {
+  while (::GetMessage(&msg, nullptr, 0, 0) > 0) {
     ::TranslateMessage(&msg);
     ::DispatchMessage(&msg);
   }
 
+  window.Destroy();
   ::CoUninitialize();
   return EXIT_SUCCESS;
 }

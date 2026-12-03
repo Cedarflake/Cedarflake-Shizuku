@@ -8,6 +8,7 @@ import '../../features/playback/domain/playback_state.dart';
 import '../../features/playback/presentation/playback_workspace.dart';
 import '../window/window_controller.dart';
 import '../window/window_frame.dart';
+import '../window/window_app_bar.dart';
 import 'shizuku_theme.dart';
 
 class ShizukuApp extends StatelessWidget {
@@ -95,9 +96,11 @@ class _ApplicationShell extends StatelessWidget {
   }
 
   Widget _libraryContent() {
-    final page = LibraryPage(
+    Widget page(Widget? footer) => LibraryPage(
       controller: library!,
       selectFolder: selectFolder!,
+      footer: footer,
+      appBar: WindowAppBar(nativeRegions: nativeRegions),
       playTrack: playback == null
           ? null
           : (track) => playback!.playTrack(
@@ -112,8 +115,12 @@ class _ApplicationShell extends StatelessWidget {
             ),
     );
     return playback == null
-        ? page
-        : PlaybackWorkspace(controller: playback!, child: page);
+        ? page(null)
+        : PlaybackWorkspace(
+            controller: playback!,
+            browserBuilder: page,
+            nativeRegions: nativeRegions,
+          );
   }
 
   Widget _foundationContent(BuildContext context) {

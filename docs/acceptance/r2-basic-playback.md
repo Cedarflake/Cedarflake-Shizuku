@@ -79,3 +79,25 @@ to a separate scratch catalog. Import synthetic audio, exercise the shared contr
 paths, then verify process exit codes through both the custom close button and Alt+F4. Recheck
 shutdown during loading and the source hashes. A passing integration harness alone does not
 exercise the real runner's plugin-destruction callback.
+
+## Desktop follow-up
+
+The two-row playback bar and single-instance activation were integrated after the original R2
+exit. The control bar places track information, transport and volume above a full-width seek row.
+The admitted Expressive rail uses one component for inline and modal expansion. Its menu shares
+the 80dp application bar's centerline with the window controls; the import FAB and content surface
+start 8dp below that bar. The brand belongs to the content-side bar and Settings has no visible label.
+
+| Check | Observed result |
+| --- | --- |
+| Activation application boundary | Three controller and six channel-adapter checks passed for local arguments, latest-file selection, startup buffering, disposal and shutdown rejection. |
+| Existing presentation coverage | Navigation checks passed for inline/modal expansion, Escape/scrim/selection dismissal, focus restoration, cancelled import and breakpoint changes. The scaled About flow scrolls to its actual entry. Playback workspace checks passed for shared controls, seek, modal volume, interrupted return and preserved browsing position. |
+| Real secondary launch | A file launch while the primary window was minimized restored that same window and started WAV playback. A subsequent FLAC launch replaced the playing WAV; a following empty launch retained FLAC playback. All three secondary processes exited with code 0, and the primary process/window identifiers remained unchanged. |
+| Real presentation | Collapsed and expanded rail screenshots showed aligned FAB/content upper edges, stable menu/FAB icon anchors, content-side branding, icon-only Settings and readable control colors. Now-playing entry and Escape return retained playback and restored focus to the track entry. |
+| Final navigation update | Six existing navigation tests passed after subscribing the menu to the rail open-state notifier. Actual Release expansion/collapse immediately updated the icon and accessible action. Flutter analysis reported no issues and the final Windows Release build succeeded. |
+| Native window controls | Double-clicking the application bar maximized and restored the window. Closing the updated runner through Alt+F4 exited with code 0. |
+| Source preservation | Both synthetic Release fixture hashes matched their original values after external replacement. No source folder was imported by file activation. |
+
+The checks use synthetic silent files and an isolated catalog. Installer registration of file
+associations remains R15; this delivery implements command-line file activation without changing
+Windows defaults. Broader media controls, tray and device qualification retain their roadmap stages.

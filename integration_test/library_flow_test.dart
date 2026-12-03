@@ -85,13 +85,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(menu);
     await tester.pumpAndSettle();
-    final sources = find.byKey(const ValueKey('drawer-sources-destination'));
+    final sources = find.byKey(const ValueKey('settings'));
     await tester.ensureVisible(sources);
     await tester.pumpAndSettle();
     expect(sources.hitTestable(), findsOneWidget);
     await tester.tap(sources);
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('navigation-drawer')), findsNothing);
     expect(tester.widget<IconButton>(menu).focusNode?.hasFocus, isTrue);
     expect(find.text(music.path), findsOneWidget);
     expect(library.snapshot.issues, isNotEmpty);

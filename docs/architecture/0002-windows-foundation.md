@@ -28,6 +28,7 @@ Prefer a fixed stable release containing the repair after its Shizuku checks pas
 | Dependency | Version | Responsibility | License |
 | --- | --- | --- | --- |
 | `material_ui` | 1.12.0 | Official Flutter Material components and localization delegates | BSD-3-Clause |
+| `material_navigation` | 0.1.1 | Expressive navigation rail built on Material UI | MIT |
 | `material_symbols_icons` | 4.2960.0 | Established Google rounded symbols | Apache-2.0 |
 | `window_manager` | 0.7.0 | Native window actions, drag/resize regions and Windows snap target | MIT |
 
@@ -36,6 +37,21 @@ Flutter's built-in Material import is deprecated in the selected SDK; use the of
 controls. Use `window_manager`'s current native API, keeping its concrete types in the window
 adapter and its platform hit regions in the window frame. Tests drive the same application
 controller through a small external window contract.
+
+Use `material_navigation` 0.1.1 for one Expressive navigation rail with inline and modal expansion.
+The installed Material UI 1.12.0 rail still implements the baseline variant; its extended mode
+does not provide the accepted indicator and label transition. Do not swap a rail for a drawer.
+The [official specification](https://m3.material.io/components/navigation-rail/specs) and
+the candidate's published API/source establish this capability gap.
+
+The pinned MIT package depends only on Flutter and Material UI. It is a young community package,
+so isolate its types in library presentation and re-evaluate it when Material UI provides the
+Expressive rail. Inspect the pub.dev 0.1.1 archive rather than assuming its older repository main
+is equivalent: the release includes modal keyboard dismissal, focus restoration and semantics.
+Application composition supplies the menu, standard FAB and bottom settings icon button through
+its slots, using the rail's own animation. Pass zero-duration motion when reduced animation is requested.
+Keep menu and FAB icon anchors stable through expansion. Validate the package's modal and
+scaled-text behavior in the integrated application before accepting an upgrade.
 
 `WindowController` owns window subscriptions and deduplicates close requests. Application work
 registered at the composition boundary must finish before native close. Error feedback permits a
@@ -66,3 +82,23 @@ Formatting, analysis, controller/widget checks, Windows shell interaction and Re
 checks passed; the [R0 acceptance record](../acceptance/r0-foundation.md) owns the evidence and its limits.
 The window contract and shared presentation boundaries permit replacing the native adapter or
 upgrading Material without changing library and playback policy.
+
+## Single-instance activation
+
+The Windows runner coordinates one primary process per user session before creating the Flutter
+engine. Use a named mutex and a bounded `WM_COPYDATA` handoff to a message-only window. The receiver
+copies and accepts the request before acknowledging it; the secondary process exits successfully
+only after acknowledgement. Startup and shutdown races have bounded waits and explicit failure.
+Retain pending requests until the Dart activation owner is ready. Isolated acceptance catalogs use
+a separate instance namespace so tests do not activate a user's normal player.
+
+The application activation owner resolves local file arguments and calls the existing playback
+controller. The playback controller retains latest-request authority and joined backend retirement.
+External tracks have no catalog identifier; opening them does not register a library source.
+Stop accepting activation before playback shutdown, and retain the process lock until the native
+window has been destroyed.
+
+The already-transitive `nativeapi` 0.6.3 single-instance API was inspected. Its boolean result does
+not distinguish successful secondary delivery from transport failure, and the Windows transport
+has no acknowledgement. Use the narrow runner bridge until an admitted maintained API provides
+bounded, acknowledged forwarding and startup buffering. No additional native dependency is required.

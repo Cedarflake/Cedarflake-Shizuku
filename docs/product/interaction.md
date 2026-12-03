@@ -3,25 +3,48 @@
 Status: accepted regular-player interaction baseline
 
 This document owns layout and interaction decisions. The [product overview](overview.md) owns
-functional scope; the [roadmap](../roadmap.md) owns implementation order. The exploratory sketch is
-a discussion reference, not production code, a pixel specification or evidence of implemented features.
+functional scope; the [roadmap](../roadmap.md) owns implementation order. The accepted sketch guides
+composition, grouping and proportions. Implement those decisions with the admitted Material
+components and verify the actual window against the reference at each affected delivery.
 
 ## Application shell
 
 - Use Flutter Material 3 components, shared color/type/shape roles and Material Symbols Rounded.
   Icons use a thin rounded appearance, with filled selected states where the symbol supports them.
-- Use a custom application title area integrated with the Material surface. Place the application
-  identity in the ordinary window chrome. Preserve Windows drag, resize, maximize/restore, system
-  menu and window controls. The now-playing content header has no additional Shizuku wordmark.
-- Primary destinations are Home, Library, Favorites and Playlists. Settings sits at the bottom of
-  the navigation rail. Songs, Albums, Artists, Genres and Folders are Library subviews.
+- Use an 80dp application bar beside the full-height navigation rail. The Shizuku brand belongs
+  to this content-side bar, outside the rail. Reserve room for the standard search control in R4.
+  Align the rail menu and native window controls on the same horizontal centerline.
+  Align the content card's upper edge with the folder-import FAB's upper edge, 8dp below the bar.
+  Preserve Windows drag, resize, maximize/restore, system menu and window controls. Interactive
+  controls remain above the bar's drag background. Now playing uses its own title without a brand.
+- Primary destinations are Home, Library, Favorites and Playlists. Settings remains an icon-only
+  button with a tooltip at the bottom of the navigation rail. Songs, Albums, Artists, Genres and
+  Folders are Library subviews.
 - The rail has a menu control and a prominent folder-import action below it. A collapsed rail
-  displays labels below icons; an expanded rail displays labels beside icons. At constrained widths,
-  expanded navigation overlays content with a scrim, closes on selection/Escape and restores focus.
-- Search belongs to the browsing header. Import belongs to the rail and Music sources settings.
-  Each entry invokes the same source-registration workflow.
+  displays labels below icons; expanded navigation uses a full-row selection pill with labels beside
+  icons. The menu and import icon keep the same horizontal and vertical anchors while the rail
+  expands. At constrained widths, expanded navigation overlays content with a scrim, closes on
+  selection/Escape and restores focus.
+- Search belongs to the browsing header. The rail import action invokes source registration.
 - The bottom playback bar persists across browsing and the full now-playing presentation. The
   application session owns playback independently of navigation and widget lifetime.
+- Browsing content sits in a rounded surface beside the rail. The rounded playback bar shares
+  that content column, leaving navigation full-height. The first row contains track identity,
+  transport and volume controls. The second row places the seek slider across the available width,
+  with elapsed time and duration at its ends. At narrow widths or increased text scale, volume
+  opens a dialog so the first-row controls remain reachable.
+
+## Launching and external files
+
+Keep one player window per Windows user session. Launching Shizuku again activates the existing
+window and restores it if minimized. An accepted local audio file replaces current playback;
+the previous player retires before the new file starts. Repeated requests select the last accepted
+audio file. Launching without an audio file preserves playback.
+
+Opening an external file does not import its directory or modify the source. A file outside the
+catalog uses its original filename when catalog metadata is unavailable. Missing or invalid files
+use the existing playback error and retry flow. File associations are registered by installation;
+development startup does not change Windows defaults.
 
 ## Browsing and import
 
@@ -46,6 +69,8 @@ Escape returns to the preceding browsing context. Returning does not change the 
 Focus returns to the entry control. Opening a different album or artist remains an explicit action.
 
 At adequate widths, show artwork and track information on the left and lyrics on the right.
+Group the title, artist and album below the artwork. Until supporting content is delivered,
+center that record group without exposing placeholder lyrics or queue actions.
 At constrained widths, reflow into one column with reachable playback controls. Long original
 titles, artwork absence and increased text scale must remain usable.
 

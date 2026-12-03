@@ -13,6 +13,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   material_ui: 1.12.0
+  material_navigation: 0.1.1
   material_symbols_icons: 4.2960.0
   window_manager: 0.7.0
   sqlite3: 3.9.2

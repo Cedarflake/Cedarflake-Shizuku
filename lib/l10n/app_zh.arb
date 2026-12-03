@@ -12,6 +12,7 @@
   "navigation": "展开导航",
   "importFolder": "导入文件夹",
   "library": "音乐库",
+  "settings": "设置",
   "musicSources": "音乐来源",
   "trackCount": "{count} 首歌曲",
   "@trackCount": {"placeholders": {"count": {"type": "int"}}},

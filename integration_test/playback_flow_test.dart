@@ -202,7 +202,7 @@ void main() {
           ?.hasFocus,
       isTrue,
     );
-    await tester.tap(find.byKey(const ValueKey('sources-destination')));
+    await tester.tap(find.byKey(const ValueKey('settings')));
     await tester.pumpAndSettle();
     expect(playback.snapshot.phase, PlaybackPhase.paused);
     await tester.tap(find.byKey(const ValueKey('library-destination')));

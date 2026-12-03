@@ -66,6 +66,46 @@ void main() {
   );
 
   testWidgets(
+    'returning from a wider player retains the bottom library position',
+    (tester) async {
+      tester.view.physicalSize = const Size(1000, 760);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final backend = FakePlaybackBackend();
+      await pumpPlayer(tester, backend);
+      await tester.tap(find.byKey(const ValueKey('navigation-menu')));
+      await tester.pumpAndSettle();
+      final firstTrack = find.byKey(const ValueKey('track-0'));
+      await tester.tap(firstTrack);
+      await tester.pumpAndSettle();
+      final libraryScroll = tester.state<ScrollableState>(
+        find.ancestor(of: firstTrack, matching: find.byType(Scrollable)).first,
+      );
+      libraryScroll.position.jumpTo(libraryScroll.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      final lastTrack = find.byKey(const ValueKey('track-19'));
+      expect(lastTrack.hitTestable(), findsOneWidget);
+      final position = tester.getTopLeft(lastTrack);
+      final offset = libraryScroll.position.pixels;
+      final viewport = libraryScroll.position.viewportDimension;
+      await tester.tap(find.byKey(const ValueKey('now-playing-entry')));
+      await tester.pumpAndSettle();
+      expect(libraryScroll.position.viewportDimension, viewport);
+      expect(libraryScroll.position.pixels, offset);
+      expect(lastTrack.hitTestable(), findsNothing);
+      expect(find.byKey(const ValueKey('play-pause')), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(lastTrack.hitTestable(), findsOneWidget);
+      expect(tester.getTopLeft(lastTrack), position);
+      expect(libraryScroll.position.pixels, offset);
+      expect(tester.takeException(), isNull);
+      expect(backend.opened, hasLength(1));
+    },
+  );
+
+  testWidgets(
     'volume dialog blocks underlying actions and seek responds to keyboard',
     (tester) async {
       final backend = FakePlaybackBackend();

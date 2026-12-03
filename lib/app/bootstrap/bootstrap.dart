@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
@@ -11,6 +12,8 @@ import '../../features/playback/adapters/mpv_playback_backend.dart';
 import '../../features/playback/application/playback_controller.dart';
 
 import '../presentation/shizuku_app.dart';
+import '../activation/activation_controller.dart';
+import '../activation/native_activation_source.dart';
 import '../window/native_window_backend.dart';
 import '../window/window_controller.dart';
 
@@ -31,6 +34,8 @@ class _ApplicationHostState extends State<_ApplicationHost> {
   late final WindowController _window;
   late final LibraryController _library;
   late final PlaybackController _playback;
+  late final ActivationController _activation;
+  late final NativeActivationSource _activationSource;
 
   @override
   void initState() {
@@ -46,14 +51,34 @@ class _ApplicationHostState extends State<_ApplicationHost> {
       return SqliteLibraryGateway.open(p.join(directory.path, 'Shizuku'));
     });
     _playback = PlaybackController(MpvPlaybackBackend.create);
+    _activation = ActivationController(
+      playback: _playback,
+      activateWindow: () => backend.show(restoreMinimized: true),
+    );
+    _activationSource = NativeActivationSource();
     _window = WindowController(
       backend,
       beforeClose: () async {
+        await _activationSource.beginClose();
         await _playback.retire();
         await _library.retire();
       },
     );
     _library.initialize();
+    unawaited(
+      _activationSource.start(_activation.open).catchError((
+        Object error,
+        StackTrace stack,
+      ) {
+        FlutterError.reportError(
+          FlutterErrorDetails(
+            exception: error,
+            stack: stack,
+            library: 'activation',
+          ),
+        );
+      }),
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) backend.show();
     });
@@ -69,6 +94,8 @@ class _ApplicationHostState extends State<_ApplicationHost> {
 
   @override
   void dispose() {
+    _activationSource.dispose();
+    _activation.dispose();
     _window.dispose();
     _playback.dispose();
     _library.dispose();

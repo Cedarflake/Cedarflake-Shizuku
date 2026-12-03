@@ -18,7 +18,7 @@ enum PlaybackFailure {
 
 class PlaybackTrack {
   const PlaybackTrack({
-    required this.id,
+    this.id,
     required this.path,
     required this.title,
     this.artist,
@@ -26,7 +26,7 @@ class PlaybackTrack {
     this.artworkPath,
   });
 
-  final int id;
+  final int? id;
   final String path;
   final String title;
   final String? artist;
