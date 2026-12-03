@@ -1,0 +1,212 @@
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+
+/// Supplies the missing wavy track while Slider owns input and accessibility.
+class PlaybackSeekTrack extends StatefulWidget {
+  const PlaybackSeekTrack({
+    required this.playing,
+    required this.child,
+    super.key,
+  });
+
+  static const verticalOffset = 14.0;
+  final bool playing;
+  final Slider child;
+
+  @override
+  State<PlaybackSeekTrack> createState() => _PlaybackSeekTrackState();
+}
+
+class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
+    with SingleTickerProviderStateMixin {
+  late final _phase = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 1),
+    animationBehavior: AnimationBehavior.preserve,
+  );
+  late final AppLifecycleListener _lifecycle;
+  bool _visible = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _visible =
+        WidgetsBinding.instance.lifecycleState == null ||
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed ||
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.inactive;
+    _lifecycle = AppLifecycleListener(
+      onStateChange: (state) {
+        _visible =
+            state == AppLifecycleState.resumed ||
+            state == AppLifecycleState.inactive;
+        _syncMotion();
+      },
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncMotion();
+  }
+
+  @override
+  void didUpdateWidget(PlaybackSeekTrack oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncMotion();
+  }
+
+  void _syncMotion() {
+    final animate =
+        widget.playing &&
+        _visible &&
+        TickerMode.valuesOf(context).enabled &&
+        !MediaQuery.disableAnimationsOf(context) &&
+        !MediaQuery.reduceMotionOf(context);
+    if (animate && !_phase.isAnimating) {
+      _phase.repeat();
+    } else if (!animate && _phase.isAnimating) {
+      _phase.stop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: SizedBox(
+      height: 48,
+      child: AnimatedBuilder(
+        animation: _phase,
+        child: widget.child,
+        builder: (context, child) => SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+            trackHeight: 4,
+            trackShape: _WaveTrackShape(phase: _phase.value),
+            showValueIndicator: ShowValueIndicator.onDrag,
+          ),
+          child: child!,
+        ),
+      ),
+    ),
+  );
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    _phase.dispose();
+    super.dispose();
+  }
+}
+
+class _WaveTrackShape extends SliderTrackShape with BaseSliderTrackShape {
+  const _WaveTrackShape({required this.phase});
+
+  final double phase;
+  static const _wavelength = 40.0;
+  static const _amplitude = 3.0;
+
+  @override
+  Rect getPreferredRect({
+    required RenderBox parentBox,
+    Offset offset = Offset.zero,
+    required SliderThemeData sliderTheme,
+    bool isEnabled = false,
+    bool isDiscrete = false,
+  }) => super
+      .getPreferredRect(
+        parentBox: parentBox,
+        offset: offset,
+        sliderTheme: sliderTheme,
+        isEnabled: isEnabled,
+        isDiscrete: isDiscrete,
+      )
+      .shift(const Offset(0, PlaybackSeekTrack.verticalOffset));
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset offset, {
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required Animation<double> enableAnimation,
+    required Offset thumbCenter,
+    Offset? secondaryOffset,
+    bool isEnabled = false,
+    bool isDiscrete = false,
+    required TextDirection textDirection,
+  }) {
+    final rect = getPreferredRect(
+      parentBox: parentBox,
+      offset: offset,
+      sliderTheme: sliderTheme,
+      isEnabled: isEnabled,
+      isDiscrete: isDiscrete,
+    );
+    final strokeWidth = sliderTheme.trackHeight ?? 0;
+    if (rect.width <= 0 || strokeWidth <= 0) return;
+    final rtl = textDirection == TextDirection.rtl;
+    final progress =
+        (rtl ? rect.right - thumbCenter.dx : thumbCenter.dx - rect.left).clamp(
+          0.0,
+          rect.width,
+        );
+    final inset = strokeWidth / 2;
+    final gap = (sliderTheme.trackGap ?? 6) + inset;
+    final activeEnd = progress - gap;
+    final inactiveStart = progress + gap;
+    final canvas = context.canvas;
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = strokeWidth;
+
+    canvas.save();
+    canvas.translate(rtl ? rect.right : rect.left, rect.center.dy);
+    if (rtl) canvas.scale(-1, 1);
+    if (inactiveStart < rect.width - inset) {
+      paint.color = Color.lerp(
+        sliderTheme.disabledInactiveTrackColor,
+        sliderTheme.inactiveTrackColor,
+        enableAnimation.value,
+      )!;
+      canvas.drawLine(
+        Offset(inactiveStart, 0),
+        Offset(rect.width - inset, 0),
+        paint,
+      );
+    }
+    if (activeEnd > inset) {
+      paint.color = Color.lerp(
+        sliderTheme.disabledActiveTrackColor,
+        sliderTheme.activeTrackColor,
+        enableAnimation.value,
+      )!;
+      final path = Path();
+      const frequency = math.pi * 2 / _wavelength;
+      double height(double x) =>
+          _amplitude * math.sin(x * frequency - phase * math.pi * 2);
+      double slope(double x) =>
+          _amplitude *
+          frequency *
+          math.cos(x * frequency - phase * math.pi * 2);
+      var x = inset;
+      path.moveTo(x, height(x));
+      // Quarter-wave cubic segments keep work proportional to the visible width.
+      while (x < activeEnd) {
+        final next = math.min(x + _wavelength / 4, activeEnd);
+        final third = (next - x) / 3;
+        path.cubicTo(
+          x + third,
+          height(x) + slope(x) * third,
+          next - third,
+          height(next) - slope(next) * third,
+          next,
+          height(next),
+        );
+        x = next;
+      }
+      canvas.drawPath(path, paint);
+    }
+    canvas.restore();
+  }
+}

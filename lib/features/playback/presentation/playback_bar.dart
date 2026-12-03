@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/playback_controller.dart';
 import '../domain/playback_state.dart';
+import 'playback_seek_track.dart';
 import 'track_artwork.dart';
 
 String playbackTime(Duration value) {
@@ -160,46 +161,59 @@ class _PlaybackBarState extends State<PlaybackBar> {
             );
       final progress = Row(
         children: [
-          Text(
-            playbackTime(Duration(milliseconds: position.round())),
-            style: Theme.of(context).textTheme.labelSmall,
-          ),
-          Expanded(
-            child: Slider(
-              key: const ValueKey('playback-seek'),
-              value: position.toDouble(),
-              max: state.duration.inMilliseconds.toDouble().clamp(
-                1,
-                double.infinity,
-              ),
-              label: playbackTime(Duration(milliseconds: position.round())),
-              semanticFormatterCallback: (value) =>
-                  '${strings.playbackPosition} ${playbackTime(Duration(milliseconds: value.round()))}',
-              onChangeStart: state.canSeek
-                  ? (value) => setState(() {
-                      _dragTrack = track;
-                      _drag = value;
-                    })
-                  : null,
-              onChanged: state.canSeek
-                  ? (value) => setState(() {
-                      _dragTrack = track;
-                      _drag = value;
-                    })
-                  : null,
-              onChangeEnd: state.canSeek
-                  ? (value) {
-                      setState(() => _drag = null);
-                      widget.controller.seek(
-                        Duration(milliseconds: value.round()),
-                      );
-                    }
-                  : null,
+          Padding(
+            padding: const EdgeInsets.only(
+              top: PlaybackSeekTrack.verticalOffset * 2,
+            ),
+            child: Text(
+              playbackTime(Duration(milliseconds: position.round())),
+              style: Theme.of(context).textTheme.labelSmall,
             ),
           ),
-          Text(
-            playbackTime(state.duration),
-            style: Theme.of(context).textTheme.labelSmall,
+          Expanded(
+            child: PlaybackSeekTrack(
+              playing: state.phase == PlaybackPhase.playing,
+              child: Slider(
+                key: const ValueKey('playback-seek'),
+                value: position.toDouble(),
+                max: state.duration.inMilliseconds.toDouble().clamp(
+                  1,
+                  double.infinity,
+                ),
+                label: playbackTime(Duration(milliseconds: position.round())),
+                semanticFormatterCallback: (value) =>
+                    '${strings.playbackPosition} ${playbackTime(Duration(milliseconds: value.round()))}',
+                onChangeStart: state.canSeek
+                    ? (value) => setState(() {
+                        _dragTrack = track;
+                        _drag = value;
+                      })
+                    : null,
+                onChanged: state.canSeek
+                    ? (value) => setState(() {
+                        _dragTrack = track;
+                        _drag = value;
+                      })
+                    : null,
+                onChangeEnd: state.canSeek
+                    ? (value) {
+                        setState(() => _drag = null);
+                        widget.controller.seek(
+                          Duration(milliseconds: value.round()),
+                        );
+                      }
+                    : null,
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(
+              top: PlaybackSeekTrack.verticalOffset * 2,
+            ),
+            child: Text(
+              playbackTime(state.duration),
+              style: Theme.of(context).textTheme.labelSmall,
+            ),
           ),
         ],
       );

@@ -104,3 +104,20 @@ The [R2 acceptance record](../acceptance/r2-basic-playback.md) owns executed res
 replacing this backend without changing the library schema or UI commands.
 Restore a hosted dependency when upstream provides equivalent joined retirement
 and passes the retained lifecycle and Windows checks.
+
+## Playback progress presentation
+
+`material_ui` 1.12.0 supplies Slider input, focus, semantics and value indicators but has no
+wavy track. Use its `SliderTrackShape` extension for the played segment, keeping the existing
+Slider and its interaction ownership. The shared theme opts into the current 2024 appearance,
+using the built-in handle and gapped volume track. The track height is 4dp and the handle height
+is 20dp, configured through `thumbSize` for the compact playback bar. The handle retains the
+component's 4dp width and 2dp pressed width.
+The shape also supplies the lowered track rectangle so
+thumb, overlay and pointer geometry use the same position.
+
+The reference is Jetpack's [Slider track slot and thin-track example](https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/samples/src/main/java/androidx/compose/material3/samples/SliderSamples.kt)
+and [separate wave amplitude and phase](https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/WavyProgressIndicator.kt).
+The Dart track uses independently implemented sinusoidal cubic segments, bounded by visible width.
+The widget owns and disposes its phase controller; pause, reduced motion, hidden ticker mode and
+hidden application states freeze the displayed phase. Only the slider subtree animates.

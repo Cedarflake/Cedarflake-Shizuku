@@ -35,13 +35,13 @@ void main() {
       final playback = await pumpPlayer(tester, backend);
       final track = find.byKey(const ValueKey('track-0'));
       await tester.tap(track);
-      await tester.pumpAndSettle();
+      await finishTransitions(tester);
       expect(playback.snapshot.phase, PlaybackPhase.playing);
       expect(tester.takeException(), isNull);
       final position = tester.getTopLeft(track);
       final entry = find.byKey(const ValueKey('now-playing-entry'));
       await tester.tap(entry);
-      await tester.pumpAndSettle();
+      await finishTransitions(tester);
       expect(
         find.byKey(const ValueKey('now-playing-back')).hitTestable(),
         findsOneWidget,
@@ -49,14 +49,14 @@ void main() {
       expect(track.hitTestable(), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.tap(find.byKey(const ValueKey('play-pause')));
-      await tester.pumpAndSettle();
+      await finishTransitions(tester);
       expect(playback.snapshot.phase, PlaybackPhase.paused);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
+      await finishTransitions(tester);
       expect(tester.getTopLeft(track), position);
       expect(tester.widget<InkWell>(entry).focusNode?.hasFocus, isTrue);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pumpAndSettle();
+      await finishTransitions(tester);
       expect(
         find.byKey(const ValueKey('now-playing-back')).hitTestable(),
         findsOneWidget,
@@ -75,28 +75,28 @@ void main() {
       final backend = FakePlaybackBackend();
       await pumpPlayer(tester, backend);
       await tester.tap(find.byKey(const ValueKey('navigation-menu')));
-      await tester.pumpAndSettle();
+      await finishTransitions(tester);
       final firstTrack = find.byKey(const ValueKey('track-0'));
       await tester.tap(firstTrack);
-      await tester.pumpAndSettle();
+      await finishTransitions(tester);
       final libraryScroll = tester.state<ScrollableState>(
         find.ancestor(of: firstTrack, matching: find.byType(Scrollable)).first,
       );
       libraryScroll.position.jumpTo(libraryScroll.position.maxScrollExtent);
-      await tester.pumpAndSettle();
+      await finishTransitions(tester);
       final lastTrack = find.byKey(const ValueKey('track-19'));
       expect(lastTrack.hitTestable(), findsOneWidget);
       final position = tester.getTopLeft(lastTrack);
       final offset = libraryScroll.position.pixels;
       final viewport = libraryScroll.position.viewportDimension;
       await tester.tap(find.byKey(const ValueKey('now-playing-entry')));
-      await tester.pumpAndSettle();
+      await finishTransitions(tester);
       expect(libraryScroll.position.viewportDimension, viewport);
       expect(libraryScroll.position.pixels, offset);
       expect(lastTrack.hitTestable(), findsNothing);
       expect(find.byKey(const ValueKey('play-pause')), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
+      await finishTransitions(tester);
       expect(lastTrack.hitTestable(), findsOneWidget);
       expect(tester.getTopLeft(lastTrack), position);
       expect(libraryScroll.position.pixels, offset);
@@ -111,21 +111,21 @@ void main() {
       final backend = FakePlaybackBackend();
       final playback = await pumpPlayer(tester, backend);
       await tester.tap(find.byKey(const ValueKey('track-0')));
-      await tester.pumpAndSettle();
+      await finishTransitions(tester);
       await tester.tap(find.byKey(const ValueKey('volume-settings')));
-      await tester.pumpAndSettle();
+      await finishTransitions(tester);
       expect(find.byType(AlertDialog), findsOneWidget);
       expect(find.byKey(const ValueKey('track-0')).hitTestable(), findsNothing);
       final volume = find.byKey(const ValueKey('playback-volume'));
       await tester.tapAt(tester.getCenter(volume) - const Offset(30, 0));
-      await tester.pumpAndSettle();
+      await finishTransitions(tester);
       expect(playback.snapshot.volume, lessThan(0.7));
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
+      await finishTransitions(tester);
       expect(find.byType(AlertDialog), findsNothing);
       final seek = find.byKey(const ValueKey('playback-seek'));
       await tester.tap(seek);
-      await tester.pumpAndSettle();
+      await finishTransitions(tester);
       final previous = backend.seeks.last;
       final focusedSlider = find.descendant(
         of: seek,
@@ -144,7 +144,7 @@ void main() {
       }
       expect(focusedSlider, findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-      await tester.pumpAndSettle();
+      await finishTransitions(tester);
       expect(backend.seeks.last, greaterThan(previous));
       expect(tester.takeException(), isNull);
     },
@@ -156,11 +156,11 @@ void main() {
       final backend = FakePlaybackBackend();
       await pumpPlayer(tester, backend);
       await tester.tap(find.byKey(const ValueKey('track-0')));
-      await tester.pumpAndSettle();
+      await finishTransitions(tester);
       await tester.tap(find.byKey(const ValueKey('now-playing-entry')));
       await tester.pump(const Duration(milliseconds: 50));
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
+      await finishTransitions(tester);
       expect(find.byKey(const ValueKey('now-playing-back')), findsNothing);
       expect(find.byKey(const ValueKey('play-pause')), findsOneWidget);
       expect(
@@ -189,7 +189,7 @@ void main() {
       },
     );
     await tester.tap(find.byKey(const ValueKey('track-0')));
-    await tester.pumpAndSettle();
+    await finishTransitions(tester);
     expect(playback.snapshot.phase, PlaybackPhase.failed);
     expect(
       find.byKey(const ValueKey('retry-playback')).hitTestable(),
@@ -237,7 +237,7 @@ Future<PlaybackController> pumpPlayer(
       selectFolder: () async => null,
     ),
   );
-  await tester.pumpAndSettle();
+  await finishTransitions(tester);
   return playback;
 }
 
@@ -264,4 +264,10 @@ class _Gateway implements LibraryGateway {
   Future<void> stop() async {}
   @override
   Future<void> close() async {}
+}
+
+Future<void> finishTransitions(WidgetTester tester) async {
+  // Playback keeps a continuous wave ticker after finite UI transitions finish.
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
 }

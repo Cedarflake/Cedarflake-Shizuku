@@ -37,7 +37,12 @@ components and verify the actual window against the reference at each affected d
   transport and volume controls. The track entry, including its hover and hit area, fits the artwork
   and text up to its available width; long text truncates without displacing transport controls.
   The second row places the seek slider across the available width,
-  with elapsed time and duration at its ends. At narrow widths or increased text scale, volume
+  with elapsed time and duration at its ends. The seek handle's bottom inset matches the first-row
+  controls' top inset. The played segment uses a thin wave that moves only during playback;
+  pausing freezes its current shape and phase, and resuming continues from that phase.
+  Reduced motion also freezes the wave. The remaining segment and volume use thin straight tracks.
+  Slider input, focus, semantics and drag value indicators remain component-owned. At narrow widths
+  or increased text scale, volume
   opens a dialog so the first-row controls remain reachable.
 
 ## Launching and external files
