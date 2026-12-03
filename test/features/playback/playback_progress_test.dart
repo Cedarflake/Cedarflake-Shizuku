@@ -65,10 +65,10 @@ void main() {
       await tester.pumpWidget(_scene(state));
       await tester.pump();
       var previous = _value(tester);
-      for (var frame = 0; frame < 8; frame++) {
-        await tester.pump(const Duration(milliseconds: 16));
+      for (var sample = 0; sample < 2; sample++) {
+        await tester.pump(const Duration(milliseconds: 64));
         final current = _value(tester);
-        expect(current - previous, closeTo(16, 0.1));
+        expect(current - previous, closeTo(64, 0.1));
         previous = current;
       }
       state.value = _snapshot(1100);

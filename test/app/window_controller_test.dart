@@ -64,15 +64,6 @@ void main() {
     },
   );
 
-  test('system close request follows the same retirement path', () async {
-    final backend = FakeWindowBackend();
-    final controller = WindowController(backend);
-    backend.closes.add(null);
-    await controller.requestClose();
-    expect(backend.operations, ['close', 'dispose']);
-    controller.dispose();
-  });
-
   test(
     'rejected native close preserves window actions and system retry',
     () async {

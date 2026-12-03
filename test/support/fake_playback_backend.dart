@@ -13,6 +13,7 @@ class FakePlaybackBackend implements PlaybackBackend {
   Future<void> Function()? onPlaying;
   Future<void> Function()? onVolume;
   Future<void> Function()? onClose;
+  bool autoReportPlaying = true;
   int closeCalls = 0;
   bool closed = false;
 
@@ -23,7 +24,11 @@ class FakePlaybackBackend implements PlaybackBackend {
     opened.add(path);
     await onOpen?.call();
     events.add(
-      const PlaybackUpdate(duration: Duration(minutes: 3), seekable: true),
+      const PlaybackUpdate(
+        duration: Duration(minutes: 3),
+        seekable: true,
+        playing: false,
+      ),
     );
   }
 
@@ -31,6 +36,7 @@ class FakePlaybackBackend implements PlaybackBackend {
   Future<void> setPlaying(bool value) async {
     playing.add(value);
     await onPlaying?.call();
+    if (autoReportPlaying) events.add(PlaybackUpdate(playing: value));
   }
 
   @override

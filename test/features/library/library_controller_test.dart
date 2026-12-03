@@ -6,6 +6,44 @@ import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test(
+    'scan refresh retains a pending page selection and rejects late results',
+    () async {
+      final gateway = _Gateway();
+      final controller = LibraryController(() async => gateway);
+      final pendingPage = Completer<LibrarySnapshot>();
+      addTearDown(() async {
+        if (!pendingPage.isCompleted) {
+          pendingPage.complete(const LibrarySnapshot(page: 1));
+        }
+        await controller.retire();
+        controller.dispose();
+      });
+      await controller.initialize();
+      final requestedPages = <int>[];
+      gateway.onSnapshot = (page) {
+        requestedPages.add(page);
+        if (requestedPages.length == 1) return pendingPage.future;
+        return Future.value(LibrarySnapshot(page: page, total: 301));
+      };
+      final settled = Completer<void>();
+      controller.addListener(() {
+        if (controller.snapshot.total == 301 && !settled.isCompleted) {
+          settled.complete();
+        }
+      });
+      final selection = controller.refresh(page: 1);
+      gateway.events.add(null);
+      await settled.future;
+      expect(requestedPages, [1, 1]);
+      expect(controller.snapshot.page, 1);
+      pendingPage.complete(const LibrarySnapshot(page: 1, total: 201));
+      await selection;
+      expect(controller.snapshot.page, 1);
+      expect(controller.snapshot.total, 301);
+    },
+  );
+
   test('catalog ownership failure remains specific and can retry', () async {
     var attempts = 0;
     final gateway = _Gateway();
@@ -135,17 +173,19 @@ class _Gateway implements LibraryGateway {
 
   final Future<void> Function()? onClose;
   Object? snapshotFailure;
+  final events = StreamController<void>.broadcast(sync: true);
+  Future<LibrarySnapshot> Function(int)? onSnapshot;
   int snapshotCalls = 0;
   int closeCalls = 0;
 
   @override
-  Stream<void> get changes => const Stream<void>.empty();
+  Stream<void> get changes => events.stream;
 
   @override
   Future<LibrarySnapshot> snapshot(int page) async {
     snapshotCalls++;
     if (snapshotFailure case final error?) throw error;
-    return const LibrarySnapshot();
+    return await onSnapshot?.call(page) ?? const LibrarySnapshot();
   }
 
   @override
@@ -158,5 +198,6 @@ class _Gateway implements LibraryGateway {
   Future<void> close() async {
     closeCalls++;
     await onClose?.call();
+    await events.close();
   }
 }

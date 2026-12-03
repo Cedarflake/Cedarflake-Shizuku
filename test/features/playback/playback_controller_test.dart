@@ -12,6 +12,77 @@ PlaybackTrack track(int id) =>
 
 void main() {
   test(
+    'command replies do not invent output state or repeat transport',
+    () async {
+      final backend = FakePlaybackBackend()..autoReportPlaying = false;
+      final controller = PlaybackController(() async => backend);
+      addTearDown(() async {
+        await controller.retire();
+        controller.dispose();
+      });
+
+      await controller.playTrack(track(1));
+      expect(backend.playing, [true]);
+      expect(controller.snapshot.playWhenReady, isTrue);
+      expect(controller.snapshot.phase, PlaybackPhase.paused);
+      await controller.setVolume(0.6);
+      expect(backend.playing, [true]);
+
+      backend.events.add(const PlaybackUpdate(playing: true));
+      expect(controller.snapshot.phase, PlaybackPhase.playing);
+      await controller.togglePlaying();
+      expect(controller.snapshot.playWhenReady, isFalse);
+      expect(controller.snapshot.phase, PlaybackPhase.playing);
+      expect(backend.playing, [true, false]);
+
+      backend.events.add(const PlaybackUpdate(playing: false));
+      expect(controller.snapshot.phase, PlaybackPhase.paused);
+      await controller.setVolume(0.5);
+      expect(backend.playing, [true, false]);
+    },
+  );
+
+  test(
+    'buffering and seeking preserve intent without resending play',
+    () async {
+      final backend = FakePlaybackBackend();
+      final controller = PlaybackController(() async => backend);
+      final seeking = Completer<void>();
+      final release = Completer<void>();
+      addTearDown(() async {
+        if (!release.isCompleted) release.complete();
+        await controller.retire();
+        controller.dispose();
+      });
+      await controller.playTrack(track(1));
+
+      backend.events.add(const PlaybackUpdate(playing: false, buffering: true));
+      expect(controller.snapshot.phase, PlaybackPhase.paused);
+      expect(controller.snapshot.playWhenReady, isTrue);
+      await controller.setVolume(0.6);
+      expect(backend.playing, [true]);
+      backend.events.add(const PlaybackUpdate(playing: true, buffering: false));
+      expect(controller.snapshot.phase, PlaybackPhase.playing);
+
+      backend.onSeek = () {
+        backend.events.add(const PlaybackUpdate(playing: false));
+        seeking.complete();
+        return release.future;
+      };
+      final work = controller.seek(const Duration(seconds: 20));
+      await seeking.future;
+      expect(controller.snapshot.phase, PlaybackPhase.paused);
+      expect(controller.snapshot.playWhenReady, isTrue);
+      release.complete();
+      await work;
+      expect(controller.snapshot.pendingSeek, isNull);
+      expect(controller.snapshot.phase, PlaybackPhase.paused);
+      expect(backend.playing, [true]);
+      backend.events.add(const PlaybackUpdate(playing: true));
+      expect(controller.snapshot.phase, PlaybackPhase.playing);
+    },
+  );
+  test(
     'replacement during initial volume does not open an obsolete source',
     () async {
       final blocked = Completer<void>();
@@ -132,9 +203,17 @@ void main() {
       await started.future;
       unawaited(controller.playTrack(track(2)));
       unawaited(controller.playTrack(track(3)));
-      first.events.add(const PlaybackUpdate(position: Duration(seconds: 99)));
+      first.events.add(
+        const PlaybackUpdate(
+          position: Duration(seconds: 99),
+          playing: true,
+          completed: true,
+        ),
+      );
       expect(controller.snapshot.track?.id, 3);
       expect(controller.snapshot.position, Duration.zero);
+      expect(controller.snapshot.phase, PlaybackPhase.loading);
+      expect(controller.snapshot.playWhenReady, isTrue);
       opening.complete();
       await work;
       expect(creates, 2);
@@ -179,10 +258,11 @@ void main() {
     controller.dispose();
   });
 
-  test('play pause commands converge to the latest intent', () async {
-    final backend = FakePlaybackBackend();
+  test('play pause commands converge before output confirms them', () async {
+    final backend = FakePlaybackBackend()..autoReportPlaying = false;
     final controller = PlaybackController(() async => backend);
     await controller.playTrack(track(1));
+    backend.events.add(const PlaybackUpdate(playing: true));
     final paused = Completer<void>();
     final started = Completer<void>();
     backend.onPlaying = () {
@@ -198,6 +278,14 @@ void main() {
     paused.complete();
     await work;
     expect(backend.playing, [true, false, true]);
+    expect(controller.snapshot.phase, PlaybackPhase.playing);
+    expect(controller.snapshot.playWhenReady, isTrue);
+    backend.events.add(const PlaybackUpdate(playing: false));
+    expect(controller.snapshot.phase, PlaybackPhase.paused);
+    expect(controller.snapshot.playWhenReady, isTrue);
+    await controller.setVolume(0.6);
+    expect(backend.playing, [true, false, true]);
+    backend.events.add(const PlaybackUpdate(playing: true));
     expect(controller.snapshot.phase, PlaybackPhase.playing);
     await controller.retire();
     controller.dispose();
@@ -243,10 +331,6 @@ void main() {
         controller.dispose();
       });
 
-      await controller.toggleMute();
-      expect(controller.snapshot.volume, 0.7);
-      await controller.toggleMute();
-      expect(controller.snapshot.volume, 0);
       await controller.toggleMute();
       expect(controller.snapshot.volume, 0.7);
       expect(controller.snapshot.phase, PlaybackPhase.idle);
@@ -328,6 +412,11 @@ void main() {
       await controller.playTrack(track(1));
       backend.events.add(const PlaybackUpdate(completed: true));
       expect(controller.snapshot.phase, PlaybackPhase.completed);
+      expect(controller.snapshot.playWhenReady, isFalse);
+      backend.events.add(const PlaybackUpdate(playing: true, completed: false));
+      expect(controller.snapshot.phase, PlaybackPhase.completed);
+      expect(controller.snapshot.playWhenReady, isFalse);
+      expect(backend.playing, [true]);
       await controller.togglePlaying();
       expect(backend.seeks, [Duration.zero]);
       expect(controller.snapshot.phase, PlaybackPhase.playing);
@@ -335,6 +424,37 @@ void main() {
       controller.dispose();
     },
   );
+
+  test('pause during replay seek cancels the pending play intent', () async {
+    final backend = FakePlaybackBackend();
+    final controller = PlaybackController(() async => backend);
+    final started = Completer<void>();
+    final release = Completer<void>();
+    addTearDown(() async {
+      if (!release.isCompleted) release.complete();
+      await controller.retire();
+      controller.dispose();
+    });
+    await controller.playTrack(track(1));
+    backend.events.add(const PlaybackUpdate(completed: true));
+    backend.onSeek = () {
+      started.complete();
+      return release.future;
+    };
+
+    final replay = controller.togglePlaying();
+    await started.future;
+    expect(controller.snapshot.playWhenReady, isTrue);
+    final pause = controller.togglePlaying();
+    expect(controller.snapshot.playWhenReady, isFalse);
+    release.complete();
+    await Future.wait([replay, pause]);
+
+    expect(backend.seeks, [Duration.zero]);
+    expect(backend.playing, [true]);
+    expect(controller.snapshot.phase, PlaybackPhase.paused);
+    expect(controller.snapshot.playWhenReady, isFalse);
+  });
 
   test('shutdown during a load never starts audio and joins release', () async {
     final open = Completer<void>();

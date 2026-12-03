@@ -13,6 +13,8 @@ class PlaybackUpdate {
 
   final Duration? position;
   final Duration? duration;
+
+  /// Actual output may stop temporarily during buffering and seeking.
   final bool? playing;
   final bool? buffering;
   final bool? completed;
@@ -29,6 +31,8 @@ class PlaybackBackendException implements Exception {
 abstract interface class PlaybackBackend {
   Stream<PlaybackUpdate> get updates;
   Future<void> open(String path);
+
+  /// Submits transport intent; output state arrives through [updates].
   Future<void> setPlaying(bool playing);
   Future<void> seek(Duration position);
   Future<void> setVolume(double volume);

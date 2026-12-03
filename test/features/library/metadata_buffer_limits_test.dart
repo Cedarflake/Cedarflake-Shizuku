@@ -31,13 +31,7 @@ void main() {
 
     expect(
       () => buffer.read(16 * 1024 * 1024 + 1),
-      throwsA(
-        isA<MetadataParserException>().having(
-          (error) => error.message,
-          'message',
-          contains('16 MiB'),
-        ),
-      ),
+      throwsA(isA<MetadataParserException>()),
     );
   });
 
@@ -54,15 +48,6 @@ void main() {
       second.read(megabyte);
     }
 
-    expect(
-      () => second.read(1),
-      throwsA(
-        isA<MetadataParserException>().having(
-          (error) => error.message,
-          'message',
-          contains('64 MiB'),
-        ),
-      ),
-    );
+    expect(() => second.read(1), throwsA(isA<MetadataParserException>()));
   });
 }

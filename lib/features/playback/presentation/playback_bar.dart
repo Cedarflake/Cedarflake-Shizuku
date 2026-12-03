@@ -98,7 +98,7 @@ class _PlaybackBarState extends State<PlaybackBar> {
               ),
               child: IconButton.filled(
                 key: const ValueKey('play-pause'),
-                tooltip: state.phase == PlaybackPhase.playing
+                tooltip: state.playWhenReady
                     ? strings.pause
                     : state.phase == PlaybackPhase.completed
                     ? strings.replay
@@ -112,7 +112,7 @@ class _PlaybackBarState extends State<PlaybackBar> {
                     ? widget.controller.togglePlaying
                     : null,
                 icon: Icon(
-                  state.phase == PlaybackPhase.playing
+                  state.playWhenReady
                       ? Symbols.pause_rounded
                       : state.phase == PlaybackPhase.completed
                       ? Symbols.replay_rounded

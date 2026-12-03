@@ -12,7 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_navigation/material_navigation.dart' as nav;
 import 'package:material_ui/material_ui.dart';
 
-import '../../support/fake_window_backend.dart';
+import '../support/fake_window_backend.dart';
 
 void main() {
   testWidgets('scaled library tabs own sources while settings retains About', (
@@ -50,12 +50,29 @@ void main() {
     );
     final about = find.byKey(const ValueKey('about'));
     await tester.ensureVisible(about);
-    await tester.tap(about);
+    var aboutFocused = false;
+    for (var attempt = 0; attempt < 12 && !aboutFocused; attempt++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      FocusManager.instance.primaryFocus?.context?.visitAncestorElements((
+        element,
+      ) {
+        aboutFocused = element == tester.element(about);
+        return !aboutFocused;
+      });
+    }
+    expect(aboutFocused, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(find.byType(AboutDialog), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byType(AboutDialog), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.byType(AboutDialog), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('library-destination')));
     await tester.pumpAndSettle();

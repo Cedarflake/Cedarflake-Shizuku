@@ -2,11 +2,11 @@ import 'package:material_navigation/material_navigation.dart' as nav;
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../l10n/app_localizations.dart';
-import '../../../app/presentation/shizuku_layout.dart';
+import '../../l10n/app_localizations.dart';
+import 'shizuku_layout.dart';
 
-class LibraryNavigation extends StatefulWidget {
-  const LibraryNavigation({
+class AppNavigation extends StatefulWidget {
+  const AppNavigation({
     required this.wide,
     required this.selectedIndex,
     required this.onDestinationSelected,
@@ -26,14 +26,14 @@ class LibraryNavigation extends StatefulWidget {
   final FocusNode? importFocus;
 
   @override
-  State<LibraryNavigation> createState() => _LibraryNavigationState();
+  State<AppNavigation> createState() => _AppNavigationState();
 }
 
-class _LibraryNavigationState extends State<LibraryNavigation> {
+class _AppNavigationState extends State<AppNavigation> {
   nav.NavigationRailHandle? _rail;
 
   @override
-  void didUpdateWidget(LibraryNavigation oldWidget) {
+  void didUpdateWidget(AppNavigation oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.wide != oldWidget.wide && _rail?.isOpen == true) {
       WidgetsBinding.instance.addPostFrameCallback((_) {

@@ -6,6 +6,7 @@ import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart
 import 'package:cedarflake_shizuku/features/playback/application/playback_backend.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
+import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,6 +15,32 @@ import '../../support/fake_playback_backend.dart';
 import '../../support/fake_window_backend.dart';
 
 void main() {
+  testWidgets('buffering preserves a pause action while output is idle', (
+    tester,
+  ) async {
+    final backend = FakePlaybackBackend();
+    final playback = await pumpPlayer(tester, backend);
+    await tester.tap(find.byKey(const ValueKey('track-0')));
+    await finishTransitions(tester);
+    backend.events.add(const PlaybackUpdate(playing: false, buffering: true));
+    await tester.pump();
+
+    final control = find.byKey(const ValueKey('play-pause'));
+    expect(playback.snapshot.phase, PlaybackPhase.paused);
+    expect(
+      tester.widget<IconButton>(control).tooltip,
+      AppLocalizations.of(tester.element(control)).pause,
+    );
+    await tester.tap(control);
+    await tester.pump();
+    expect(backend.playing, [true, false]);
+    expect(playback.snapshot.playWhenReady, isFalse);
+    expect(
+      tester.widget<IconButton>(control).tooltip,
+      AppLocalizations.of(tester.element(control)).play,
+    );
+    expect(tester.takeException(), isNull);
+  });
   testWidgets(
     'scaled playback navigation preserves the library and returns focus',
     (tester) async {
@@ -101,7 +128,6 @@ void main() {
       expect(libraryScroll.position.viewportDimension, viewport);
       expect(libraryScroll.position.pixels, offset);
       expect(lastTrack.hitTestable(), findsNothing);
-      expect(find.byKey(const ValueKey('play-pause')), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await finishTransitions(tester);
       expect(lastTrack.hitTestable(), findsOneWidget);
@@ -123,7 +149,6 @@ void main() {
     await finishTransitions(tester);
     final popover = find.byKey(const ValueKey('volume-popover'));
     expect(popover.hitTestable(), findsOneWidget);
-    expect(find.byType(AlertDialog), findsNothing);
     expect(find.byKey(const ValueKey('track-0')).hitTestable(), findsOneWidget);
     final volume = find.byKey(const ValueKey('playback-volume'));
     await tester.tapAt(tester.getCenter(volume) - const Offset(30, 0));

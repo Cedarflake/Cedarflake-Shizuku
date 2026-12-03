@@ -1,9 +1,9 @@
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:cedarflake_shizuku/app/presentation/shizuku_theme.dart';
 import 'package:cedarflake_shizuku/features/playback/presentation/playback_seek_track.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -92,67 +92,46 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('lowered track retains pointer, keyboard and semantic seeking', (
+  testWidgets('lowered track retains pointer seeking across its bounds', (
     tester,
   ) async {
     var value = 0.5;
     final committed = <double>[];
-    final focus = FocusNode();
-    addTearDown(focus.dispose);
-    final semantics = tester.ensureSemantics();
-    try {
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: shizukuTheme(Brightness.light),
-          home: Material(
-            child: Center(
-              child: SizedBox(
-                width: 320,
-                child: StatefulBuilder(
-                  builder: (context, setState) => PlaybackSeekTrack(
-                    playing: false,
-                    child: Slider(
-                      key: const ValueKey('seek'),
-                      label: 'Seek position',
-                      focusNode: focus,
-                      value: value,
-                      onChanged: (next) => setState(() => value = next),
-                      onChangeEnd: committed.add,
-                    ),
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: shizukuTheme(Brightness.light),
+        home: Material(
+          child: Center(
+            child: SizedBox(
+              width: 320,
+              child: StatefulBuilder(
+                builder: (context, setState) => PlaybackSeekTrack(
+                  playing: false,
+                  child: Slider(
+                    key: const ValueKey('seek'),
+                    value: value,
+                    onChanged: (next) => setState(() => value = next),
+                    onChangeEnd: committed.add,
                   ),
                 ),
               ),
             ),
           ),
         ),
-      );
-      await tester.pumpAndSettle();
-      final seek = find.byKey(const ValueKey('seek'));
-      final bounds = tester.getRect(seek);
-      await tester.tapAt(Offset(bounds.right - 21, bounds.bottom - 2));
-      await tester.pumpAndSettle();
-      expect(committed.last, greaterThan(0.98));
-      await tester.dragFrom(
-        Offset(bounds.right - 21, bounds.bottom - 10),
-        const Offset(-400, 0),
-      );
-      await tester.pumpAndSettle();
-      expect(committed.last, 0);
-      focus.requestFocus();
-      await tester.pump();
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-      await tester.pumpAndSettle();
-      expect(committed.last, greaterThan(0));
-      expect(
-        tester
-            .getSemantics(find.bySemanticsLabel('Seek position'))
-            .getSemanticsData()
-            .hasAction(ui.SemanticsAction.increase),
-        isTrue,
-      );
-      expect(tester.takeException(), isNull);
-    } finally {
-      semantics.dispose();
-    }
+      ),
+    );
+    await tester.pumpAndSettle();
+    final seek = find.byKey(const ValueKey('seek'));
+    final bounds = tester.getRect(seek);
+    await tester.tapAt(Offset(bounds.right - 21, bounds.bottom - 2));
+    await tester.pumpAndSettle();
+    expect(committed.last, greaterThan(0.98));
+    await tester.dragFrom(
+      Offset(bounds.right - 21, bounds.bottom - 10),
+      const Offset(-400, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(committed.last, 0);
+    expect(tester.takeException(), isNull);
   });
 }

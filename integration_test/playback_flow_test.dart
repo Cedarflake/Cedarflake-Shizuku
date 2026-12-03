@@ -62,11 +62,13 @@ void main() {
         var position = Duration.zero;
         var duration = Duration.zero;
         var completed = false;
+        var playing = false;
         PlaybackFailure? failure;
         final subscription = backend.updates.listen((update) {
           position = update.position ?? position;
           duration = update.duration ?? duration;
           completed = update.completed ?? completed;
+          playing = update.playing ?? playing;
           failure = update.failure ?? failure;
         });
         try {
@@ -74,9 +76,11 @@ void main() {
           await backend.open(file.path);
           await until(() => duration > Duration.zero);
           await backend.setPlaying(true);
+          await until(() => playing);
           await until(() => position > const Duration(milliseconds: 200));
           expect(failure, isNull, reason: p.basename(file.path));
           await backend.setPlaying(false);
+          await until(() => !playing);
           await Future<void>.delayed(const Duration(milliseconds: 150));
           final paused = position;
           await Future<void>.delayed(const Duration(milliseconds: 250));
@@ -90,6 +94,7 @@ void main() {
             () => (position - target).abs() < const Duration(milliseconds: 350),
           );
           await backend.setPlaying(true);
+          await until(() => playing);
           await until(
             () => position > target + const Duration(milliseconds: 100),
           );
@@ -172,7 +177,14 @@ void main() {
       () => playback.snapshot.position > const Duration(milliseconds: 200),
     );
     await tester.tap(find.byKey(const ValueKey('now-playing-entry')));
-    await tester.pumpAndSettle();
+    await pumpUntil(
+      tester,
+      () => find
+          .byKey(const ValueKey('now-playing-back'))
+          .hitTestable()
+          .evaluate()
+          .isNotEmpty,
+    );
     expect(
       find.byKey(const ValueKey('now-playing-back')).hitTestable(),
       findsOneWidget,
@@ -218,7 +230,14 @@ void main() {
     nativeWindow.setSize(const Size(720, 560).toNative(), false);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('now-playing-entry')));
-    await tester.pumpAndSettle();
+    await pumpUntil(
+      tester,
+      () => find
+          .byKey(const ValueKey('now-playing-back'))
+          .hitTestable()
+          .evaluate()
+          .isNotEmpty,
+    );
     expect(tester.takeException(), isNull);
     await tester.tap(find.byKey(const ValueKey('now-playing-back')));
     await tester.pumpAndSettle();
@@ -233,7 +252,7 @@ void main() {
       expect(playback.snapshot.failure, PlaybackFailure.missingFile);
       await File(missing.path).writeAsBytes(silence);
       await playback.retry();
-      expect(playback.snapshot.phase, PlaybackPhase.playing);
+      await until(() => playback.snapshot.phase == PlaybackPhase.playing);
       for (var index = 0; index < 6; index++) {
         await playback.playTrack(missing);
       }

@@ -1,0 +1,136 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../features/library/application/library_controller.dart';
+import '../../features/library/domain/library_snapshot.dart';
+import '../../features/library/presentation/library_page.dart';
+import '../../features/settings/presentation/settings_page.dart';
+import '../window/window_app_bar.dart';
+import 'app_navigation.dart';
+
+class AppBrowser extends StatefulWidget {
+  const AppBrowser({
+    required this.library,
+    required this.selectFolder,
+    this.playTrack,
+    this.footer,
+    this.nativeRegions = true,
+    super.key,
+  });
+
+  final LibraryController library;
+  final Future<String?> Function() selectFolder;
+  final void Function(TrackSummary)? playTrack;
+  final Widget? footer;
+  final bool nativeRegions;
+
+  @override
+  State<AppBrowser> createState() => _AppBrowserState();
+}
+
+class _AppBrowserState extends State<AppBrowser> {
+  bool _settings = false;
+  bool _picking = false;
+  final _importFocus = FocusNode();
+  final _menuFocus = FocusNode();
+
+  Future<void> _import() async {
+    if (_picking) return;
+    setState(() => _picking = true);
+    var cancelled = true;
+    try {
+      final path = await widget.selectFolder();
+      cancelled = path == null;
+      if (mounted && path != null) await widget.library.importFolder(path);
+    } catch (_) {
+      if (mounted) widget.library.selectionFailed();
+    } finally {
+      if (mounted) {
+        setState(() => _picking = false);
+        if (cancelled) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _importFocus.requestFocus();
+          });
+        }
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.library,
+    builder: (context, _) {
+      final library = widget.library;
+      final busy =
+          _picking ||
+          !library.isReady ||
+          library.loading ||
+          library.importing ||
+          library.isRetiring ||
+          library.snapshot.scanning;
+      return LayoutBuilder(
+        builder: (context, constraints) => Row(
+          children: [
+            AppNavigation(
+              wide: constraints.maxWidth >= 1000,
+              menuFocus: _menuFocus,
+              importFocus: _importFocus,
+              selectedIndex: _settings ? null : 0,
+              onDestinationSelected: (_) => setState(() => _settings = false),
+              onImport: busy ? null : _import,
+              onSettings: () => setState(() => _settings = true),
+            ),
+            Expanded(
+              child: Column(
+                children: [
+                  WindowAppBar(nativeRegions: widget.nativeRegions),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(0, 0, 16, 12),
+                      child: Card.filled(
+                        margin: EdgeInsets.zero,
+                        color: Theme.of(context)
+                            .colorScheme
+                            .surfaceContainerLow,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(28),
+                        ),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            Visibility(
+                              visible: !_settings,
+                              maintainState: true,
+                              child: LibraryPage(
+                                controller: library,
+                                onImport: _import,
+                                selectingFolder: _picking,
+                                playTrack: widget.playTrack,
+                              ),
+                            ),
+                            if (_settings) const SettingsPage(),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (widget.footer case final footer?)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 16, bottom: 16),
+                      child: footer,
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+
+  @override
+  void dispose() {
+    _importFocus.dispose();
+    _menuFocus.dispose();
+    super.dispose();
+  }
+}

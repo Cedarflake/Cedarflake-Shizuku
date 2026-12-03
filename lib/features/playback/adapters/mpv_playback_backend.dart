@@ -37,10 +37,10 @@ class MpvPlaybackBackend implements PlaybackBackend {
       _player.stream.completed.listen(
         (value) => _emit(PlaybackUpdate(completed: value)),
       ),
-      _player.stream.playbackState.listen((value) {
-        _checkReady();
-        _emit(PlaybackUpdate(playing: value == mpv.MpvPlaybackState.playing));
-      }),
+      _player.stream.playbackState.listen((_) => _checkReady()),
+      _player.stream.playing.listen(
+        (value) => _emit(PlaybackUpdate(playing: value)),
+      ),
       _player.stream.error.listen((error) {
         if (error is! mpv.EndFileError) return;
         final failure = error.isAudioOutputError

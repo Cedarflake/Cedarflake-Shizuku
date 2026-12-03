@@ -22,6 +22,7 @@ class LibraryController extends ChangeNotifier {
       _gateway != null && !loading && !_retiring && failure != 'storage';
   String? _lastImport;
   int _revision = 0;
+  int _requestedPage = 0;
   Future<void>? _initializing;
   Future<void>? _retirement;
 
@@ -54,11 +55,13 @@ class LibraryController extends ChangeNotifier {
 
   Future<void> refresh({int? page}) async {
     if (_disposed || _retiring) return;
+    if (page != null) _requestedPage = page;
     final revision = ++_revision;
     try {
-      final value = await _gateway?.snapshot(page ?? snapshot.page);
+      final value = await _gateway?.snapshot(_requestedPage);
       if (!_disposed && !_retiring && revision == _revision && value != null) {
         snapshot = value;
+        _requestedPage = value.page;
         failure = null;
       }
     } catch (_) {

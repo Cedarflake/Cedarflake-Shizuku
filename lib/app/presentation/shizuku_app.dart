@@ -2,13 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../features/library/application/library_controller.dart';
-import '../../features/library/presentation/library_page.dart';
 import '../../features/playback/application/playback_controller.dart';
 import '../../features/playback/domain/playback_state.dart';
 import '../../features/playback/presentation/playback_workspace.dart';
 import '../window/window_controller.dart';
 import '../window/window_frame.dart';
-import '../window/window_app_bar.dart';
+import 'app_browser.dart';
 import 'input_focus_policy.dart';
 import 'shizuku_theme.dart';
 
@@ -98,11 +97,11 @@ class _ApplicationShell extends StatelessWidget {
   }
 
   Widget _libraryContent() {
-    Widget page(Widget? footer) => LibraryPage(
-      controller: library!,
+    Widget page(Widget? footer) => AppBrowser(
+      library: library!,
       selectFolder: selectFolder!,
       footer: footer,
-      appBar: WindowAppBar(nativeRegions: nativeRegions),
+      nativeRegions: nativeRegions,
       playTrack: playback == null
           ? null
           : (track) => playback!.playTrack(

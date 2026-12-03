@@ -26,6 +26,8 @@ class PlaybackController extends ChangeNotifier {
   bool _buffering = false;
   bool _wantPlaying = false;
   bool _playing = false;
+  // Acknowledged transport commands are independent of transient output events.
+  bool _appliedPlaying = false;
   bool _completed = false;
   double _volume;
   double _lastNonZeroVolume = _defaultVolume;
@@ -46,6 +48,7 @@ class PlaybackController extends ChangeNotifier {
     duration: _duration,
     volume: _volume,
     buffering: _buffering,
+    playWhenReady: _wantPlaying,
     seekable: _seekable,
     pendingSeek: _seek,
     failure: _failure,
@@ -67,6 +70,7 @@ class PlaybackController extends ChangeNotifier {
     _seekable = false;
     _buffering = false;
     _wantPlaying = true;
+    _playing = false;
     _completed = false;
     _notify();
     return _schedule();
@@ -74,13 +78,14 @@ class PlaybackController extends ChangeNotifier {
 
   Future<void> togglePlaying() {
     if (_inactive || !snapshot.canControl) return Future<void>.value();
-    if (_phase == PlaybackPhase.completed) {
+    if (_phase == PlaybackPhase.completed && _seek == null) {
       _seek = Duration.zero;
       _seekRevision++;
       _wantPlaying = true;
     } else {
       _wantPlaying = !_wantPlaying;
     }
+    _notify();
     return _schedule();
   }
 
@@ -136,6 +141,7 @@ class PlaybackController extends ChangeNotifier {
             _backend = backend;
             if (_inactive || generation != _generation) continue;
             _playing = false;
+            _appliedPlaying = false;
             _appliedVolume = null;
             _subscription = backend.updates.listen(
               (update) => _receive(update, generation),
@@ -153,7 +159,7 @@ class PlaybackController extends ChangeNotifier {
             if (_inactive || generation != _generation) continue;
             if (_failure != null) break;
             _loadedGeneration = generation;
-            _phase = PlaybackPhase.paused;
+            _updateReadyPhase();
           }
           final backend = _backend!;
           if (_failure != null) break;
@@ -173,35 +179,22 @@ class PlaybackController extends ChangeNotifier {
             if (revision == _seekRevision) {
               _position = target;
               _seek = null;
-              if (_completed) {
-                _phase = PlaybackPhase.completed;
-                _playing = false;
-                _wantPlaying = false;
-              } else {
-                _phase = _playing
-                    ? PlaybackPhase.playing
-                    : PlaybackPhase.paused;
-              }
+              _updateReadyPhase();
             }
           }
-          if (_playing != _wantPlaying) {
+          if (_appliedPlaying != _wantPlaying) {
             final playing = _wantPlaying;
             await backend.setPlaying(playing);
             if (_inactive || generation != _generation) continue;
             if (_failure != null) break;
-            _playing = playing && !_completed;
-            if (_completed) _wantPlaying = false;
-            _phase = _completed
-                ? PlaybackPhase.completed
-                : playing
-                ? PlaybackPhase.playing
-                : PlaybackPhase.paused;
+            _appliedPlaying = playing && !_completed;
+            _updateReadyPhase();
           }
           _notify();
           if (_loadedGeneration == _generation &&
               _seek == null &&
               _appliedVolume == _volume &&
-              _playing == _wantPlaying) {
+              _appliedPlaying == _wantPlaying) {
             break;
           }
         } catch (error) {
@@ -229,7 +222,7 @@ class PlaybackController extends ChangeNotifier {
           (_loadedGeneration != _generation ||
               _seek != null ||
               _appliedVolume != _volume ||
-              _playing != _wantPlaying)) {
+              _appliedPlaying != _wantPlaying)) {
         unawaited(_drain(completion));
       } else {
         _work = null;
@@ -252,22 +245,33 @@ class PlaybackController extends ChangeNotifier {
     }
     if (update.buffering case final buffering?) _buffering = buffering;
     if (update.seekable case final seekable?) _seekable = seekable;
-    if (update.completed case final completed?) _completed = completed;
-    if (update.completed == true &&
-        _phase != PlaybackPhase.loading &&
-        _seek == null) {
+    if (update.playing case final playing?) _playing = playing;
+    if (update.completed case final completed?) {
+      if (_phase != PlaybackPhase.completed || _seek != null || completed) {
+        _completed = completed;
+      }
+    }
+    if (_phase != PlaybackPhase.loading) _updateReadyPhase();
+    _notify();
+  }
+
+  void _updateReadyPhase() {
+    if (_completed && _seek == null) {
       _phase = PlaybackPhase.completed;
       _wantPlaying = false;
       _playing = false;
+      _appliedPlaying = false;
       _position = _duration;
+    } else {
+      _phase = _playing ? PlaybackPhase.playing : PlaybackPhase.paused;
     }
-    _notify();
   }
 
   void _fail(PlaybackFailure failure) {
     _failure = failure;
     _phase = PlaybackPhase.failed;
     _wantPlaying = false;
+    _playing = false;
     _seek = null;
     _buffering = false;
     _notify();
@@ -291,6 +295,7 @@ class PlaybackController extends ChangeNotifier {
     if (_retirement case final retirement?) return retirement;
     _retiring = true;
     _phase = PlaybackPhase.closing;
+    _wantPlaying = false;
     _generation++;
     _notify();
     return _retirement = _retire();

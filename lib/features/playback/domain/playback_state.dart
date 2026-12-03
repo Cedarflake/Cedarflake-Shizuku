@@ -42,6 +42,7 @@ class PlaybackSnapshot {
     this.duration = Duration.zero,
     this.volume = 0.7,
     this.buffering = false,
+    this.playWhenReady = false,
     this.seekable = false,
     this.pendingSeek,
     this.failure,
@@ -53,6 +54,8 @@ class PlaybackSnapshot {
   final Duration duration;
   final double volume;
   final bool buffering;
+  // User intent stays stable while actual output stops for buffering or seeking.
+  final bool playWhenReady;
   final bool seekable;
   final Duration? pendingSeek;
   final PlaybackFailure? failure;
