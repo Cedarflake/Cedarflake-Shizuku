@@ -59,6 +59,7 @@ class _AppNavigationState extends State<AppNavigation> {
         : const nav.NavigationMotion.expressive();
     return nav.NavigationRail(
       key: const ValueKey('navigation-rail'),
+      backgroundColor: Theme.of(context).colorScheme.surfaceDim,
       selectedIndex: widget.selectedIndex,
       onDestinationSelected: widget.onDestinationSelected,
       minWidth: navigationRailWidth,
@@ -124,6 +125,11 @@ class _AppNavigationState extends State<AppNavigation> {
               return FloatingActionButton.extended(
                 key: const ValueKey('import-folder'),
                 heroTag: 'import-folder',
+                elevation: 0,
+                hoverElevation: 2,
+                focusElevation: 0,
+                highlightElevation: 0,
+                disabledElevation: 0,
                 focusNode: widget.importFocus,
                 tooltip: progress == 0 ? strings.importFolder : null,
                 onPressed: widget.onImport == null

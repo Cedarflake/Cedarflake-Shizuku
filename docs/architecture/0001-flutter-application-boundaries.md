@@ -54,6 +54,23 @@ Dart. Music-specific inspection, identities, relationships and persistence remai
 The active stage plan owns its reuse and capability checks; the
 [candidate registry](../development/dependency-candidates.md) records options for later evaluation.
 
+### Theme preference ownership
+
+The settings feature owns `AppThemeMode` and a `ThemeController`; composition creates the controller
+before the first application frame and disposes it with the host. Presentation maps this value to
+Material's `ThemeMode` and delegates system-brightness updates to `MaterialApp`.
+The composition-owned native accent source exposes a `ValueListenable<Color>` to presentation;
+its Windows channel transports DWM colorization values and change notifications. A newer change
+supersedes an outstanding initial read, and disposal removes the handler and prevents late updates.
+Material generates both brightness schemes from that seed without replacing the playback session.
+
+`ThemePreferenceStore` isolates the existing nativeapi preferences capability. The Windows adapter
+stores only the mode name in the Shizuku application scope, closes each short-lived native handle,
+and returns rejected writes to the controller. Missing or unrecognized values use System. This
+small preference does not belong in the music catalog. Reusing the already packaged native library
+avoids a second preference plugin or a custom file format; keep the API behind this port while the
+upstream package evolves. Adapter round-trip and controller restore/retry checks protect replacement.
+
 ## Scope of this decision
 
 Flutter, Dart-owned application logic, Material 3 and the ownership model are accepted. Windows is

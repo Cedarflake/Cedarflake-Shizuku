@@ -34,8 +34,18 @@ components and verify the actual window against the reference at each affected d
   selection/Escape and restores focus.
 - Settings follows Ame's page composition: a centered content column up to 980dp wide, an icon
   beside the heading, and grouped rounded Material list cards. Keep the shared content surface
-  across destinations; use `surfaceContainer` for setting cards. Hover, focus and activation remain component-owned.
-  Only implemented settings are shown.
+  across destinations; use `surfaceContainerLow` for setting cards. Hover, focus and activation
+  remain component-owned. Only implemented settings are shown. Theme offers System, Light and Dark
+  through Ame-style compact text-and-arrow menu buttons, with a marked current choice. Selection
+  applies immediately and is retained across restarts; System follows Windows appearance. A rejected save keeps the current appearance and offers Retry in a snackbar.
+  Theme changes preserve the current browser page and playback session.
+- Color generation follows Ame: use the Windows DWM colorization color as the Material tonalSpot
+  seed, with a blue fallback. System/Light/Dark controls brightness independently of that seed.
+  Use `surfaceDim` for navigation and outer chrome, `surfaceBright` for browsing and supporting
+  content, and `surfaceContainer` for the playback bar and menus. Settings cards use
+  `surfaceContainerLow`. System color updates retain the active page and playback session.
+  The import FAB is flat at rest and uses a small hover elevation; component state layers and
+  keyboard focus cues remain active.
 - Pointer clicks retain logical focus for return paths without keeping a keyboard focus highlight.
   Keyboard input restores visible focus cues; hovering does not change the input mode.
 - Search belongs to the browsing header. The rail import action invokes source registration.

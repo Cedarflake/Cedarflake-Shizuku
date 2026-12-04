@@ -56,3 +56,17 @@ application icon is temporary; the application brand asset is not yet admitted.
 CI is configured for formatting, analysis, tests and a Release build. No Git remote is configured,
 so hosted CI has not run. Music import, playback and the full regular-player layout are not part
 of this shell's acceptance.
+
+## Theme-control follow-up
+
+On the pinned SDK, the Windows Debug client rebuilt successfully. A full process restart retained
+Light, and the actual settings menu switched between the light and dark surfaces. Escape closed
+the menu and Enter reopened it from the returned focus. Library and queue used matching content
+surfaces; the import FAB was flat at rest and retained its hover feedback.
+
+Fourteen affected checks passed: three real-preference/controller checks, three native-channel
+lifecycle checks and eight browser tests including theme changes, system-brightness following,
+200% text scale at 720 by 560 and save retry after leaving Settings. Analysis reported no issues.
+Native accent notifications were exercised through the channel fixture; the operating system's
+color settings were not changed during verification. The shared Material seed reads the same DWM
+source as Ame; artwork-derived colors remain in R4.

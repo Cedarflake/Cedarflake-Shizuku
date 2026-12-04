@@ -28,7 +28,7 @@ class WindowAppBar extends StatelessWidget {
           primary: false,
           automaticallyImplyLeading: false,
           toolbarHeight: windowControlSize,
-          backgroundColor: Theme.of(context).colorScheme.surface,
+          backgroundColor: Theme.of(context).colorScheme.surfaceDim,
           elevation: 0,
           scrolledUnderElevation: 0,
           leadingWidth: 80,

@@ -40,7 +40,7 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
       final colors = Theme.of(context).colorScheme;
       return Card.filled(
         margin: EdgeInsets.zero,
-        color: colors.surfaceContainerLow,
+        color: colors.surfaceBright,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         clipBehavior: Clip.antiAlias,
         child: Column(
@@ -120,7 +120,7 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                           key: ValueKey('queue-entry-${entry.id}'),
                           selected: current,
                           selectedTileColor: colors.secondaryContainer,
-                          selectedColor: colors.onSurface,
+                          selectedColor: colors.onSecondaryContainer,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
                           ),

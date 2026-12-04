@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../features/library/application/library_controller.dart';
 import '../../features/library/domain/library_snapshot.dart';
 import '../../features/library/presentation/library_page.dart';
+import '../../features/settings/application/theme_controller.dart';
 import '../../features/settings/presentation/settings_page.dart';
 import '../window/window_app_bar.dart';
 import 'app_navigation.dart';
@@ -17,11 +18,13 @@ class AppBrowser extends StatefulWidget {
     this.addToQueue,
     this.supportingPanel,
     this.footer,
+    this.theme,
     this.nativeRegions = true,
     super.key,
   });
 
   final LibraryController library;
+  final ThemeController? theme;
   final Future<String?> Function() selectFolder;
   final void Function(TrackSummary)? playTrack;
   final Widget? footer;
@@ -97,9 +100,7 @@ class _AppBrowserState extends State<AppBrowser> {
                         panel: widget.supportingPanel,
                         child: Card.filled(
                           margin: EdgeInsets.zero,
-                          color: Theme.of(context)
-                              .colorScheme
-                              .surfaceContainerLow,
+                          color: Theme.of(context).colorScheme.surfaceBright,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(28),
                           ),
@@ -118,7 +119,7 @@ class _AppBrowserState extends State<AppBrowser> {
                                   addToQueue: widget.addToQueue,
                                 ),
                               ),
-                              if (_settings) const SettingsPage(),
+                              if (_settings) SettingsPage(theme: widget.theme),
                             ],
                           ),
                         ),

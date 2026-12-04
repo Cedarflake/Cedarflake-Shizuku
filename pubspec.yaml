@@ -16,6 +16,7 @@ dependencies:
   material_navigation: 0.1.1
   material_symbols_icons: 4.2960.0
   window_manager: 0.7.0
+  nativeapi: 0.6.3
   sqlite3: 3.9.2
   audio_metadata_reader:
     path: third_party/audio_metadata_reader

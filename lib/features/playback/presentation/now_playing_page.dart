@@ -31,7 +31,7 @@ class NowPlayingPage extends StatelessWidget {
       final track = state.track;
       final strings = AppLocalizations.of(context);
       return Material(
-        color: Theme.of(context).colorScheme.surface,
+        color: Theme.of(context).colorScheme.surfaceBright,
         child: Column(
           children: [
             WindowAppBar(

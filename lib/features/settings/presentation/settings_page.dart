@@ -2,9 +2,13 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../application/theme_controller.dart';
+import '../domain/app_theme_mode.dart';
 
 class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key});
+  const SettingsPage({this.theme, super.key});
+
+  final ThemeController? theme;
 
   @override
   Widget build(BuildContext context) {
@@ -36,10 +40,14 @@ class SettingsPage extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 36),
+                    if (this.theme case final controller?) ...[
+                      _ThemeSetting(controller: controller),
+                      const SizedBox(height: 16),
+                    ],
                     Card.filled(
                       margin: EdgeInsets.zero,
                       elevation: 0,
-                      color: theme.colorScheme.surfaceContainer,
+                      color: theme.colorScheme.surfaceContainerLow,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
                       ),
@@ -83,6 +91,129 @@ class SettingsPage extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _ThemeSetting extends StatelessWidget {
+  const _ThemeSetting({required this.controller});
+
+  final ThemeController controller;
+
+  void _select(BuildContext context, AppThemeMode mode) {
+    final messenger = ScaffoldMessenger.of(context);
+    final strings = AppLocalizations.of(context);
+    void save(AppThemeMode selection) {
+      if (!messenger.mounted || controller.selectMode(selection)) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(strings.themeSaveFailed),
+          action: SnackBarAction(
+            label: strings.retry,
+            onPressed: () => save(controller.mode),
+          ),
+        ),
+      );
+    }
+
+    save(mode);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return Card.filled(
+      margin: EdgeInsets.zero,
+      elevation: 0,
+      color: theme.colorScheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        minLeadingWidth: 24,
+        horizontalTitleGap: 20,
+        leading: const Icon(Symbols.palette_rounded),
+        title: Text(
+          strings.theme,
+          style: theme.textTheme.bodyLarge?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        trailing: _ThemeChoice(
+          value: controller.mode,
+          onSelected: (mode) => _select(context, mode),
+        ),
+      ),
+    );
+  }
+}
+
+class _ThemeChoice extends StatefulWidget {
+  const _ThemeChoice({required this.value, required this.onSelected});
+
+  final AppThemeMode value;
+  final ValueChanged<AppThemeMode> onSelected;
+
+  @override
+  State<_ThemeChoice> createState() => _ThemeChoiceState();
+}
+
+class _ThemeChoiceState extends State<_ThemeChoice> {
+  final _buttonFocus = FocusNode();
+  bool _open = false;
+
+  @override
+  void dispose() {
+    _buttonFocus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final labels = {
+      AppThemeMode.system: strings.themeSystem,
+      AppThemeMode.light: strings.themeLight,
+      AppThemeMode.dark: strings.themeDark,
+    };
+    return MenuAnchor(
+      childFocusNode: _buttonFocus,
+      animated:
+          !(MediaQuery.disableAnimationsOf(context) ||
+              MediaQuery.reduceMotionOf(context)),
+      semanticLabel: strings.theme,
+      onOpen: () => setState(() => _open = true),
+      onClose: () => setState(() => _open = false),
+      menuChildren: [
+        for (final entry in labels.entries)
+          Semantics(
+            checked: entry.key == widget.value,
+            inMutuallyExclusiveGroup: true,
+            child: MenuItemButton(
+              onPressed: () => widget.onSelected(entry.key),
+              leadingIcon: SizedBox(
+                width: 8,
+                child: entry.key == widget.value
+                    ? const Icon(Symbols.circle_rounded, size: 6, fill: 1)
+                    : null,
+              ),
+              child: Text(entry.value),
+            ),
+          ),
+      ],
+      builder: (context, menu, child) => Semantics(
+        label: strings.theme,
+        child: TextButton.icon(
+          key: const ValueKey('theme-mode'),
+          focusNode: _buttonFocus,
+          onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+          iconAlignment: IconAlignment.end,
+          icon: Icon(
+            _open ? Symbols.expand_less_rounded : Symbols.expand_more_rounded,
+          ),
+          label: Text(labels[widget.value]!),
+        ),
+      ),
     );
   }
 }

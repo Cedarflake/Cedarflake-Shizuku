@@ -9,6 +9,7 @@ qualified in the application; later rows record available APIs or candidates for
 | Stage | Capability | Existing choice |
 | --- | --- | --- |
 | R0 | Presentation and window | `material_ui` 1.12.0, `material_navigation` 0.1.1, Material Symbols and `window_manager` 0.7.0; retain the shared theme and window adapter |
+| R0 follow-up | Theme preference | `nativeapi` 0.6.3 `Preferences`, already packaged through `window_manager`, promoted to a pinned direct dependency |
 | R1 | Metadata and artwork | Patched `audio_metadata_reader` 1.8.1; TagLib deferred due to build-hook incompatibility |
 | R1 | Storage and files | `sqlite3` 3.9.2, `file_selector`, `path_provider` and `path`; retain the existing catalog worker and migrations |
 | R2 | Playback | Patched `mpv_audio_kit` 0.8.1 for Windows x64; [ADR 0004](../architecture/0004-basic-playback.md) owns native artifacts, licensing and retirement |
@@ -18,6 +19,25 @@ qualified in the application; later rows record available APIs or candidates for
 Drift remains an option if later relational/reactive requirements justify migration. Playback
 alternatives remain `media_kit` and `flutter_soloud`; consider BASS only for a concrete maintenance
 advantage. None is an automatic replacement for a missing application-adapter method.
+
+The theme preference uses the existing MIT-licensed nativeapi/cnativeapi 0.6.3 build artifacts.
+The installed `Preferences` API and Windows implementation support scoped string reads/writes;
+Windows stores them under `HKCU/Software/NativeAPI/Preferences/Cedarflake.Shizuku`. Keys and values
+are bounded ASCII identifiers. `set` reports rejection, and handles require `dispose`. No new
+native binary is introduced. The upstream package is still evolving; the pin and settings port
+contain API changes. The installed Material 1.12.0 `menu_anchor.0.dart` example and
+[MenuAnchor API](https://pub.dev/documentation/material_ui/latest/material_ui/MenuAnchor-class.html)
+support the compact text-button menu, keyboard operation and focus return without a custom popup
+route. The selected-item marker uses an existing Material Symbol and selection semantics.
+
+Windows accent integration reuses Ame's `DwmGetColorizationColor` read and
+`WM_DWMCOLORIZATIONCOLORCHANGED` notification bridge, using the runner's existing DWM link.
+The installed nativeapi has no accent-color API. The official dynamic_color 2.1.0 plugin exposes
+an initial read but no Windows change stream, so adding it would still require this narrow native
+capability. Material continues to own palette generation; the bridge only transports ARGB values.
+References: [DWM read](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmgetcolorizationcolor),
+[change event](https://learn.microsoft.com/en-us/windows/win32/dwm/wm-dwmcolorizationcolorchanged),
+and [plugin builder](https://github.com/material-foundation/flutter-packages/blob/main/packages/dynamic_color/lib/src/dynamic_color_builder.dart).
 
 ## Stage reuse map
 

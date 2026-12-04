@@ -6,6 +6,9 @@ import 'package:cedarflake_shizuku/features/library/application/library_controll
 import 'package:cedarflake_shizuku/features/library/application/library_gateway.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
+import 'package:cedarflake_shizuku/features/settings/application/theme_controller.dart';
+import 'package:cedarflake_shizuku/features/settings/domain/app_theme_mode.dart';
+import 'package:cedarflake_shizuku/features/settings/presentation/settings_page.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +18,81 @@ import 'package:material_ui/material_ui.dart';
 import '../support/fake_window_backend.dart';
 
 void main() {
+  testWidgets(
+    'theme choices apply immediately and system mode tracks brightness',
+    (tester) async {
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      final store = _ThemeStore();
+      final theme = ThemeController(store);
+      addTearDown(theme.dispose);
+      await _pumpLibrary(
+        tester,
+        _Gateway(_library(SourceScanState.complete)),
+        theme: theme,
+      );
+      await tester.tap(find.byKey(const ValueKey('library-folders-tab')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('settings')));
+      await tester.pumpAndSettle();
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(SettingsPage)),
+      );
+      Brightness brightness() =>
+          Theme.of(tester.element(find.byType(SettingsPage))).brightness;
+      expect(brightness(), Brightness.light);
+      await _chooseTheme(tester, strings.themeDark);
+      expect(brightness(), Brightness.dark);
+      expect(store.saved, AppThemeMode.dark);
+      await _chooseTheme(tester, strings.themeLight);
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      await tester.pumpAndSettle();
+      expect(brightness(), Brightness.light);
+      await _chooseTheme(tester, strings.themeSystem);
+      expect(brightness(), Brightness.dark);
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+      await tester.pumpAndSettle();
+      expect(brightness(), Brightness.light);
+      await tester.tap(find.byKey(const ValueKey('library-destination')));
+      await tester.pumpAndSettle();
+      expect(find.text(_sourcePath).hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('scaled theme selector can recover a rejected save', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(720, 560);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final store = _ThemeStore()..canSave = false;
+    final theme = ThemeController(store);
+    addTearDown(theme.dispose);
+    await _pumpLibrary(tester, _Gateway(const LibrarySnapshot()), theme: theme);
+    await tester.tap(find.byKey(const ValueKey('settings')));
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(
+      tester.element(find.byType(SettingsPage)),
+    );
+    await _chooseTheme(tester, strings.themeDark);
+    expect(theme.mode, AppThemeMode.dark);
+    expect(store.saved, AppThemeMode.system);
+    expect(find.byType(SnackBar), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('library-destination')));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsPage), findsNothing);
+    store.canSave = true;
+    await tester.tap(find.widgetWithText(SnackBarAction, strings.retry));
+    await tester.pumpAndSettle();
+    expect(store.saved, AppThemeMode.dark);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('scaled library tabs own sources while settings retains About', (
     tester,
   ) async {
@@ -373,6 +451,7 @@ Future<LibraryController> _pumpLibrary(
   _Gateway gateway, {
   Future<String?> Function()? selectFolder,
   bool settle = true,
+  ThemeController? theme,
 }) async {
   final controller = LibraryController(() async => gateway);
   final window = WindowController(FakeWindowBackend());
@@ -386,6 +465,7 @@ Future<LibraryController> _pumpLibrary(
   await tester.pumpWidget(
     ShizukuApp(
       window: window,
+      theme: theme,
       library: controller,
       nativeRegions: false,
       selectFolder: selectFolder ?? () async => null,
@@ -426,4 +506,28 @@ class _Gateway implements LibraryGateway {
 
   @override
   Future<void> close() => _changes.close();
+}
+
+Future<void> _chooseTheme(WidgetTester tester, String label) async {
+  final menu = find.byKey(const ValueKey('theme-mode'));
+  await tester.ensureVisible(menu);
+  await tester.tap(menu);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(label).hitTestable().last);
+  await tester.pumpAndSettle();
+}
+
+class _ThemeStore implements ThemePreferenceStore {
+  AppThemeMode saved = AppThemeMode.system;
+  bool canSave = true;
+
+  @override
+  AppThemeMode load() => saved;
+
+  @override
+  bool save(AppThemeMode mode) {
+    if (!canSave) return false;
+    saved = mode;
+    return true;
+  }
 }

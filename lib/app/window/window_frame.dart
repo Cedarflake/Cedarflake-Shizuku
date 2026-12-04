@@ -25,7 +25,7 @@ class WindowFrame extends StatelessWidget {
     final strings = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
     final content = Material(
-      color: colors.surface,
+      color: colors.surfaceDim,
       child: Stack(
         fit: StackFit.expand,
         children: [

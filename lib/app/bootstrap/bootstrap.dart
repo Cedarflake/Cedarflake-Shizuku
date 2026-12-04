@@ -12,6 +12,10 @@ import '../../features/playback/adapters/mpv_playback_backend.dart';
 import '../../features/playback/application/playback_controller.dart';
 import '../../features/playback/application/playback_session.dart';
 
+import '../../features/settings/adapters/native_theme_preference_store.dart';
+import '../../features/settings/application/theme_controller.dart';
+
+import '../appearance/native_accent_color_source.dart';
 import '../presentation/shizuku_app.dart';
 import '../activation/activation_controller.dart';
 import '../activation/native_activation_source.dart';
@@ -37,6 +41,8 @@ class _ApplicationHost extends StatefulWidget {
 }
 
 class _ApplicationHostState extends State<_ApplicationHost> {
+  late final ThemeController _theme;
+  late final NativeAccentColorSource _accentColor;
   late final WindowController _window;
   late final LibraryController _library;
   late final PlaybackController _playback;
@@ -47,6 +53,9 @@ class _ApplicationHostState extends State<_ApplicationHost> {
   @override
   void initState() {
     super.initState();
+    _theme = ThemeController(const NativeThemePreferenceStore());
+    _accentColor = NativeAccentColorSource();
+    unawaited(_accentColor.initialize());
     final backend = widget.backend;
     _library = LibraryController(() async {
       final acceptanceDirectory =
@@ -95,6 +104,8 @@ class _ApplicationHostState extends State<_ApplicationHost> {
   @override
   Widget build(BuildContext context) => ShizukuApp(
     window: _window,
+    theme: _theme,
+    accentColor: _accentColor,
     library: _library,
     session: _session,
     selectFolder: () => getDirectoryPath(),
@@ -108,6 +119,8 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     _session.dispose();
     _playback.dispose();
     _library.dispose();
+    _theme.dispose();
+    _accentColor.dispose();
     super.dispose();
   }
 }

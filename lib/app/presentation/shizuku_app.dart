@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
@@ -8,6 +9,8 @@ import '../../features/library/application/library_gateway.dart';
 import '../../features/library/domain/library_snapshot.dart';
 import '../../features/playback/domain/playback_state.dart';
 import '../../features/playback/presentation/playback_workspace.dart';
+import '../../features/settings/application/theme_controller.dart';
+import '../../features/settings/domain/app_theme_mode.dart';
 import '../window/window_controller.dart';
 import '../window/window_frame.dart';
 import 'app_browser.dart';
@@ -21,6 +24,8 @@ class ShizukuApp extends StatelessWidget {
     this.library,
     this.selectFolder,
     this.session,
+    this.theme,
+    this.accentColor,
     super.key,
   });
 
@@ -29,9 +34,21 @@ class ShizukuApp extends StatelessWidget {
   final LibraryController? library;
   final Future<String?> Function()? selectFolder;
   final PlaybackSession? session;
+  final ThemeController? theme;
+  final ValueListenable<Color>? accentColor;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([theme, accentColor]),
+    builder: (context, _) =>
+        _buildApp(switch (theme?.mode ?? AppThemeMode.system) {
+          AppThemeMode.system => ThemeMode.system,
+          AppThemeMode.light => ThemeMode.light,
+          AppThemeMode.dark => ThemeMode.dark,
+        }),
+  );
+
+  Widget _buildApp(ThemeMode mode) => MaterialApp(
     debugShowCheckedModeBanner: false,
     onGenerateTitle: (context) => AppLocalizations.of(context).appName,
     locale: const Locale('zh'),
@@ -40,8 +57,9 @@ class ShizukuApp extends StatelessWidget {
       AppLocalizations.delegate,
       ...GlobalMaterialLocalizations.delegates,
     ],
-    theme: shizukuTheme(Brightness.light),
-    darkTheme: shizukuTheme(Brightness.dark),
+    theme: shizukuTheme(Brightness.light, seedColor: accentColor?.value),
+    darkTheme: shizukuTheme(Brightness.dark, seedColor: accentColor?.value),
+    themeMode: mode,
     builder: (context, child) => InputFocusPolicy(child: child!),
     home: _ApplicationShell(
       window: window,
@@ -49,6 +67,7 @@ class ShizukuApp extends StatelessWidget {
       library: library,
       selectFolder: selectFolder,
       session: session,
+      theme: theme,
     ),
   );
 }
@@ -60,12 +79,14 @@ class _ApplicationShell extends StatelessWidget {
     this.library,
     this.selectFolder,
     this.session,
+    this.theme,
   });
   final WindowController window;
   final bool nativeRegions;
   final LibraryController? library;
   final Future<String?> Function()? selectFolder;
   final PlaybackSession? session;
+  final ThemeController? theme;
 
   @override
   Widget build(BuildContext context) {
@@ -102,6 +123,7 @@ class _ApplicationShell extends StatelessWidget {
   Widget _libraryContent() {
     Widget page(Widget? footer, Widget? supportingPanel) => AppBrowser(
       library: library!,
+      theme: theme,
       selectFolder: selectFolder!,
       footer: footer,
       supportingPanel: supportingPanel,

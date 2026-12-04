@@ -4,11 +4,27 @@
 #include <dwmapi.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <optional>
+
+#include <flutter/standard_method_codec.h>
 
 #include "flutter/generated_plugin_registrant.h"
 
 namespace {
+
+constexpr char kSystemThemeChannelName[] = "cedarflake_shizuku/system_theme";
+constexpr char kGetAccentColorMethod[] = "getAccentColor";
+constexpr char kAccentColorChangedMethod[] = "accentColorChanged";
+
+std::optional<std::int64_t> ReadSystemAccentColor() {
+  DWORD color = 0;
+  BOOL opaque = FALSE;
+  if (FAILED(DwmGetColorizationColor(&color, &opaque))) {
+    return std::nullopt;
+  }
+  return static_cast<std::int64_t>(color);
+}
 
 // DWMWA_BORDER_MARGINS and FRAME_MARGIN were added in the 26100 SDK.
 // Keep the documented ABI available when building with an older SDK.
@@ -95,6 +111,7 @@ bool FlutterWindow::OnCreate() {
   }
   RegisterPlugins(flutter_controller_->engine());
   activation_.Attach(flutter_controller_->engine()->messenger());
+  InitializeSystemThemeChannel();
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -120,6 +137,10 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  if (system_theme_channel_) {
+    system_theme_channel_->SetMethodCallHandler(nullptr);
+    system_theme_channel_.reset();
+  }
   if (flutter_controller_) {
     activation_.Detach();
     flutter_controller_ = nullptr;
@@ -132,6 +153,9 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (message == WM_DWMCOLORIZATIONCOLORCHANGED) {
+    NotifySystemAccentColor();
+  }
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =
@@ -149,4 +173,35 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   }
 
   return Win32Window::MessageHandler(hwnd, message, wparam, lparam);
+}
+
+void FlutterWindow::InitializeSystemThemeChannel() {
+  system_theme_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(), kSystemThemeChannelName,
+          &flutter::StandardMethodCodec::GetInstance());
+  system_theme_channel_->SetMethodCallHandler(
+      [](const flutter::MethodCall<flutter::EncodableValue>& call,
+         std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
+        if (call.method_name() != kGetAccentColorMethod) {
+          result->NotImplemented();
+          return;
+        }
+        const auto color = ReadSystemAccentColor();
+        if (!color) {
+          result->Error("system_accent_unavailable",
+                        "Windows did not provide a system accent color");
+          return;
+        }
+        result->Success(flutter::EncodableValue(*color));
+      });
+}
+
+void FlutterWindow::NotifySystemAccentColor() {
+  if (!system_theme_channel_) return;
+  const auto color = ReadSystemAccentColor();
+  if (!color) return;
+  system_theme_channel_->InvokeMethod(
+      kAccentColorChangedMethod,
+      std::make_unique<flutter::EncodableValue>(*color));
 }
