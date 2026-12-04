@@ -81,28 +81,32 @@ class _AppNavigationState extends State<AppNavigation> {
           return ValueListenableBuilder<bool>(
             valueListenable: rail.openListenable,
             builder: (context, open, _) => SizedBox(
-              height: windowCaptionHeight,
-              child: Center(
-                child: IconButton(
-                  key: const ValueKey('navigation-menu'),
-                  focusNode: widget.menuFocus,
-                  tooltip: open
-                      ? strings.collapseNavigation
-                      : strings.navigation,
-                  style: IconButton.styleFrom(
-                    fixedSize: const Size.square(windowControlSize),
-                  ),
-                  onPressed: () {
-                    widget.menuFocus?.requestFocus();
-                    FocusManager.instance.applyFocusChangesIfNeeded();
-                    if (widget.wide) {
-                      rail.toggle();
-                    } else {
-                      rail.toggleModal();
-                    }
-                  },
-                  icon: Icon(
-                    open ? Symbols.menu_open_rounded : Symbols.menu_rounded,
+              height: windowCaptionHeight - 4,
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: windowAppBarTopPadding),
+                  child: IconButton(
+                    key: const ValueKey('navigation-menu'),
+                    focusNode: widget.menuFocus,
+                    tooltip: open
+                        ? strings.collapseNavigation
+                        : strings.navigation,
+                    style: IconButton.styleFrom(
+                      fixedSize: const Size.square(windowControlSize),
+                    ),
+                    onPressed: () {
+                      widget.menuFocus?.requestFocus();
+                      FocusManager.instance.applyFocusChangesIfNeeded();
+                      if (widget.wide) {
+                        rail.toggle();
+                      } else {
+                        rail.toggleModal();
+                      }
+                    },
+                    icon: Icon(
+                      open ? Symbols.menu_open_rounded : Symbols.menu_rounded,
+                    ),
                   ),
                 ),
               ),

@@ -46,7 +46,7 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 20, 8, 8),
+              padding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
               child: Row(
                 children: [
                   Expanded(
