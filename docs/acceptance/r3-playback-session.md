@@ -51,11 +51,16 @@ Dart assets. The native runner change cannot be loaded through Flutter hot reloa
 
 | Check | Observed result |
 | --- | --- |
-| Top-edge hit range at 125% Windows scaling | Before correction, all 9 physical pixels inside the top boundary returned `HTTOP`. After correction, the DWM-visible 1-pixel edge returns `HTTOP`, the next 8 pixels return `HTCAPTION`, and the remaining client area follows its existing handler. |
-| Native edges | The two top corners retain `HTTOPLEFT`/`HTTOPRIGHT`; side and bottom edge results remain `HTLEFT`/`HTRIGHT`/`HTBOTTOM`. |
-| Pointer movement | Dragging the adjacent top-caption band moved the visible window by 50 x 25 physical pixels without changing its dimensions. Dragging the visible top edge changed height while preserving width. |
-| Maximize and restore | Double-clicking the corrected caption band maximized the window. The existing Restore button returned to the regular window; system-menu sizing remained available. |
-| Build and review | The native runner and full Debug application build passed. Focused native-code review found no blocking issue. Existing Dart/session checks were reused because their source did not change. |
+| Edge geometry at 125% Windows scaling | The visible outline is 1 physical pixel. Top and left resize targets span offsets -8 through 0 from their visible edge; right and bottom span 0 through 8. All four retain the full 9-pixel native target. Side and bottom visible bounds match the original frame. |
+| Pointer resizing | Dragging the visible top edge down by 25 physical pixels reduced height by 25 while preserving width. The outline remained thin. |
+| Maximize and restore | Double-clicking the adjacent caption area maximized the window. The existing Restore button returned to the regular window with the thin outline and retained resize frame. |
+| Build and review | The native runner build passed and its binary was loaded from the normal development path. Focused review covered subclass retirement, SDK declarations and the unsupported-attribute fallback. Existing Dart/session checks were reused because their source did not change. |
+
+The DWM border-placement path was exercised on the current Windows 11 host. Systems without
+that attribute retain the plugin's original inward top resize target; this fallback and other DPI
+configurations require real-device qualification. Caption movement continues through the unchanged
+`DragToMoveArea`; this follow-up verified its double-click action but did not establish additional
+continuous-pointer movement evidence.
 
 The remaining R3 desktop gate passed. R3 is complete; R4 has not started. Broader DPI/hardware
 qualification remains with the roadmap's reliability stage.

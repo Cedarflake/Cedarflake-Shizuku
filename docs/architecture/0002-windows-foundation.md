@@ -73,15 +73,20 @@ generator's deprecation-suppression header is removed.
 
 The default Windows title bar does not match the accepted integrated application chrome. Reusing
 the package's drag and maximize regions preserves native title-bar behavior. Windows edge
-resizing remains with `nativeapi`'s hidden-title-bar implementation. Its 0.6.3 native resize band
-extends a full frame thickness inside the top caption. The runner returns `HTCAPTION` for only
-that blank interior, preserving the DWM-visible top border and native corners. Geometry comes
-from the current client/window bounds and DWM border thickness, with a system-metric fallback;
-maximized, minimized and frameless geometry follows the existing handler. This narrow
-[WM_NCHITTEST](https://learn.microsoft.com/en-us/windows/win32/inputdev/wm-nchittest) correction
-can be removed when the admitted plugin offers equivalent edge behavior. Do not overlay
-`DragToResizeArea` on the client area: it duplicates the native frame and extends resize input
-into application content.
+resizing remains with `nativeapi`'s hidden-title-bar implementation. Its 0.6.3 implementation
+removes the top non-client band, placing the entire sizing target inside the visible window.
+On systems supporting
+[`DWMWA_BORDER_MARGINS`](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ne-dwmapi-dwmwindowattribute),
+the runner retains the native top sizing band after the plugin's `WM_NCCALCSIZE` processing and
+positions DWM's thin outline at the client inset. This preserves the full system resize target
+outside each visible edge without painting a thick top border. Dimensions use per-window DPI
+system metrics; maximize, minimize and frameless transitions restore default border placement.
+
+Install the subclass after native window initialization, request frame recalculation, and remove
+it on destruction. Enable it only when the DWM attribute succeeds; unsupported systems retain
+the plugin's original frame behavior. A local ABI declaration permits older Windows SDK builds
+without assuming runtime support. Remove this narrow native correction when the admitted plugin
+provides equivalent behavior. Do not overlay `DragToResizeArea` on application content.
 Readonly title text and unused caption space share the move region; interactive controls
 retain separate hit targets. Material controls retain keyboard/focus and
 semantic behavior. A broader state-management dependency is unnecessary for this shell.

@@ -1,7 +1,7 @@
 #include "flutter_window.h"
 
+#include <commctrl.h>
 #include <dwmapi.h>
-#include <windowsx.h>
 
 #include <algorithm>
 #include <optional>
@@ -10,38 +10,62 @@
 
 namespace {
 
-bool IsTopCaptionPoint(HWND hwnd, LPARAM point) {
-  if (IsZoomed(hwnd) || IsIconic(hwnd) ||
-      !(GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_THICKFRAME)) {
-    return false;
-  }
+// DWMWA_BORDER_MARGINS and FRAME_MARGIN were added in the 26100 SDK.
+// Keep the documented ABI available when building with an older SDK.
+constexpr DWORD kDwmBorderMargins = 40;
+struct FrameMargins {
+  short left;
+  short right;
+  short top;
+  short bottom;
+};
 
-  RECT window{};
-  RECT visible{};
-  POINT client_origin{};
-  if (!GetWindowRect(hwnd, &window) ||
-      !ClientToScreen(hwnd, &client_origin) ||
-      client_origin.y != window.top ||
-      FAILED(DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS,
-                                   &visible, sizeof(visible)))) {
-    return false;
+bool UpdateFrameBorder(HWND hwnd) {
+  FrameMargins margins{};
+  if (!IsZoomed(hwnd) && !IsIconic(hwnd) &&
+      (GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_THICKFRAME)) {
+    const UINT dpi = GetDpiForWindow(hwnd);
+    const int padding = GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
+    const auto horizontal = static_cast<short>(std::max(
+        1, GetSystemMetricsForDpi(SM_CXSIZEFRAME, dpi) + padding));
+    const auto vertical = static_cast<short>(std::max(
+        1, GetSystemMetricsForDpi(SM_CYSIZEFRAME, dpi) + padding));
+    // DWM draws the thin outline outside this client inset.
+    margins = {horizontal, horizontal, vertical, vertical};
   }
-  const int frame = client_origin.x - window.left;
-  if (frame <= 0) return false;
+  return SUCCEEDED(DwmSetWindowAttribute(hwnd, kDwmBorderMargins, &margins,
+                                       sizeof(margins)));
+}
 
-  UINT border = 0;
-  if (FAILED(DwmGetWindowAttribute(hwnd, DWMWA_VISIBLE_FRAME_BORDER_THICKNESS,
-                                   &border, sizeof(border)))) {
-    border = GetSystemMetricsForDpi(SM_CYBORDER, GetDpiForWindow(hwnd));
+LRESULT CALLBACK PreserveTopResizeFrame(HWND hwnd, UINT message, WPARAM wparam,
+                                       LPARAM lparam, UINT_PTR subclass_id,
+                                       DWORD_PTR) {
+  if (message == WM_NCCALCSIZE) {
+    auto* client = wparam
+                       ? &reinterpret_cast<NCCALCSIZE_PARAMS*>(lparam)->rgrc[0]
+                       : reinterpret_cast<RECT*>(lparam);
+    const RECT proposed = *client;
+    const LRESULT result = DefSubclassProc(hwnd, message, wparam, lparam);
+    if (!IsZoomed(hwnd) && !IsIconic(hwnd) &&
+        (GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_THICKFRAME) &&
+        client->top == proposed.top && client->left > proposed.left) {
+      // The hidden-title-bar plugin also removes the top sizing frame. Keep
+      // that native non-client strip so its hit area matches the other edges.
+      const UINT dpi = GetDpiForWindow(hwnd);
+      client->top += GetSystemMetricsForDpi(SM_CYSIZEFRAME, dpi) +
+                     GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
+      return 0;
+    }
+    return result;
   }
-  const int border_height = std::clamp(static_cast<int>(border), 1, frame);
-  const int x = GET_X_LPARAM(point);
-  const int y = GET_Y_LPARAM(point);
-  // Hidden-frame resizing otherwise consumes a full sizing band inside the
-  // caption. Keep the visible edge and corners; return its blank interior to
-  // native caption dragging, before the window plugin applies that sizing band.
-  return x >= window.left + frame && x < window.right - frame &&
-         y >= visible.top + border_height && y < window.top + frame;
+  if (message == WM_NCDESTROY) {
+    RemoveWindowSubclass(hwnd, PreserveTopResizeFrame, subclass_id);
+  }
+  const LRESULT result = DefSubclassProc(hwnd, message, wparam, lparam);
+  if (message == WM_SIZE || message == WM_DPICHANGED) {
+    UpdateFrameBorder(hwnd);
+  }
+  return result;
 }
 
 }  // namespace
@@ -74,6 +98,16 @@ bool FlutterWindow::OnCreate() {
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
+    const HWND hwnd = GetHandle();
+    if (SetWindowSubclass(hwnd, PreserveTopResizeFrame, 1, 0)) {
+      if (UpdateFrameBorder(hwnd)) {
+        SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
+                         SWP_FRAMECHANGED);
+      } else {
+        RemoveWindowSubclass(hwnd, PreserveTopResizeFrame, 1);
+      }
+    }
     this->Show();
   });
 
@@ -98,10 +132,6 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
-  if (message == WM_NCHITTEST && IsTopCaptionPoint(hwnd, lparam)) {
-    return HTCAPTION;
-  }
-
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =
