@@ -177,6 +177,13 @@ class _ThemeChoiceState extends State<_ThemeChoice> {
       AppThemeMode.dark: strings.themeDark,
     };
     return MenuAnchor(
+      crossAxisUnconstrained: false,
+      style: const MenuStyle(
+        visualDensity: VisualDensity.standard,
+        padding: WidgetStatePropertyAll(EdgeInsets.symmetric(vertical: 8)),
+        minimumSize: WidgetStatePropertyAll(Size(112, 0)),
+        maximumSize: WidgetStatePropertyAll(Size(280, double.infinity)),
+      ),
       childFocusNode: _buttonFocus,
       animated:
           !(MediaQuery.disableAnimationsOf(context) ||
@@ -190,6 +197,13 @@ class _ThemeChoiceState extends State<_ThemeChoice> {
             checked: entry.key == widget.value,
             inMutuallyExclusiveGroup: true,
             child: MenuItemButton(
+              style: const ButtonStyle(
+                padding: WidgetStatePropertyAll(
+                  EdgeInsets.symmetric(horizontal: 12),
+                ),
+                minimumSize: WidgetStatePropertyAll(Size(112, 48)),
+                maximumSize: WidgetStatePropertyAll(Size(280, double.infinity)),
+              ),
               onPressed: () => widget.onSelected(entry.key),
               leadingIcon: SizedBox(
                 width: 8,
