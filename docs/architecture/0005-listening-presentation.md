@@ -82,6 +82,17 @@ the controls is introduced. Return measurements refresh after the browsing route
 including changes to the window size while Now playing was open. The two bar endpoints retain
 separate keys and focus nodes; the queue keeps a single scroll and presentation owner.
 
+## Accessibility lifecycle
+
+Each playback Slider has its own `Semantics(container: true)` boundary. Material UI 1.12.0
+keeps the value-indicator OverlayPortal mounted even when the indicator is not visible;
+merging the two slider anchors can discard a traversal-parent identifier in the selected SDK.
+Each workspace page owns a local `Overlay.wrap` inside its visibility/semantics boundary,
+so portal children enter and retire with their anchors. The container transition uses
+`alwaysIncludeSemantics` while fading; the workspace still excludes the inactive page.
+These public compositions retain the admitted sliders, their input, focus and semantics.
+No global semantics suppression, SDK patch or replacement tooltip is introduced.
+
 ## Evidence
 
 - [Material Color Utilities](https://github.com/material-foundation/material-color-utilities/tree/main/dart)
@@ -91,6 +102,8 @@ separate keys and focus nodes; the queue keeps a single scroll and presentation 
 - [Flutter ScrollBehavior](https://api.flutter.dev/flutter/widgets/ScrollBehavior-class.html)
 - [Flutter pointer signal resolver](https://api.flutter.dev/flutter/gestures/PointerSignalResolver-class.html)
 - [Flutter DrivenScrollActivity](https://api.flutter.dev/flutter/widgets/DrivenScrollActivity-class.html)
+- [Flutter traversal-parent merge issue](https://github.com/flutter/flutter/pull/190344)
+- [Flutter FadeTransition semantics](https://api.flutter.dev/flutter/widgets/FadeTransition/alwaysIncludeSemantics.html)
 - [Flutter Hero](https://api.flutter.dev/flutter/widgets/Hero-class.html)
 - [Official mini-player transition video](https://firebasestorage.googleapis.com/v0/b/design-spec/o/projects%2Fgoogle-material-3%2Fimages%2Flyfrf9ld-GM3-Transitions-TransitionPatterns-3-6-v01.mp4?alt=media)
 - [OpenContainer source](https://github.com/flutter/packages/blob/animations-v3.0.0/packages/animations/lib/src/open_container.dart)

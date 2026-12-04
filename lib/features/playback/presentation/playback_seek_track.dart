@@ -77,7 +77,8 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
       height: 40,
       child: AnimatedBuilder(
         animation: _phase,
-        child: widget.child,
+        // Keep this portal separate from the volume slider's traversal parent.
+        child: Semantics(container: true, child: widget.child),
         builder: (context, child) => SliderTheme(
           data: SliderTheme.of(context).copyWith(
             trackHeight: 4,

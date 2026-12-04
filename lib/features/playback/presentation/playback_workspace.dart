@@ -224,9 +224,12 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
             ignoring: _nowPlaying.value,
             child: TickerMode(
               enabled: !_nowPlaying.value,
-              child: widget.browserBuilder(
-                _playbackBar(nowPlaying: false),
-                _nowPlaying.value ? null : _queuePanel(),
+              // Portal children must retire with the route's semantic subtree.
+              child: Overlay.wrap(
+                child: widget.browserBuilder(
+                  _playbackBar(nowPlaying: false),
+                  _nowPlaying.value ? null : _queuePanel(),
+                ),
               ),
             ),
           ),
@@ -254,30 +257,32 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
               excluding: !_nowPlaying.value,
               child: TickerMode(
                 enabled: _nowPlaying.value,
-                child: ArtworkTheme(
-                  colors: _artworkColors,
-                  child: Builder(
-                    builder: (context) => ColoredBox(
-                      color: Theme.of(context).colorScheme.surface,
-                      child: Column(
-                        children: [
-                          Expanded(
-                            child: NowPlayingPage(
-                              controller: widget.session.playback,
-                              listening: widget.listening,
-                              artworkHeroTag: _artworkHeroTag,
-                              supportingPanel: !_queueOpen.value
-                                  ? null
-                                  : _nowPlaying.value
-                                  ? _queuePanel()
-                                  : const SizedBox.expand(),
-                              nativeRegions: widget.nativeRegions,
-                              backFocus: _backFocus,
-                              onBack: _closeNowPlaying,
+                child: Overlay.wrap(
+                  child: ArtworkTheme(
+                    colors: _artworkColors,
+                    child: Builder(
+                      builder: (context) => ColoredBox(
+                        color: Theme.of(context).colorScheme.surface,
+                        child: Column(
+                          children: [
+                            Expanded(
+                              child: NowPlayingPage(
+                                controller: widget.session.playback,
+                                listening: widget.listening,
+                                artworkHeroTag: _artworkHeroTag,
+                                supportingPanel: !_queueOpen.value
+                                    ? null
+                                    : _nowPlaying.value
+                                    ? _queuePanel()
+                                    : const SizedBox.expand(),
+                                nativeRegions: widget.nativeRegions,
+                                backFocus: _backFocus,
+                                onBack: _closeNowPlaying,
+                              ),
                             ),
-                          ),
-                          _playerBarTransition(),
-                        ],
+                            _playerBarTransition(),
+                          ],
+                        ),
                       ),
                     ),
                   ),

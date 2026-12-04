@@ -107,15 +107,18 @@ class _VolumeSlider extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: Slider(
-              key: const ValueKey('playback-volume'),
-              padding: const EdgeInsetsDirectional.only(start: 8, end: 20),
-              autofocus: showValue,
-              value: value,
-              label: '${(value * 100).round()}%',
-              semanticFormatterCallback: (value) =>
-                  '${AppLocalizations.of(context).volume} ${(value * 100).round()}%',
-              onChanged: controller.isRetiring ? null : controller.setVolume,
+            child: Semantics(
+              container: true,
+              child: Slider(
+                key: const ValueKey('playback-volume'),
+                padding: const EdgeInsetsDirectional.only(start: 8, end: 20),
+                autofocus: showValue,
+                value: value,
+                label: '${(value * 100).round()}%',
+                semanticFormatterCallback: (value) =>
+                    '${AppLocalizations.of(context).volume} ${(value * 100).round()}%',
+                onChanged: controller.isRetiring ? null : controller.setVolume,
+              ),
             ),
           ),
           if (showValue)

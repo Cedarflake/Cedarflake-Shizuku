@@ -45,6 +45,7 @@ class _PlayerContainerTransition extends StatelessWidget {
     builder: (context, constraints) {
       final viewport = Offset.zero & constraints.biggest;
       final content = FadeTransition(
+        alwaysIncludeSemantics: true,
         opacity: animation.drive(CurveTween(curve: const Interval(.3, 1))),
         child: child,
       );
