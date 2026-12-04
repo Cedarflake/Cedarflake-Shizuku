@@ -279,6 +279,11 @@ void main() {
       expect(playback.snapshot.phase, PlaybackPhase.playing);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pump();
+      expect(
+        find.byKey(const ValueKey('close-queue')).hitTestable(),
+        findsNothing,
+      );
+      await finishTransitions(tester);
       expect(find.byKey(const ValueKey('close-queue')), findsNothing);
       expect(
         tester
@@ -290,6 +295,61 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('queue motion reverses and preserves one panel across pages', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final playback = await pumpPlayer(tester, FakePlaybackBackend());
+    await tester.tap(find.byKey(const ValueKey('track-0')));
+    await finishPlayback(tester, playback);
+    final toggle = find.byKey(const ValueKey('open-queue'));
+    final close = find.byKey(const ValueKey('close-queue'));
+    await tester.tap(toggle);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    final beforeReverse = tester.getTopLeft(close);
+    await tester.tap(toggle);
+    await tester.pump();
+    expect(tester.getTopLeft(close), beforeReverse);
+    expect(close.hitTestable(), findsNothing);
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.tap(toggle);
+    await finishTransitions(tester);
+    expect(close.hitTestable(), findsOneWidget);
+    final list = find.byKey(const PageStorageKey('queue-list'));
+    final scroll = tester.widget<ReorderableListView>(list).scrollController!;
+    scroll.jumpTo(scroll.position.maxScrollExtent);
+    final offset = scroll.offset;
+    await tester.tap(find.byKey(const ValueKey('now-playing-entry')));
+    await finishTransitions(tester);
+    expect(list, findsOneWidget);
+    expect(scroll.positions, hasLength(1));
+    expect(scroll.offset, offset);
+    await tester.tap(find.byKey(const ValueKey('now-playing-back')));
+    await finishTransitions(tester);
+    expect(list, findsOneWidget);
+    expect(scroll.positions, hasLength(1));
+    tester.view.physicalSize = const Size(720, 560);
+    await finishTransitions(tester);
+    expect(close.hitTestable(), findsOneWidget);
+    expect(find.byKey(const ValueKey('track-0')).hitTestable(), findsNothing);
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(reduceMotion: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(close, findsNothing);
+    expect(tester.widget<IconButton>(toggle).focusNode?.hasFocus, isTrue);
+    await tester.tap(toggle);
+    await tester.pump();
+    expect(close.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('output error replaces a skip notice and retries immediately', (
     tester,

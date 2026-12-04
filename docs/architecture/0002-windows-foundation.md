@@ -110,3 +110,20 @@ The already-transitive `nativeapi` 0.6.3 single-instance API was inspected. Its 
 not distinguish successful secondary delivery from transport failure, and the Windows transport
 has no acknowledgement. Use the narrow runner bridge until an admitted maintained API provides
 bounded, acknowledged forwarding and startup buffering. No additional native dependency is required.
+
+## Supporting-panel motion
+
+`material_ui` 1.12.0 exposes the official [Expressive spring tokens](https://pub.dev/documentation/material_ui/latest/material_ui/Springs-class.html)
+but has no adaptive animated supporting-pane component. `SupportingLayout` owns that layout's
+transition using Flutter animation controllers and the library's default spatial/effects springs.
+It retains outgoing content until motion settles, continues from current value/velocity on reversal,
+and excludes closing content from pointer, focus and semantics. Reduced motion snaps to the target.
+Hidden pages disable their ticker subtree and retire their retained panel before another page
+attaches the same queue controller. `PlaybackWorkspace` owns queue scroll/focus and a native
+`PageStorageBucket`; the list's `PageStorageKey` restores position across those presentations.
+
+Playback transport opts into `StyleVariant.material3Expressive` locally through `IconButtonTheme`,
+following the installed `icon_button.4.dart` example and [official IconButton guidance](https://developer.android.com/develop/ui/compose/components/icon-button).
+The library supplies its shapes, state colors and pressed feedback. Its button shape transition
+currently uses the Material duration/curve implementation; do not describe it as spring-driven.
+No replacement button input, custom state-layer painting or additional animation dependency is used.

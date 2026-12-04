@@ -123,6 +123,15 @@ underlying view. Closing the panel or pressing Escape returns focus to the bar's
 Escape closes an open queue before leaving Now playing. Pointer dragging and keyboard-accessible
 move actions change the same queue order.
 
+Animate queue entry and exit with Expressive spatial motion and a separate opacity effect.
+Reversing mid-transition continues from the displayed position and velocity. The panel keeps its
+scroll position when closed/reopened or moved between browsing and Now playing. Closing disables
+its input immediately and returns focus; reduced motion changes directly to the final layout.
+
+Transport uses the admitted Expressive IconButton variants: a prominent filled primary play/pause
+action, tonal previous/next actions, and standard low-emphasis shuffle/repeat toggles. Preserve component-owned
+hover, press, focus, selected and disabled states, and the compact two-row playback-bar layout.
+
 Align the queue header with the main-content heading and keep its actions at the right edge.
 Show its adjacent song count with the unit “首”.
 

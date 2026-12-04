@@ -25,44 +25,49 @@ class PlaybackTransport extends StatelessWidget {
       PlaybackRepeatMode.all => strings.repeatAll,
       PlaybackRepeatMode.one => strings.repeatOne,
     };
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton(
-          key: const ValueKey('shuffle'),
-          tooltip: strings.shufflePlayback,
-          isSelected: queue.shuffle,
-          onPressed: session.isRetiring ? null : session.toggleShuffle,
-          icon: const Icon(Symbols.shuffle_rounded),
-        ),
-        IconButton(
-          key: const ValueKey('previous-track'),
-          tooltip: strings.previousTrack,
-          onPressed: session.canPrevious ? session.previous : null,
-          icon: const Icon(Symbols.skip_previous_rounded, fill: 1),
-        ),
-        SizedBox(
-          width: 72,
-          height: 56,
-          child: busy
-              ? Center(
-                  child: SizedBox.square(
-                    dimension: 24,
-                    child: CircularProgressIndicator(
-                      semanticsLabel: queue.loading
-                          ? strings.loadingQueue
-                          : state.phase == PlaybackPhase.closing
-                          ? strings.stoppingPlayback
-                          : strings.loadingTrack,
+    return IconButtonTheme(
+      data: const IconButtonThemeData(
+        variant: StyleVariant.material3Expressive,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            key: const ValueKey('shuffle'),
+            tooltip: strings.shufflePlayback,
+            isSelected: queue.shuffle,
+            onPressed: session.isRetiring ? null : session.toggleShuffle,
+            icon: const Icon(Symbols.shuffle_rounded),
+          ),
+          IconButton.filledTonal(
+            key: const ValueKey('previous-track'),
+            tooltip: strings.previousTrack,
+            onPressed: session.canPrevious ? session.previous : null,
+            icon: const Icon(Symbols.skip_previous_rounded, fill: 1),
+          ),
+          SizedBox(
+            width: 72,
+            height: 56,
+            child: busy
+                ? Center(
+                    child: SizedBox.square(
+                      dimension: 24,
+                      child: CircularProgressIndicator(
+                        semanticsLabel: queue.loading
+                            ? strings.loadingQueue
+                            : state.phase == PlaybackPhase.closing
+                            ? strings.stoppingPlayback
+                            : strings.loadingTrack,
+                      ),
                     ),
-                  ),
-                )
-              : IconButtonTheme(
-                  data: const IconButtonThemeData(
-                    variant: StyleVariant.material3Expressive,
-                  ),
-                  child: IconButton.filled(
+                  )
+                : IconButton.filled(
                     key: const ValueKey('play-pause'),
+                    iconSize: 28,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 22,
+                      vertical: 14,
+                    ),
                     tooltip: failed
                         ? strings.retry
                         : state.playWhenReady
@@ -73,7 +78,7 @@ class PlaybackTransport extends StatelessWidget {
                     style: const ButtonStyle(
                       sizeVariant: ButtonSizeVariant.medium,
                       iconButtonWidth: IconButtonWidthVariant.wide,
-                      shapeVariant: ButtonShapeVariant.square,
+                      shapeVariant: ButtonShapeVariant.round,
                     ),
                     onPressed: session.isRetiring
                         ? null
@@ -96,26 +101,26 @@ class PlaybackTransport extends StatelessWidget {
                       weight: 400,
                     ),
                   ),
-                ),
-        ),
-        IconButton(
-          key: const ValueKey('next-track'),
-          tooltip: strings.nextTrack,
-          onPressed: session.canNext ? session.next : null,
-          icon: const Icon(Symbols.skip_next_rounded, fill: 1),
-        ),
-        IconButton(
-          key: const ValueKey('repeat'),
-          tooltip: repeatLabel,
-          isSelected: queue.repeat != PlaybackRepeatMode.off,
-          onPressed: session.isRetiring ? null : session.cycleRepeat,
-          icon: Icon(
-            queue.repeat == PlaybackRepeatMode.one
-                ? Symbols.repeat_one_rounded
-                : Symbols.repeat_rounded,
           ),
-        ),
-      ],
+          IconButton.filledTonal(
+            key: const ValueKey('next-track'),
+            tooltip: strings.nextTrack,
+            onPressed: session.canNext ? session.next : null,
+            icon: const Icon(Symbols.skip_next_rounded, fill: 1),
+          ),
+          IconButton(
+            key: const ValueKey('repeat'),
+            tooltip: repeatLabel,
+            isSelected: queue.repeat != PlaybackRepeatMode.off,
+            onPressed: session.isRetiring ? null : session.cycleRepeat,
+            icon: Icon(
+              queue.repeat == PlaybackRepeatMode.one
+                  ? Symbols.repeat_one_rounded
+                  : Symbols.repeat_rounded,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -42,6 +42,18 @@ slider/volume behavior and engine retirement. Do not redesign the library or nav
    labels; only output/backend startup failures use error color, others use onSurfaceVariant.
 5. Verify the affected workflow, review ownership and update acceptance and roadmap status.
 
+## Queue motion and transport presentation follow-up
+
+1. Reuse the installed `material_ui` 1.12.0 Expressive IconButton variants and native state
+   feedback. Apply the opt-in to the transport group; retain the central filled action and
+   use tonal previous/next buttons and standard shuffle/repeat toggles without changing session behavior.
+2. Animate the supporting layout with the library's `Springs.expressiveDefaultSpatial` and
+   `Springs.expressiveDefaultEffects`. Keep the panel mounted through exit, continue from
+   current position/velocity on reversal, and retire hidden-page transitions before reparenting.
+3. Check rapid reversal, resize, reduced motion, focus return and queue continuity between
+   browsing and Now playing. Reuse workspace tests and inspect the current application via
+   hot reload; do not create another client or close the user's window.
+
 ## Acceptance and exit
 
 - Completion advances once; manual next/previous, shuffle and all repeat modes follow their rules.

@@ -30,6 +30,20 @@ remains in place until the remaining desktop check is complete.
 - The queue header reserves the remaining row width before its action buttons. Playback-button
   allocation no longer compresses the admitted medium/wide component below its minimum width.
 
+## Queue motion and transport follow-up
+
+- The 11 playback-workspace checks pass, including interruption/reversal, single queue attachment
+  across browsing and Now playing, retained scroll position, narrow layout, reduced motion and
+  keyboard return. Existing playback, retry and queue-edit behavior remains covered.
+- Static analysis passed. The current development window loaded the changes through Flutter attach;
+  no additional application window was launched. Native pointer checks confirmed the updated
+  control hierarchy and icon alignment, queue open and Escape close. No new native-audio run was
+  needed for this presentation-only change.
+- Transport uses primary fill for play/pause, tonal previous/next buttons and standard shuffle/repeat
+  controls. The 28dp main icon has matching 22dp horizontal and 14dp vertical padding inside 72 x 56.
+- Supporting-panel springs come from the installed library. Button state feedback remains native
+  to the component and is not claimed to use spring physics.
+
 ## Remaining gate
 
 Verify pointer dragging at the new top caption strip and the native top resize edge in the

@@ -93,7 +93,7 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
               child: queue.entries.isEmpty
                   ? Center(child: Text(strings.emptyQueue))
                   : ReorderableListView.builder(
-                      key: const ValueKey('queue-list'),
+                      key: const PageStorageKey('queue-list'),
                       scrollController: widget.scrollController,
                       buildDefaultDragHandles: false,
                       padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),

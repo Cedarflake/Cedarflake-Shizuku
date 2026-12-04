@@ -32,6 +32,7 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace>
   final _queueFocus = FocusNode();
   final _queueCloseFocus = FocusNode();
   final _queueScroll = ScrollController();
+  final _queueStorage = PageStorageBucket();
   bool _queueOpen = false;
   double _browserFooterHeight = 0;
   double _nowPlayingFooterHeight = 0;
@@ -85,11 +86,14 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace>
   }
 
   Widget? _queuePanel() => _queueOpen
-      ? PlaybackQueuePanel(
-          session: widget.session,
-          onClose: () => _showQueue(false),
-          closeFocus: _queueCloseFocus,
-          scrollController: _queueScroll,
+      ? PageStorage(
+          bucket: _queueStorage,
+          child: PlaybackQueuePanel(
+            session: widget.session,
+            onClose: () => _showQueue(false),
+            closeFocus: _queueCloseFocus,
+            scrollController: _queueScroll,
+          ),
         )
       : null;
 
@@ -117,11 +121,14 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace>
                   excluding: _open,
                   child: IgnorePointer(
                     ignoring: _open,
-                    child: widget.browserBuilder(
-                      _open
-                          ? SizedBox(height: _browserFooterHeight)
-                          : _playbackBar(),
-                      _open ? null : _queuePanel(),
+                    child: TickerMode(
+                      enabled: !_open,
+                      child: widget.browserBuilder(
+                        _open
+                            ? SizedBox(height: _browserFooterHeight)
+                            : _playbackBar(),
+                        _open ? null : _queuePanel(),
+                      ),
                     ),
                   ),
                 ),
@@ -141,12 +148,15 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace>
                                 0,
                                 (1 - _spatial.value) * 0.08,
                               ),
-                              child: NowPlayingPage(
-                                controller: widget.session.playback,
-                                supportingPanel: _open ? _queuePanel() : null,
-                                nativeRegions: widget.nativeRegions,
-                                backFocus: _backFocus,
-                                onBack: () => _show(false),
+                              child: TickerMode(
+                                enabled: _open,
+                                child: NowPlayingPage(
+                                  controller: widget.session.playback,
+                                  supportingPanel: _open ? _queuePanel() : null,
+                                  nativeRegions: widget.nativeRegions,
+                                  backFocus: _backFocus,
+                                  onBack: () => _show(false),
+                                ),
                               ),
                             ),
                           ),
