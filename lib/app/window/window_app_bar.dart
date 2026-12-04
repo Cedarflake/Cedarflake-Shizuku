@@ -18,7 +18,7 @@ class WindowAppBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final brand = Text(AppLocalizations.of(context).appName);
+    final caption = title ?? Text(AppLocalizations.of(context).appName);
     const dragSpace = SizedBox.expand();
     return SizedBox(
       height: windowAppBarHeight,
@@ -34,8 +34,7 @@ class WindowAppBar extends StatelessWidget {
           leadingWidth: 80,
           leading: leading,
           titleSpacing: leading == null ? 24 : 0,
-          title:
-              title ?? (nativeRegions ? DragToMoveArea(child: brand) : brand),
+          title: nativeRegions ? DragToMoveArea(child: caption) : caption,
           flexibleSpace: nativeRegions
               ? DragToMoveArea(child: dragSpace)
               : dragSpace,

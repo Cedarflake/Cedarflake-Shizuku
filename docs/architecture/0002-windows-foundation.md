@@ -68,8 +68,12 @@ generator's deprecation-suppression header is removed.
 ## Alternatives and consequences
 
 The default Windows title bar does not match the accepted integrated application chrome. Reusing
-the package's drag, resize and maximize regions preserves native title-bar behavior without
-implementing Windows hit testing in the application. Material controls retain keyboard/focus and
+the package's drag and maximize regions preserves native title-bar behavior without
+implementing Windows hit testing in the application. Windows edge resizing belongs to
+`nativeapi`'s hidden-title-bar implementation. Do not overlay `DragToResizeArea` on the
+client area: it duplicates the native frame and extends resize input into application content.
+Readonly title text and unused caption space share the move region; interactive controls
+retain separate hit targets. Material controls retain keyboard/focus and
 semantic behavior. A broader state-management dependency is unnecessary for this shell.
 
 The current `window_manager` major version uses `nativeapi`; its locked native artifacts and

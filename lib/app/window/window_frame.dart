@@ -30,6 +30,14 @@ class WindowFrame extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           FocusTraversalOrder(order: const NumericFocusOrder(1), child: child),
+          if (nativeRegions)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: windowAppBarTopPadding,
+              child: DragToMoveArea(child: const SizedBox.expand()),
+            ),
           Positioned(
             top: 8,
             right: 0,
@@ -97,7 +105,7 @@ class WindowFrame extends StatelessWidget {
     );
     return FocusTraversalGroup(
       policy: OrderedTraversalPolicy(),
-      child: nativeRegions ? DragToResizeArea(child: content) : content,
+      child: content,
     );
   }
 }
