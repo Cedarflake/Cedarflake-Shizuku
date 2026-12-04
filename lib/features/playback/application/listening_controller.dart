@@ -1,0 +1,111 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../domain/listening_details.dart';
+import '../domain/playback_state.dart';
+import 'playback_controller.dart';
+
+abstract interface class ListeningDetailsReader {
+  Future<ListeningDetails> read(PlaybackTrack track);
+}
+
+abstract interface class LyricOffsetStore {
+  Duration read(String path);
+  bool save(String path, Duration offset);
+}
+
+class ListeningController extends ChangeNotifier {
+  ListeningController(this._playback, this._reader, this._offsets) {
+    _playback.addListener(_trackChanged);
+    _trackChanged();
+  }
+  final PlaybackController _playback;
+  final ListeningDetailsReader _reader;
+  final LyricOffsetStore _offsets;
+  PlaybackTrack? _track;
+  ListeningDetails _details = const ListeningDetails();
+  Duration _offset = Duration.zero;
+  bool _loading = false;
+  bool _saveFailed = false;
+  bool _closed = false;
+  int _revision = 0;
+  Future<void>? _work;
+
+  ListeningDetails get details => _details;
+  Duration get offset => _offset;
+  bool get loading => _loading;
+  bool get offsetSaveFailed => _saveFailed;
+
+  void _trackChanged() {
+    final track = _playback.snapshot.track;
+    if (identical(track, _track)) return;
+    _track = track;
+    _revision++;
+    _details = const ListeningDetails();
+    _offset = track == null ? Duration.zero : _offsets.read(track.path);
+    _saveFailed = false;
+    _loading = track != null;
+    notifyListeners();
+    _schedule();
+  }
+
+  void retry() {
+    if (_closed || _track == null) return;
+    if (_saveFailed) {
+      setOffset(_offset);
+      if (!_details.lyricsUnavailable) return;
+    }
+    _revision++;
+    _loading = true;
+    notifyListeners();
+    _schedule();
+  }
+
+  void setOffset(Duration value) {
+    final track = _track;
+    if (_closed || track == null) return;
+    _offset = Duration(milliseconds: value.inMilliseconds.clamp(-60000, 60000));
+    _saveFailed = !_offsets.save(track.path, _offset);
+    notifyListeners();
+  }
+
+  void _schedule() {
+    if (_closed || _work != null || !_loading) return;
+    _work = _load().whenComplete(() {
+      _work = null;
+      if (!_closed && _loading) _schedule();
+    });
+  }
+
+  Future<void> _load() async {
+    final revision = _revision;
+    final track = _track;
+    if (track == null) return;
+    ListeningDetails result;
+    try {
+      result = await _reader.read(track);
+    } catch (_) {
+      result = const ListeningDetails(lyricsUnavailable: true);
+    }
+    if (_closed || revision != _revision) return;
+    _details = result;
+    _loading = false;
+    notifyListeners();
+  }
+
+  Future<void> retire() async {
+    if (!_closed) {
+      _closed = true;
+      _playback.removeListener(_trackChanged);
+      _revision++;
+    }
+    await _work;
+  }
+
+  @override
+  void dispose() {
+    unawaited(retire());
+    super.dispose();
+  }
+}

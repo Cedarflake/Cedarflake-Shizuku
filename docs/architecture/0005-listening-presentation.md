@@ -1,0 +1,100 @@
+# Listening details and presentation
+
+Status: accepted implementation boundary
+
+## Ownership
+
+PlaybackSession and PlaybackController retain queue and engine ownership. ListeningController
+observes track replacement and owns media-detail loading plus per-file lyric offset state.
+It permits one read in flight and coalesces subsequent selections to the latest request.
+Retirement detaches playback observations and joins the outstanding read; stale results
+cannot publish to a new track or a disposed owner.
+
+LocalListeningDetailsReader runs the admitted read-only metadata adapter on a separate
+isolate. It reuses catalog artwork paths where available and reads embedded artwork for
+external files. Same-basename UTF-8 LRC takes precedence over embedded lyrics. Sidecars
+are bounded to 256 KiB and lyric documents to 5,000 source lines; file attributes reject
+reparse/cloud-only inputs. Errors in optional details do not stop the audio session.
+The media sources and their tags remain unchanged.
+
+NativeLyricOffsetStore uses the admitted nativeapi Preferences capability. Keys hash a
+normalized Windows file path; values are bounded to +/-60 seconds. This is durable user
+state, separate from artwork caches. R5 move reconciliation must transfer these keys when
+a source identity is proven to move. Save failure retains the active offset and permits retry.
+
+## Artwork color
+
+Use material_color_utilities 0.13.0 (Apache-2.0), the package already used by Material UI.
+QuantizerCelebi and Score select a seed; ColorScheme.fromSeed produces paired semantic
+roles in the currently selected brightness. No application palette algorithm is introduced.
+The installed material_ui 1.12.0 image-color implementation and example were inspected;
+its helper omits disposal of temporary Image/Picture handles. The adapter instead decodes
+at most 112 by 112 pixels, releases ImageInfo in finally and runs the official quantizer
+outside the UI isolate. One extraction and four retained results bound the presentation cache.
+Re-selecting the same in-flight provider can publish that valid result; other stale results
+cannot change the displayed color. Missing/invalid covers inherit the application scheme.
+
+Only the now-playing page and its playback bar receive artwork-derived color. Returning
+to the library or settings restores the Ame application scheme for the bar. Theme brightness
+remains independent. IconButton variants own their foreground/background role pairing;
+a page-wide IconTheme color must not override filled-button foreground colors.
+
+## Lyrics and navigation
+
+flutter_lyric 4.1.0 (MIT) owns LRC parsing, timestamp selection, scrolling, line transitions,
+five-second return and offset-corrected pointer seek. Public configuration supplies Material
+styles, start alignment, disabled countdown, no post-scroll snap and the accepted resume delay.
+Shizuku adds keyboard selection/seek and selection semantics around that view, passes the
+existing playback timeline and combines disableAnimations with reduceMotion. Hidden views
+detach progress, and the component retires its scroll/ticker/timer resources. Untimed lyrics
+use normal scrollable text; missing lyrics never imply that a recording is instrumental.
+
+The pinned lyric view owns its ScrollController and exposes no wheel-motion parameter.
+Its scrollAnimation setting controls follow/line navigation, while Flutter pointerScroll moves
+immediately. External controller-based wheel packages cannot attach through that public API.
+LyricsScrollBehavior therefore uses Flutter's public ScrollableDetails controller and
+PointerSignalResolver to add a scoped wheel input adapter. A translucent sibling listener retains
+native pointer dispatch to the lyric view. DrivenScrollActivity owns the short easing animation;
+no lyric renderer, parser, drag physics or global binding is replaced. Repeated wheel input keeps
+its accumulated target, reversal uses the displayed position, and pointer input, layout changes,
+hidden views and retirement cancel the adapter's activity. Reduced motion uses native immediate
+wheel movement. Enabling mouse in dragDevices reuses Flutter's existing ballistic scrolling.
+
+The accepted official mini-player example expands the complete playback container, moves the
+artwork independently, and fades text and controls between layouts. OpenContainer 3.0.0 scales
+its complete destination through an internal FittedBox without a supported opt-out, so it does
+not provide this content behavior. Use Flutter's public PageRouteBuilder, RectTween,
+FadeTransition and a small CustomClipper<RRect> to compose the accepted pattern. The custom
+boundary only clips the animated container; page content keeps its final viewport constraints.
+The route owns the animation clock and uses the Material emphasized curve. Reduced motion
+sets both route durations to zero; disabling motion while open removes the route through the
+public Navigator API.
+
+The local Navigator stays inside WindowFrame and has its own HeroControllerScope. A standard
+Hero moves the browsing-bar artwork to the large now-playing artwork; the now-playing bar has
+no matching Hero. The two routes have separate bar/focus resources, while the queue transfers
+its single presentation and scroll owner. Queue presentation retains its Expressive transition.
+Route-local view resources do not create another audio owner.
+The now-playing bar uses the same route animation to interpolate its horizontal layout insets
+from the measured browsing-bar bounds to the now-playing bounds. AnimatedBuilder and Padding
+perform real layout at each width; no additional animation controller or horizontal scaling of
+the controls is introduced. Return measurements refresh after the browsing route is laid out,
+including changes to the window size while Now playing was open. The two bar endpoints retain
+separate keys and focus nodes; the queue keeps a single scroll and presentation owner.
+
+## Evidence
+
+- [Material Color Utilities](https://github.com/material-foundation/material-color-utilities/tree/main/dart)
+- [Material UI image-color API](https://pub.dev/documentation/material_ui/1.12.0/material_ui/ColorScheme/fromImageProvider.html)
+- [flutter_lyric 4.1.0](https://pub.dev/packages/flutter_lyric/versions/4.1.0)
+- [Flutter PageRouteBuilder](https://api.flutter.dev/flutter/widgets/PageRouteBuilder-class.html)
+- [Flutter ScrollBehavior](https://api.flutter.dev/flutter/widgets/ScrollBehavior-class.html)
+- [Flutter pointer signal resolver](https://api.flutter.dev/flutter/gestures/PointerSignalResolver-class.html)
+- [Flutter DrivenScrollActivity](https://api.flutter.dev/flutter/widgets/DrivenScrollActivity-class.html)
+- [Flutter Hero](https://api.flutter.dev/flutter/widgets/Hero-class.html)
+- [Official mini-player transition video](https://firebasestorage.googleapis.com/v0/b/design-spec/o/projects%2Fgoogle-material-3%2Fimages%2Flyfrf9ld-GM3-Transitions-TransitionPatterns-3-6-v01.mp4?alt=media)
+- [OpenContainer source](https://github.com/flutter/packages/blob/animations-v3.0.0/packages/animations/lib/src/open_container.dart)
+
+The Material 3 page requires JavaScript. Its linked official transition video was inspected
+frame by frame for both opening and closing; the implementation uses that observed pattern
+and the public Flutter APIs above.

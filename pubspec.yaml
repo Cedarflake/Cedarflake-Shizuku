@@ -13,6 +13,8 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   material_ui: 1.12.0
+  material_color_utilities: 0.13.0
+  flutter_lyric: 4.1.0
   material_navigation: 0.1.1
   material_symbols_icons: 4.2960.0
   window_manager: 0.7.0
@@ -24,6 +26,7 @@ dependencies:
   path_provider: 2.1.6
   path: 1.9.1
   ffi: 2.2.0
+  crypto: 3.0.8
   mpv_audio_kit:
     path: third_party/mpv_audio_kit
 

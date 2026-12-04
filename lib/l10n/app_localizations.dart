@@ -654,6 +654,72 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'{count} 首'**
   String queueTrackCount(int count);
+
+  /// No description provided for @lyricsUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无歌词'**
+  String get lyricsUnavailable;
+
+  /// No description provided for @lyricsReadUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法读取歌词'**
+  String get lyricsReadUnavailable;
+
+  /// No description provided for @lyricsReturnToCurrent.
+  ///
+  /// In zh, this message translates to:
+  /// **'返回当前歌词'**
+  String get lyricsReturnToCurrent;
+
+  /// No description provided for @lyricsOffset.
+  ///
+  /// In zh, this message translates to:
+  /// **'歌词偏移'**
+  String get lyricsOffset;
+
+  /// No description provided for @secondsUnit.
+  ///
+  /// In zh, this message translates to:
+  /// **'秒'**
+  String get secondsUnit;
+
+  /// No description provided for @lyricsEarlier.
+  ///
+  /// In zh, this message translates to:
+  /// **'提前 0.1 秒'**
+  String get lyricsEarlier;
+
+  /// No description provided for @lyricsLater.
+  ///
+  /// In zh, this message translates to:
+  /// **'延后 0.1 秒'**
+  String get lyricsLater;
+
+  /// No description provided for @lyricsResetOffset.
+  ///
+  /// In zh, this message translates to:
+  /// **'重置'**
+  String get lyricsResetOffset;
+
+  /// No description provided for @lyricsOffsetValue.
+  ///
+  /// In zh, this message translates to:
+  /// **'偏移 {seconds} 秒'**
+  String lyricsOffsetValue(String seconds);
+
+  /// No description provided for @lyricsOffsetSaveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法保存偏移'**
+  String get lyricsOffsetSaveFailed;
+
+  /// No description provided for @lyrics.
+  ///
+  /// In zh, this message translates to:
+  /// **'歌词'**
+  String get lyrics;
 }
 
 class _AppLocalizationsDelegate

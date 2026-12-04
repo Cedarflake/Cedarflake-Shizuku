@@ -3,27 +3,33 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../application/playback_session.dart';
+import '../application/listening_controller.dart';
 import 'playback_transport.dart';
 import 'playback_progress.dart';
 import 'playback_volume_control.dart';
 import 'track_artwork.dart';
+import 'now_playing_route.dart';
 
 class PlaybackBar extends StatefulWidget {
   const PlaybackBar({
     required this.session,
+    this.listening,
     required this.toggleQueue,
     required this.queueFocus,
     required this.queueOpen,
     required this.openNowPlaying,
     required this.entryFocus,
+    this.artworkHeroTag,
     super.key,
   });
   final PlaybackSession session;
+  final ListeningController? listening;
   final VoidCallback toggleQueue;
   final FocusNode queueFocus;
   final bool queueOpen;
   final VoidCallback openNowPlaying;
   final FocusNode entryFocus;
+  final Object? artworkHeroTag;
 
   @override
   State<PlaybackBar> createState() => _PlaybackBarState();
@@ -32,12 +38,22 @@ class PlaybackBar extends StatefulWidget {
 class _PlaybackBarState extends State<PlaybackBar> {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([widget.session, widget.session.playback]),
+    listenable: Listenable.merge([
+      widget.session,
+      widget.session.playback,
+      widget.listening,
+    ]),
     builder: (context, _) {
       final state = widget.session.playback.snapshot;
       final track = state.track;
+      final details = widget.listening?.details;
       final strings = AppLocalizations.of(context);
       final colors = Theme.of(context).colorScheme;
+      final artwork = TrackArtwork(
+        path: track?.artworkPath,
+        bytes: details?.artwork,
+        size: 48,
+      );
       final entry = Semantics(
         container: true,
         button: true,
@@ -54,7 +70,15 @@ class _PlaybackBarState extends State<PlaybackBar> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  TrackArtwork(path: track?.artworkPath, size: 48),
+                  if (widget.artworkHeroTag case final tag?)
+                    Hero(
+                      tag: tag,
+                      curve: nowPlayingMotionCurve,
+                      reverseCurve: nowPlayingMotionCurve,
+                      child: artwork,
+                    )
+                  else
+                    artwork,
                   const SizedBox(width: 12),
                   Flexible(
                     child: Column(
@@ -62,14 +86,16 @@ class _PlaybackBarState extends State<PlaybackBar> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          track?.title ?? strings.chooseTrack,
+                          details?.title ?? track?.title ?? strings.chooseTrack,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.titleSmall,
                         ),
                         if (track != null)
                           Text(
-                            track.artist ?? strings.unknownArtist,
+                            details?.artist ??
+                                track.artist ??
+                                strings.unknownArtist,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.bodySmall

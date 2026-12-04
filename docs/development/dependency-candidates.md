@@ -1,8 +1,8 @@
 # Capability reuse and dependency candidates
 
 The [roadmap](../roadmap.md) owns delivery order. This registry identifies existing capabilities,
-application integration work and unresolved choices. Only the foundation admissions below are
-qualified in the application; later rows record available APIs or candidates for their active stage.
+application integration work and unresolved choices. The admission table records integrated foundations; stage rows distinguish reused capabilities
+from candidates and link to the relevant integration decisions.
 
 ## Admitted foundation
 
@@ -43,8 +43,8 @@ and [plugin builder](https://github.com/material-foundation/flutter-packages/blo
 
 | Stage | Capability | Reuse first | Application work or stage-specific check |
 | --- | --- | --- | --- |
-| R4 | Layout, color and motion | Material components, theme parameters and existing supporting-panel/Slider extensions; `ColorScheme.fromImageProvider` generates the artwork-derived scheme | Compose the accepted layout; connect artwork changes, bounded caching and fallback; reject stale results. No separate quantizer, palette generator or spring engine is planned. |
-| R4 | Lyrics | Existing metadata readers expose lyrics; evaluate `flutter_lyric` for LRC parsing and scrolling presentation | Connect bounded source reads and playback time; configure manual browsing/return and persist offsets. Check Material UI compatibility, keyboard/semantics and reduced motion before admission; extend only verified missing behavior. |
+| R4 | Layout, color and motion | Material components, theme parameters and existing supporting-panel/Slider extensions; official `material_color_utilities` 0.13.0 supplies image quantization/score and `ColorScheme.fromSeed` generates the scheme; Flutter routes, clipping, Hero and animation primitives compose the container transition | Compose the accepted layout; connect artwork changes, bounded caching and fallback; reject stale results. Reuse the official algorithms with bounded decode/disposal; keep content at its own layout size while the container and shared cover transition; no separate motion engine. |
+| R4 | Lyrics | Existing metadata readers expose lyrics; `flutter_lyric` 4.1.0 supplies parsing and scrolling presentation | Connect bounded source reads and playback time; configure manual browsing/return and persist offsets. Supply Material styling, keyboard/semantics and reduced motion through public APIs; see the [listening boundary](../architecture/0005-listening-presentation.md). |
 | R5 | Browsing and search | Existing SQLite queries/indexes and Flutter lazy lists; evaluate SQLite FTS5 if needed | Define collection queries, ordering, paging and query-to-session mapping. Verify Unicode matching and the bundled FTS5 capability before selection. |
 | R5 | Automatic synchronization | Existing scanner/checkpoints, Dart filesystem notifications and Ame's reconciliation behavior | Reconcile changes and interrupted watches; preserve identities and user decisions. Use a narrow native identity adapter only where Dart lacks the needed evidence. |
 | R6 | Collections and restoration | Existing SQLite transactions/migrations, session snapshots and window adapter | Define durable favorites, playlist membership, history and restore policy. Evaluate a local-file M3U/M3U8 codec for exchange; do not introduce a second storage engine by default. |
@@ -61,10 +61,10 @@ and [plugin builder](https://github.com/material-foundation/flutter-packages/blo
   checked against installed 1.12.0 source and its `dynamic_content_color.0.dart` example.
 - [Existing metadata lyrics field](../../third_party/audio_metadata_reader/lib/src/parsers/tags/tag_parser.dart)
   and [container mapping](../../third_party/audio_metadata_reader/lib/src/parser.dart): the library
-  already extracts supported embedded lyrics; Shizuku's inspection result does not yet expose them.
-- [flutter_lyric](https://pub.dev/packages/flutter_lyric) is a parser/view candidate, not an admitted
-  visual style. Check its current source, maintenance, license, dependencies and behavior during R4;
-  its advertised style does not replace the accepted Material layout.
+  already extracts supported embedded lyrics; the R4 inspection result now exposes them.
+- [flutter_lyric](https://pub.dev/packages/flutter_lyric/versions/4.1.0) is admitted for parsing
+  and scrolling. Material styling and keyboard/semantics are supplied by the integration;
+  [R4 admission](../architecture/0005-listening-presentation.md) records its boundaries.
 - [SQLite FTS5](https://sqlite.org/fts5.html) supplies search indexing;
   [Dart watch](https://api.dart.dev/dart-io/FileSystemEntity/watch.html) already uses
   `ReadDirectoryChangesW` on Windows. Watch termination/overflow and ambiguous moves still require

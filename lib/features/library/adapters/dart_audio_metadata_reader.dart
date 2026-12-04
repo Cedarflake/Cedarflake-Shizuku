@@ -67,6 +67,7 @@ class DartAudioMetadataReader implements AudioMetadataReader {
         artist: _present(fields.artist),
         album: _present(fields.album),
         genre: _present(fields.genre),
+        lyrics: _present(fields.lyrics),
         durationMs: durationMs != null && durationMs > 0 ? durationMs : null,
         artworkData: artwork.data,
         artworkMimeType: artwork.mimeType,
@@ -99,6 +100,7 @@ typedef _MetadataFields = ({
   String? artist,
   String? album,
   String? genre,
+  String? lyrics,
   Duration? duration,
   List<metadata.Picture> pictures,
 });
@@ -106,6 +108,7 @@ typedef _MetadataFields = ({
 _MetadataFields _fields(Object parsed) => switch (parsed) {
   metadata.Mp3Metadata() => (
     title: parsed.songName,
+    lyrics: parsed.lyric,
     // TPE1 is the track performer; TPE2 can identify a compilation's album artist.
     artist: _present(parsed.leadPerformer) ?? _present(parsed.bandOrOrchestra),
     album: parsed.album,
@@ -115,6 +118,7 @@ _MetadataFields _fields(Object parsed) => switch (parsed) {
   ),
   metadata.VorbisMetadata() => (
     title: parsed.title.firstOrNull,
+    lyrics: parsed.lyric,
     artist: _joined(parsed.artist),
     album: parsed.album.firstOrNull,
     genre: _joined(parsed.genres),
@@ -122,6 +126,7 @@ _MetadataFields _fields(Object parsed) => switch (parsed) {
     pictures: parsed.pictures,
   ),
   metadata.Mp4Metadata() => (
+    lyrics: parsed.lyrics,
     title: parsed.title,
     artist: parsed.artist,
     album: parsed.album,
@@ -130,6 +135,7 @@ _MetadataFields _fields(Object parsed) => switch (parsed) {
     pictures: [?parsed.picture],
   ),
   metadata.RiffMetadata() => (
+    lyrics: null,
     title: parsed.title,
     artist: parsed.artist,
     album: parsed.album,
@@ -138,6 +144,7 @@ _MetadataFields _fields(Object parsed) => switch (parsed) {
     pictures: parsed.pictures,
   ),
   metadata.ApeMetadata() => (
+    lyrics: parsed.lyric,
     title: parsed.title,
     artist: parsed.artist,
     album: parsed.album,

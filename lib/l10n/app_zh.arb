@@ -121,5 +121,23 @@
         "type": "int"
       }
     }
-  }
+  },
+  "lyricsUnavailable": "暂无歌词",
+  "lyricsReadUnavailable": "无法读取歌词",
+  "lyricsReturnToCurrent": "返回当前歌词",
+  "lyricsOffset": "歌词偏移",
+  "secondsUnit": "秒",
+  "lyricsEarlier": "提前 0.1 秒",
+  "lyricsLater": "延后 0.1 秒",
+  "lyricsResetOffset": "重置",
+  "lyricsOffsetValue": "偏移 {seconds} 秒",
+  "@lyricsOffsetValue": {
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsOffsetSaveFailed": "无法保存偏移",
+  "lyrics": "歌词"
 }

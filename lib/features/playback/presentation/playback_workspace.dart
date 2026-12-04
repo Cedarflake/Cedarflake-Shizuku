@@ -1,201 +1,349 @@
-import 'package:flutter/physics.dart';
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../application/listening_controller.dart';
 import '../application/playback_session.dart';
-import 'playback_queue_panel.dart';
-import 'playback_feedback.dart';
+import 'artwork_colors.dart';
 import 'now_playing_page.dart';
+import 'now_playing_route.dart';
 import 'playback_bar.dart';
+import 'playback_feedback.dart';
+import 'playback_queue_panel.dart';
+import 'track_artwork.dart';
 
 class PlaybackWorkspace extends StatefulWidget {
   const PlaybackWorkspace({
     required this.session,
+    this.listening,
     required this.browserBuilder,
     this.nativeRegions = true,
     super.key,
   });
   final PlaybackSession session;
+  final ListeningController? listening;
   final bool nativeRegions;
   final Widget Function(Widget? footer, Widget? supportingPanel) browserBuilder;
   @override
   State<PlaybackWorkspace> createState() => _PlaybackWorkspaceState();
 }
 
-class _PlaybackWorkspaceState extends State<PlaybackWorkspace>
-    with TickerProviderStateMixin {
-  late final _spatial = AnimationController.unbounded(vsync: this);
-  late final _effects = AnimationController.unbounded(vsync: this);
+class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
+  final _navigatorKey = GlobalKey<NavigatorState>();
+  final _heroController = HeroController();
+  final _artworkHeroTag = Object();
+  final _browserBarKey = GlobalKey();
+  final _playerBarKey = GlobalKey();
+  final _queuePanelKey = GlobalKey();
   final _entryFocus = FocusNode();
+  final _playerEntryFocus = FocusNode();
   final _backFocus = FocusNode();
-  final _barKey = GlobalKey();
-  final _queueFocus = FocusNode();
+  final _browserQueueFocus = FocusNode();
+  final _playerQueueFocus = FocusNode();
   final _queueCloseFocus = FocusNode();
   final _queueScroll = ScrollController();
   final _queueStorage = PageStorageBucket();
-  bool _queueOpen = false;
-  double _browserFooterHeight = 0;
-  double _nowPlayingFooterHeight = 0;
-  bool _open = false;
+  final _nowPlaying = ValueNotifier(false);
+  final _queueOpen = ValueNotifier(false);
+  late final _viewChanges = Listenable.merge([_nowPlaying, _queueOpen]);
+  final _artworkColors = ArtworkColors();
+  PageRoute<void>? _playerRoute;
+  Rect? _browserBarBounds;
 
-  void _show(bool open) {
-    if (open == _open) return;
-    final footerHeight = _barKey.currentContext?.size?.height;
-    if (footerHeight != null) {
-      if (open) {
-        _browserFooterHeight = footerHeight;
-      } else {
-        _nowPlayingFooterHeight = footerHeight;
-      }
+  bool get _motionDisabled =>
+      MediaQuery.disableAnimationsOf(context) ||
+      MediaQuery.reduceMotionOf(context);
+
+  @override
+  void initState() {
+    super.initState();
+    widget.session.playback.addListener(_updateArtwork);
+    widget.listening?.addListener(_updateArtwork);
+    _updateArtwork();
+  }
+
+  @override
+  void didUpdateWidget(PlaybackWorkspace oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.session != widget.session) {
+      oldWidget.session.playback.removeListener(_updateArtwork);
+      widget.session.playback.addListener(_updateArtwork);
     }
-    setState(() => _open = open);
-    final target = open ? 1.0 : 0.0;
-    if (MediaQuery.disableAnimationsOf(context) ||
-        MediaQuery.reduceMotionOf(context)) {
-      _spatial.value = target;
-      _effects.value = target;
-    } else {
-      _spatial.animateWith(
-        SpringSimulation(
-          Springs.standardSlowSpatial,
-          _spatial.value,
-          target,
-          _spatial.velocity,
-        ),
-      );
-      _effects.animateWith(
-        SpringSimulation(
-          Springs.standardDefaultEffects,
-          _effects.value,
-          target,
-          _effects.velocity,
-        ),
-      );
+    if (oldWidget.listening != widget.listening) {
+      oldWidget.listening?.removeListener(_updateArtwork);
+      widget.listening?.addListener(_updateArtwork);
     }
+    _updateArtwork();
+  }
+
+  void _updateArtwork() => _artworkColors.select(
+    trackArtworkProvider(
+      path: widget.session.playback.snapshot.track?.artworkPath,
+      bytes: widget.listening?.details.artwork,
+    ),
+  );
+
+  void _openNowPlaying() {
+    final navigator = _navigatorKey.currentState;
+    if (_nowPlaying.value || _playerRoute != null || navigator == null) return;
+    _measureBrowserBar();
+    final bounds = _browserBarBounds;
+    if (bounds == null) return;
+    final colors = Theme.of(context).colorScheme;
+    final route = createNowPlayingRoute(
+      builder: _buildNowPlaying,
+      sourceBounds: () => _browserBarBounds ?? bounds,
+      closedColor: colors.surfaceContainer,
+      openColor: colors.surface,
+      reduceMotion: _motionDisabled,
+    );
+    _playerRoute = route;
+    _nowPlaying.value = true;
+    unawaited(navigator.push<void>(route));
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) (_open ? _backFocus : _entryFocus).requestFocus();
+      if (mounted && _nowPlaying.value && route.isCurrent) {
+        _backFocus.requestFocus();
+      }
     });
+    unawaited(
+      route.completed.then((_) {
+        if (!mounted || !identical(route, _playerRoute)) return;
+        _playerRoute = null;
+        _nowPlaying.value = false;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && !_nowPlaying.value) _entryFocus.requestFocus();
+        });
+      }),
+    );
+  }
+
+  void _returnToBrowser() {
+    if (!_nowPlaying.value) return;
+    _measureBrowserBar();
+    _nowPlaying.value = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_nowPlaying.value) _measureBrowserBar();
+    });
+  }
+
+  void _closeNowPlaying() {
+    if (!_nowPlaying.value) return;
+    _returnToBrowser();
+    final route = _playerRoute;
+    if (_motionDisabled && route != null) {
+      route.navigator?.removeRoute(route);
+    } else {
+      route?.navigator?.pop();
+    }
+  }
+
+  void _measureBrowserBar() {
+    final bar = _browserBarKey.currentContext?.findRenderObject();
+    final navigator = _navigatorKey.currentContext?.findRenderObject();
+    if (bar is! RenderBox ||
+        navigator is! RenderBox ||
+        !bar.attached ||
+        !bar.hasSize ||
+        !navigator.hasSize) {
+      return;
+    }
+    _browserBarBounds = MatrixUtils.transformRect(
+      bar.getTransformTo(navigator),
+      Offset.zero & bar.size,
+    );
   }
 
   void _showQueue(bool open) {
-    if (open == _queueOpen) return;
-    setState(() => _queueOpen = open);
+    if (open == _queueOpen.value) return;
+    _queueOpen.value = open;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) (open ? _queueCloseFocus : _queueFocus).requestFocus();
+      if (!mounted) return;
+      final trigger = _nowPlaying.value
+          ? _playerQueueFocus
+          : _browserQueueFocus;
+      (open ? _queueCloseFocus : trigger).requestFocus();
     });
   }
 
-  Widget? _queuePanel() => _queueOpen
+  Widget? _queuePanel() => _queueOpen.value
       ? PageStorage(
+          key: _queuePanelKey,
           bucket: _queueStorage,
-          child: PlaybackQueuePanel(
-            session: widget.session,
-            onClose: () => _showQueue(false),
-            closeFocus: _queueCloseFocus,
-            scrollController: _queueScroll,
+          child: Theme(
+            data: Theme.of(context),
+            child: PlaybackQueuePanel(
+              session: widget.session,
+              onClose: () => _showQueue(false),
+              closeFocus: _queueCloseFocus,
+              scrollController: _queueScroll,
+            ),
           ),
         )
       : null;
 
   @override
-  Widget build(BuildContext context) => PlaybackFeedback(
-    session: widget.session,
-    anchorKey: _barKey,
-    openQueue: () => _showQueue(true),
-    child: CallbackShortcuts(
-      bindings: _open || _queueOpen
-          ? {
-              const SingleActivator(LogicalKeyboardKey.escape): () =>
-                  _queueOpen ? _showQueue(false) : _show(false),
-            }
-          : {},
-      child: AnimatedBuilder(
-        animation: Listenable.merge([_spatial, _effects]),
-        builder: (context, _) => ClipRect(
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              ExcludeFocus(
-                excluding: _open,
-                child: ExcludeSemantics(
-                  excluding: _open,
-                  child: IgnorePointer(
-                    ignoring: _open,
-                    child: TickerMode(
-                      enabled: !_open,
-                      child: widget.browserBuilder(
-                        _open
-                            ? SizedBox(height: _browserFooterHeight)
-                            : _playbackBar(),
-                        _open ? null : _queuePanel(),
-                      ),
-                    ),
-                  ),
-                ),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _viewChanges,
+    builder: (context, _) => PlaybackFeedback(
+      session: widget.session,
+      anchorKey: _nowPlaying.value ? _playerBarKey : _browserBarKey,
+      openQueue: () => _showQueue(true),
+      child: CallbackShortcuts(
+        bindings: _nowPlaying.value || _queueOpen.value
+            ? {
+                const SingleActivator(LogicalKeyboardKey.escape): () =>
+                    _queueOpen.value ? _showQueue(false) : _closeNowPlaying(),
+              }
+            : {},
+        child: Focus(
+          autofocus: true,
+          child: HeroControllerScope(
+            controller: _heroController,
+            child: Navigator(
+              key: _navigatorKey,
+              routeTraversalEdgeBehavior: TraversalEdgeBehavior.parentScope,
+              onGenerateRoute: (settings) => MaterialPageRoute<void>(
+                settings: settings,
+                builder: _buildBrowser,
               ),
-              if (_open || _effects.value > 0.001)
-                IgnorePointer(
-                  ignoring: !_open,
-                  child: ExcludeFocus(
-                    excluding: !_open,
-                    child: Column(
-                      children: [
-                        Expanded(
-                          child: Opacity(
-                            opacity: _effects.value.clamp(0, 1),
-                            child: FractionalTranslation(
-                              translation: Offset(
-                                0,
-                                (1 - _spatial.value) * 0.08,
-                              ),
-                              child: TickerMode(
-                                enabled: _open,
-                                child: NowPlayingPage(
-                                  controller: widget.session.playback,
-                                  supportingPanel: _open ? _queuePanel() : null,
-                                  nativeRegions: widget.nativeRegions,
-                                  backFocus: _backFocus,
-                                  onBack: () => _show(false),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (_open)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-                            child: _playbackBar(),
-                          )
-                        else
-                          SizedBox(height: _nowPlayingFooterHeight + 16),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
+            ),
           ),
         ),
       ),
     ),
   );
 
-  Widget _playbackBar() => PlaybackBar(
-    key: _barKey,
+  Widget _buildBrowser(BuildContext context) => ListenableBuilder(
+    listenable: _viewChanges,
+    builder: (context, _) => ExcludeFocus(
+      excluding: _nowPlaying.value,
+      child: ExcludeSemantics(
+        excluding: _nowPlaying.value,
+        child: IgnorePointer(
+          ignoring: _nowPlaying.value,
+          child: TickerMode(
+            enabled: !_nowPlaying.value,
+            child: widget.browserBuilder(
+              _playbackBar(nowPlaying: false),
+              _nowPlaying.value ? null : _queuePanel(),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _buildNowPlaying(BuildContext context) => PopScope<void>(
+    onPopInvokedWithResult: (didPop, result) {
+      if (mounted && didPop) _returnToBrowser();
+    },
+    child: ListenableBuilder(
+      listenable: _viewChanges,
+      builder: (context, _) => IgnorePointer(
+        ignoring: !_nowPlaying.value,
+        child: ExcludeFocus(
+          excluding: !_nowPlaying.value,
+          child: ExcludeSemantics(
+            excluding: !_nowPlaying.value,
+            child: TickerMode(
+              enabled: _nowPlaying.value,
+              child: ArtworkTheme(
+                colors: _artworkColors,
+                child: Builder(
+                  builder: (context) => ColoredBox(
+                    color: Theme.of(context).colorScheme.surface,
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: NowPlayingPage(
+                            controller: widget.session.playback,
+                            listening: widget.listening,
+                            artworkHeroTag: _artworkHeroTag,
+                            supportingPanel: !_queueOpen.value
+                                ? null
+                                : _nowPlaying.value
+                                ? _queuePanel()
+                                : const SizedBox.expand(),
+                            nativeRegions: widget.nativeRegions,
+                            backFocus: _backFocus,
+                            onBack: _closeNowPlaying,
+                          ),
+                        ),
+                        _playerBarTransition(),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  Widget _playerBarTransition() => LayoutBuilder(
+    builder: (context, constraints) {
+      const target = EdgeInsets.fromLTRB(24, 0, 24, 16);
+      final bar = _playbackBar(nowPlaying: true);
+      final animation = _playerRoute?.animation;
+      if (_motionDisabled || animation == null) {
+        return Padding(padding: target, child: bar);
+      }
+      return AnimatedBuilder(
+        animation: animation,
+        child: bar,
+        builder: (context, child) {
+          final bounds = _browserBarBounds;
+          final source = bounds == null
+              ? target
+              : EdgeInsets.fromLTRB(
+                  bounds.left.clamp(0, constraints.maxWidth),
+                  0,
+                  (constraints.maxWidth - bounds.right).clamp(
+                    0,
+                    constraints.maxWidth,
+                  ),
+                  16,
+                );
+          return Padding(
+            padding: EdgeInsets.lerp(
+              source,
+              target,
+              nowPlayingMotionCurve.transform(animation.value),
+            )!,
+            child: child,
+          );
+        },
+      );
+    },
+  );
+
+  Widget _playbackBar({required bool nowPlaying}) => PlaybackBar(
+    key: nowPlaying ? _playerBarKey : _browserBarKey,
     session: widget.session,
-    queueFocus: _queueFocus,
-    queueOpen: _queueOpen,
-    toggleQueue: () => _showQueue(!_queueOpen),
-    entryFocus: _entryFocus,
-    openNowPlaying: () => _show(true),
+    listening: widget.listening,
+    queueFocus: nowPlaying ? _playerQueueFocus : _browserQueueFocus,
+    queueOpen: _queueOpen.value,
+    toggleQueue: () => _showQueue(!_queueOpen.value),
+    entryFocus: nowPlaying ? _playerEntryFocus : _entryFocus,
+    openNowPlaying: _openNowPlaying,
+    artworkHeroTag: nowPlaying ? null : _artworkHeroTag,
   );
 
   @override
   void dispose() {
-    _spatial.dispose();
-    _effects.dispose();
+    widget.session.playback.removeListener(_updateArtwork);
+    widget.listening?.removeListener(_updateArtwork);
+    _artworkColors.dispose();
+    _heroController.dispose();
+    _nowPlaying.dispose();
+    _queueOpen.dispose();
     _entryFocus.dispose();
+    _playerEntryFocus.dispose();
     _backFocus.dispose();
-    _queueFocus.dispose();
+    _browserQueueFocus.dispose();
+    _playerQueueFocus.dispose();
     _queueCloseFocus.dispose();
     _queueScroll.dispose();
     super.dispose();

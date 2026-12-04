@@ -10,6 +10,9 @@ import '../../features/library/application/library_controller.dart';
 import '../../features/library/adapters/sqlite_library_gateway.dart';
 import '../../features/playback/adapters/mpv_playback_backend.dart';
 import '../../features/playback/application/playback_controller.dart';
+import '../../features/playback/application/listening_controller.dart';
+import '../../features/playback/adapters/local_listening_details_reader.dart';
+import '../../features/playback/adapters/native_lyric_offset_store.dart';
 import '../../features/playback/application/playback_session.dart';
 
 import '../../features/settings/adapters/native_theme_preference_store.dart';
@@ -47,6 +50,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
   late final LibraryController _library;
   late final PlaybackController _playback;
   late final PlaybackSession _session;
+  late final ListeningController _listening;
   late final ActivationController _activation;
   late final NativeActivationSource _activationSource;
 
@@ -68,6 +72,11 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     });
     _playback = PlaybackController(MpvPlaybackBackend.create);
     _session = PlaybackSession(_playback);
+    _listening = ListeningController(
+      _playback,
+      const LocalListeningDetailsReader(),
+      const NativeLyricOffsetStore(),
+    );
     _activation = ActivationController(
       session: _session,
       activateWindow: () => backend.show(restoreMinimized: true),
@@ -77,6 +86,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
       backend,
       beforeClose: () async {
         await _activationSource.beginClose();
+        await _listening.retire();
         await _session.retire();
         await _library.retire();
       },
@@ -108,6 +118,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     accentColor: _accentColor,
     library: _library,
     session: _session,
+    listening: _listening,
     selectFolder: () => getDirectoryPath(),
   );
 
@@ -116,6 +127,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     _activationSource.dispose();
     _activation.dispose();
     _window.dispose();
+    _listening.dispose();
     _session.dispose();
     _playback.dispose();
     _library.dispose();

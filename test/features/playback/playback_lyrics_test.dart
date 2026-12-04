@@ -1,0 +1,272 @@
+import 'package:cedarflake_shizuku/app/presentation/shizuku_theme.dart';
+import 'package:cedarflake_shizuku/features/playback/presentation/playback_lyrics.dart';
+import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_lyric/flutter_lyric.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+void main() {
+  testWidgets(
+    'keyboard selection seeks on the offset-adjusted player timeline',
+    (tester) async {
+      final seeks = <Duration>[];
+      final offsets = <Duration>[];
+      await tester.pumpWidget(
+        _host(
+          text: '[offset:200]\n$_timedLyrics',
+          offset: const Duration(milliseconds: 500),
+          onSeek: seeks.add,
+          onOffsetChanged: offsets.add,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final focus = tester.widget<FocusableActionDetector>(
+        find.byKey(const ValueKey('lyrics-focus')),
+      );
+      focus.focusNode!.requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('lyrics-return')), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(seeks, [const Duration(milliseconds: 2300)]);
+      expect(find.byKey(const ValueKey('lyrics-return')), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('lyrics-offset')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('lyrics-earlier')));
+      await tester.pumpAndSettle();
+      expect(offsets, [const Duration(milliseconds: 600)]);
+      await tester.pumpWidget(_host(trackKey: 'next', text: _timedLyrics));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(offsets, [const Duration(milliseconds: 600)]);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets('new manual input restarts the five-second follow deadline', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _host(text: _timedLyrics, disableAnimations: false),
+    );
+    await tester.pumpAndSettle();
+    Future<void> scroll() async {
+      await tester.sendEventToBinding(
+        PointerScrollEvent(
+          position: tester.getCenter(find.byType(LyricView)),
+          scrollDelta: const Offset(0, 100),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await scroll();
+    await tester.pump(const Duration(seconds: 4));
+    await scroll();
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.byKey(const ValueKey('lyrics-return')), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1100));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('lyrics-return')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('hidden views detach progress and a new track clears browsing', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _host(text: _timedLyrics, offset: const Duration(seconds: 1)),
+    );
+    await tester.pumpAndSettle();
+    final controller = tester
+        .widget<LyricView>(find.byType(LyricView))
+        .controller;
+    await controller.scrollToLine(8, animate: false);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('lyrics-return')), findsOneWidget);
+
+    await tester.pumpWidget(
+      _host(
+        text: _timedLyrics,
+        offset: const Duration(seconds: 1),
+        enabled: false,
+      ),
+    );
+    await tester.pump(const Duration(seconds: 6));
+    expect(controller.progressSource, isNull);
+    expect(find.byKey(const ValueKey('lyrics-return')), findsOneWidget);
+
+    await tester.pumpWidget(
+      _host(
+        trackKey: 'second',
+        text: '[00:00.00]New opening\n[00:10.00]New ending',
+        position: Duration.zero,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.progressSource, isNotNull);
+    expect(controller.timeOffset, Duration.zero);
+    expect(controller.activeLine?.text, 'New opening');
+    expect(find.byKey(const ValueKey('lyrics-return')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('mouse wheel eases, reverses and keeps line taps available', (
+    tester,
+  ) async {
+    final seeks = <Duration>[];
+    await tester.pumpWidget(
+      _host(text: _timedLyrics, disableAnimations: false, onSeek: seeks.add),
+    );
+    await tester.pumpAndSettle();
+    final view = find.byType(LyricView);
+    final scrollable = tester.state<ScrollableState>(
+      find.descendant(of: view, matching: find.byType(Scrollable)),
+    );
+    final origin = scrollable.position.pixels;
+    Future<void> wheel(double delta) async {
+      await tester.sendEventToBinding(
+        PointerScrollEvent(
+          kind: PointerDeviceKind.mouse,
+          position: tester.getCenter(view),
+          scrollDelta: Offset(0, delta),
+        ),
+      );
+      await tester.pump();
+    }
+
+    await wheel(100);
+    expect(scrollable.position.pixels, origin);
+    await tester.pump(const Duration(milliseconds: 50));
+    final intermediate = scrollable.position.pixels;
+    expect(intermediate, greaterThan(origin));
+    expect(intermediate, lessThan(origin + 100));
+    await wheel(-60);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(scrollable.position.pixels, lessThan(intermediate));
+    final start = scrollable.position.minScrollExtent;
+    scrollable.position.jumpTo(start);
+    await wheel(100);
+    await wheel(-60);
+    await tester.pumpAndSettle();
+    expect(scrollable.position.pixels, start);
+
+    await tester
+        .widget<LyricView>(view)
+        .controller
+        .scrollToLine(4, animate: false);
+    await tester.pumpAndSettle();
+    await wheel(8);
+    await tester.pump(const Duration(milliseconds: 30));
+    await tester.tapAt(tester.getCenter(view));
+    await tester.pumpAndSettle();
+    expect(seeks, hasLength(1));
+
+    await wheel(100);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('mouse dragging continues after release', (tester) async {
+    await tester.pumpWidget(
+      _host(text: _timedLyrics, disableAnimations: false),
+    );
+    await tester.pumpAndSettle();
+    final view = find.byType(LyricView);
+    final scrollable = tester.state<ScrollableState>(
+      find.descendant(of: view, matching: find.byType(Scrollable)),
+    );
+    final origin = scrollable.position.pixels;
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.down(tester.getCenter(view));
+    for (var step = 1; step <= 5; step++) {
+      await mouse.moveBy(
+        const Offset(0, -20),
+        timeStamp: Duration(milliseconds: step * 20),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    await mouse.up(timeStamp: const Duration(milliseconds: 100));
+    await tester.pump();
+    final released = scrollable.position.pixels;
+    expect(released, greaterThan(origin));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(scrollable.position.pixels, greaterThan(released));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('untimed text stays scrollable without a synthetic active line', (
+    tester,
+  ) async {
+    const text = 'First plain line\nSecond plain line';
+    await tester.pumpWidget(_host(text: text));
+    await tester.pumpAndSettle();
+    expect(find.text(text), findsOneWidget);
+    expect(find.byType(SingleChildScrollView), findsOneWidget);
+    expect(find.byType(LyricView), findsNothing);
+    expect(find.byKey(const ValueKey('lyrics-offset')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+}
+
+final _timedLyrics = List.generate(
+  16,
+  (index) => '[00:${index.toString().padLeft(2, '0')}.00]Line $index',
+).join('\n');
+
+Widget _host({
+  required String? text,
+  String trackKey = 'first',
+  Duration position = const Duration(seconds: 2),
+  Duration offset = Duration.zero,
+  bool enabled = true,
+  bool disableAnimations = true,
+  ValueChanged<Duration>? onSeek,
+  ValueChanged<Duration>? onOffsetChanged,
+}) => MaterialApp(
+  locale: const Locale('zh'),
+  supportedLocales: AppLocalizations.supportedLocales,
+  localizationsDelegates: const [
+    AppLocalizations.delegate,
+    ...GlobalMaterialLocalizations.delegates,
+  ],
+  theme: shizukuTheme(Brightness.light)
+      .copyWith(platform: TargetPlatform.windows),
+  home: Scaffold(
+    body: Center(
+      child: SizedBox(
+        width: 380,
+        height: 480,
+        child: Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(disableAnimations: disableAnimations),
+            child: TickerMode(
+              enabled: enabled,
+              child: PlaybackLyrics(
+                trackKey: trackKey,
+                text: text,
+                position: position,
+                playing: false,
+                canSeek: true,
+                pendingSeek: null,
+                offset: offset,
+                onSeek: onSeek ?? (_) {},
+                onOffsetChanged: onOffsetChanged ?? (_) {},
+                onRetry: () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  ),
+);

@@ -182,10 +182,29 @@ The bar owns play/pause, previous/next, seek, shuffle/repeat and volume controls
 the requested position and publishes the committed seek through the application session. Rapid
 track and seek requests cannot restore stale song information or progress.
 
+Artwork-derived color is limited to Now playing, including its bottom playback bar. Returning
+to library browsing or settings restores the application scheme for the bar. Missing or invalid
+artwork uses the current Ame scheme, and the System/Light/Dark choice remains independent.
+
+Clicking the track information expands the complete mini-player container into Now playing;
+returning reverses that transition. The artwork moves independently between the small and large
+cover while source controls fade out and destination content fades in. Page content retains its
+final layout instead of scaling together. Keep the transition within the Windows shell.
+The complete playback bar changes width with the same transition between its browsing and
+now-playing bounds. Its controls retain their size and reflow within the changing width.
+Reduced motion keeps the same navigation and focus result without the transition.
+
 ## Lyrics
 
 - Follow the active timestamp during playback, seeking and track changes, applying the saved
   per-track offset. Highlight the current line while adjacent lines remain readable.
+- The offset action opens a compact Material dialog with the current value, 0.1-second earlier/later
+  actions, Reset and Done. Changes apply immediately. Track replacement closes the dialog, and
+  stale actions cannot change the new track. Keep the lyric toolbar aligned with the artwork top;
+  the artwork and track-information area stays fixed and has no scroll container. Its cover fits
+  the available height, including short windows.
+- Mouse-wheel movement eases between positions. Mouse dragging uses native inertial scrolling;
+  touchpad input retains native handling. Both forms keep lyric line clicks available.
 - Wheel, scrollbar dragging and other manual scrolling suspend automatic following. Retain the
   user's position while input is active; restart the inactivity deadline after each manual input.
 - After five seconds without manual interaction, smoothly return to the active playback line and

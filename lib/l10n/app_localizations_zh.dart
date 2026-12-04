@@ -298,4 +298,39 @@ class AppLocalizationsZh extends AppLocalizations {
   String queueTrackCount(int count) {
     return '$count 首';
   }
+
+  @override
+  String get lyricsUnavailable => '暂无歌词';
+
+  @override
+  String get lyricsReadUnavailable => '无法读取歌词';
+
+  @override
+  String get lyricsReturnToCurrent => '返回当前歌词';
+
+  @override
+  String get lyricsOffset => '歌词偏移';
+
+  @override
+  String get secondsUnit => '秒';
+
+  @override
+  String get lyricsEarlier => '提前 0.1 秒';
+
+  @override
+  String get lyricsLater => '延后 0.1 秒';
+
+  @override
+  String get lyricsResetOffset => '重置';
+
+  @override
+  String lyricsOffsetValue(String seconds) {
+    return '偏移 $seconds 秒';
+  }
+
+  @override
+  String get lyricsOffsetSaveFailed => '无法保存偏移';
+
+  @override
+  String get lyrics => '歌词';
 }

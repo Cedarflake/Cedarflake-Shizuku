@@ -8,12 +8,14 @@ class WindowAppBar extends StatelessWidget {
   const WindowAppBar({
     this.title,
     this.leading,
+    this.backgroundColor,
     this.nativeRegions = true,
     super.key,
   });
 
   final Widget? title;
   final Widget? leading;
+  final Color? backgroundColor;
   final bool nativeRegions;
 
   @override
@@ -28,7 +30,8 @@ class WindowAppBar extends StatelessWidget {
           primary: false,
           automaticallyImplyLeading: false,
           toolbarHeight: windowControlSize,
-          backgroundColor: Theme.of(context).colorScheme.surfaceDim,
+          backgroundColor:
+              backgroundColor ?? Theme.of(context).colorScheme.surfaceDim,
           elevation: 0,
           scrolledUnderElevation: 0,
           leadingWidth: 80,

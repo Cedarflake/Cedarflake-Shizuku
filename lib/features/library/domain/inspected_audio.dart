@@ -15,6 +15,7 @@ class InspectedAudio {
     this.artist,
     this.album,
     this.genre,
+    this.lyrics,
     this.durationMs,
     this.artworkData,
     this.artworkMimeType,
@@ -25,6 +26,7 @@ class InspectedAudio {
   final String? artist;
   final String? album;
   final String? genre;
+  final String? lyrics;
   final int? durationMs;
   final Uint8List? artworkData;
   final String? artworkMimeType;

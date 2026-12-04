@@ -39,7 +39,6 @@ class _PlaybackVolumeControlState extends State<PlaybackVolumeControl> {
       if (!widget.compact) return _VolumeSlider(controller: widget.controller);
       return MenuAnchor(
         childFocusNode: _buttonFocus,
-        useRootOverlay: true,
         style: const MenuStyle(
           alignment: AlignmentDirectional.topEnd,
           mouseCursor: WidgetStatePropertyAll(SystemMouseCursors.basic),

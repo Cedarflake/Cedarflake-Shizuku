@@ -7,6 +7,7 @@ import 'package:cedarflake_shizuku/features/playback/application/playback_backen
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_session.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
+import 'package:cedarflake_shizuku/features/playback/presentation/now_playing_page.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
 import 'package:flutter/gestures.dart' show kPressTimeout;
 import 'package:flutter/services.dart';
@@ -82,6 +83,10 @@ void main() {
         find.byKey(const ValueKey('now-playing-back')).hitTestable(),
         findsOneWidget,
       );
+      expect(
+        find.byKey(const ValueKey('window-maximize')).hitTestable(),
+        findsOneWidget,
+      );
       expect(track.hitTestable(), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.tap(find.byKey(const ValueKey('play-pause')));
@@ -127,6 +132,10 @@ void main() {
       final viewport = libraryScroll.position.viewportDimension;
       await tester.tap(find.byKey(const ValueKey('now-playing-entry')));
       await finishTransitions(tester);
+      expect(
+        find.byKey(const ValueKey('window-maximize')).hitTestable(),
+        findsOneWidget,
+      );
       expect(libraryScroll.position.viewportDimension, viewport);
       expect(libraryScroll.position.pixels, offset);
       expect(lastTrack.hitTestable(), findsNothing);
@@ -222,7 +231,10 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('track-0')));
       await finishTransitions(tester);
       await tester.tap(find.byKey(const ValueKey('now-playing-entry')));
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
+      final page = tester.renderObject<RenderBox>(find.byType(NowPlayingPage));
+      expect(page.getTransformTo(null).getMaxScaleOnAxis(), closeTo(1, .001));
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await finishTransitions(tester);
       expect(find.byKey(const ValueKey('now-playing-back')), findsNothing);

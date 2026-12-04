@@ -1,15 +1,23 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 class TrackArtwork extends StatelessWidget {
-  const TrackArtwork({required this.path, required this.size, super.key});
+  const TrackArtwork({
+    required this.path,
+    required this.size,
+    this.bytes,
+    super.key,
+  });
   final String? path;
   final double size;
+  final Uint8List? bytes;
 
   @override
   Widget build(BuildContext context) {
+    final provider = trackArtworkProvider(path: path, bytes: bytes);
     final colors = Theme.of(context).colorScheme;
     final fallback = ColoredBox(
       color: colors.surfaceContainerHighest,
@@ -26,14 +34,17 @@ class TrackArtwork extends StatelessWidget {
         borderRadius: BorderRadius.circular(size > 100 ? 24 : 10),
         child: SizedBox.square(
           dimension: size,
-          child: path == null
+          child: provider == null
               ? fallback
-              : Image.file(
-                  File(path!),
+              : Image(
+                  image: ResizeImage.resizeIfNeeded(
+                    (size * MediaQuery.devicePixelRatioOf(context))
+                        .ceil()
+                        .clamp(64, 1024),
+                    null,
+                    provider,
+                  ),
                   fit: BoxFit.cover,
-                  cacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
-                      .ceil()
-                      .clamp(64, 1024),
                   errorBuilder: (_, _, _) => fallback,
                 ),
         ),
@@ -41,3 +52,10 @@ class TrackArtwork extends StatelessWidget {
     );
   }
 }
+
+ImageProvider? trackArtworkProvider({String? path, Uint8List? bytes}) =>
+    path != null
+    ? FileImage(File(path))
+    : bytes != null
+    ? MemoryImage(bytes)
+    : null;

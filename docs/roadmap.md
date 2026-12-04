@@ -10,10 +10,12 @@ foundation and R2 basic playback are complete. Their [R0](acceptance/r0-foundati
 acceptance records own the executed checks and qualification boundaries.
 R3 playback-session implementation and its final desktop pointer review are complete;
 [R3 acceptance](acceptance/r3-playback-session.md) owns the integrated exit evidence.
-R4 through R9 remain planned. The next stage is R4 regular listening experience;
-prepare its scoped implementation plan before starting application changes.
+R4 regular listening experience is active under its
+[implementation plan](plans/r4-regular-listening.md); its
+[acceptance record](acceptance/r4-regular-listening.md) distinguishes verified behavior from remaining
+exit checks. R5 through R9 remain planned.
 The theme-control follow-up brings System/Light/Dark selection and preference persistence forward
-from R7; artwork-derived color and the rest of R4 retain their planned scope.
+from R7; R4 integrates artwork-derived color and lyrics within its accepted scope.
 The R2 desktop follow-up also delivers single-instance startup with external-file replacement;
 broader Windows integration remains R7 and release qualification remains R9.
 Advance only after the current stage's integrated exit conditions and
