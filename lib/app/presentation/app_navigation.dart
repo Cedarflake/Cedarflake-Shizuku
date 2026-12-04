@@ -70,7 +70,11 @@ class _AppNavigationState extends State<AppNavigation> {
           : const nav.NavigationMotion.expressive(
               spring: nav.NavigationMotion.fastSpatial,
             ),
-      style: const nav.NavigationRailStyle(topSpace: 0, headerSpace: 24),
+      style: const nav.NavigationRailStyle(
+        topSpace: 0,
+        fabSpace: 0,
+        headerSpace: 24,
+      ),
       leading: Builder(
         builder: (context) {
           final rail = _rail = nav.NavigationRail.of(context);

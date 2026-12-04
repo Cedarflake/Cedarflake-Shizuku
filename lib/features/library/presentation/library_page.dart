@@ -43,7 +43,7 @@ class LibraryPage extends StatelessWidget {
                 controller.isRetiring ||
                 snapshot.scanning;
             return Padding(
-              padding: const EdgeInsets.only(top: 32, bottom: 20),
+              padding: const EdgeInsets.only(top: 24, bottom: 20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
