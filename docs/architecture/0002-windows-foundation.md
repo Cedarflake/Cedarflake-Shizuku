@@ -72,10 +72,16 @@ generator's deprecation-suppression header is removed.
 ## Alternatives and consequences
 
 The default Windows title bar does not match the accepted integrated application chrome. Reusing
-the package's drag and maximize regions preserves native title-bar behavior without
-implementing Windows hit testing in the application. Windows edge resizing belongs to
-`nativeapi`'s hidden-title-bar implementation. Do not overlay `DragToResizeArea` on the
-client area: it duplicates the native frame and extends resize input into application content.
+the package's drag and maximize regions preserves native title-bar behavior. Windows edge
+resizing remains with `nativeapi`'s hidden-title-bar implementation. Its 0.6.3 native resize band
+extends a full frame thickness inside the top caption. The runner returns `HTCAPTION` for only
+that blank interior, preserving the DWM-visible top border and native corners. Geometry comes
+from the current client/window bounds and DWM border thickness, with a system-metric fallback;
+maximized, minimized and frameless geometry follows the existing handler. This narrow
+[WM_NCHITTEST](https://learn.microsoft.com/en-us/windows/win32/inputdev/wm-nchittest) correction
+can be removed when the admitted plugin offers equivalent edge behavior. Do not overlay
+`DragToResizeArea` on the client area: it duplicates the native frame and extends resize input
+into application content.
 Readonly title text and unused caption space share the move region; interactive controls
 retain separate hit targets. Material controls retain keyboard/focus and
 semantic behavior. A broader state-management dependency is unnecessary for this shell.

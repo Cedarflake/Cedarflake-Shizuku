@@ -1,8 +1,50 @@
 #include "flutter_window.h"
 
+#include <dwmapi.h>
+#include <windowsx.h>
+
+#include <algorithm>
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
+
+namespace {
+
+bool IsTopCaptionPoint(HWND hwnd, LPARAM point) {
+  if (IsZoomed(hwnd) || IsIconic(hwnd) ||
+      !(GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_THICKFRAME)) {
+    return false;
+  }
+
+  RECT window{};
+  RECT visible{};
+  POINT client_origin{};
+  if (!GetWindowRect(hwnd, &window) ||
+      !ClientToScreen(hwnd, &client_origin) ||
+      client_origin.y != window.top ||
+      FAILED(DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS,
+                                   &visible, sizeof(visible)))) {
+    return false;
+  }
+  const int frame = client_origin.x - window.left;
+  if (frame <= 0) return false;
+
+  UINT border = 0;
+  if (FAILED(DwmGetWindowAttribute(hwnd, DWMWA_VISIBLE_FRAME_BORDER_THICKNESS,
+                                   &border, sizeof(border)))) {
+    border = GetSystemMetricsForDpi(SM_CYBORDER, GetDpiForWindow(hwnd));
+  }
+  const int border_height = std::clamp(static_cast<int>(border), 1, frame);
+  const int x = GET_X_LPARAM(point);
+  const int y = GET_Y_LPARAM(point);
+  // Hidden-frame resizing otherwise consumes a full sizing band inside the
+  // caption. Keep the visible edge and corners; return its blank interior to
+  // native caption dragging, before the window plugin applies that sizing band.
+  return x >= window.left + frame && x < window.right - frame &&
+         y >= visible.top + border_height && y < window.top + frame;
+}
+
+}  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project,
                              SingleInstance& activation)
@@ -56,6 +98,10 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (message == WM_NCHITTEST && IsTopCaptionPoint(hwnd, lparam)) {
+    return HTCAPTION;
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =

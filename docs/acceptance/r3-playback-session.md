@@ -1,15 +1,15 @@
 # R3 playback session acceptance
 
 - Date: 2026-12-04
-- Result: core workflow verified; final desktop pointer review remains open
+- Result: integrated stage exit passed on the Windows x64 development host
 - Toolchain: the pinned Flutter 3.51.0-1.0.pre-357 SDK and locked dependencies
 
 ## Verified scope
 
 The [session architecture](../architecture/0004-basic-playback.md#application-owned-playback-session)
 and [interaction contract](../product/interaction.md#playback-queue-and-feedback) own
-queue policy and presentation. The active [implementation plan](../plans/r3-playback-session.md)
-remains in place until the remaining desktop check is complete.
+queue policy and presentation. The completed implementation plan has been retired; lasting
+ownership and the window-edge correction are recorded in the application and Windows ADRs.
 
 | Check | Observed result |
 | --- | --- |
@@ -44,12 +44,21 @@ remains in place until the remaining desktop check is complete.
 - Supporting-panel springs come from the installed library. Button state feedback remains native
   to the component and is not claimed to use spring physics.
 
-## Remaining gate
+## Desktop pointer exit review
 
-Verify pointer dragging at the new top caption strip and the native top resize edge in the
-current development window. Automated caption hit tests and a native title-bar double-click check
-passed, but the desktop drag simulation did not establish actual movement at those points.
-R3 remains open for this final interaction review; R4 has not started.
+The current development executable was rebuilt and opened from its normal path with the current
+Dart assets. The native runner change cannot be loaded through Flutter hot reload.
+
+| Check | Observed result |
+| --- | --- |
+| Top-edge hit range at 125% Windows scaling | Before correction, all 9 physical pixels inside the top boundary returned `HTTOP`. After correction, the DWM-visible 1-pixel edge returns `HTTOP`, the next 8 pixels return `HTCAPTION`, and the remaining client area follows its existing handler. |
+| Native edges | The two top corners retain `HTTOPLEFT`/`HTTOPRIGHT`; side and bottom edge results remain `HTLEFT`/`HTRIGHT`/`HTBOTTOM`. |
+| Pointer movement | Dragging the adjacent top-caption band moved the visible window by 50 x 25 physical pixels without changing its dimensions. Dragging the visible top edge changed height while preserving width. |
+| Maximize and restore | Double-clicking the corrected caption band maximized the window. The existing Restore button returned to the regular window; system-menu sizing remained available. |
+| Build and review | The native runner and full Debug application build passed. Focused native-code review found no blocking issue. Existing Dart/session checks were reused because their source did not change. |
+
+The remaining R3 desktop gate passed. R3 is complete; R4 has not started. Broader DPI/hardware
+qualification remains with the roadmap's reliability stage.
 
 Queue restoration, gapless transitions, audio effects, device switching and broad performance
 qualification retain their roadmap stages. No remote is configured, so hosted CI has not run.

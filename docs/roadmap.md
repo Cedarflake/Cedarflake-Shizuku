@@ -8,10 +8,10 @@ The regular-player interaction baseline is accepted. R0 engineering foundation, 
 foundation and R2 basic playback are complete. Their [R0](acceptance/r0-foundation.md),
 [R1](acceptance/r1-library-foundation.md) and [R2](acceptance/r2-basic-playback.md)
 acceptance records own the executed checks and qualification boundaries.
-R3 playback-session implementation and core verification are delivered. Its final desktop
-pointer review remains open in [R3 acceptance](acceptance/r3-playback-session.md), with the
-[scoped plan](plans/r3-playback-session.md) retained until exit. R4 through R9 remain planned.
-The next stage is R4 regular listening experience, after the R3 exit review.
+R3 playback-session implementation and its final desktop pointer review are complete;
+[R3 acceptance](acceptance/r3-playback-session.md) owns the integrated exit evidence.
+R4 through R9 remain planned. The next stage is R4 regular listening experience;
+prepare its scoped implementation plan before starting application changes.
 The R2 desktop follow-up also delivers single-instance startup with external-file replacement;
 broader Windows integration remains R7 and release qualification remains R9.
 Advance only after the current stage's integrated exit conditions and
@@ -52,7 +52,7 @@ Qualify new dependencies only when their stage starts.
 
 ## Dependencies and stage gates
 
-- Complete the remaining R3 review before R4. R0-R3 keep their existing ownership and evidence.
+- R0-R3 keep their existing ownership and completed exit evidence. Start R4 from that baseline.
 - R4 uses the existing artwork cache and playback session. Color generation is a Material API
   integration within this stage. Lyrics use real media; choose the reusable parser/view before
   implementing any missing behavior.
