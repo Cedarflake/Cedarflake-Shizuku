@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart';
 
-import '../../l10n/app_localizations.dart';
 import '../presentation/shizuku_layout.dart';
 
 class WindowAppBar extends StatelessWidget {
@@ -18,7 +17,7 @@ class WindowAppBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final caption = title ?? Text(AppLocalizations.of(context).appName);
+    final caption = title;
     const dragSpace = SizedBox.expand();
     return SizedBox(
       height: windowAppBarHeight,
@@ -34,7 +33,9 @@ class WindowAppBar extends StatelessWidget {
           leadingWidth: 80,
           leading: leading,
           titleSpacing: leading == null ? 24 : 0,
-          title: nativeRegions ? DragToMoveArea(child: caption) : caption,
+          title: caption != null && nativeRegions
+              ? DragToMoveArea(child: caption)
+              : caption,
           flexibleSpace: nativeRegions
               ? DragToMoveArea(child: dragSpace)
               : dragSpace,

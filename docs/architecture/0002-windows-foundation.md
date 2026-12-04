@@ -50,8 +50,12 @@ Expressive rail. Inspect the pub.dev 0.1.1 archive rather than assuming its olde
 is equivalent: the release includes modal keyboard dismissal, focus restoration and semantics.
 Application composition supplies the menu, standard FAB and bottom settings icon button through
 its slots, using the rail's own animation. Pass zero-duration motion when reduced animation is requested.
-Keep menu and FAB icon anchors stable through expansion. Validate the package's modal and
-scaled-text behavior in the integrated application before accepting an upgrade.
+The expanded header places its brand at the leading edge and its menu at the trailing edge.
+The FAB keeps its icon aligned with destinations and centers its label in the full-width button.
+The package pins `leading` to the collapsed width; compose the header and FAB in its flexible
+`floatingActionButton` slot using normal layout widgets and the rail's expansion animation.
+Validate the package's modal and scaled-text behavior in the integrated application before
+accepting an upgrade.
 
 `WindowController` owns window subscriptions and deduplicates close requests. Application work
 registered at the composition boundary must finish before native close. Error feedback permits a

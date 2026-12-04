@@ -11,8 +11,10 @@ components and verify the actual window against the reference at each affected d
 
 - Use Flutter Material 3 components, shared color/type/shape roles and Material Symbols Rounded.
   Icons use a thin rounded appearance, with filled selected states where the symbol supports them.
-- Place the Shizuku brand in the content-side application bar, outside the full-height rail.
-  The rail menu remains centered at 40dp; the content surface starts at its button's lower edge,
+- In the expanded rail, place the Shizuku brand at the left of the header and the collapse
+  button at the right. Hide the brand in the collapsed rail and do not repeat it in the
+  content-side application bar. The rail menu remains vertically centered at 40dp;
+  the content surface starts at its button's lower edge,
   64dp from the window top. Align the folder-import FAB with the content heading's center at
   standard text scale, allowing the heading to grow with larger text. Window controls sit 8dp
   from the upper edge. Reserve the browsing header's search entry for R4.
@@ -28,8 +30,10 @@ components and verify the actual window against the reference at each affected d
 - The rail has a menu control and a prominent folder-import action below it, followed by a 24dp
   gap before primary destinations. A collapsed rail displays labels below icons; expanded
   navigation uses a full-row selection pill with labels beside icons. The menu and import icon
-  keep the same horizontal and vertical anchors while the rail
-  expands. At constrained widths, expanded navigation overlays content with a scrim, closes on
+  retain their vertical anchors while the rail expands. The menu moves to the header
+  trailing edge, while the import icon stays aligned with destination icons. The expanded
+  import button shares the destination indicator's horizontal bounds, with its label centered
+  in the whole button. At constrained widths, expanded navigation overlays content with a scrim, closes on
   selection/Escape and restores focus.
 - Settings follows Ame's page composition: a centered content column up to 980dp wide, an icon
   beside the heading, and grouped rounded Material list cards. Keep the shared content surface

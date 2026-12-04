@@ -79,6 +79,7 @@ class _AppBrowserState extends State<AppBrowser> {
           children: [
             AppNavigation(
               wide: constraints.maxWidth >= 1000,
+              nativeRegions: widget.nativeRegions,
               menuFocus: _menuFocus,
               importFocus: _importFocus,
               selectedIndex: _settings ? null : 0,
