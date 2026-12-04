@@ -23,6 +23,7 @@ class PlaybackLyrics extends StatefulWidget {
     this.loading = false,
     this.unavailable = false,
     this.offsetSaveFailed = false,
+    this.lineAnchorY,
     super.key,
   });
 
@@ -36,6 +37,7 @@ class PlaybackLyrics extends StatefulWidget {
   final bool loading;
   final bool unavailable;
   final bool offsetSaveFailed;
+  final double? lineAnchorY;
   final ValueChanged<Duration> onSeek;
   final ValueChanged<Duration> onOffsetChanged;
   final VoidCallback onRetry;
@@ -144,13 +146,21 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
     unawaited(_controller.scrollToLine(target, animate: !_reducedMotion));
   }
 
+  void _setFocusHighlight(bool value) {
+    if (mounted && _focusHighlight != value) {
+      setState(() => _focusHighlight = value);
+    }
+  }
+
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
     if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+      _setFocusHighlight(true);
       _browse(-1);
     } else if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+      _setFocusHighlight(true);
       _browse(1);
     } else if (event.logicalKey == LogicalKeyboardKey.enter && widget.canSeek) {
       final index = _selectedIndex ?? _controller.activeLineIndex;
@@ -163,12 +173,14 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
   }
 
   @override
-  Widget build(BuildContext context) => ScrollConfiguration(
-    behavior: const LyricsScrollBehavior(),
-    child: _buildContent(context),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => ScrollConfiguration(
+      behavior: const LyricsScrollBehavior(),
+      child: _buildContent(context, constraints.maxHeight),
+    ),
   );
 
-  Widget _buildContent(BuildContext context) {
+  Widget _buildContent(BuildContext context, double height) {
     final strings = AppLocalizations.of(context);
     if (widget.loading) {
       return const Center(child: CircularProgressIndicator());
@@ -239,11 +251,18 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
               key: const ValueKey('lyrics-focus'),
               focusNode: _lyricsFocus,
               enabled: _enabled,
-              onShowFocusHighlight: (value) {
-                if (mounted) setState(() => _focusHighlight = value);
-              },
+              onFocusChange: (focused) => _setFocusHighlight(
+                focused &&
+                    HardwareKeyboard.instance.logicalKeysPressed.contains(
+                      LogicalKeyboardKey.tab,
+                    ),
+              ),
               child: Listener(
-                onPointerDown: (_) => _lyricsFocus.requestFocus(),
+                onPointerDown: (_) {
+                  _setFocusHighlight(false);
+                  _lyricsFocus.requestFocus();
+                },
+                onPointerSignal: (_) => _setFocusHighlight(false),
                 child: Semantics(
                   label: strings.lyrics,
                   value: selected == null
@@ -253,6 +272,7 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
                       ? null
                       : () => _seekLine(selected),
                   child: DecoratedBox(
+                    key: const ValueKey('lyrics-focus-border'),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
@@ -263,47 +283,62 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
                     ),
                     child: MediaQuery(
                       data: media.copyWith(disableAnimations: _reducedMotion),
-                      child: LyricView(
-                        key: ObjectKey(_document),
-                        controller: _controller,
-                        preset: LyricPreset(
-                          textAlign: TextAlign.start,
-                          contentAlignment: LyricContentAlignment.start,
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          lineSpacing: 28,
-                          textStyle: theme.textTheme.titleMedium!.copyWith(
-                            fontSize: 18,
-                            height: 1.55,
-                            fontWeight: FontWeight.w400,
-                            color: colors.onSurfaceVariant,
-                          ),
-                          activeTextStyle: theme.textTheme.headlineSmall!
-                              .copyWith(
-                                color: colors.onSurface,
-                                fontSize: 25,
-                                height: 1.48,
-                                fontWeight: FontWeight.w500,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final anchorY = widget.lineAnchorY;
+                          final anchor = anchorY == null
+                              ? const LyricAnchor.fraction(.5)
+                              : LyricAnchor.pixels(
+                                  (anchorY - (height - constraints.maxHeight))
+                                      .clamp(0.0, constraints.maxHeight),
+                                );
+                          return LyricView(
+                            key: ObjectKey(_document),
+                            controller: _controller,
+                            preset: LyricPreset(
+                              activeAnchor: anchor,
+                              selectionAnchor: anchor,
+                              textAlign: TextAlign.start,
+                              contentAlignment: LyricContentAlignment.start,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
                               ),
-                          selectedTextColor: colors.primary,
-                          countdown: const LyricCountdown.none(),
-                          selectionSnapMode: LyricSelectionSnapMode.none,
-                          resumeDelay: const Duration(seconds: 5),
-                        ),
-                        onLineTap: widget.canSeek
-                            ? (line) {
-                                _lyricsFocus.requestFocus();
-                                widget.onSeek(line.seekPosition);
+                              lineSpacing: 28,
+                              textStyle: theme.textTheme.titleMedium!.copyWith(
+                                fontSize: 18,
+                                height: 1.55,
+                                fontWeight: FontWeight.w400,
+                                color: colors.onSurfaceVariant,
+                              ),
+                              activeTextStyle: theme.textTheme.headlineSmall!
+                                  .copyWith(
+                                    color: colors.onSurface,
+                                    fontSize: 25,
+                                    height: 1.48,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                              selectedTextColor: colors.primary,
+                              countdown: const LyricCountdown.none(),
+                              selectionSnapMode: LyricSelectionSnapMode.none,
+                              resumeDelay: const Duration(seconds: 5),
+                            ),
+                            onLineTap: widget.canSeek
+                                ? (line) {
+                                    _lyricsFocus.requestFocus();
+                                    widget.onSeek(line.seekPosition);
+                                  }
+                                : null,
+                            onSelectionChanged: (line) {
+                              if (mounted && widget.trackKey == trackKey) {
+                                setState(() => _selectedIndex = line?.index);
                               }
-                            : null,
-                        onSelectionChanged: (line) {
-                          if (mounted && widget.trackKey == trackKey) {
-                            setState(() => _selectedIndex = line?.index);
-                          }
-                        },
-                        onFollowChanged: (value) {
-                          if (mounted && widget.trackKey == trackKey) {
-                            setState(() => _following = value);
-                          }
+                            },
+                            onFollowChanged: (value) {
+                              if (mounted && widget.trackKey == trackKey) {
+                                setState(() => _following = value);
+                              }
+                            },
+                          );
                         },
                       ),
                     ),

@@ -91,20 +91,26 @@ class NowPlayingPage extends StatelessWidget {
         }
       }
 
-      Widget record(double maximumCoverSize) => LayoutBuilder(
-        builder: (context, constraints) {
-          final width = math.min(400.0, constraints.maxWidth);
-          final detailsHeight =
-              textHeight(title, titleStyle, width, 2) +
-              8 +
-              textHeight(artist, artistStyle, width, 1) +
-              (album == null ? 0 : 6 + textHeight(album, albumStyle, width, 1));
-          final gap = constraints.maxHeight < 280 ? 12.0 : 24.0;
-          final coverSize = math.min(
-            math.min(maximumCoverSize, width),
-            math.max(48.0, constraints.maxHeight - detailsHeight - gap),
-          );
-          return Align(
+      ({Widget child, double coverHeight}) record(
+        double maximumCoverSize,
+        BoxConstraints constraints,
+      ) {
+        final width = math.min(400.0, constraints.maxWidth);
+        final detailsHeight =
+            textHeight(title, titleStyle, width, 2) +
+            8 +
+            textHeight(artist, artistStyle, width, 1) +
+            (album == null ? 0 : 6 + textHeight(album, albumStyle, width, 1));
+        final gap = constraints.maxHeight < 280 ? 12.0 : 24.0;
+        final coverSize = math.min(
+          math.min(maximumCoverSize, width),
+          math.max(48.0, constraints.maxHeight - detailsHeight - gap),
+        );
+        final contentHeight = coverSize + gap + detailsHeight;
+        final scale = math.min(1.0, constraints.maxHeight / contentHeight);
+        return (
+          coverHeight: coverSize * scale,
+          child: Align(
             alignment: Alignment.topCenter,
             child: FittedBox(
               fit: BoxFit.scaleDown,
@@ -119,6 +125,7 @@ class NowPlayingPage extends StatelessWidget {
                     SizedBox(height: gap),
                     SelectableText(
                       title,
+                      minLines: 1,
                       maxLines: 2,
                       scrollPhysics: const NeverScrollableScrollPhysics(),
                       style: titleStyle,
@@ -144,10 +151,11 @@ class NowPlayingPage extends StatelessWidget {
                 ),
               ),
             ),
-          );
-        },
-      );
-      final lyrics = PlaybackLyrics(
+          ),
+        );
+      }
+
+      Widget lyrics({double? lineAnchorY}) => PlaybackLyrics(
         trackKey: track?.path ?? '',
         text: details?.lyrics,
         position: state.position,
@@ -158,6 +166,7 @@ class NowPlayingPage extends StatelessWidget {
         loading: listening?.loading ?? false,
         unavailable: details?.lyricsUnavailable ?? false,
         offsetSaveFailed: listening?.offsetSaveFailed ?? false,
+        lineAnchorY: lineAnchorY,
         onSeek: controller.seek,
         onOffsetChanged: (offset) {
           if (controller.snapshot.track?.path == track?.path) {
@@ -210,31 +219,51 @@ class NowPlayingPage extends StatelessWidget {
 
                           return Padding(
                             padding: EdgeInsets.fromLTRB(inset, 12, inset, 28),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 16,
+                            child: LayoutBuilder(
+                              builder: (context, bodyConstraints) {
+                                final cover = record(
+                                  400,
+                                  BoxConstraints(
+                                    maxWidth:
+                                        (bodyConstraints.maxWidth - gap) / 2,
+                                    maxHeight: math.max(
+                                      0,
+                                      bodyConstraints.maxHeight - 32,
                                     ),
-                                    child: record(400),
                                   ),
-                                ),
-                                SizedBox(width: gap),
-                                Expanded(
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(top: 16),
-                                    child: SizedBox(
-                                      height: math.min(
-                                        constraints.maxHeight - 56,
-                                        compact ? 360 : 420,
+                                );
+                                return Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 16,
+                                        ),
+                                        child: cover.child,
                                       ),
-                                      child: lyrics,
                                     ),
-                                  ),
-                                ),
-                              ],
+                                    SizedBox(width: gap),
+                                    Expanded(
+                                      child: Padding(
+                                        padding: const EdgeInsets.only(top: 16),
+                                        child: SizedBox(
+                                          height: math.max(
+                                            0,
+                                            math.min(
+                                              bodyConstraints.maxHeight - 16,
+                                              compact ? 360 : 420,
+                                            ),
+                                          ),
+                                          child: lyrics(
+                                            lineAnchorY: cover.coverHeight / 2,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              },
                             ),
                           );
                         }
@@ -244,10 +273,13 @@ class NowPlayingPage extends StatelessWidget {
                               height: constraints.maxHeight * .46,
                               child: Padding(
                                 padding: const EdgeInsets.all(12),
-                                child: record(140),
+                                child: LayoutBuilder(
+                                  builder: (context, recordConstraints) =>
+                                      record(140, recordConstraints).child,
+                                ),
                               ),
                             ),
-                            Expanded(child: lyrics),
+                            Expanded(child: lyrics()),
                           ],
                         );
                       },

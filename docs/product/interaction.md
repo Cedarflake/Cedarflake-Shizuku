@@ -169,8 +169,9 @@ Escape returns to the preceding browsing context. Returning does not change the 
 Focus returns to the entry control. Opening a different album or artist remains an explicit action.
 
 At adequate widths, show artwork and track information on the left and lyrics on the right.
-Group the title, artist and album below the artwork. Until lyrics are delivered,
-center that record group in the available main content without exposing placeholder lyrics.
+Group the title, artist and album below the artwork; short titles occupy one line and longer
+titles may occupy two. In the side-by-side layout, align the current lyric line's center with
+the artwork center. The lyric toolbar remains aligned with the artwork top.
 At constrained widths, reflow into one column with reachable playback controls. Long original
 titles, artwork absence and increased text scale must remain usable.
 
@@ -214,6 +215,8 @@ Reduced motion keeps the same navigation and focus result without the transition
 - Untimed lyrics remain manually scrollable without a synthetic active line. Missing lyrics and
   explicitly known instrumental tracks have distinct empty states. Absence of lyrics alone does
   not establish that a track is instrumental.
+- The lyric focus border appears for Tab traversal and up/down keyboard navigation. Pointer
+  interaction hides it; a modifier key alone does not show it. Keyboard operations remain available.
 - Reduced motion preserves the same final positions and feedback without animated scrolling.
 
 ## Material styles and motion

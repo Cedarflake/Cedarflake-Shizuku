@@ -116,6 +116,51 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('focus cue follows keyboard navigation, not modifier keys', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_host(text: _timedLyrics));
+    await tester.pumpAndSettle();
+    final focus = tester
+        .widget<FocusableActionDetector>(
+          find.byKey(const ValueKey('lyrics-focus')),
+        )
+        .focusNode!;
+    bool cueVisible() {
+      final box = tester.widget<DecoratedBox>(
+        find.byKey(const ValueKey('lyrics-focus-border')),
+      );
+      final border = (box.decoration as BoxDecoration).border! as Border;
+      return border.top.color.a != 0;
+    }
+
+    await tester.tapAt(tester.getCenter(find.byType(LyricView)));
+    await tester.pumpAndSettle();
+    expect(focus.hasFocus, isTrue);
+    expect(cueVisible(), isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pumpAndSettle();
+    expect(cueVisible(), isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(cueVisible(), isTrue);
+    await tester.tapAt(tester.getCenter(find.byType(LyricView)));
+    await tester.pumpAndSettle();
+    expect(cueVisible(), isFalse);
+
+    tester
+        .widget<IconButton>(find.byKey(const ValueKey('lyrics-offset')))
+        .focusNode!
+        .requestFocus();
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(focus.hasFocus, isTrue);
+    expect(cueVisible(), isTrue);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.tab);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('mouse wheel eases, reverses and keeps line taps available', (
     tester,
   ) async {
