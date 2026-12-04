@@ -128,13 +128,13 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
   }
 
   void _closeNowPlaying() {
-    if (!_nowPlaying.value) return;
-    _returnToBrowser();
     final route = _playerRoute;
-    if (_motionDisabled && route != null) {
+    if (!_nowPlaying.value || route == null || !route.isCurrent) return;
+    _returnToBrowser();
+    if (_motionDisabled) {
       route.navigator?.removeRoute(route);
     } else {
-      route?.navigator?.pop();
+      route.navigator?.pop();
     }
   }
 
@@ -174,6 +174,7 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
             data: Theme.of(context),
             child: PlaybackQueuePanel(
               session: widget.session,
+              listening: widget.listening,
               onClose: () => _showQueue(false),
               closeFocus: _queueCloseFocus,
               scrollController: _queueScroll,
@@ -189,24 +190,16 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
       session: widget.session,
       anchorKey: _nowPlaying.value ? _playerBarKey : _browserBarKey,
       openQueue: () => _showQueue(true),
-      child: CallbackShortcuts(
-        bindings: _nowPlaying.value || _queueOpen.value
-            ? {
-                const SingleActivator(LogicalKeyboardKey.escape): () =>
-                    _queueOpen.value ? _showQueue(false) : _closeNowPlaying(),
-              }
-            : {},
-        child: Focus(
-          autofocus: true,
-          child: HeroControllerScope(
-            controller: _heroController,
-            child: Navigator(
-              key: _navigatorKey,
-              routeTraversalEdgeBehavior: TraversalEdgeBehavior.parentScope,
-              onGenerateRoute: (settings) => MaterialPageRoute<void>(
-                settings: settings,
-                builder: _buildBrowser,
-              ),
+      child: Focus(
+        autofocus: true,
+        child: HeroControllerScope(
+          controller: _heroController,
+          child: Navigator(
+            key: _navigatorKey,
+            routeTraversalEdgeBehavior: TraversalEdgeBehavior.parentScope,
+            onGenerateRoute: (settings) => MaterialPageRoute<void>(
+              settings: settings,
+              builder: _buildBrowser,
             ),
           ),
         ),
@@ -216,17 +209,25 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
 
   Widget _buildBrowser(BuildContext context) => ListenableBuilder(
     listenable: _viewChanges,
-    builder: (context, _) => ExcludeFocus(
-      excluding: _nowPlaying.value,
-      child: ExcludeSemantics(
+    builder: (context, _) => CallbackShortcuts(
+      bindings: _queueOpen.value
+          ? {
+              const SingleActivator(LogicalKeyboardKey.escape): () =>
+                  _showQueue(false),
+            }
+          : {},
+      child: ExcludeFocus(
         excluding: _nowPlaying.value,
-        child: IgnorePointer(
-          ignoring: _nowPlaying.value,
-          child: TickerMode(
-            enabled: !_nowPlaying.value,
-            child: widget.browserBuilder(
-              _playbackBar(nowPlaying: false),
-              _nowPlaying.value ? null : _queuePanel(),
+        child: ExcludeSemantics(
+          excluding: _nowPlaying.value,
+          child: IgnorePointer(
+            ignoring: _nowPlaying.value,
+            child: TickerMode(
+              enabled: !_nowPlaying.value,
+              child: widget.browserBuilder(
+                _playbackBar(nowPlaying: false),
+                _nowPlaying.value ? null : _queuePanel(),
+              ),
             ),
           ),
         ),
@@ -240,38 +241,44 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
     },
     child: ListenableBuilder(
       listenable: _viewChanges,
-      builder: (context, _) => IgnorePointer(
-        ignoring: !_nowPlaying.value,
-        child: ExcludeFocus(
-          excluding: !_nowPlaying.value,
-          child: ExcludeSemantics(
+      builder: (context, _) => CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): () =>
+              _queueOpen.value ? _showQueue(false) : _closeNowPlaying(),
+        },
+        child: IgnorePointer(
+          ignoring: !_nowPlaying.value,
+          child: ExcludeFocus(
             excluding: !_nowPlaying.value,
-            child: TickerMode(
-              enabled: _nowPlaying.value,
-              child: ArtworkTheme(
-                colors: _artworkColors,
-                child: Builder(
-                  builder: (context) => ColoredBox(
-                    color: Theme.of(context).colorScheme.surface,
-                    child: Column(
-                      children: [
-                        Expanded(
-                          child: NowPlayingPage(
-                            controller: widget.session.playback,
-                            listening: widget.listening,
-                            artworkHeroTag: _artworkHeroTag,
-                            supportingPanel: !_queueOpen.value
-                                ? null
-                                : _nowPlaying.value
-                                ? _queuePanel()
-                                : const SizedBox.expand(),
-                            nativeRegions: widget.nativeRegions,
-                            backFocus: _backFocus,
-                            onBack: _closeNowPlaying,
+            child: ExcludeSemantics(
+              excluding: !_nowPlaying.value,
+              child: TickerMode(
+                enabled: _nowPlaying.value,
+                child: ArtworkTheme(
+                  colors: _artworkColors,
+                  child: Builder(
+                    builder: (context) => ColoredBox(
+                      color: Theme.of(context).colorScheme.surface,
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: NowPlayingPage(
+                              controller: widget.session.playback,
+                              listening: widget.listening,
+                              artworkHeroTag: _artworkHeroTag,
+                              supportingPanel: !_queueOpen.value
+                                  ? null
+                                  : _nowPlaying.value
+                                  ? _queuePanel()
+                                  : const SizedBox.expand(),
+                              nativeRegions: widget.nativeRegions,
+                              backFocus: _backFocus,
+                              onBack: _closeNowPlaying,
+                            ),
                           ),
-                        ),
-                        _playerBarTransition(),
-                      ],
+                          _playerBarTransition(),
+                        ],
+                      ),
                     ),
                   ),
                 ),

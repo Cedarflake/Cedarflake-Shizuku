@@ -1,13 +1,19 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:cedarflake_shizuku/app/presentation/shizuku_app.dart';
 import 'package:cedarflake_shizuku/app/window/window_controller.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_controller.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_gateway.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
+import 'package:cedarflake_shizuku/features/playback/application/listening_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_backend.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_session.dart';
+import 'package:cedarflake_shizuku/features/playback/domain/listening_details.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
 import 'package:cedarflake_shizuku/features/playback/presentation/now_playing_page.dart';
+import 'package:cedarflake_shizuku/features/playback/presentation/track_artwork.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
 import 'package:flutter/gestures.dart' show kPressTimeout;
 import 'package:flutter/services.dart';
@@ -18,6 +24,127 @@ import '../../support/fake_playback_backend.dart';
 import '../../support/fake_window_backend.dart';
 
 void main() {
+  testWidgets('Escape dismisses lyric offsets before leaving the player', (
+    tester,
+  ) async {
+    final reader = _DetailsReader();
+    final backend = FakePlaybackBackend();
+    final playback = await pumpPlayer(tester, backend, detailsReader: reader);
+    await tester.tap(find.byKey(const ValueKey('track-0')));
+    await finishPlayback(tester, playback);
+    reader.requests['track-0.flac']!.complete(
+      const ListeningDetails(
+        lyrics: '[00:00.00]First line\n[00:02.00]Second line',
+      ),
+    );
+    await finishTransitions(tester);
+    await tester.tap(find.byKey(const ValueKey('now-playing-entry')));
+    await finishTransitions(tester);
+    await tester.tap(find.byKey(const ValueKey('lyrics-offset')));
+    await finishTransitions(tester);
+    expect(find.byType(AlertDialog).hitTestable(), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await finishTransitions(tester);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(
+      find.byKey(const ValueKey('now-playing-back')).hitTestable(),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<IconButton>(find.byKey(const ValueKey('lyrics-offset')))
+          .focusNode
+          ?.hasFocus,
+      isTrue,
+    );
+    await tester.tap(find.byKey(const ValueKey('play-pause')));
+    await finishTransitions(tester);
+    expect(playback.snapshot.phase, PlaybackPhase.paused);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await finishTransitions(tester);
+    expect(find.byKey(const ValueKey('now-playing-back')), findsNothing);
+    expect(find.byKey(const ValueKey('track-0')).hitTestable(), findsOneWidget);
+    expect(backend.opened, hasLength(1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'queue resolves current metadata and rejects superseded details',
+    (tester) async {
+      final reader = _DetailsReader();
+      final playback = await pumpPlayer(
+        tester,
+        null,
+        factory: () async => FakePlaybackBackend(),
+        detailsReader: reader,
+      );
+      final session = tester
+          .widget<ShizukuApp>(find.byType(ShizukuApp))
+          .session!;
+      const tracks = [
+        PlaybackTrack(path: 'a.flac', title: 'a.flac'),
+        PlaybackTrack(path: 'b.flac', title: 'b.flac'),
+        PlaybackTrack(path: 'c.flac', title: 'c.flac'),
+      ];
+      var selection = session.playCollection(
+        () async => tracks,
+        selected: tracks.first,
+      );
+      await finishPlayback(tester, playback);
+      await selection;
+      final artwork = File('test/fixtures/audio_metadata/cover.png')
+          .readAsBytesSync();
+      reader.requests['a.flac']!.complete(
+        ListeningDetails(
+          title: 'First resolved title',
+          artist: 'First artist',
+          artwork: artwork,
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('open-queue')));
+      await finishTransitions(tester);
+      Finder currentRow() =>
+          find.byKey(ValueKey('queue-entry-${session.snapshot.currentId}'));
+      Text currentTitle() =>
+          tester.widget<ListTile>(currentRow()).title! as Text;
+      Text currentArtist() =>
+          tester.widget<ListTile>(currentRow()).subtitle! as Text;
+      TrackArtwork currentArtwork() =>
+          tester.widget<ListTile>(currentRow()).leading! as TrackArtwork;
+      expect(currentTitle().data, 'First resolved title');
+      expect(currentArtist().data, 'First artist');
+      expect(currentArtwork().bytes, same(artwork));
+      selection = session.next();
+      await finishPlayback(tester, playback);
+      await selection;
+      expect(currentTitle().data, 'b.flac');
+      expect(currentArtwork().bytes, isNull);
+      selection = session.next();
+      await finishPlayback(tester, playback);
+      await selection;
+      reader.requests['b.flac']!.complete(
+        const ListeningDetails(title: 'Stale title', artist: 'Stale artist'),
+      );
+      await finishTransitions(tester);
+      expect(currentTitle().data, 'c.flac');
+      expect(currentArtwork().bytes, isNull);
+      reader.requests['c.flac']!.complete(
+        ListeningDetails(
+          title: 'Current resolved title',
+          artist: 'Current artist',
+          artwork: artwork,
+        ),
+      );
+      await finishTransitions(tester);
+      expect(currentTitle().data, 'Current resolved title');
+      expect(currentArtist().data, 'Current artist');
+      expect(currentArtwork().bytes, same(artwork));
+      expect(session.snapshot.entries.map((entry) => entry.track), tracks);
+      expect(reader.requests.keys, ['a.flac', 'b.flac', 'c.flac']);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('buffering preserves a pause action while output is idle', (
     tester,
   ) async {
@@ -550,11 +677,18 @@ Future<PlaybackController> pumpPlayer(
   WidgetTester tester,
   FakePlaybackBackend? backend, {
   Future<PlaybackBackend> Function()? factory,
+  ListeningDetailsReader? detailsReader,
 }) async {
   final library = LibraryController(() async => _Gateway());
   final playback = PlaybackController(factory ?? () async => backend!);
   final window = WindowController(FakeWindowBackend());
+  final listening = detailsReader == null
+      ? null
+      : ListeningController(playback, detailsReader, _Offsets());
   addTearDown(() async {
+    if (detailsReader is _DetailsReader) detailsReader.completePending();
+    await listening?.retire();
+    listening?.dispose();
     await playback.retire();
     playback.dispose();
     await library.retire();
@@ -570,6 +704,7 @@ Future<PlaybackController> pumpPlayer(
       window: window,
       library: library,
       session: session,
+      listening: listening,
       nativeRegions: false,
       selectFolder: () async => null,
     ),
@@ -624,4 +759,24 @@ Future<void> finishPlayback(
   }
   await finishTransitions(tester);
   expect(playback.snapshot.phase, isNot(PlaybackPhase.loading));
+}
+
+class _DetailsReader implements ListeningDetailsReader {
+  final requests = <String, Completer<ListeningDetails>>{};
+  @override
+  Future<ListeningDetails> read(PlaybackTrack track) =>
+      (requests[track.path] = Completer<ListeningDetails>()).future;
+
+  void completePending() {
+    for (final request in requests.values) {
+      if (!request.isCompleted) request.complete(const ListeningDetails());
+    }
+  }
+}
+
+class _Offsets implements LyricOffsetStore {
+  @override
+  Duration read(String path) => Duration.zero;
+  @override
+  bool save(String path, Duration offset) => true;
 }

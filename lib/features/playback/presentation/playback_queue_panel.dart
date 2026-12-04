@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/action_menu_button.dart';
 import '../../../l10n/app_localizations.dart';
+import '../application/listening_controller.dart';
 import '../application/playback_session.dart';
 import '../domain/playback_state.dart';
 import '../domain/playback_queue.dart';
@@ -12,12 +13,14 @@ import 'track_artwork.dart';
 class PlaybackQueuePanel extends StatefulWidget {
   const PlaybackQueuePanel({
     required this.session,
+    this.listening,
     required this.onClose,
     required this.closeFocus,
     required this.scrollController,
     super.key,
   });
   final PlaybackSession session;
+  final ListeningController? listening;
   final VoidCallback onClose;
   final FocusNode closeFocus;
   final ScrollController scrollController;
@@ -32,7 +35,7 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: session,
+    listenable: Listenable.merge([session, widget.listening]),
     builder: (context, _) {
       final queue = session.snapshot;
       final playback = session.playback.snapshot;
@@ -111,6 +114,10 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                       itemBuilder: (context, index) {
                         final entry = queue.entries[index];
                         final current = queue.currentId == entry.id;
+                        final details =
+                            current && identical(playback.track, entry.track)
+                            ? widget.listening?.details
+                            : null;
                         final failure = current && playback.failure != null
                             ? playback.failure
                             : queue.failedIds.contains(entry.id)
@@ -133,16 +140,19 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                               : () => session.playEntry(entry.id),
                           leading: TrackArtwork(
                             path: entry.track.artworkPath,
+                            bytes: details?.artwork,
                             size: 40,
                           ),
                           title: Text(
-                            entry.track.title,
+                            details?.title ?? entry.track.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                           subtitle: Text(
                             failure == null
-                                ? entry.track.artist ?? strings.unknownArtist
+                                ? details?.artist ??
+                                      entry.track.artist ??
+                                      strings.unknownArtist
                                 : playbackFailureText(strings, failure),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

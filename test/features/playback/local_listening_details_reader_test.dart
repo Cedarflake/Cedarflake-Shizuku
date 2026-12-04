@@ -48,4 +48,44 @@ void main() {
       expect(oversized.title, 'plain.aac');
     },
   );
+
+  test(
+    'rejects oversized lyric lines and timestamp expansion before rendering',
+    () async {
+      audio = File('test/fixtures/audio_metadata/raw.aac')
+          .copySync(p.join(directory.path, 'plain.aac'));
+      final lrc = File(p.setExtension(audio.path, '.lrc'));
+      final inputs = {
+        'long source line': 'x' * 4097,
+        'expanded line count': List.filled(13, '[00:00.00]' * 400).join('\n'),
+        'expanded text': List.filled(
+          70,
+          '${'[00:00.00]' * 10}${'x' * 400}',
+        ).join('\n'),
+      };
+      for (final input in inputs.entries) {
+        lrc.writeAsStringSync(input.value, encoding: utf8);
+        final result = await reader.read(track());
+        expect(result.lyrics, isNull, reason: input.key);
+        expect(result.lyricsUnavailable, isTrue, reason: input.key);
+        expect(result.title, 'plain.aac');
+      }
+    },
+  );
+
+  test(
+    'keeps ordinary text and repeated chorus timestamps unchanged',
+    () async {
+      final lrc = File(p.setExtension(audio.path, '.lrc'));
+      for (final text in [
+        'First plain line\nSecond plain line',
+        '[00:02.00][00:04.00]Chorus\n[00:06.00]Ending',
+      ]) {
+        lrc.writeAsStringSync(text, encoding: utf8);
+        final result = await reader.read(track());
+        expect(result.lyrics, text);
+        expect(result.lyricsUnavailable, isFalse);
+      }
+    },
+  );
 }

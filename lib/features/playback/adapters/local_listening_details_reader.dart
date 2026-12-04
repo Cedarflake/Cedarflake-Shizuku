@@ -22,6 +22,10 @@ class LocalListeningDetailsReader implements ListeningDetailsReader {
 }
 
 const _maxLyricsBytes = 256 * 1024;
+const _maxLyricLineCharacters = 4096;
+const _maxExpandedLyricsLines = 5000;
+const _maxLayoutCharacters = 256 * 1024;
+final _lrcTimeTag = RegExp(r'\[(\d{1,}):(\d{2})(?:[.:](\d{1,}))?\]');
 
 ListeningDetails _read(String path, bool readArtwork) {
   InspectedAudio? audio;
@@ -63,9 +67,7 @@ ListeningDetails _read(String path, bool readArtwork) {
     unavailable = true;
   }
   if (lyrics == null || lyrics.trim().isEmpty) lyrics = audio?.lyrics;
-  if (lyrics != null &&
-      (lyrics.length > _maxLyricsBytes ||
-          '\n'.allMatches(lyrics).length > 5000)) {
+  if (lyrics != null && !_withinLyricsBudget(lyrics)) {
     lyrics = null;
     unavailable = true;
   }
@@ -78,4 +80,28 @@ ListeningDetails _read(String path, bool readArtwork) {
     lyrics: lyrics,
     lyricsUnavailable: unavailable && lyrics == null,
   );
+}
+
+bool _withinLyricsBudget(String lyrics) {
+  if (lyrics.length > _maxLayoutCharacters) return false;
+  var expandedLines = 0;
+  var layoutCharacters = 0;
+  for (final line in lyrics.split('\n')) {
+    if (line.length > _maxLyricLineCharacters) return false;
+    var timeTags = 0;
+    var tagCharacters = 0;
+    for (final tag in _lrcTimeTag.allMatches(line)) {
+      timeTags++;
+      tagCharacters += tag.end - tag.start;
+    }
+    // LRC expands each time tag into a separately laid-out copy of the text.
+    final copies = timeTags == 0 ? 1 : timeTags;
+    expandedLines += copies;
+    layoutCharacters += (line.length - tagCharacters) * copies;
+    if (expandedLines > _maxExpandedLyricsLines ||
+        layoutCharacters > _maxLayoutCharacters) {
+      return false;
+    }
+  }
+  return true;
 }
