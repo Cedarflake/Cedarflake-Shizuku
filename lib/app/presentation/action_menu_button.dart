@@ -1,0 +1,41 @@
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+
+class ActionMenuButton extends StatefulWidget {
+  const ActionMenuButton({
+    required this.tooltip,
+    required this.children,
+    super.key,
+  });
+  final String tooltip;
+  final List<Widget> children;
+
+  @override
+  State<ActionMenuButton> createState() => _ActionMenuButtonState();
+}
+
+class _ActionMenuButtonState extends State<ActionMenuButton> {
+  final _focus = FocusNode();
+
+  @override
+  Widget build(BuildContext context) => MenuAnchor(
+    childFocusNode: _focus,
+    animated:
+        !MediaQuery.disableAnimationsOf(context) &&
+        !MediaQuery.reduceMotionOf(context),
+    menuChildren: widget.children,
+    builder: (context, controller, _) => IconButton(
+      focusNode: _focus,
+      tooltip: widget.tooltip,
+      onPressed: () =>
+          controller.isOpen ? controller.close() : controller.open(),
+      icon: const Icon(Symbols.more_vert_rounded),
+    ),
+  );
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+}

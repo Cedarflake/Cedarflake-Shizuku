@@ -1,13 +1,10 @@
-import 'dart:io';
-
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../application/library_controller.dart';
 import '../domain/library_snapshot.dart';
-import 'library_empty_state.dart';
 import 'library_sources_view.dart';
+import 'library_songs_view.dart';
 
 class LibraryPage extends StatelessWidget {
   const LibraryPage({
@@ -15,6 +12,8 @@ class LibraryPage extends StatelessWidget {
     required this.onImport,
     this.selectingFolder = false,
     this.playTrack,
+    this.playNext,
+    this.addToQueue,
     super.key,
   });
 
@@ -22,6 +21,8 @@ class LibraryPage extends StatelessWidget {
   final VoidCallback onImport;
   final bool selectingFolder;
   final void Function(TrackSummary)? playTrack;
+  final void Function(TrackSummary)? playNext;
+  final void Function(TrackSummary)? addToQueue;
 
   @override
   Widget build(BuildContext context) {
@@ -200,7 +201,13 @@ class LibraryPage extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 24),
                       child: TabBarView(
                         children: [
-                          _songsView(context, controller, snapshot),
+                          LibrarySongsView(
+                            controller: controller,
+                            snapshot: snapshot,
+                            playTrack: playTrack,
+                            playNext: playNext,
+                            addToQueue: addToQueue,
+                          ),
                           LibrarySourcesView(
                             snapshot: snapshot,
                             onRescan: busy
@@ -218,110 +225,6 @@ class LibraryPage extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  Widget _songsView(
-    BuildContext context,
-    LibraryController controller,
-    LibrarySnapshot snapshot,
-  ) {
-    final strings = AppLocalizations.of(context);
-    final colors = Theme.of(context).colorScheme;
-    return Column(
-      children: [
-        Expanded(
-          child: snapshot.total == 0
-              ? LibraryEmptyState(
-                  icon: Symbols.library_music_rounded,
-                  title: strings.emptyLibrary,
-                  description: strings.emptyLibraryHint,
-                )
-              : FocusTraversalGroup(
-                  child: ListView.builder(
-                    key: const PageStorageKey('library-songs'),
-                    itemCount: snapshot.tracks.length,
-                    itemBuilder: (context, index) {
-                      final track = snapshot.tracks[index];
-                      final art = track.artworkPath;
-                      final fallback = ColoredBox(
-                        color: colors.surfaceContainerHighest,
-                        child: const Center(
-                          child: Icon(Symbols.music_note_rounded),
-                        ),
-                      );
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: ListTile(
-                          key: ValueKey('track-${track.id}'),
-                          onTap: playTrack == null || controller.isRetiring
-                              ? null
-                              : () => playTrack!(track),
-                          leading: ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
-                            child: SizedBox.square(
-                              dimension: 52,
-                              child: art == null
-                                  ? fallback
-                                  : Image.file(
-                                      File(art),
-                                      cacheWidth: 104,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, error, stack) =>
-                                          fallback,
-                                    ),
-                            ),
-                          ),
-                          title: Text(
-                            track.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: Text(
-                            [
-                              track.artist ?? strings.unknownArtist,
-                              track.album,
-                            ].whereType<String>().join(' · '),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          trailing: Text(_duration(track.durationMs)),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-        ),
-        if (snapshot.total > 100)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              IconButton(
-                tooltip: strings.previousPage,
-                onPressed: !controller.isRetiring && snapshot.page > 0
-                    ? () => controller.refresh(page: snapshot.page - 1)
-                    : null,
-                icon: const Icon(Symbols.chevron_left_rounded),
-              ),
-              Text('${snapshot.page + 1} / ${(snapshot.total + 99) ~/ 100}'),
-              IconButton(
-                tooltip: strings.nextPage,
-                onPressed:
-                    !controller.isRetiring &&
-                        (snapshot.page + 1) * 100 < snapshot.total
-                    ? () => controller.refresh(page: snapshot.page + 1)
-                    : null,
-                icon: const Icon(Symbols.chevron_right_rounded),
-              ),
-            ],
-          ),
-      ],
-    );
-  }
-
-  String _duration(int? milliseconds) {
-    if (milliseconds == null) return '—';
-    final seconds = milliseconds ~/ 1000;
-    return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
   }
 
   bool _needsFolderSelection(String code) =>

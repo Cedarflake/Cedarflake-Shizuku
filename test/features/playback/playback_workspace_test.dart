@@ -5,8 +5,10 @@ import 'package:cedarflake_shizuku/features/library/application/library_gateway.
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_backend.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
+import 'package:cedarflake_shizuku/features/playback/application/playback_session.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
+import 'package:flutter/gestures.dart' show kPressTimeout;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -201,7 +203,7 @@ void main() {
             widget is Focus && (widget.focusNode?.hasPrimaryFocus ?? false),
       ),
     );
-    for (var step = 0; step < 50 && focusedSlider.evaluate().isEmpty; step++) {
+    for (var step = 0; step < 100 && focusedSlider.evaluate().isEmpty; step++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
     }
@@ -233,6 +235,200 @@ void main() {
     },
   );
 
+  testWidgets(
+    'queue navigation and edits preserve playback and keyboard return',
+    (tester) async {
+      final engines = <FakePlaybackBackend>[];
+      final playback = await pumpPlayer(
+        tester,
+        null,
+        factory: () async {
+          final engine = FakePlaybackBackend();
+          engines.add(engine);
+          return engine;
+        },
+      );
+      await tester.tap(find.byKey(const ValueKey('track-0')));
+      await finishPlayback(tester, playback);
+      final session = tester
+          .widget<ShizukuApp>(find.byType(ShizukuApp))
+          .session!;
+      expect(session.snapshot.entries, hasLength(20));
+      await tester.tap(find.byKey(const ValueKey('next-track')));
+      await finishPlayback(tester, playback);
+      expect(playback.snapshot.track?.id, 1);
+      await tester.tap(find.byKey(const ValueKey('previous-track')));
+      await finishPlayback(tester, playback);
+      expect(playback.snapshot.track?.id, 0);
+      await tester.tap(find.byKey(const ValueKey('open-queue')));
+      await finishPlayback(tester, playback);
+      final entry = session.snapshot.entries.first;
+      final menu = find.byKey(ValueKey('queue-menu-${entry.id}'));
+      await tester.tap(menu);
+      await finishPlayback(tester, playback);
+      await tester.tap(
+        find.text(AppLocalizations.of(tester.element(menu)).removeFromQueue),
+      );
+      await finishPlayback(tester, playback);
+      expect(session.snapshot.currentId, isNull);
+      expect(playback.snapshot.track?.id, 0);
+      expect(engines.last.closed, isFalse);
+      await tester.tap(find.byKey(const ValueKey('clear-queue')));
+      await tester.pump();
+      expect(session.snapshot.entries, isEmpty);
+      expect(playback.snapshot.phase, PlaybackPhase.playing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(find.byKey(const ValueKey('close-queue')), findsNothing);
+      expect(
+        tester
+            .widget<IconButton>(find.byKey(const ValueKey('open-queue')))
+            .focusNode
+            ?.hasFocus,
+        isTrue,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('output error replaces a skip notice and retries immediately', (
+    tester,
+  ) async {
+    var attempts = 0;
+    final playback = await pumpPlayer(
+      tester,
+      null,
+      factory: () async {
+        final attempt = attempts++;
+        return FakePlaybackBackend()
+          ..onOpen = () async {
+            if (attempt == 0) {
+              throw const PlaybackBackendException(PlaybackFailure.missingFile);
+            }
+            if (attempt == 1) {
+              throw const PlaybackBackendException(PlaybackFailure.output);
+            }
+          };
+      },
+    );
+    await tester.tap(find.byKey(const ValueKey('track-0')));
+    for (
+      var step = 0;
+      step < 40 && playback.snapshot.failure != PlaybackFailure.output;
+      step++
+    ) {
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump(const Duration(milliseconds: 25));
+    }
+    await finishTransitions(tester);
+    expect(playback.snapshot.failure, PlaybackFailure.output);
+    final strings = AppLocalizations.of(
+      tester.element(find.byKey(const ValueKey('play-pause'))),
+    );
+    final notice = find.byType(SnackBar);
+    expect(
+      find.descendant(
+        of: notice,
+        matching: find.text(strings.audioOutputFailed),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.descendant(of: notice, matching: find.byType(SnackBarAction)),
+    );
+    await finishPlayback(tester, playback);
+    expect(playback.snapshot.phase, PlaybackPhase.playing);
+    expect(playback.snapshot.track?.id, 1);
+    expect(attempts, 3);
+  });
+
+  testWidgets('queue drag cannot reorder a replacement collection', (
+    tester,
+  ) async {
+    final playback = await pumpPlayer(
+      tester,
+      null,
+      factory: () async => FakePlaybackBackend(),
+    );
+    await tester.tap(find.byKey(const ValueKey('track-0')));
+    await finishPlayback(tester, playback);
+    final session = tester.widget<ShizukuApp>(find.byType(ShizukuApp)).session!;
+    await tester.tap(find.byKey(const ValueKey('open-queue')));
+    await finishTransitions(tester);
+    var entries = session.snapshot.entries;
+    final firstId = entries.first.id;
+    final secondId = entries[1].id;
+    final rowHeight = tester
+        .getSize(find.byKey(ValueKey('queue-entry-$firstId')))
+        .height;
+    final reorder = await tester.startGesture(
+      tester.getCenter(find.byKey(ValueKey('queue-drag-$firstId'))),
+    );
+    await tester.pump(kPressTimeout);
+    await reorder.moveBy(const Offset(0, 20));
+    await tester.pump();
+    await reorder.moveBy(Offset(0, rowHeight * 2));
+    await finishTransitions(tester);
+    await reorder.up();
+    await finishTransitions(tester);
+    expect(session.snapshot.entries.first.id, secondId);
+    entries = session.snapshot.entries;
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byKey(ValueKey('queue-drag-${entries.first.id}'))),
+    );
+    await tester.pump(kPressTimeout);
+    await gesture.moveBy(const Offset(0, 20));
+    await tester.pump();
+    await gesture.moveBy(Offset(0, rowHeight * 2));
+    await finishTransitions(tester);
+    final replacement = List.generate(
+      20,
+      (index) => PlaybackTrack(
+        id: index + 100,
+        path: 'new-$index.wav',
+        title: 'New $index',
+      ),
+    );
+    final loading = session.playCollection(
+      () async => replacement,
+      selected: replacement.first,
+    );
+    await finishPlayback(tester, playback);
+    await loading;
+    await gesture.up();
+    await finishTransitions(tester);
+    expect(
+      session.snapshot.entries.map((entry) => entry.track.id),
+      replacement.map((track) => track.id),
+    );
+  });
+
+  testWidgets('a repeated collection error keeps retry reachable', (
+    tester,
+  ) async {
+    final playback = await pumpPlayer(tester, FakePlaybackBackend());
+    final session = tester.widget<ShizukuApp>(find.byType(ShizukuApp)).session!;
+    const track = PlaybackTrack(id: 0, path: 'track.wav', title: 'Track');
+    var attempts = 0;
+    await session.playCollection(() async {
+      if (++attempts < 3) throw StateError('catalog unavailable');
+      return [track];
+    }, selected: track);
+    await tester.pumpAndSettle();
+    final action = find.descendant(
+      of: find.byType(SnackBar),
+      matching: find.byType(SnackBarAction),
+    );
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+    expect(attempts, 2);
+    expect(action.hitTestable(), findsOneWidget);
+    await tester.tap(action);
+    await finishPlayback(tester, playback);
+    expect(attempts, 3);
+    expect(playback.snapshot.phase, PlaybackPhase.playing);
+  });
+
   testWidgets('failure action reopens the selected source', (tester) async {
     var failed = true;
     final backends = <FakePlaybackBackend>[];
@@ -251,24 +447,29 @@ void main() {
       },
     );
     await tester.tap(find.byKey(const ValueKey('track-0')));
-    await finishTransitions(tester);
+    final session = tester.widget<ShizukuApp>(find.byType(ShizukuApp)).session!;
+    for (var step = 0; step < 80 && !session.snapshot.exhausted; step++) {
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump(const Duration(milliseconds: 25));
+    }
+    expect(session.snapshot.exhausted, isTrue);
     expect(playback.snapshot.phase, PlaybackPhase.failed);
     expect(
-      find.byKey(const ValueKey('retry-playback')).hitTestable(),
+      find.byKey(const ValueKey('play-pause')).hitTestable(),
       findsOneWidget,
     );
     failed = false;
-    await tester.tap(find.byKey(const ValueKey('retry-playback')));
+    await tester.tap(find.byKey(const ValueKey('play-pause')));
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     for (
       var step = 0;
       step < 40 && playback.snapshot.phase != PlaybackPhase.playing;
       step++
     ) {
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect(playback.snapshot.phase, PlaybackPhase.playing);
-    expect(find.byKey(const ValueKey('retry-playback')), findsNothing);
     expect(backends.last.opened, backends.first.opened);
   });
 }
@@ -290,11 +491,13 @@ Future<PlaybackController> pumpPlayer(
     window.dispose();
   });
   await library.initialize();
+  final session = PlaybackSession(playback);
+  addTearDown(session.dispose);
   await tester.pumpWidget(
     ShizukuApp(
       window: window,
       library: library,
-      playback: playback,
+      session: session,
       nativeRegions: false,
       selectFolder: () async => null,
     ),
@@ -304,6 +507,10 @@ Future<PlaybackController> pumpPlayer(
 }
 
 class _Gateway implements LibraryGateway {
+  @override
+  Future<List<TrackSummary>> playbackTracks() async =>
+      (await snapshot(0)).tracks;
+
   @override
   Stream<void> get changes => const Stream.empty();
   @override
@@ -332,4 +539,17 @@ Future<void> finishTransitions(WidgetTester tester) async {
   // Playback keeps a continuous wave ticker after finite UI transitions finish.
   await tester.pump();
   await tester.pump(const Duration(seconds: 1));
+}
+
+Future<void> finishPlayback(
+  WidgetTester tester,
+  PlaybackController playback,
+) async {
+  for (var step = 0; step < 40; step++) {
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump(const Duration(milliseconds: 25));
+    if (playback.snapshot.phase != PlaybackPhase.loading) break;
+  }
+  await finishTransitions(tester);
+  expect(playback.snapshot.phase, isNot(PlaybackPhase.loading));
 }

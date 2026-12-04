@@ -2,20 +2,26 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
-import '../application/playback_controller.dart';
-import '../domain/playback_state.dart';
+import '../application/playback_session.dart';
+import 'playback_transport.dart';
 import 'playback_progress.dart';
 import 'playback_volume_control.dart';
 import 'track_artwork.dart';
 
 class PlaybackBar extends StatefulWidget {
   const PlaybackBar({
-    required this.controller,
+    required this.session,
+    required this.toggleQueue,
+    required this.queueFocus,
+    required this.queueOpen,
     required this.openNowPlaying,
     required this.entryFocus,
     super.key,
   });
-  final PlaybackController controller;
+  final PlaybackSession session;
+  final VoidCallback toggleQueue;
+  final FocusNode queueFocus;
+  final bool queueOpen;
   final VoidCallback openNowPlaying;
   final FocusNode entryFocus;
 
@@ -26,9 +32,9 @@ class PlaybackBar extends StatefulWidget {
 class _PlaybackBarState extends State<PlaybackBar> {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.controller,
+    listenable: Listenable.merge([widget.session, widget.session.playback]),
     builder: (context, _) {
-      final state = widget.controller.snapshot;
+      final state = widget.session.playback.snapshot;
       final track = state.track;
       final strings = AppLocalizations.of(context);
       final colors = Theme.of(context).colorScheme;
@@ -78,50 +84,6 @@ class _PlaybackBarState extends State<PlaybackBar> {
           ),
         ),
       );
-      final transport =
-          state.phase == PlaybackPhase.loading ||
-              state.phase == PlaybackPhase.closing
-          ? Padding(
-              padding: const EdgeInsets.all(12),
-              child: SizedBox.square(
-                dimension: 24,
-                child: CircularProgressIndicator(
-                  semanticsLabel: state.phase == PlaybackPhase.loading
-                      ? strings.loadingTrack
-                      : strings.stoppingPlayback,
-                ),
-              ),
-            )
-          : IconButtonTheme(
-              data: const IconButtonThemeData(
-                variant: StyleVariant.material3Expressive,
-              ),
-              child: IconButton.filled(
-                key: const ValueKey('play-pause'),
-                tooltip: state.playWhenReady
-                    ? strings.pause
-                    : state.phase == PlaybackPhase.completed
-                    ? strings.replay
-                    : strings.play,
-                style: const ButtonStyle(
-                  sizeVariant: ButtonSizeVariant.medium,
-                  iconButtonWidth: IconButtonWidthVariant.wide,
-                  shapeVariant: ButtonShapeVariant.square,
-                ),
-                onPressed: state.canControl
-                    ? widget.controller.togglePlaying
-                    : null,
-                icon: Icon(
-                  state.playWhenReady
-                      ? Symbols.pause_rounded
-                      : state.phase == PlaybackPhase.completed
-                      ? Symbols.replay_rounded
-                      : Symbols.play_arrow_rounded,
-                  fill: 1,
-                  weight: 400,
-                ),
-              ),
-            );
       return Material(
         color: colors.surfaceContainer,
         borderRadius: BorderRadius.circular(28),
@@ -136,39 +98,6 @@ class _PlaybackBarState extends State<PlaybackBar> {
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (state.failure != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxHeight: 100),
-                        child: SingleChildScrollView(
-                          child: Row(
-                            children: [
-                              Icon(
-                                Symbols.error_outline_rounded,
-                                color: colors.error,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Semantics(
-                                  liveRegion: true,
-                                  child: Text(
-                                    _failure(strings, state.failure!),
-                                  ),
-                                ),
-                              ),
-                              TextButton(
-                                key: const ValueKey('retry-playback'),
-                                onPressed: widget.controller.isRetiring
-                                    ? null
-                                    : widget.controller.retry,
-                                child: Text(strings.retry),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
                   Row(
                     children: [
                       Expanded(
@@ -178,29 +107,45 @@ class _PlaybackBarState extends State<PlaybackBar> {
                         ),
                       ),
                       SizedBox(width: wide ? 20 : 12),
-                      transport,
+                      PlaybackTransport(session: widget.session),
                       SizedBox(width: wide ? 20 : 12),
                       Expanded(
                         child: Align(
                           alignment: AlignmentDirectional.centerEnd,
-                          child: wide
-                              ? SizedBox(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (wide)
+                                SizedBox(
                                   width: 180,
                                   child: PlaybackVolumeControl(
-                                    controller: widget.controller,
+                                    controller: widget.session.playback,
                                   ),
                                 )
-                              : PlaybackVolumeControl(
-                                  controller: widget.controller,
+                              else
+                                PlaybackVolumeControl(
+                                  controller: widget.session.playback,
                                   compact: true,
                                 ),
+                              IconButton(
+                                key: const ValueKey('open-queue'),
+                                focusNode: widget.queueFocus,
+                                tooltip: widget.queueOpen
+                                    ? strings.closeQueue
+                                    : strings.openQueue,
+                                isSelected: widget.queueOpen,
+                                onPressed: widget.toggleQueue,
+                                icon: const Icon(Symbols.queue_music_rounded),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
                   ),
                   PlaybackProgress(
                     state: state,
-                    onSeek: widget.controller.seek,
+                    onSeek: widget.session.playback.seek,
                   ),
                   if (state.buffering && state.canControl)
                     LinearProgressIndicator(
@@ -215,12 +160,3 @@ class _PlaybackBarState extends State<PlaybackBar> {
     },
   );
 }
-
-String _failure(AppLocalizations strings, PlaybackFailure failure) =>
-    switch (failure) {
-      PlaybackFailure.missingFile => strings.audioFileUnavailable,
-      PlaybackFailure.invalidMedia => strings.audioInvalid,
-      PlaybackFailure.output => strings.audioOutputFailed,
-      PlaybackFailure.unavailable => strings.audioBackendUnavailable,
-      PlaybackFailure.operation => strings.audioPlaybackFailed,
-    };

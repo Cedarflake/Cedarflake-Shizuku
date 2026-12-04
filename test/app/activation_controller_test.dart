@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cedarflake_shizuku/app/activation/activation_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
+import 'package:cedarflake_shizuku/features/playback/application/playback_session.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -52,9 +53,11 @@ void main() {
         engines.add(backend);
         return backend;
       });
+      final session = PlaybackSession(playback);
+      addTearDown(session.dispose);
       var activations = 0;
       final activation = ActivationController(
-        playback: playback,
+        session: session,
         activateWindow: () => activations++,
       );
       addTearDown(() async {
@@ -95,9 +98,11 @@ void main() {
         expect(first.closed, isTrue);
         return last;
       });
+      final session = PlaybackSession(playback);
+      addTearDown(session.dispose);
       var activations = 0;
       final activation = ActivationController(
-        playback: playback,
+        session: session,
         activateWindow: () => activations++,
       );
       await activation.open(request('first.flac'));

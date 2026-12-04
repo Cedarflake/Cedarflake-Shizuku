@@ -1,6 +1,6 @@
 import 'package:path/path.dart' as p;
 
-import '../../features/playback/application/playback_controller.dart';
+import '../../features/playback/application/playback_session.dart';
 import '../../features/playback/domain/playback_state.dart';
 
 class ActivationRequest {
@@ -54,18 +54,18 @@ class ActivationRequest {
 }
 
 class ActivationController {
-  ActivationController({required this.playback, required this.activateWindow});
+  ActivationController({required this.session, required this.activateWindow});
 
-  final PlaybackController playback;
+  final PlaybackSession session;
   final void Function() activateWindow;
   bool _disposed = false;
 
   Future<void> open(ActivationRequest request) async {
-    if (_disposed || playback.isRetiring) return;
+    if (_disposed || session.isRetiring) return;
     activateWindow();
     final path = request.audioPath;
     if (path == null) return;
-    await playback.playTrack(
+    await session.playTrack(
       PlaybackTrack(path: path, title: p.windows.basename(path)),
     );
   }

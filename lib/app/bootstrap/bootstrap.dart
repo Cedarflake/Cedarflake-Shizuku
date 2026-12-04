@@ -10,6 +10,7 @@ import '../../features/library/application/library_controller.dart';
 import '../../features/library/adapters/sqlite_library_gateway.dart';
 import '../../features/playback/adapters/mpv_playback_backend.dart';
 import '../../features/playback/application/playback_controller.dart';
+import '../../features/playback/application/playback_session.dart';
 
 import '../presentation/shizuku_app.dart';
 import '../activation/activation_controller.dart';
@@ -39,6 +40,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
   late final WindowController _window;
   late final LibraryController _library;
   late final PlaybackController _playback;
+  late final PlaybackSession _session;
   late final ActivationController _activation;
   late final NativeActivationSource _activationSource;
 
@@ -56,8 +58,9 @@ class _ApplicationHostState extends State<_ApplicationHost> {
       return SqliteLibraryGateway.open(p.join(directory.path, 'Shizuku'));
     });
     _playback = PlaybackController(MpvPlaybackBackend.create);
+    _session = PlaybackSession(_playback);
     _activation = ActivationController(
-      playback: _playback,
+      session: _session,
       activateWindow: () => backend.show(restoreMinimized: true),
     );
     _activationSource = NativeActivationSource();
@@ -65,7 +68,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
       backend,
       beforeClose: () async {
         await _activationSource.beginClose();
-        await _playback.retire();
+        await _session.retire();
         await _library.retire();
       },
     );
@@ -93,7 +96,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
   Widget build(BuildContext context) => ShizukuApp(
     window: _window,
     library: _library,
-    playback: _playback,
+    session: _session,
     selectFolder: () => getDirectoryPath(),
   );
 
@@ -102,6 +105,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     _activationSource.dispose();
     _activation.dispose();
     _window.dispose();
+    _session.dispose();
     _playback.dispose();
     _library.dispose();
     super.dispose();

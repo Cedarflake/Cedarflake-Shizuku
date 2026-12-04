@@ -1,0 +1,224 @@
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../app/presentation/action_menu_button.dart';
+import '../../../l10n/app_localizations.dart';
+import '../application/playback_session.dart';
+import '../domain/playback_state.dart';
+import '../domain/playback_queue.dart';
+import 'playback_failure_text.dart';
+import 'track_artwork.dart';
+
+class PlaybackQueuePanel extends StatefulWidget {
+  const PlaybackQueuePanel({
+    required this.session,
+    required this.onClose,
+    required this.closeFocus,
+    required this.scrollController,
+    super.key,
+  });
+  final PlaybackSession session;
+  final VoidCallback onClose;
+  final FocusNode closeFocus;
+  final ScrollController scrollController;
+
+  @override
+  State<PlaybackQueuePanel> createState() => _PlaybackQueuePanelState();
+}
+
+class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
+  List<QueueEntry>? _draggedEntries;
+  PlaybackSession get session => widget.session;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: session,
+    builder: (context, _) {
+      final queue = session.snapshot;
+      final playback = session.playback.snapshot;
+      final strings = AppLocalizations.of(context);
+      final colors = Theme.of(context).colorScheme;
+      return Card.filled(
+        margin: EdgeInsets.zero,
+        color: colors.surfaceContainerLow,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 28, 8, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            strings.playbackQueue,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          strings.queueTrackCount(queue.entries.length),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: colors.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    key: const ValueKey('clear-queue'),
+                    tooltip: strings.clearQueue,
+                    onPressed: queue.entries.isEmpty || session.isRetiring
+                        ? null
+                        : session.clear,
+                    icon: const Icon(Symbols.playlist_remove_rounded),
+                  ),
+                  IconButton(
+                    key: const ValueKey('close-queue'),
+                    focusNode: widget.closeFocus,
+                    tooltip: strings.closeQueue,
+                    onPressed: widget.onClose,
+                    icon: const Icon(Symbols.close_rounded),
+                  ),
+                ],
+              ),
+            ),
+            if (queue.loading)
+              LinearProgressIndicator(semanticsLabel: strings.loadingQueue),
+            Expanded(
+              child: queue.entries.isEmpty
+                  ? Center(child: Text(strings.emptyQueue))
+                  : ReorderableListView.builder(
+                      key: const ValueKey('queue-list'),
+                      scrollController: widget.scrollController,
+                      buildDefaultDragHandles: false,
+                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+                      itemCount: queue.entries.length,
+                      onReorderStart: (_) => _draggedEntries = queue.entries,
+                      onReorderItem: (oldIndex, newIndex) {
+                        if (identical(
+                          _draggedEntries,
+                          session.snapshot.entries,
+                        )) {
+                          session.reorder(oldIndex, newIndex);
+                        }
+                        _draggedEntries = null;
+                      },
+                      itemBuilder: (context, index) {
+                        final entry = queue.entries[index];
+                        final current = queue.currentId == entry.id;
+                        final failure = current && playback.failure != null
+                            ? playback.failure
+                            : queue.failedIds.contains(entry.id)
+                            ? PlaybackFailure.invalidMedia
+                            : null;
+                        return ListTile(
+                          key: ValueKey('queue-entry-${entry.id}'),
+                          selected: current,
+                          selectedTileColor: colors.secondaryContainer,
+                          selectedColor: colors.onSurface,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          onTap: session.isRetiring
+                              ? null
+                              : () => session.playEntry(entry.id),
+                          leading: TrackArtwork(
+                            path: entry.track.artworkPath,
+                            size: 40,
+                          ),
+                          title: Text(
+                            entry.track.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(
+                            failure == null
+                                ? entry.track.artist ?? strings.unknownArtist
+                                : playbackFailureText(strings, failure),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: failure == null
+                                  ? colors.onSurfaceVariant
+                                  : playbackFailureColor(colors, failure),
+                            ),
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (failure != null)
+                                IconButton(
+                                  key: ValueKey('queue-retry-${entry.id}'),
+                                  tooltip: strings.retry,
+                                  onPressed: session.isRetiring
+                                      ? null
+                                      : () => session.playEntry(entry.id),
+                                  icon: const Icon(Symbols.replay_rounded),
+                                )
+                              else if (current)
+                                Icon(
+                                  Symbols.equalizer_rounded,
+                                  color: colors.primary,
+                                ),
+                              ActionMenuButton(
+                                key: ValueKey('queue-menu-${entry.id}'),
+                                tooltip: strings.trackActions,
+                                children: [
+                                  MenuItemButton(
+                                    onPressed: session.isRetiring || index == 0
+                                        ? null
+                                        : () =>
+                                              session.reorder(index, index - 1),
+                                    child: Text(strings.moveUp),
+                                  ),
+                                  MenuItemButton(
+                                    onPressed:
+                                        session.isRetiring ||
+                                            index == queue.entries.length - 1
+                                        ? null
+                                        : () =>
+                                              session.reorder(index, index + 1),
+                                    child: Text(strings.moveDown),
+                                  ),
+                                  MenuItemButton(
+                                    onPressed: session.isRetiring
+                                        ? null
+                                        : () => session.remove(entry.id),
+                                    child: Text(strings.removeFromQueue),
+                                  ),
+                                ],
+                              ),
+                              ReorderableDragStartListener(
+                                key: ValueKey('queue-drag-${entry.id}'),
+                                index: index,
+                                enabled: !session.isRetiring,
+                                child: Tooltip(
+                                  message: strings.reorderTrack,
+                                  child: const SizedBox(
+                                    width: 24,
+                                    height: 48,
+                                    child: Icon(Symbols.drag_handle_rounded),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}

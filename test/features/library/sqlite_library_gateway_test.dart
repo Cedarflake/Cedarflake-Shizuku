@@ -286,6 +286,13 @@ void main() {
         final lastPage = await library.snapshot(2);
         expect(lastPage.tracks, hasLength(1));
         expect(lastPage.page, 2);
+        final tracks = await library.playbackTracks();
+        expect(tracks, hasLength(201));
+        expect(
+          tracks.take(100).map((track) => track.id),
+          snapshot.tracks.map((track) => track.id),
+        );
+        expect(tracks.last.id, lastPage.tracks.single.id);
         expect(snapshot.sources.single.state, SourceScanState.complete);
       } finally {
         await library.close();

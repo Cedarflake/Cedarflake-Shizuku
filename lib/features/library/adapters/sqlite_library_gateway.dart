@@ -126,6 +126,12 @@ class SqliteLibraryGateway implements LibraryGateway {
     (await _call('snapshot', page)) as Map<Object?, Object?>,
   );
   @override
+  Future<List<TrackSummary>> playbackTracks() async => List.unmodifiable(
+    ((await _call('playbackTracks')) as List).map(
+      (row) => TrackSummary.fromMap(Map<Object?, Object?>.from(row as Map)),
+    ),
+  );
+  @override
   Future<void> importFolder(String path) async {
     await _call('import', path);
   }
@@ -411,6 +417,17 @@ void _libraryWorker((SendPort, String) arguments) {
             'total': total,
             'page': page,
           };
+        case 'playbackTracks':
+          final count =
+              db.select('SELECT COUNT(*) AS n FROM tracks').first['n'] as int;
+          if (count > 100000) throw const LibraryFailure('queueLimit');
+          value = db
+              .select(
+                'SELECT id,source_id,path,title,artist,album,artwork FROM tracks '
+                'ORDER BY title COLLATE NOCASE,id LIMIT 100000',
+              )
+              .map((row) => Map<String, Object?>.from(row))
+              .toList();
         case 'import':
           if (active != null || retiring) throw const LibraryFailure('busy');
           final root = p.normalize(p.absolute(request['argument'] as String));

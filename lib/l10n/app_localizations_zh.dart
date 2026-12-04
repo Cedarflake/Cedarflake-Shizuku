@@ -194,17 +194,93 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bufferingTrack => '正在缓冲';
 
   @override
-  String get audioFileUnavailable => '找不到歌曲文件，请检查文件位置或设备连接后重试';
+  String get audioFileUnavailable => '无法读取';
 
   @override
-  String get audioInvalid => '无法读取这首歌曲，请检查文件是否完整';
+  String get audioInvalid => '无法读取';
 
   @override
-  String get audioOutputFailed => '声音输出中断，请检查音频设备后重试';
+  String get audioOutputFailed => '无法输出';
 
   @override
-  String get audioBackendUnavailable => '暂时无法启动播放，请重试';
+  String get audioBackendUnavailable => '无法启动';
 
   @override
-  String get audioPlaybackFailed => '播放中断，请重试';
+  String get trackActions => '歌曲操作';
+
+  @override
+  String get playNext => '下一首播放';
+
+  @override
+  String get addToQueue => '加入队列';
+
+  @override
+  String get audioPlaybackFailed => '无法播放';
+
+  @override
+  String get playbackQueue => '播放队列';
+
+  @override
+  String get openQueue => '打开队列';
+
+  @override
+  String get closeQueue => '关闭队列';
+
+  @override
+  String get clearQueue => '清空队列';
+
+  @override
+  String get emptyQueue => '队列为空';
+
+  @override
+  String get previousTrack => '上一首';
+
+  @override
+  String get nextTrack => '下一首';
+
+  @override
+  String get shufflePlayback => '随机播放';
+
+  @override
+  String get repeatOff => '顺序播放';
+
+  @override
+  String get repeatAll => '列表循环';
+
+  @override
+  String get repeatOne => '单曲循环';
+
+  @override
+  String get removeFromQueue => '移出队列';
+
+  @override
+  String get moveUp => '上移';
+
+  @override
+  String get moveDown => '下移';
+
+  @override
+  String get reorderTrack => '拖动排序';
+
+  @override
+  String get queueUnavailable => '无法读取队列';
+
+  @override
+  String get queueLimitReached => '队列已满';
+
+  @override
+  String get loadingQueue => '正在读取队列';
+
+  @override
+  String get viewQueue => '查看队列';
+
+  @override
+  String skippedTracks(int count) {
+    return '已跳过 $count 首';
+  }
+
+  @override
+  String queueTrackCount(int count) {
+    return '$count 首';
+  }
 }

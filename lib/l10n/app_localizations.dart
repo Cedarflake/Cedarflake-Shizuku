@@ -454,32 +454,176 @@ abstract class AppLocalizations {
   /// No description provided for @audioFileUnavailable.
   ///
   /// In zh, this message translates to:
-  /// **'找不到歌曲文件，请检查文件位置或设备连接后重试'**
+  /// **'无法读取'**
   String get audioFileUnavailable;
 
   /// No description provided for @audioInvalid.
   ///
   /// In zh, this message translates to:
-  /// **'无法读取这首歌曲，请检查文件是否完整'**
+  /// **'无法读取'**
   String get audioInvalid;
 
   /// No description provided for @audioOutputFailed.
   ///
   /// In zh, this message translates to:
-  /// **'声音输出中断，请检查音频设备后重试'**
+  /// **'无法输出'**
   String get audioOutputFailed;
 
   /// No description provided for @audioBackendUnavailable.
   ///
   /// In zh, this message translates to:
-  /// **'暂时无法启动播放，请重试'**
+  /// **'无法启动'**
   String get audioBackendUnavailable;
+
+  /// No description provided for @trackActions.
+  ///
+  /// In zh, this message translates to:
+  /// **'歌曲操作'**
+  String get trackActions;
+
+  /// No description provided for @playNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一首播放'**
+  String get playNext;
+
+  /// No description provided for @addToQueue.
+  ///
+  /// In zh, this message translates to:
+  /// **'加入队列'**
+  String get addToQueue;
 
   /// No description provided for @audioPlaybackFailed.
   ///
   /// In zh, this message translates to:
-  /// **'播放中断，请重试'**
+  /// **'无法播放'**
   String get audioPlaybackFailed;
+
+  /// No description provided for @playbackQueue.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放队列'**
+  String get playbackQueue;
+
+  /// No description provided for @openQueue.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开队列'**
+  String get openQueue;
+
+  /// No description provided for @closeQueue.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭队列'**
+  String get closeQueue;
+
+  /// No description provided for @clearQueue.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空队列'**
+  String get clearQueue;
+
+  /// No description provided for @emptyQueue.
+  ///
+  /// In zh, this message translates to:
+  /// **'队列为空'**
+  String get emptyQueue;
+
+  /// No description provided for @previousTrack.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一首'**
+  String get previousTrack;
+
+  /// No description provided for @nextTrack.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一首'**
+  String get nextTrack;
+
+  /// No description provided for @shufflePlayback.
+  ///
+  /// In zh, this message translates to:
+  /// **'随机播放'**
+  String get shufflePlayback;
+
+  /// No description provided for @repeatOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'顺序播放'**
+  String get repeatOff;
+
+  /// No description provided for @repeatAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'列表循环'**
+  String get repeatAll;
+
+  /// No description provided for @repeatOne.
+  ///
+  /// In zh, this message translates to:
+  /// **'单曲循环'**
+  String get repeatOne;
+
+  /// No description provided for @removeFromQueue.
+  ///
+  /// In zh, this message translates to:
+  /// **'移出队列'**
+  String get removeFromQueue;
+
+  /// No description provided for @moveUp.
+  ///
+  /// In zh, this message translates to:
+  /// **'上移'**
+  String get moveUp;
+
+  /// No description provided for @moveDown.
+  ///
+  /// In zh, this message translates to:
+  /// **'下移'**
+  String get moveDown;
+
+  /// No description provided for @reorderTrack.
+  ///
+  /// In zh, this message translates to:
+  /// **'拖动排序'**
+  String get reorderTrack;
+
+  /// No description provided for @queueUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法读取队列'**
+  String get queueUnavailable;
+
+  /// No description provided for @queueLimitReached.
+  ///
+  /// In zh, this message translates to:
+  /// **'队列已满'**
+  String get queueLimitReached;
+
+  /// No description provided for @loadingQueue.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在读取队列'**
+  String get loadingQueue;
+
+  /// No description provided for @viewQueue.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看队列'**
+  String get viewQueue;
+
+  /// No description provided for @skippedTracks.
+  ///
+  /// In zh, this message translates to:
+  /// **'已跳过 {count} 首'**
+  String skippedTracks(int count);
+
+  /// No description provided for @queueTrackCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 首'**
+  String queueTrackCount(int count);
 }
 
 class _AppLocalizationsDelegate

@@ -9,6 +9,7 @@ import 'package:cedarflake_shizuku/features/library/application/library_controll
 import 'package:cedarflake_shizuku/features/playback/adapters/mpv_playback_backend.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_backend.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
+import 'package:cedarflake_shizuku/features/playback/application/playback_session.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -128,15 +129,17 @@ void main() {
       MpvPlaybackBackend.create,
       initialVolume: 0,
     );
+    final session = PlaybackSession(playback);
     final window = WindowController(
       native,
       beforeClose: () async {
-        await playback.retire();
+        await session.retire();
         await library.retire();
       },
     );
     addTearDown(() async {
-      await playback.retire();
+      await session.retire();
+      session.dispose();
       playback.dispose();
       await library.retire();
       library.dispose();
@@ -148,7 +151,7 @@ void main() {
       ShizukuApp(
         window: window,
         library: library,
-        playback: playback,
+        session: session,
         selectFolder: () async => music.path,
       ),
     );
@@ -175,6 +178,21 @@ void main() {
     await pumpUntil(
       tester,
       () => playback.snapshot.position > const Duration(milliseconds: 200),
+    );
+    expect(session.snapshot.entries, hasLength(7));
+    await tester.tap(find.byKey(const ValueKey('next-track')));
+    await pumpUntil(
+      tester,
+      () =>
+          playback.snapshot.track?.id != selected.id &&
+          playback.snapshot.phase == PlaybackPhase.playing,
+    );
+    await tester.tap(find.byKey(const ValueKey('previous-track')));
+    await pumpUntil(
+      tester,
+      () =>
+          playback.snapshot.track?.id == selected.id &&
+          playback.snapshot.phase == PlaybackPhase.playing,
     );
     await tester.tap(find.byKey(const ValueKey('now-playing-entry')));
     await pumpUntil(
@@ -242,22 +260,58 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('now-playing-back')));
     await tester.pumpAndSettle();
 
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
+    nativeWindow.setSize(const Size(1000, 720).toNative(), false);
+    final missing = PlaybackTrack(
+      id: 99,
+      path: p.join(scratch.path, 'restored.wav'),
+      title: '恢复检查',
+    );
+    final available = PlaybackTrack(
+      id: selected.id,
+      path: wave.path,
+      title: selected.title,
+    );
+    unawaited(
+      session.playCollection(
+        () async => [missing, available],
+        selected: missing,
+      ),
+    );
+    await pumpUntil(
+      tester,
+      () =>
+          playback.snapshot.track == available &&
+          playback.snapshot.phase == PlaybackPhase.playing,
+    );
+    expect(session.snapshot.skippedCount, 1);
+    await tester.tap(find.byKey(const ValueKey('open-queue')));
+    await tester.pump(const Duration(milliseconds: 300));
+    final retry = find.byKey(
+      ValueKey('queue-retry-${session.snapshot.entries.first.id}'),
+    );
+    expect(retry.hitTestable(), findsOneWidget);
+    await tester.runAsync(() => File(missing.path).writeAsBytes(silence));
+    await tester.tap(retry);
+    await pumpUntil(
+      tester,
+      () =>
+          playback.snapshot.track == missing &&
+          playback.snapshot.phase == PlaybackPhase.playing,
+    );
+    await tester.tap(find.byKey(const ValueKey('clear-queue')));
+    await tester.pump();
+    expect(session.snapshot.entries, isEmpty);
+    expect(playback.snapshot.phase, PlaybackPhase.playing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('close-queue')), findsNothing);
     await tester.runAsync(() async {
-      final missing = PlaybackTrack(
-        id: 99,
-        path: p.join(scratch.path, 'restored.wav'),
-        title: '恢复检查',
-      );
-      await playback.playTrack(missing);
-      expect(playback.snapshot.failure, PlaybackFailure.missingFile);
-      await File(missing.path).writeAsBytes(silence);
-      await playback.retry();
-      await until(() => playback.snapshot.phase == PlaybackPhase.playing);
       for (var index = 0; index < 6; index++) {
-        await playback.playTrack(missing);
+        await session.playTrack(missing);
       }
-      final loading = playback.playTrack(missing);
-      final closing = playback.retire();
+      final loading = session.playTrack(missing);
+      final closing = session.retire();
       await loading;
       await closing;
       expect(playback.snapshot.phase, PlaybackPhase.closing);

@@ -17,10 +17,22 @@
   "songs": "歌曲",
   "folders": "文件夹",
   "trackCount": "{count} 首歌曲",
-  "@trackCount": {"placeholders": {"count": {"type": "int"}}},
+  "@trackCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "stoppingScan": "正在停止扫描",
   "scanningFiles": "正在扫描，已检查 {count} 个文件和文件夹",
-  "@scanningFiles": {"placeholders": {"count": {"type": "int"}}},
+  "@scanningFiles": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "stopScan": "停止",
   "scanAgain": "重新扫描",
   "resumeScan": "继续扫描",
@@ -62,9 +74,47 @@
   "loadingTrack": "正在打开歌曲",
   "stoppingPlayback": "正在停止播放",
   "bufferingTrack": "正在缓冲",
-  "audioFileUnavailable": "找不到歌曲文件，请检查文件位置或设备连接后重试",
-  "audioInvalid": "无法读取这首歌曲，请检查文件是否完整",
-  "audioOutputFailed": "声音输出中断，请检查音频设备后重试",
-  "audioBackendUnavailable": "暂时无法启动播放，请重试",
-  "audioPlaybackFailed": "播放中断，请重试"
+  "audioFileUnavailable": "无法读取",
+  "audioInvalid": "无法读取",
+  "audioOutputFailed": "无法输出",
+  "audioBackendUnavailable": "无法启动",
+  "trackActions": "歌曲操作",
+  "playNext": "下一首播放",
+  "addToQueue": "加入队列",
+  "audioPlaybackFailed": "无法播放",
+  "playbackQueue": "播放队列",
+  "openQueue": "打开队列",
+  "closeQueue": "关闭队列",
+  "clearQueue": "清空队列",
+  "emptyQueue": "队列为空",
+  "previousTrack": "上一首",
+  "nextTrack": "下一首",
+  "shufflePlayback": "随机播放",
+  "repeatOff": "顺序播放",
+  "repeatAll": "列表循环",
+  "repeatOne": "单曲循环",
+  "removeFromQueue": "移出队列",
+  "moveUp": "上移",
+  "moveDown": "下移",
+  "reorderTrack": "拖动排序",
+  "queueUnavailable": "无法读取队列",
+  "queueLimitReached": "队列已满",
+  "loadingQueue": "正在读取队列",
+  "viewQueue": "查看队列",
+  "skippedTracks": "已跳过 {count} 首",
+  "@skippedTracks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "queueTrackCount": "{count} 首",
+  "@queueTrackCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

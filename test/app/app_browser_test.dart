@@ -396,6 +396,10 @@ Future<LibraryController> _pumpLibrary(
 }
 
 class _Gateway implements LibraryGateway {
+  @override
+  Future<List<TrackSummary>> playbackTracks() async =>
+      (await snapshot(0)).tracks;
+
   _Gateway(this.value);
   LibrarySnapshot value;
   final _changes = StreamController<void>.broadcast();

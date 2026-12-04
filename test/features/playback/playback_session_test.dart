@@ -1,0 +1,446 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:cedarflake_shizuku/features/playback/application/playback_backend.dart';
+import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
+import 'package:cedarflake_shizuku/features/playback/application/playback_session.dart';
+import 'package:cedarflake_shizuku/features/playback/domain/playback_queue.dart';
+import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/fake_playback_backend.dart';
+
+PlaybackTrack _track(int id) =>
+    PlaybackTrack(id: id, path: 'track-$id.flac', title: 'Track $id');
+
+class _Harness {
+  _Harness() {
+    playback = PlaybackController(() async {
+      final backend = FakePlaybackBackend();
+      backend.onOpen = () async {
+        final failure = failures[backend.opened.single];
+        if (failure != null) throw PlaybackBackendException(failure);
+      };
+      backends.add(backend);
+      return backend;
+    });
+    session = PlaybackSession(playback, random: Random(19));
+    addTearDown(() async {
+      await session.retire();
+      session.dispose();
+      playback.dispose();
+    });
+  }
+
+  late final PlaybackController playback;
+  late final PlaybackSession session;
+  final backends = <FakePlaybackBackend>[];
+  final failures = <String, PlaybackFailure>{};
+
+  List<String> get opened =>
+      backends.expand((backend) => backend.opened).toList();
+  FakePlaybackBackend get active => backends.last;
+
+  bool playing(PlaybackTrack track) =>
+      playback.snapshot.track == track &&
+      playback.snapshot.phase == PlaybackPhase.playing;
+}
+
+Future<void> _until(bool Function() condition) async {
+  for (var i = 0; i < 30 && !condition(); i++) {
+    await Future<void>.delayed(Duration.zero);
+  }
+  expect(condition(), isTrue);
+}
+
+void main() {
+  test(
+    'completion crosses browser pages and consumes duplicate entries once',
+    () async {
+      final h = _Harness();
+      final tracks = List.generate(102, _track);
+      tracks[100] = tracks[99];
+      await h.session.playCollection(() async => tracks, selected: tracks[99]);
+      final firstId = h.session.snapshot.entries[99].id;
+      final duplicateId = h.session.snapshot.entries[100].id;
+      expect(firstId, isNot(duplicateId));
+
+      h.active.events.add(const PlaybackUpdate(completed: true));
+      h.active.events.add(const PlaybackUpdate(completed: true));
+      await _until(
+        () =>
+            h.session.snapshot.currentId == duplicateId &&
+            h.playing(tracks[100]),
+      );
+      expect(h.opened, [tracks[99].path, tracks[100].path]);
+
+      var notifications = 0;
+      h.session.addListener(() => notifications++);
+      h.active.events.add(const PlaybackUpdate(position: Duration(seconds: 3)));
+      h.active.events.add(
+        const PlaybackUpdate(buffering: true, playing: false),
+      );
+      h.active.events.add(
+        const PlaybackUpdate(buffering: false, playing: true),
+      );
+      expect(notifications, 0);
+
+      h.active.events.add(const PlaybackUpdate(completed: true));
+      await _until(() => h.playing(tracks[101]));
+      expect(h.session.canNext, isFalse);
+      expect(h.session.canPrevious, isTrue);
+    },
+  );
+
+  test(
+    'repeat-one restarts naturally but a user seek cancels queued completion',
+    () async {
+      final h = _Harness();
+      final tracks = List.generate(2, _track);
+      h.session.cycleRepeat();
+      h.session.cycleRepeat();
+      await h.session.playCollection(
+        () async => tracks,
+        selected: tracks.first,
+      );
+      final entryId = h.session.snapshot.currentId;
+      h.active.events.add(const PlaybackUpdate(completed: true));
+      h.active.events.add(const PlaybackUpdate(completed: true));
+      await _until(() => h.backends.length == 2 && h.playing(tracks.first));
+      expect(h.session.snapshot.currentId, entryId);
+      expect(h.opened, [tracks.first.path, tracks.first.path]);
+
+      h.active.events.add(const PlaybackUpdate(completed: true));
+      await h.playback.seek(const Duration(seconds: 20));
+      await Future<void>.delayed(Duration.zero);
+      expect(h.backends.length, 2);
+      expect(h.session.snapshot.currentId, entryId);
+      expect(h.playback.snapshot.position, const Duration(seconds: 20));
+      await h.session.next();
+      expect(h.playing(tracks.last), isTrue);
+    },
+  );
+
+  test(
+    'collection retry recovers and a newer selection invalidates that retry',
+    () async {
+      final h = _Harness();
+      final tracks = List.generate(2, _track);
+      final external = _track(9);
+      final delayed = Completer<List<PlaybackTrack>>();
+      var reads = 0;
+      Future<List<PlaybackTrack>> load() async {
+        reads++;
+        if (reads == 1 || reads == 3) throw StateError('catalog unavailable');
+        if (reads == 4) return delayed.future;
+        return tracks;
+      }
+
+      await h.session.playCollection(load, selected: tracks.last);
+      expect(h.session.snapshot.failure, QueueFailure.load);
+      await h.session.retry();
+      expect(h.playing(tracks.last), isTrue);
+      expect(h.session.snapshot.failure, isNull);
+      await h.session.playCollection(load, selected: tracks.first);
+      final retry = h.session.retry();
+      await h.session.playTrack(external);
+      delayed.complete(tracks);
+      await retry;
+      await h.session.retry();
+      expect(reads, 4);
+      expect(h.playing(external), isTrue);
+      expect(h.session.snapshot.entries.single.track, external);
+    },
+  );
+  test(
+    'late collections cannot replace external selection or queue edits',
+    () async {
+      final h = _Harness();
+      final a = _track(1);
+      final b = _track(2);
+      final external = _track(9);
+      await h.session.playTrack(a);
+      final firstLoad = Completer<List<PlaybackTrack>>();
+      final first = h.session.playCollection(
+        () => firstLoad.future,
+        selected: b,
+      );
+      await h.session.playTrack(external);
+      firstLoad.complete([a, b]);
+      await first;
+      expect(h.session.snapshot.entries.single.track, external);
+      expect(h.playing(external), isTrue);
+
+      final secondLoad = Completer<List<PlaybackTrack>>();
+      final second = h.session.playCollection(
+        () => secondLoad.future,
+        selected: a,
+      );
+      h.session.append(b);
+      secondLoad.complete([a]);
+      await second;
+      expect(h.session.snapshot.entries.map((entry) => entry.track), [
+        external,
+        b,
+      ]);
+      expect(h.opened, [a.path, external.path]);
+    },
+  );
+
+  test(
+    'collection failure and admission limit preserve current audio and queue',
+    () async {
+      final h = _Harness();
+      final a = _track(1);
+      await h.session.playTrack(a);
+      final entryId = h.session.snapshot.currentId;
+      await h.session.playCollection(
+        () => Future<List<PlaybackTrack>>.error(StateError('read failed')),
+        selected: a,
+      );
+      expect(h.session.snapshot.failure, QueueFailure.load);
+      await h.session.playCollection(
+        () async => List.filled(QueueSnapshot.maxEntries + 1, a),
+        selected: a,
+      );
+      expect(h.session.snapshot.failure, QueueFailure.limit);
+      await h.session.retry();
+      expect(h.opened, [a.path]);
+      expect(h.session.snapshot.currentId, entryId);
+      expect(h.session.snapshot.entries.single.track, a);
+      expect(h.playing(a), isTrue);
+      expect(h.active.closeCalls, 0);
+    },
+  );
+
+  test(
+    'remove and clear detach audio without repeat-one resurrecting it',
+    () async {
+      final h = _Harness();
+      final tracks = List.generate(3, _track);
+      await h.session.playCollection(() async => tracks, selected: tracks[1]);
+      h.session.cycleRepeat();
+      h.session.cycleRepeat();
+      expect(h.session.snapshot.repeat, PlaybackRepeatMode.one);
+      h.session.remove(h.session.snapshot.currentId!);
+      expect(h.session.snapshot.currentId, isNull);
+      expect(h.playing(tracks[1]), isTrue);
+      expect(h.active.closeCalls, 0);
+
+      h.active.events.add(const PlaybackUpdate(completed: true));
+      await _until(() => h.playing(tracks[2]));
+      h.session.clear();
+      expect(h.playing(tracks[2]), isTrue);
+      expect(h.active.closeCalls, 0);
+      h.active.events.add(const PlaybackUpdate(completed: true));
+      await Future<void>.delayed(Duration.zero);
+      expect(h.playback.snapshot.phase, PlaybackPhase.completed);
+      expect(h.opened, [tracks[1].path, tracks[2].path]);
+      expect(h.session.snapshot.entries, isEmpty);
+    },
+  );
+
+  test(
+    'shuffle, play-next and reorder use displayed order; previous uses visits',
+    () async {
+      final h = _Harness();
+      final tracks = List.generate(6, _track);
+      await h.session.playCollection(
+        () async => tracks,
+        selected: tracks.first,
+      );
+      final ids = h.session.snapshot.entries.map((entry) => entry.id).toSet();
+      final currentId = h.session.snapshot.currentId;
+      h.session.toggleShuffle();
+      expect(h.session.snapshot.currentId, currentId);
+      expect(h.session.snapshot.entries.map((entry) => entry.id).toSet(), ids);
+
+      final inserted = _track(99);
+      h.session.playNext(inserted);
+      h.session.toggleShuffle();
+      expect(h.session.snapshot.entries[1].track, inserted);
+      h.session.toggleShuffle();
+      expect(h.session.snapshot.entries[1].track, inserted);
+      await h.session.next();
+      expect(h.playing(inserted), isTrue);
+      final upcoming = h.session.snapshot.entries[2].track;
+      await h.session.next();
+      expect(h.playing(upcoming), isTrue);
+      await h.session.previous();
+      expect(h.playing(inserted), isTrue);
+      await h.session.previous();
+      expect(h.playing(tracks.first), isTrue);
+
+      final lastIndex = h.session.snapshot.entries.length - 1;
+      final reordered = h.session.snapshot.entries[lastIndex];
+      h.session.reorder(lastIndex, 1);
+      await h.session.next();
+      expect(h.session.snapshot.currentId, reordered.id);
+      expect(h.playing(reordered.track), isTrue);
+    },
+  );
+
+  test(
+    'media failures skip to playable entry and explicit retry repairs its mark',
+    () async {
+      final h = _Harness();
+      final tracks = List.generate(3, _track);
+      h.failures[tracks[0].path] = PlaybackFailure.missingFile;
+      h.failures[tracks[1].path] = PlaybackFailure.invalidMedia;
+      await h.session.playCollection(
+        () async => tracks,
+        selected: tracks.first,
+      );
+      await _until(() => h.playing(tracks.last));
+      final entries = h.session.snapshot.entries;
+      expect(h.session.snapshot.failedIds, {entries[0].id, entries[1].id});
+      expect(h.session.snapshot.skippedCount, 2);
+      expect(h.session.snapshot.lastSkipped, tracks[1]);
+      expect(h.session.snapshot.exhausted, isFalse);
+      expect(h.opened, tracks.map((track) => track.path));
+
+      h.failures.clear();
+      await h.session.playEntry(entries[0].id);
+      expect(h.playing(tracks[0]), isTrue);
+      expect(h.session.snapshot.failedIds, {entries[1].id});
+    },
+  );
+
+  for (final repeat in [PlaybackRepeatMode.all, PlaybackRepeatMode.one]) {
+    test(
+      'all media failures stop finitely in $repeat and retry can recover',
+      () async {
+        final h = _Harness();
+        final tracks = List.generate(3, _track);
+        for (var i = 0; i < repeat.index; i++) {
+          h.session.cycleRepeat();
+        }
+        h.failures.addEntries(
+          tracks.map(
+            (track) => MapEntry(track.path, PlaybackFailure.invalidMedia),
+          ),
+        );
+        await h.session.playCollection(
+          () async => tracks,
+          selected: tracks.first,
+        );
+        await _until(() => h.session.snapshot.exhausted && h.active.closed);
+        expect(h.opened, tracks.map((track) => track.path));
+        expect(h.session.snapshot.failedIds.length, 3);
+        h.session.dismissNotice();
+        h.session.cycleRepeat();
+        expect(h.session.snapshot.exhausted, isTrue);
+
+        h.failures.clear();
+        await h.session.retry();
+        expect(h.playing(tracks.first), isTrue);
+        expect(h.session.snapshot.exhausted, isFalse);
+        expect(h.session.snapshot.failedIds, isEmpty);
+      },
+    );
+  }
+
+  test(
+    'output failures stop without treating later files as invalid',
+    () async {
+      final h = _Harness();
+      final tracks = List.generate(3, _track);
+      h.failures[tracks.first.path] = PlaybackFailure.output;
+      final observedFailures = <PlaybackFailure>[];
+      h.session.addListener(() {
+        if (h.playback.snapshot.failure case final failure?) {
+          observedFailures.add(failure);
+        }
+      });
+      await h.session.playCollection(
+        () async => tracks,
+        selected: tracks.first,
+      );
+      await _until(() => h.active.closed);
+      expect(h.playback.snapshot.failure, PlaybackFailure.output);
+      await h.playback.setVolume(0.4);
+      expect(observedFailures, [PlaybackFailure.output]);
+      expect(h.opened, [tracks.first.path]);
+      expect(h.session.snapshot.skippedCount, 0);
+      expect(h.session.snapshot.failedIds, isEmpty);
+      expect(h.session.snapshot.exhausted, isFalse);
+    },
+  );
+
+  test(
+    'manual replacement wins while automatic advance is joining old audio',
+    () async {
+      final h = _Harness();
+      final tracks = List.generate(3, _track);
+      await h.session.playCollection(
+        () async => tracks,
+        selected: tracks.first,
+      );
+      final release = Completer<void>();
+      addTearDown(() {
+        if (!release.isCompleted) release.complete();
+      });
+      final old = h.active;
+      old.onClose = () => release.future;
+      old.events.add(const PlaybackUpdate(completed: true));
+      await _until(
+        () => h.playback.snapshot.track == tracks[1] && old.closeCalls == 1,
+      );
+      final replacement = h.session.playTrack(tracks[2]);
+      release.complete();
+      await replacement;
+      expect(h.playing(tracks[2]), isTrue);
+      expect(h.session.snapshot.entries.single.track, tracks[2]);
+      expect(h.opened, [tracks[0].path, tracks[2].path]);
+    },
+  );
+
+  test(
+    'a reentrant selection cannot be overwritten by the notifying selection',
+    () async {
+      final h = _Harness();
+      final tracks = List.generate(2, _track);
+      var redirected = false;
+      h.session.addListener(() {
+        final state = h.session.snapshot;
+        if (!redirected &&
+            state.entries.length == 2 &&
+            state.currentId == state.entries.first.id) {
+          redirected = true;
+          unawaited(h.session.playEntry(state.entries.last.id));
+        }
+      });
+      await h.session.playCollection(
+        () async => tracks,
+        selected: tracks.first,
+      );
+      await _until(() => h.playing(tracks.last));
+      expect(h.session.snapshot.currentId, h.session.snapshot.entries.last.id);
+      expect(h.opened, [tracks.last.path]);
+    },
+  );
+
+  test(
+    'retirement cancels queued completion and failed cleanup remains retryable',
+    () async {
+      final h = _Harness();
+      final tracks = List.generate(2, _track);
+      await h.session.playCollection(
+        () async => tracks,
+        selected: tracks.first,
+      );
+      h.active.onClose = () async {
+        if (h.active.closeCalls == 1) throw StateError('close failed');
+      };
+      h.active.events.add(const PlaybackUpdate(completed: true));
+      await expectLater(h.session.retire(), throwsStateError);
+      await h.session.next();
+      await h.session.playTrack(tracks.last);
+      expect(h.session.isRetiring, isTrue);
+      expect(h.opened, [tracks.first.path]);
+      await h.session.retire();
+      expect(h.active.closeCalls, 2);
+      expect(h.active.closed, isTrue);
+    },
+  );
+}

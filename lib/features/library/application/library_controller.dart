@@ -70,6 +70,13 @@ class LibraryController extends ChangeNotifier {
     _notify();
   }
 
+  Future<List<TrackSummary>> playbackTracks() async {
+    if (_disposed || _retiring || _gateway == null) {
+      throw const LibraryFailure('storage');
+    }
+    return _gateway!.playbackTracks();
+  }
+
   Future<void> importFolder(String path) async {
     if (_gateway == null ||
         importing ||

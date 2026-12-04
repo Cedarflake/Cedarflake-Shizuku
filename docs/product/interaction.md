@@ -44,7 +44,7 @@ components and verify the actual window against the reference at each affected d
   that content column, leaving navigation full-height. The first row contains track identity,
   transport and volume controls. Keep the transport group centered at all supported widths,
   with track information and volume in equally sized flexible regions on either side.
-  Previous/play/next share that central group as playback-session controls are delivered.
+  Previous/play/next, shuffle and repeat share that central group and the application session.
   The track entry, including its hover and hit area, fits the artwork
   and text up to its available width; long text truncates without displacing transport controls.
   The second row places the seek slider across the available width,
@@ -65,9 +65,9 @@ components and verify the actual window against the reference at each affected d
 ## Launching and external files
 
 Keep one player window per Windows user session. Launching Shizuku again activates the existing
-window and restores it if minimized. An accepted local audio file replaces current playback;
-the previous player retires before the new file starts. Repeated requests select the last accepted
-audio file. Launching without an audio file preserves playback.
+window and restores it if minimized. An accepted local audio file replaces the queue with that
+single file; the previous player retires before the new file starts. Repeated requests select the
+last accepted audio file. Launching without an audio file preserves playback.
 
 Opening an external file does not import its directory or modify the source. A file outside the
 catalog uses its original filename when catalog metadata is unavailable. Missing or invalid files
@@ -95,6 +95,53 @@ Loading, an empty library, no search results and unavailable sources have separa
 actions appropriate to the current operation. Unimplemented capabilities do not appear as working
 controls in a delivered stage.
 
+## Playback queue and feedback
+
+Selecting a song in Library creates a queue from the complete current list, including songs beyond
+its loaded browser page, and starts at the selected song. A failed collection read preserves the
+existing queue and audio and provides retry. A newer selection supersedes an unfinished read.
+
+The queue supports play-next, append, reorder, remove and clear. Duplicate songs remain separate
+entries. The displayed order is the actual playback order; play-next remains immediately upcoming
+when shuffle is enabled or changed. Shuffle retains the current entry and rearranges upcoming songs.
+Previous follows the actual visited entries. Next advances regardless of single-song repeat;
+natural completion follows the selected off, repeat-all or repeat-one mode.
+
+Removing the current entry or clearing the queue leaves its audio playing and changes only the
+remaining schedule. Completion must not reinsert or repeat a detached song. Missing or invalid
+media is skipped within a finite traversal. When no eligible upcoming entry remains, playback
+stops with retry available. Output, backend startup and other operation failures stop instead of
+being treated as a sequence of bad files.
+
+Open the queue from the playback bar in either browsing or Now playing. At adequate width it sits
+beside the main content; at constrained width it occupies that content area while preserving the
+underlying view. Closing the panel or pressing Escape returns focus to the bar's queue control.
+Escape closes an open queue before leaving Now playing. Pointer dragging and keyboard-accessible
+move actions change the same queue order.
+
+Align the queue header with the main-content heading and keep its actions at the right edge.
+Show its adjacent song count with the unit “首”.
+
+Identify the current entry with its selected row and the Material Symbols `equalizer_rounded`
+icon, without an additional “正在播放” label. Failed rows show their short status and an inline
+retry action. Keep the track title in its normal text color; apply the status color only to the
+failure text.
+
+| Failure | Status text | Status color |
+| --- | --- | --- |
+| Missing or invalid media | 无法读取 | Gray, `onSurfaceVariant` |
+| Playback operation | 无法播放 | Gray, `onSurfaceVariant` |
+| Audio output | 无法输出 | Red, `error` |
+| Playback backend startup | 无法启动 | Red, `error` |
+
+Use one floating Material SnackBar above the playback bar, aligned with its content-side left
+edge. Coalesce consecutive skips into the same notice instead of stacking notifications. A current
+failure that stops playback takes precedence over earlier skip feedback. The notice offers
+View queue or Retry as appropriate; a new failed retry produces feedback again. Queue rows retain
+failure details and retry after the transient notice closes. Keep aggregate error banners out of
+the queue header and error rows out of the playback bar. Notices do not steal focus or block
+transport controls.
+
 ## Now playing
 
 Clicking the cover/title area in the bottom bar opens Now playing. The top-left back action or
@@ -102,15 +149,14 @@ Escape returns to the preceding browsing context. Returning does not change the 
 Focus returns to the entry control. Opening a different album or artist remains an explicit action.
 
 At adequate widths, show artwork and track information on the left and lyrics on the right.
-Group the title, artist and album below the artwork. Until supporting content is delivered,
-center that record group without exposing placeholder lyrics or queue actions.
+Group the title, artist and album below the artwork. Until lyrics are delivered,
+center that record group in the available main content without exposing placeholder lyrics.
 At constrained widths, reflow into one column with reachable playback controls. Long original
 titles, artwork absence and increased text scale must remain usable.
 
-The queue opens on demand in the supporting area. Closing it restores the lyric view. The
-now-playing bottom bar has no separate lyrics button: lyrics are the default content, not a
-separate destination or toggle. A queue-close action and Escape remain available. Escape closes
-an open supporting panel before leaving Now playing.
+The queue uses the supporting area described above. Closing it restores the underlying Now playing
+content. The now-playing bottom bar has no separate lyrics button: lyrics are the default
+supporting content when available, not a separate destination or toggle.
 
 The bar owns play/pause, previous/next, seek, shuffle/repeat and volume controls. Seeking previews
 the requested position and publishes the committed seek through the application session. Rapid

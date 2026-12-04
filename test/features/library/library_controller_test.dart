@@ -169,6 +169,10 @@ void main() {
 }
 
 class _Gateway implements LibraryGateway {
+  @override
+  Future<List<TrackSummary>> playbackTracks() async =>
+      (await snapshot(0)).tracks;
+
   _Gateway({this.onClose});
 
   final Future<void> Function()? onClose;

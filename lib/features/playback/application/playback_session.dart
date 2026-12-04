@@ -1,0 +1,483 @@
+import 'dart:async';
+import 'dart:collection';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+
+import '../domain/playback_queue.dart';
+import '../domain/playback_state.dart';
+import 'playback_controller.dart';
+
+class PlaybackSession extends ChangeNotifier {
+  PlaybackSession(this.playback, {Random? random})
+    : _random = random ?? Random() {
+    playback.addListener(_observePlayback);
+  }
+
+  static const _historyLimit = 1000;
+
+  final PlaybackController playback;
+  final Random _random;
+  final _entries = <QueueEntry>[];
+  final _baseOrder = <int>[];
+  final _indices = <int, int>{};
+  final _failed = <int>{};
+  final _priority = <int>{};
+  final _history = ListQueue<int>();
+  List<QueueEntry> _entriesView = const [];
+  Set<int> _failedView = const {};
+  QueueSnapshot _snapshot = const QueueSnapshot();
+  QueueEntry? _active;
+  int? _lastVisitedId;
+  int? _retryId;
+  int _detachedNextIndex = 0;
+  int _nextId = 0;
+  int _selectionRevision = 0;
+  int _loadRevision = 0;
+  ({Future<List<PlaybackTrack>> Function() load, PlaybackTrack selected})?
+  _retryCollection;
+  int _skippedCount = 0;
+  PlaybackTrack? _lastSkipped;
+  bool _shuffle = false;
+  PlaybackRepeatMode _repeat = PlaybackRepeatMode.off;
+  bool _loading = false;
+  QueueFailure? _failure;
+  bool _exhausted = false;
+  bool _visited = false;
+  bool _backtracking = false;
+  bool _terminalHandled = false;
+  bool _retiring = false;
+  bool _disposed = false;
+  Future<void>? _retirement;
+
+  QueueSnapshot get snapshot => _snapshot;
+  bool get isRetiring => _retiring || _disposed || playback.isRetiring;
+  bool get canNext => !isRetiring && _nextEntry() != null;
+  bool get canPrevious => !isRetiring && _previousId != null;
+
+  int? get _currentIndex => _indices[_active?.id];
+  int get _upcomingStart {
+    final index = _currentIndex;
+    return index == null
+        ? _detachedNextIndex.clamp(0, _entries.length)
+        : index + 1;
+  }
+
+  QueueEntry? _entry(int? id) {
+    final index = _indices[id];
+    return index == null ? null : _entries[index];
+  }
+
+  Future<void> playCollection(
+    Future<List<PlaybackTrack>> Function() load, {
+    required PlaybackTrack selected,
+  }) async {
+    if (isRetiring) return;
+    final revision = ++_loadRevision;
+    _retryCollection = (load: load, selected: selected);
+    _selectionRevision++;
+    _terminalHandled = false;
+    _loading = true;
+    _failure = null;
+    _publish();
+    if (isRetiring || revision != _loadRevision) return;
+    try {
+      final tracks = await load();
+      if (isRetiring || revision != _loadRevision) return;
+      if (tracks.length > QueueSnapshot.maxEntries) throw QueueFailure.limit;
+      final index = tracks.indexWhere(
+        (track) => selected.id != null
+            ? track.id == selected.id
+            : track.path == selected.path,
+      );
+      if (index < 0) throw QueueFailure.load;
+      _retryCollection = null;
+      _replace(tracks);
+      await _select(_entries[index], rearrange: true);
+    } catch (error) {
+      if (isRetiring || revision != _loadRevision) return;
+      _loading = false;
+      _failure = error == QueueFailure.limit
+          ? QueueFailure.limit
+          : QueueFailure.load;
+      if (_failure == QueueFailure.limit) _retryCollection = null;
+      _publish();
+      _observePlayback();
+    }
+  }
+
+  Future<void> playTrack(PlaybackTrack track) {
+    if (isRetiring) return Future<void>.value();
+    _cancelLoad();
+    _replace([track]);
+    return _select(_entries.single);
+  }
+
+  Future<void> playEntry(int id) {
+    final entry = _entry(id);
+    if (isRetiring || entry == null) return Future<void>.value();
+    _cancelLoad();
+    return _select(entry);
+  }
+
+  Future<void> next() {
+    if (isRetiring) return Future<void>.value();
+    final entry = _nextEntry();
+    if (entry == null) return Future<void>.value();
+    _cancelLoad();
+    return _select(entry);
+  }
+
+  Future<void> previous() {
+    final id = _previousId;
+    if (isRetiring || id == null) return Future<void>.value();
+    if (id != _lastVisitedId) _history.removeLast();
+    _lastVisitedId = id;
+    _cancelLoad();
+    return _select(_entry(id)!, backtracking: true);
+  }
+
+  Future<void> retry() {
+    if (isRetiring || _loading || _failure == QueueFailure.limit) {
+      return Future<void>.value();
+    }
+    final collection = _retryCollection;
+    if (_failure == QueueFailure.load && collection != null) {
+      return playCollection(collection.load, selected: collection.selected);
+    }
+    _cancelLoad();
+    final entry = _exhausted ? _entry(_retryId) ?? _active : _active;
+    if (entry == null) return Future<void>.value();
+    _failed.clear();
+    _failedView = const {};
+    return _select(entry);
+  }
+
+  void playNext(PlaybackTrack track) => _insert(track, next: true);
+  void append(PlaybackTrack track) => _insert(track, next: false);
+
+  void _insert(PlaybackTrack track, {required bool next}) {
+    if (isRetiring) return;
+    if (_entries.length == QueueSnapshot.maxEntries) {
+      _failure = QueueFailure.limit;
+      _publish();
+      return;
+    }
+    _edit();
+    final entry = QueueEntry(id: _nextId++, track: track);
+    final index = next ? _upcomingStart : _entries.length;
+    final before = index < _entries.length ? _entries[index].id : null;
+    final baseIndex = before == null ? -1 : _baseOrder.indexOf(before);
+    _baseOrder.insert(baseIndex < 0 ? _baseOrder.length : baseIndex, entry.id);
+    _entries.insert(index, entry);
+    if (next) _priority.add(entry.id);
+    _changedOrder();
+  }
+
+  void remove(int id) {
+    final index = _indices[id];
+    if (isRetiring || index == null) return;
+    _edit();
+    if (_active?.id == id) {
+      _detachedNextIndex = index;
+    } else if (_currentIndex == null && index < _detachedNextIndex) {
+      _detachedNextIndex--;
+    }
+    _entries.removeAt(index);
+    _baseOrder.remove(id);
+    _priority.remove(id);
+    if (_failed.remove(id)) _failedView = Set.unmodifiable(_failed);
+    _history.removeWhere((item) => item == id);
+    if (_lastVisitedId == id) _lastVisitedId = null;
+    _changedOrder();
+  }
+
+  void reorder(int oldIndex, int newFinalIndex) {
+    if (isRetiring ||
+        oldIndex < 0 ||
+        oldIndex >= _entries.length ||
+        newFinalIndex < 0 ||
+        newFinalIndex >= _entries.length ||
+        oldIndex == newFinalIndex) {
+      return;
+    }
+    _edit();
+    _entries.insert(newFinalIndex, _entries.removeAt(oldIndex));
+    _baseOrder
+      ..clear()
+      ..addAll(_entries.map((entry) => entry.id));
+    _priority.clear();
+    _changedOrder();
+  }
+
+  void clear() {
+    if (isRetiring) return;
+    _edit();
+    _entries.clear();
+    _baseOrder.clear();
+    _history.clear();
+    _priority.clear();
+    _failed.clear();
+    _failedView = const {};
+    _lastVisitedId = null;
+    _retryId = null;
+    _detachedNextIndex = 0;
+    _changedOrder();
+  }
+
+  void toggleShuffle() {
+    if (isRetiring) return;
+    _edit();
+    _shuffle = !_shuffle;
+    _rearrangeUpcoming();
+    _changedOrder();
+  }
+
+  void cycleRepeat() {
+    if (isRetiring) return;
+    _edit();
+    _repeat = PlaybackRepeatMode
+        .values[(_repeat.index + 1) % PlaybackRepeatMode.values.length];
+    _publish();
+    _observePlayback();
+  }
+
+  void dismissNotice() {
+    if (isRetiring) return;
+    _skippedCount = 0;
+    _lastSkipped = null;
+    _publish();
+  }
+
+  void _replace(List<PlaybackTrack> tracks) {
+    _entries
+      ..clear()
+      ..addAll(tracks.map((track) => QueueEntry(id: _nextId++, track: track)));
+    _baseOrder
+      ..clear()
+      ..addAll(_entries.map((entry) => entry.id));
+    _active = null;
+    _history.clear();
+    _priority.clear();
+    _failed.clear();
+    _failedView = const {};
+    _lastVisitedId = null;
+    _detachedNextIndex = 0;
+    _loading = false;
+    _reindex();
+  }
+
+  Future<void> _select(
+    QueueEntry entry, {
+    bool automatic = false,
+    bool backtracking = false,
+    bool rearrange = false,
+  }) {
+    final revision = ++_selectionRevision;
+    _active = entry;
+    _visited = false;
+    _backtracking = backtracking;
+    _terminalHandled = false;
+    _exhausted = false;
+    _priority.remove(entry.id);
+    if (!automatic) {
+      _failure = null;
+      _retryId = entry.id;
+      _skippedCount = 0;
+      _lastSkipped = null;
+      if (_failed.remove(entry.id)) _failedView = Set.unmodifiable(_failed);
+    }
+    if (rearrange && _shuffle) {
+      _rearrangeUpcoming();
+      _reindex();
+    }
+    // Submit before notifying queue listeners: a reentrant selection must win.
+    final work = playback.playTrack(entry.track);
+    if (revision == _selectionRevision) _publish();
+    return work;
+  }
+
+  void _observePlayback() {
+    if (isRetiring || _active == null) return;
+    final state = playback.snapshot;
+    if (!identical(state.track, _active!.track)) return;
+    if (state.phase == PlaybackPhase.playing && !_visited) {
+      _visited = true;
+      final previous = _lastVisitedId;
+      if (!_backtracking &&
+          previous != null &&
+          previous != _active!.id &&
+          _indices.containsKey(previous)) {
+        if (_history.length == _historyLimit) _history.removeFirst();
+        _history.addLast(previous);
+      }
+      _lastVisitedId = _active!.id;
+      _publish();
+    }
+    final terminal =
+        state.phase == PlaybackPhase.completed ||
+        state.phase == PlaybackPhase.failed;
+    if (!terminal || state.pendingSeek != null) {
+      _terminalHandled = false;
+      return;
+    }
+    if (_terminalHandled || _loading) return;
+    _terminalHandled = true;
+    final revision = _selectionRevision;
+    scheduleMicrotask(() => _advance(revision, state.phase));
+  }
+
+  void _advance(int revision, PlaybackPhase phase) {
+    if (isRetiring || revision != _selectionRevision || _loading) return;
+    final state = playback.snapshot;
+    if (state.phase != phase || state.pendingSeek != null) return;
+    final active = _active;
+    if (active == null || !identical(state.track, active.track)) return;
+    final failed = phase == PlaybackPhase.failed;
+    if (failed) {
+      if (state.failure != PlaybackFailure.missingFile &&
+          state.failure != PlaybackFailure.invalidMedia) {
+        _publish();
+        return;
+      }
+      if (_indices.containsKey(active.id)) {
+        _failed.add(active.id);
+        _failedView = Set.unmodifiable(_failed);
+      }
+      _skippedCount++;
+      _lastSkipped = active.track;
+    }
+    final entry =
+        !failed && _repeat == PlaybackRepeatMode.one && _currentIndex != null
+        ? active
+        : _nextEntry();
+    if (entry == null) {
+      if (failed) {
+        _exhausted = _entries.isNotEmpty;
+        _publish();
+      }
+      return;
+    }
+    if (!failed) _retryId = entry.id;
+    unawaited(_select(entry, automatic: true));
+  }
+
+  QueueEntry? _nextEntry() {
+    final start = _upcomingStart;
+    for (var i = start; i < _entries.length; i++) {
+      if (!_failed.contains(_entries[i].id)) return _entries[i];
+    }
+    if (_repeat == PlaybackRepeatMode.all) {
+      for (var i = 0; i < start; i++) {
+        if (!_failed.contains(_entries[i].id)) return _entries[i];
+      }
+    }
+    return null;
+  }
+
+  int? get _previousId {
+    final previous = _lastVisitedId;
+    if (previous != null &&
+        previous != _active?.id &&
+        _indices.containsKey(previous)) {
+      return previous;
+    }
+    return _history.isEmpty ? null : _history.last;
+  }
+
+  void _rearrangeUpcoming() {
+    final start = _upcomingStart;
+    final upcoming = _entries.sublist(start);
+    final pinned = upcoming
+        .where((entry) => _priority.contains(entry.id))
+        .toList();
+    final rest = upcoming
+        .where((entry) => !_priority.contains(entry.id))
+        .toList();
+    if (_shuffle) {
+      rest.shuffle(_random);
+    } else {
+      final ranks = {
+        for (var i = 0; i < _baseOrder.length; i++) _baseOrder[i]: i,
+      };
+      rest.sort((a, b) => ranks[a.id]!.compareTo(ranks[b.id]!));
+    }
+    _entries.replaceRange(start, _entries.length, [...pinned, ...rest]);
+  }
+
+  void _cancelLoad() {
+    _loadRevision++;
+    _retryCollection = null;
+    _loading = false;
+  }
+
+  void _edit() {
+    _cancelLoad();
+    _failure = null;
+  }
+
+  void _reindex() {
+    _indices.clear();
+    for (var i = 0; i < _entries.length; i++) {
+      _indices[_entries[i].id] = i;
+    }
+    _entriesView = List.unmodifiable(_entries);
+  }
+
+  void _changedOrder() {
+    if (_entries.isEmpty) _exhausted = false;
+    _reindex();
+    _publish();
+    _observePlayback();
+  }
+
+  void _publish() {
+    if (_disposed) return;
+    _snapshot = QueueSnapshot(
+      entries: _entriesView,
+      currentId: _currentIndex == null ? null : _active?.id,
+      shuffle: _shuffle,
+      repeat: _repeat,
+      loading: _loading,
+      failure: _failure,
+      failedIds: _failedView,
+      skippedCount: _skippedCount,
+      lastSkipped: _lastSkipped,
+      exhausted: _exhausted,
+    );
+    notifyListeners();
+  }
+
+  Future<void> retire() {
+    if (_retirement case final retirement?) return retirement;
+    final completion = Completer<void>();
+    _retirement = completion.future;
+    _retiring = true;
+    _selectionRevision++;
+    _cancelLoad();
+    playback.removeListener(_observePlayback);
+    _publish();
+    unawaited(_retire(completion));
+    return completion.future;
+  }
+
+  Future<void> _retire(Completer<void> completion) async {
+    try {
+      await playback.retire();
+      completion.complete();
+    } catch (error, stack) {
+      _retirement = null;
+      completion.completeError(error, stack);
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _selectionRevision++;
+    _cancelLoad();
+    playback.removeListener(_observePlayback);
+    super.dispose();
+  }
+}

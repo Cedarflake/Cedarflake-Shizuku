@@ -34,6 +34,55 @@ open an output must produce a recoverable playback error. Application shutdown
 joins playback before closing the library and native window. Failed retirement
 retains ownership for the existing shutdown retry action.
 
+## Application-owned playback session
+
+R3 adds `PlaybackSession` above the existing single-source engine controller. Keep the R2 backend
+and native lifetime model; do not delegate queue policy to a native playlist.
+
+| Owner | Responsibility |
+| --- | --- |
+| `PlaybackSession` | Queue selection and edits, shuffle/repeat, bounded visited history, collection loading/retry, completion handoff and media-failure traversal. |
+| `PlaybackController` | One backend lifetime, serialized replacement and commands, latest transport/seek intent, actual output state and joined native retirement. |
+| Application bootstrap | Create the library, playback controller, session and activation owners; connect entrypoints and join shutdown before native window close. |
+| Playback presentation | Render shared state, return keyboard focus, own supporting-panel/notice lifetimes and submit actions to the session or controller. |
+
+Library selection reads the complete ordered catalog through the existing library worker rather
+than rebuilding a queue from the visible 100-row page. The worker checks the total before returning
+at most 100,000 tracks in `title COLLATE NOCASE,id` order. The session also enforces the 100,000-entry
+limit for collection replacement and insertion. Oversized inputs fail explicitly without truncating
+or replacing the existing queue. Collection-read failure retains the last valid load request for
+retry; a new selection, queue edit or retirement invalidates that context. A capacity failure is
+not retried unchanged.
+
+`QueueEntry.id` identifies a queue occurrence independently of catalog ID and path, so duplicates
+can be edited independently. Entries keep their identity when reordered. Queue snapshots expose
+the actual upcoming order; the current source can outlive its removed entry. Removing or clearing
+therefore detaches the queue cursor without retiring current audio. A detached source is not
+revived by repeat-one. Previous follows actual visits, retaining at most 1,000 history entries.
+
+Selection and load revisions reject obsolete collection results and deferred completion work.
+Queue edits invalidate pending collection reads; automatic handoff consults the current order.
+Consume each terminal event once and defer handoff outside the engine's synchronous listener
+notification. Reordering must reject a drag result when its source queue structure has changed.
+Position ticks do not republish queue snapshots. Playback intent and acknowledged commands remain
+separate from actual output, which is supplied by backend events.
+
+Only missing-file and invalid-media failures enter automatic skip traversal. Track failed entry
+IDs so repeat modes cannot retry the same failing entries indefinitely; exhausted traversal stops.
+Output, backend startup and other operation errors remain recoverable stopped states. Explicit
+retry or selection can attempt a failed source again. The [interaction contract](../product/interaction.md#playback-queue-and-feedback)
+owns notice placement, row actions and failure wording/colors.
+
+External-file activation calls `PlaybackSession.playTrack`, replacing the queue with one entry;
+activation without a file preserves it. During shutdown, bootstrap's close callback first rejects
+further native activation, then awaits `session.retire()` and library retirement. `WindowController`
+submits native window close only after that callback completes.
+Session retirement invalidates pending work, removes its playback listener and joins
+`PlaybackController.retire()`. `PlaybackSession.dispose()` only removes session-owned listeners;
+bootstrap retains ownership of disposing the controller. Failed engine retirement remains joined
+and retryable through the existing close workflow. Queue persistence belongs to R6 and changes to
+the single-source lifetime for transitions belong to R8.
+
 ## Dependency admission
 
 | Candidate | R2 evaluation |

@@ -3,6 +3,7 @@ import '../domain/library_snapshot.dart';
 abstract interface class LibraryGateway {
   Stream<void> get changes;
   Future<LibrarySnapshot> snapshot(int page);
+  Future<List<TrackSummary>> playbackTracks();
   Future<void> importFolder(String path);
   Future<void> stop();
   Future<void> close();

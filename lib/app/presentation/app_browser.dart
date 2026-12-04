@@ -6,12 +6,16 @@ import '../../features/library/presentation/library_page.dart';
 import '../../features/settings/presentation/settings_page.dart';
 import '../window/window_app_bar.dart';
 import 'app_navigation.dart';
+import 'supporting_layout.dart';
 
 class AppBrowser extends StatefulWidget {
   const AppBrowser({
     required this.library,
     required this.selectFolder,
     this.playTrack,
+    this.playNext,
+    this.addToQueue,
+    this.supportingPanel,
     this.footer,
     this.nativeRegions = true,
     super.key,
@@ -21,6 +25,9 @@ class AppBrowser extends StatefulWidget {
   final Future<String?> Function() selectFolder;
   final void Function(TrackSummary)? playTrack;
   final Widget? footer;
+  final Widget? supportingPanel;
+  final void Function(TrackSummary)? playNext;
+  final void Function(TrackSummary)? addToQueue;
   final bool nativeRegions;
 
   @override
@@ -86,29 +93,34 @@ class _AppBrowserState extends State<AppBrowser> {
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(0, 0, 16, 12),
-                      child: Card.filled(
-                        margin: EdgeInsets.zero,
-                        color: Theme.of(context)
-                            .colorScheme
-                            .surfaceContainerLow,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(28),
-                        ),
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            Visibility(
-                              visible: !_settings,
-                              maintainState: true,
-                              child: LibraryPage(
-                                controller: library,
-                                onImport: _import,
-                                selectingFolder: _picking,
-                                playTrack: widget.playTrack,
+                      child: SupportingLayout(
+                        panel: widget.supportingPanel,
+                        child: Card.filled(
+                          margin: EdgeInsets.zero,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerLow,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(28),
+                          ),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Visibility(
+                                visible: !_settings,
+                                maintainState: true,
+                                child: LibraryPage(
+                                  controller: library,
+                                  onImport: _import,
+                                  selectingFolder: _picking,
+                                  playTrack: widget.playTrack,
+                                  playNext: widget.playNext,
+                                  addToQueue: widget.addToQueue,
+                                ),
                               ),
-                            ),
-                            if (_settings) const SettingsPage(),
-                          ],
+                              if (_settings) const SettingsPage(),
+                            ],
+                          ),
                         ),
                       ),
                     ),

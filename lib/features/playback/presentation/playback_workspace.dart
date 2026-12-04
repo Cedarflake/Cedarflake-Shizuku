@@ -2,20 +2,22 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../application/playback_controller.dart';
+import '../application/playback_session.dart';
+import 'playback_queue_panel.dart';
+import 'playback_feedback.dart';
 import 'now_playing_page.dart';
 import 'playback_bar.dart';
 
 class PlaybackWorkspace extends StatefulWidget {
   const PlaybackWorkspace({
-    required this.controller,
+    required this.session,
     required this.browserBuilder,
     this.nativeRegions = true,
     super.key,
   });
-  final PlaybackController controller;
+  final PlaybackSession session;
   final bool nativeRegions;
-  final Widget Function(Widget? footer) browserBuilder;
+  final Widget Function(Widget? footer, Widget? supportingPanel) browserBuilder;
   @override
   State<PlaybackWorkspace> createState() => _PlaybackWorkspaceState();
 }
@@ -27,6 +29,10 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace>
   final _entryFocus = FocusNode();
   final _backFocus = FocusNode();
   final _barKey = GlobalKey();
+  final _queueFocus = FocusNode();
+  final _queueCloseFocus = FocusNode();
+  final _queueScroll = ScrollController();
+  bool _queueOpen = false;
   double _browserFooterHeight = 0;
   double _nowPlayingFooterHeight = 0;
   bool _open = false;
@@ -70,64 +76,94 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace>
     });
   }
 
+  void _showQueue(bool open) {
+    if (open == _queueOpen) return;
+    setState(() => _queueOpen = open);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) (open ? _queueCloseFocus : _queueFocus).requestFocus();
+    });
+  }
+
+  Widget? _queuePanel() => _queueOpen
+      ? PlaybackQueuePanel(
+          session: widget.session,
+          onClose: () => _showQueue(false),
+          closeFocus: _queueCloseFocus,
+          scrollController: _queueScroll,
+        )
+      : null;
+
   @override
-  Widget build(BuildContext context) => CallbackShortcuts(
-    bindings: _open
-        ? {const SingleActivator(LogicalKeyboardKey.escape): () => _show(false)}
-        : {},
-    child: AnimatedBuilder(
-      animation: Listenable.merge([_spatial, _effects]),
-      builder: (context, _) => ClipRect(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            ExcludeFocus(
-              excluding: _open,
-              child: ExcludeSemantics(
+  Widget build(BuildContext context) => PlaybackFeedback(
+    session: widget.session,
+    anchorKey: _barKey,
+    openQueue: () => _showQueue(true),
+    child: CallbackShortcuts(
+      bindings: _open || _queueOpen
+          ? {
+              const SingleActivator(LogicalKeyboardKey.escape): () =>
+                  _queueOpen ? _showQueue(false) : _show(false),
+            }
+          : {},
+      child: AnimatedBuilder(
+        animation: Listenable.merge([_spatial, _effects]),
+        builder: (context, _) => ClipRect(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ExcludeFocus(
                 excluding: _open,
-                child: IgnorePointer(
-                  ignoring: _open,
-                  child: widget.browserBuilder(
-                    _open
-                        ? SizedBox(height: _browserFooterHeight)
-                        : _playbackBar(),
+                child: ExcludeSemantics(
+                  excluding: _open,
+                  child: IgnorePointer(
+                    ignoring: _open,
+                    child: widget.browserBuilder(
+                      _open
+                          ? SizedBox(height: _browserFooterHeight)
+                          : _playbackBar(),
+                      _open ? null : _queuePanel(),
+                    ),
                   ),
                 ),
               ),
-            ),
-            if (_open || _effects.value > 0.001)
-              IgnorePointer(
-                ignoring: !_open,
-                child: ExcludeFocus(
-                  excluding: !_open,
-                  child: Column(
-                    children: [
-                      Expanded(
-                        child: Opacity(
-                          opacity: _effects.value.clamp(0, 1),
-                          child: FractionalTranslation(
-                            translation: Offset(0, (1 - _spatial.value) * 0.08),
-                            child: NowPlayingPage(
-                              controller: widget.controller,
-                              nativeRegions: widget.nativeRegions,
-                              backFocus: _backFocus,
-                              onBack: () => _show(false),
+              if (_open || _effects.value > 0.001)
+                IgnorePointer(
+                  ignoring: !_open,
+                  child: ExcludeFocus(
+                    excluding: !_open,
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: Opacity(
+                            opacity: _effects.value.clamp(0, 1),
+                            child: FractionalTranslation(
+                              translation: Offset(
+                                0,
+                                (1 - _spatial.value) * 0.08,
+                              ),
+                              child: NowPlayingPage(
+                                controller: widget.session.playback,
+                                supportingPanel: _open ? _queuePanel() : null,
+                                nativeRegions: widget.nativeRegions,
+                                backFocus: _backFocus,
+                                onBack: () => _show(false),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      if (_open)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-                          child: _playbackBar(),
-                        )
-                      else
-                        SizedBox(height: _nowPlayingFooterHeight + 16),
-                    ],
+                        if (_open)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                            child: _playbackBar(),
+                          )
+                        else
+                          SizedBox(height: _nowPlayingFooterHeight + 16),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     ),
@@ -135,7 +171,10 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace>
 
   Widget _playbackBar() => PlaybackBar(
     key: _barKey,
-    controller: widget.controller,
+    session: widget.session,
+    queueFocus: _queueFocus,
+    queueOpen: _queueOpen,
+    toggleQueue: () => _showQueue(!_queueOpen),
     entryFocus: _entryFocus,
     openNowPlaying: () => _show(true),
   );
@@ -146,6 +185,9 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace>
     _effects.dispose();
     _entryFocus.dispose();
     _backFocus.dispose();
+    _queueFocus.dispose();
+    _queueCloseFocus.dispose();
+    _queueScroll.dispose();
     super.dispose();
   }
 }

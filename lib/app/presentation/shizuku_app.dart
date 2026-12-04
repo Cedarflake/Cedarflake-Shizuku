@@ -2,7 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../features/library/application/library_controller.dart';
-import '../../features/playback/application/playback_controller.dart';
+import '../../features/playback/application/playback_session.dart';
+import '../../features/playback/domain/playback_queue.dart';
+import '../../features/library/application/library_gateway.dart';
+import '../../features/library/domain/library_snapshot.dart';
 import '../../features/playback/domain/playback_state.dart';
 import '../../features/playback/presentation/playback_workspace.dart';
 import '../window/window_controller.dart';
@@ -17,7 +20,7 @@ class ShizukuApp extends StatelessWidget {
     this.nativeRegions = true,
     this.library,
     this.selectFolder,
-    this.playback,
+    this.session,
     super.key,
   });
 
@@ -25,7 +28,7 @@ class ShizukuApp extends StatelessWidget {
   final bool nativeRegions;
   final LibraryController? library;
   final Future<String?> Function()? selectFolder;
-  final PlaybackController? playback;
+  final PlaybackSession? session;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -45,7 +48,7 @@ class ShizukuApp extends StatelessWidget {
       nativeRegions: nativeRegions,
       library: library,
       selectFolder: selectFolder,
-      playback: playback,
+      session: session,
     ),
   );
 }
@@ -56,13 +59,13 @@ class _ApplicationShell extends StatelessWidget {
     required this.nativeRegions,
     this.library,
     this.selectFolder,
-    this.playback,
+    this.session,
   });
   final WindowController window;
   final bool nativeRegions;
   final LibraryController? library;
   final Future<String?> Function()? selectFolder;
-  final PlaybackController? playback;
+  final PlaybackSession? session;
 
   @override
   Widget build(BuildContext context) {
@@ -97,28 +100,29 @@ class _ApplicationShell extends StatelessWidget {
   }
 
   Widget _libraryContent() {
-    Widget page(Widget? footer) => AppBrowser(
+    Widget page(Widget? footer, Widget? supportingPanel) => AppBrowser(
       library: library!,
       selectFolder: selectFolder!,
       footer: footer,
+      supportingPanel: supportingPanel,
       nativeRegions: nativeRegions,
-      playTrack: playback == null
+      playTrack: session == null
           ? null
-          : (track) => playback!.playTrack(
-              PlaybackTrack(
-                id: track.id,
-                path: track.path,
-                title: track.title,
-                artist: track.artist,
-                album: track.album,
-                artworkPath: track.artworkPath,
-              ),
+          : (track) => session!.playCollection(
+              () => _readPlaybackTracks(library!),
+              selected: _playbackTrack(track),
             ),
+      playNext: session == null
+          ? null
+          : (track) => session!.playNext(_playbackTrack(track)),
+      addToQueue: session == null
+          ? null
+          : (track) => session!.append(_playbackTrack(track)),
     );
-    return playback == null
-        ? page(null)
+    return session == null
+        ? page(null, null)
         : PlaybackWorkspace(
-            controller: playback!,
+            session: session!,
             browserBuilder: page,
             nativeRegions: nativeRegions,
           );
@@ -173,5 +177,24 @@ class _ApplicationShell extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+PlaybackTrack _playbackTrack(TrackSummary track) => PlaybackTrack(
+  id: track.id,
+  path: track.path,
+  title: track.title,
+  artist: track.artist,
+  album: track.album,
+  artworkPath: track.artworkPath,
+);
+
+Future<List<PlaybackTrack>> _readPlaybackTracks(
+  LibraryController library,
+) async {
+  try {
+    return (await library.playbackTracks()).map(_playbackTrack).toList();
+  } on LibraryFailure catch (error) {
+    throw error.code == 'queueLimit' ? QueueFailure.limit : QueueFailure.load;
   }
 }

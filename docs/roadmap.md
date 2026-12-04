@@ -8,7 +8,9 @@ The regular-player interaction baseline is accepted. R0 engineering foundation, 
 foundation and R2 basic playback are complete. Their [R0](acceptance/r0-foundation.md),
 [R1](acceptance/r1-library-foundation.md) and [R2](acceptance/r2-basic-playback.md)
 acceptance records own the executed checks and qualification boundaries.
-R3 through R15 remain planned. The R2 desktop follow-up also delivers single-instance startup
+R3 playback-session implementation and core verification are delivered. Its final desktop
+pointer review remains open in [R3 acceptance](acceptance/r3-playback-session.md), with the
+[scoped plan](plans/r3-playback-session.md) retained until exit. R4 through R15 remain planned. The R2 desktop follow-up also delivers single-instance startup
 with external-file replacement; broader Windows integration and installer file associations
 retain their R12 and R15 stages.
 Advance only after the current stage's integrated exit

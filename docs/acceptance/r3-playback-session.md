@@ -1,0 +1,41 @@
+# R3 playback session acceptance
+
+- Date: 2026-12-04
+- Result: core workflow verified; final desktop pointer review remains open
+- Toolchain: the pinned Flutter 3.51.0-1.0.pre-357 SDK and locked dependencies
+
+## Verified scope
+
+The [session architecture](../architecture/0004-basic-playback.md#application-owned-playback-session)
+and [interaction contract](../product/interaction.md#playback-queue-and-feedback) own
+queue policy and presentation. The active [implementation plan](../plans/r3-playback-session.md)
+remains in place until the remaining desktop check is complete.
+
+| Check | Observed result |
+| --- | --- |
+| Session and library integration | 38 affected tests passed across session, external activation, browser, library controller and SQLite adapter. The existing 201-track fixture verifies full-list admission independently of browser pagination. |
+| Final player and caption interactions | 11 tests passed across playback workspace and window frame: scaled/reduced-motion navigation, volume popover, keyboard seek and return focus, queue remove/clear, drag reorder, replacement during a drag, repeated failed retries and output errors following skips. |
+| Native Windows workflow | The production SQLite/mpv integration passed with seven licensed/synthetic formats at zero volume. Next/previous, missing-file skip, row retry after restoring a fixture, clearing without stopping current audio, single-track replacement and retirement during loading completed. Source fixture bytes remained unchanged. |
+| Presentation | The actual running page displayed the queue count with its unit and the header actions at the right edge. The final Debug build loaded the standard 72 x 56 medium/wide playback-button allocation. |
+| Build and static checks | Final Debug build, Flutter analysis and whitespace checks passed. Temporary acceptance instances exited; the original development window was preserved. |
+
+## Issues repaired during review
+
+- A non-media error immediately after a skipped file now replaces the older skip notice.
+- Starting another attempt invalidates notification deduplication. SnackBars retain the library's
+  unique fallback keys, so a repeated error receives an enabled Retry action.
+- A drop from an older queue cannot apply indices to a replacement collection of the same length.
+- Caption padding and readonly titles participate in window movement without covering buttons.
+  Windows native frame hit testing owns resizing; the duplicate client-area resize overlay is removed.
+- The queue header reserves the remaining row width before its action buttons. Playback-button
+  allocation no longer compresses the admitted medium/wide component below its minimum width.
+
+## Remaining gate
+
+Verify pointer dragging at the new top caption strip and the native top resize edge in the
+current development window. Automated caption hit tests and a native title-bar double-click check
+passed, but the desktop drag simulation did not establish actual movement at those points.
+R3 remains open for this final interaction review; R4 has not started.
+
+Queue restoration, gapless transitions, audio effects, device switching and broad performance
+qualification retain their roadmap stages. No remote is configured, so hosted CI has not run.
