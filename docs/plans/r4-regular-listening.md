@@ -1,6 +1,6 @@
 # R4 regular listening experience
 
-Status: active
+Status: complete
 
 ## Outcome and scope
 
@@ -63,4 +63,4 @@ Public APIs: https://pub.dev/packages/flutter_lyric/versions/4.1.0 and its publi
 source; https://github.com/material-foundation/material-color-utilities/tree/main/dart;
 installed material_ui 1.12.0 color_scheme.dart and dynamic_content_color.0.dart example.
 Durable behavior belongs in the interaction specification; technical admission belongs
-in the architecture/dependency owners. Record executed stage checks in R4 acceptance.
+in the architecture/dependency owners.
