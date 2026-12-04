@@ -27,7 +27,7 @@ components and verify the actual window against the reference at each affected d
   subtitle row between the heading and tabs.
 - The rail has a menu control and a prominent folder-import action below it, followed by a 24dp
   gap before primary destinations. A collapsed rail displays labels below icons; expanded
-  navigation uses a full-row selection pill with labels beside icons. The menu and import icon
+  navigation uses a selection pill fitted to its icon and label. The menu and import icon
   keep the same horizontal and vertical anchors while the rail expands. The import button
   expands to fit its icon and label. At constrained widths, expanded navigation overlays
   content with a scrim, closes on

@@ -63,7 +63,7 @@ class _AppNavigationState extends State<AppNavigation> {
       onDestinationSelected: widget.onDestinationSelected,
       minWidth: navigationRailWidth,
       expandedWidth: expandedNavigationWidth,
-      expandedIndicatorSize: nav.NavigationIndicatorSize.fill,
+      expandedIndicatorSize: nav.NavigationIndicatorSize.label,
       motion: motion,
       modalMotion: reducedMotion
           ? motion
