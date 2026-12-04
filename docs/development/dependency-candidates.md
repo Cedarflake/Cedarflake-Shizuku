@@ -1,31 +1,78 @@
-# Dependency candidates
+# Capability reuse and dependency candidates
 
-The table records stage-specific admissions and remaining candidates. Each active stage plan selects
-and validates what its workflow needs. Admission applies to that workflow only. Inspect the actual
-resolved versions, native artifacts, licensing, resource behavior and replacement cost before
-extending a dependency's scope.
+The [roadmap](../roadmap.md) owns delivery order. This registry identifies existing capabilities,
+application integration work and unresolved choices. Only the foundation admissions below are
+qualified in the application; later rows record available APIs or candidates for their active stage.
 
-| Stage | Capability | Candidates |
+## Admitted foundation
+
+| Stage | Capability | Existing choice |
 | --- | --- | --- |
-| R1 | Metadata and artwork | `audio_metadata_reader` admitted with bounded-read patch; TagLib deferred due to build-hook incompatibility |
-| R1 | Persistence | Direct SQLite admitted; Drift remains an option for later relational/reactive requirements |
-| R1 | Folder selection and paths | `file_selector`, `path_provider` |
-| R1 onward | State/composition | Built-in Dart/Flutter ownership; Riverpod when it simplifies a real shared state boundary |
-| R2 | Playback | Patched `mpv_audio_kit` 0.8.1 admitted for Windows x64 integration under [ADR 0004](../architecture/0004-basic-playback.md); `media_kit` and `flutter_soloud` remain alternatives. BASS only if it materially reduces total work |
-| R5 | Synchronization | Dart workflows informed by Ame, with narrow Windows file-identity/change adapters |
-| R8-R10 | Transitions, processing and devices | Validate the selected backend at the relevant stage; keep engine types inside its adapter |
-| R11 | Lyrics sources and parsing | Selected metadata adapter for embedded lyrics; a maintained Dart LRC parser or a small product-owned parser |
-| R12 | System media/tray | Selected backend media-session integration, `audio_service_win`, `tray_manager` |
+| R0 | Presentation and window | `material_ui` 1.12.0, `material_navigation` 0.1.1, Material Symbols and `window_manager` 0.7.0; retain the shared theme and window adapter |
+| R1 | Metadata and artwork | Patched `audio_metadata_reader` 1.8.1; TagLib deferred due to build-hook incompatibility |
+| R1 | Storage and files | `sqlite3` 3.9.2, `file_selector`, `path_provider` and `path`; retain the existing catalog worker and migrations |
+| R2 | Playback | Patched `mpv_audio_kit` 0.8.1 for Windows x64; [ADR 0004](../architecture/0004-basic-playback.md) owns native artifacts, licensing and retirement |
+| R3 | Session and composition | Existing Dart/Flutter ownership and playback-session operations; add a state-management dependency only for a demonstrated shared-state need |
 
-Open source is preferred. Closed-source integration requires a concrete maintenance advantage.
-Do not infer a native binary's license or capabilities from the Dart wrapper's license alone.
+[ADR 0003](../architecture/0003-local-library-storage.md) owns the library admissions.
+Drift remains an option if later relational/reactive requirements justify migration. Playback
+alternatives remain `media_kit` and `flutter_soloud`; consider BASS only for a concrete maintenance
+advantage. None is an automatic replacement for a missing application-adapter method.
 
-The current Ame reference starts at `rust/src/application/scan_library.rs` and
+## Stage reuse map
+
+| Stage | Capability | Reuse first | Application work or stage-specific check |
+| --- | --- | --- | --- |
+| R4 | Layout, color and motion | Material components, theme parameters and existing supporting-panel/Slider extensions; `ColorScheme.fromImageProvider` generates the artwork-derived scheme | Compose the accepted layout; connect artwork changes, bounded caching and fallback; reject stale results. No separate quantizer, palette generator or spring engine is planned. |
+| R4 | Lyrics | Existing metadata readers expose lyrics; evaluate `flutter_lyric` for LRC parsing and scrolling presentation | Connect bounded source reads and playback time; configure manual browsing/return and persist offsets. Check Material UI compatibility, keyboard/semantics and reduced motion before admission; extend only verified missing behavior. |
+| R5 | Browsing and search | Existing SQLite queries/indexes and Flutter lazy lists; evaluate SQLite FTS5 if needed | Define collection queries, ordering, paging and query-to-session mapping. Verify Unicode matching and the bundled FTS5 capability before selection. |
+| R5 | Automatic synchronization | Existing scanner/checkpoints, Dart filesystem notifications and Ame's reconciliation behavior | Reconcile changes and interrupted watches; preserve identities and user decisions. Use a narrow native identity adapter only where Dart lacks the needed evidence. |
+| R6 | Collections and restoration | Existing SQLite transactions/migrations, session snapshots and window adapter | Define durable favorites, playlist membership, history and restore policy. Evaluate a local-file M3U/M3U8 codec for exchange; do not introduce a second storage engine by default. |
+| R7 | Windows controls and player forms | Backend media-session API/Windows SMTC, admitted window operations and shared Material presentation; `tray_manager` is the tray candidate | Route media actions through one session owner, retire subscriptions and share state across views. Inspect backend automatic command handling before wiring callbacks to avoid duplicate execution. |
+| R8 | Continuous playback | Backend `setGapless`, prefetch and native playlist capabilities | Adapt native lifetime and upcoming-track handoff while preserving application queue policy. The current one-player-per-source lifecycle must change before gapless can be qualified. |
+| R8 | Audio devices | Backend device enumeration, `setAudioDevice`, `reloadAudio` and sample-rate controls | Map device state, reconnect and fallback policy to the application. Qualify actual built-in, USB and Bluetooth outputs; no custom device driver or resampler is planned. |
+| R8 | Audio processing | Backend `setReplayGain`, gain controls and typed `setAudioEffects` filters | Select processing order and parameters, persist presets and verify packaged filter support. EQ, loudness and limiting use backend DSP capabilities. |
+| R8 | Crossfade | Inspect backend transition/filter capabilities and maintained audio integrations | A dedicated crossfade API has not been found in the admitted wrapper. Qualify overlapping-track mixing and cancellation in this stage; a single-track fade does not establish crossfade. Do not pre-plan a custom mixer. |
+| R9 | Packaging and qualification | Flutter/Windows build tooling, established packaging such as the `msix` candidate, and applicable Ame release procedures | Configure product identity, notices, migrations and package checks; select the distribution format in this stage. No custom installer or updater is planned. |
+
+## Evidence and remaining choices
+
+- [Material content color API](https://pub.dev/documentation/material_ui/latest/material_ui/ColorScheme/fromImageProvider.html):
+  checked against installed 1.12.0 source and its `dynamic_content_color.0.dart` example.
+- [Existing metadata lyrics field](../../third_party/audio_metadata_reader/lib/src/parsers/tags/tag_parser.dart)
+  and [container mapping](../../third_party/audio_metadata_reader/lib/src/parser.dart): the library
+  already extracts supported embedded lyrics; Shizuku's inspection result does not yet expose them.
+- [flutter_lyric](https://pub.dev/packages/flutter_lyric) is a parser/view candidate, not an admitted
+  visual style. Check its current source, maintenance, license, dependencies and behavior during R4;
+  its advertised style does not replace the accepted Material layout.
+- [SQLite FTS5](https://sqlite.org/fts5.html) supplies search indexing;
+  [Dart watch](https://api.dart.dev/dart-io/FileSystemEntity/watch.html) already uses
+  `ReadDirectoryChangesW` on Windows. Watch termination/overflow and ambiguous moves still require
+  application reconciliation.
+- [Backend public API](../../third_party/mpv_audio_kit/lib/src/player/player_api.dart),
+  [typed filters](../../third_party/mpv_audio_kit/lib/src/generated/audio_effects_settings.dart) and
+  [Windows SMTC](../../third_party/mpv_audio_kit/windows/media_session_smtc.cpp) establish available
+  integration surfaces. Current basic-playback acceptance does not qualify these later workflows.
+- [tray_manager](https://pub.dev/packages/tray_manager) and [msix](https://pub.dev/packages/msix)
+  remain candidates; check the selected versions against the pinned Windows/native dependency graph.
+- The M3U/M3U8 codec and crossfade path remain unresolved. Check available implementations when
+  R6/R8 starts, including local paths and encodings for playlists and lifecycle/mixing for crossfade.
+  No implementation has been admitted for these gaps.
+
+## Selection boundary
+
+Each active stage plan names the reused component/API, its resolved version, relevant official
+example/source, integration work and verified gaps. Inspect current project adapters first, then
+supported configuration and extension points, then maintained specialized dependencies. A custom
+implementation needs a concrete unmet requirement and an owned maintenance boundary. Keep detailed
+experiments in the active plan; do not front-load all future feasibility work into R0.
+
+Open source is preferred. Review maintenance, license, dependency compatibility, native packaging,
+resource limits and failure behavior before admission, then pin the selected version. A package
+name or advertised feature alone is not an integration result. Closed-source integration requires
+a concrete maintenance advantage; inspect native binary licenses separately from Dart wrappers.
+
+The Ame reference starts at `rust/src/application/scan_library.rs` and
 `rust/src/application/library_synchronization.rs`, plus their identity, checkpoint, cancellation
-and recovery collaborators. Adapt their behavior to Dart-owned music workflows; the reference's
-photo schema, dependencies and measured performance are not Shizuku requirements.
-
-[ADR 0003](../architecture/0003-local-library-storage.md) records the R1 choices and their boundaries.
-[ADR 0004](../architecture/0004-basic-playback.md) records the playback candidate comparison,
-native artifact and license boundaries, joined-disposal patch and replacement conditions. R2 stage
-acceptance remains owned by the [roadmap](../roadmap.md).
+and recovery collaborators. Adapt these behaviors to the existing Dart-owned music workflows;
+Ame's photo schema, dependency graph and measured performance do not become Shizuku requirements.

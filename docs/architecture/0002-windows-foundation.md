@@ -82,7 +82,7 @@ semantic behavior. A broader state-management dependency is unnecessary for this
 
 The current `window_manager` major version uses `nativeapi`; its locked native artifacts and
 runtime behavior require an actual Windows build and interaction check. Windows 10 compatibility
-and clean-machine distribution still require R14/R15 qualification.
+and clean-machine distribution still require R9 qualification.
 
 ## Validation and replacement
 

@@ -10,11 +10,12 @@ foundation and R2 basic playback are complete. Their [R0](acceptance/r0-foundati
 acceptance records own the executed checks and qualification boundaries.
 R3 playback-session implementation and core verification are delivered. Its final desktop
 pointer review remains open in [R3 acceptance](acceptance/r3-playback-session.md), with the
-[scoped plan](plans/r3-playback-session.md) retained until exit. R4 through R15 remain planned. The R2 desktop follow-up also delivers single-instance startup
-with external-file replacement; broader Windows integration and installer file associations
-retain their R12 and R15 stages.
-Advance only after the current stage's integrated exit
-conditions and [stage review](development/verification.md#stage-exit-review) pass.
+[scoped plan](plans/r3-playback-session.md) retained until exit. R4 through R9 remain planned.
+The next stage is R4 regular listening experience, after the R3 exit review.
+The R2 desktop follow-up also delivers single-instance startup with external-file replacement;
+broader Windows integration remains R7 and release qualification remains R9.
+Advance only after the current stage's integrated exit conditions and
+[stage review](development/verification.md#stage-exit-review) pass.
 
 This document owns stage order, dependencies and exit conditions. Its supporting owners are:
 
@@ -30,8 +31,11 @@ This document owns stage order, dependencies and exit conditions. Its supporting
 
 ## Delivery sequence
 
-Each stage includes application integration, presentation wiring, failure handling and the relevant
-verification. Exit conditions apply to the integrated implementation, including resource retirement.
+Each stage delivers an integrated user workflow, with presentation, recovery and resource retirement.
+Keep detailed steps in the active stage plan. Start that plan with the existing capabilities to
+reuse and any verified gaps, using the [capability registry](development/dependency-candidates.md).
+A feature in this table is an integration outcome, not an instruction to implement its algorithms.
+Qualify new dependencies only when their stage starts.
 
 | Stage | Delivery | Exit condition |
 | --- | --- | --- |
@@ -39,43 +43,33 @@ verification. Exit conditions apply to the integrated implementation, including 
 | R1 | Library foundation | Validate current metadata/storage/filesystem choices, then connect the import entrypoint to source registration, metadata/artwork inspection and persistence. Scan progress, per-file failures, cancellation and retained checkpoints are integrated. Source files remain in place. |
 | R2 | Basic playback | The backend adapter implements play, pause, seek and independent volume. Loading, invalid media and output failures produce explicit session states and recovery operations without blocking the UI isolate. |
 | R3 | Playback session | One owner controls queue edits, play-next, previous/next navigation, shuffle and repeat. Rapid or superseded commands cannot restore stale playback state. |
-| R4 | Browsing and search | Tracks, albums, artists, genres and folders support browsing, sorting and immediate search over the library, with bounded queries and rendering. |
-| R5 | Library synchronization | Dart scan and synchronization workflows adapt the Ame reference. Adds, edits, removals, identity-proven moves, unavailable roots and interrupted updates converge while preserving established track identities. |
-| R6 | State restoration | Queue, current track, position, volume, window state and available settings have defined persistence and interruption-recovery behavior. Unavailable sources retain session references and support retry or source rebinding. |
-| R7 | Personal music management | Favorites, playlists, M3U/M3U8 exchange, history and play counts are integrated through application and persistence operations. Track references survive library updates. |
-| R8 | Audio transitions | Gapless album playback, configurable crossfade and rapid track changes work with the session and queue. Cancellation, seek and unavailable next tracks have verified outcomes. |
-| R9 | Audio processing | ReplayGain/loudness handling, equalizer presets, preamp gain and clipping protection have defined processing order, persisted settings and verified application to playback. |
-| R10 | Audio devices | Output selection, hot-plug, sample-rate adaptation and recovery work across admitted built-in, USB and Bluetooth output scenarios. |
-| R11 | Lyrics | Embedded and local LRC lyrics support playback synchronization, manual scrolling, return to the current line and a saved timing offset. |
-| R12 | Windows integration | System media controls, media keys, tray actions and window-close/exit behavior share the application session and retire their resources correctly. |
-| R13 | Player forms and appearance | Regular, mini and fullscreen presentations share the same session. Theme, artwork-derived color, typography and lyric-style settings apply consistently, including keyboard and accessibility behavior. |
-| R14 | Integrated reliability and compatibility | Large-library and long-playback scenarios meet the admitted budgets. Validate interruption, resource retirement, different displays/devices and clean Windows systems without a developer toolchain. |
-| R15 | Release readiness | Installation, upgrade, uninstall, data migrations, diagnostics and dependency notices pass package-level checks. Prepare a versioned distributable and release notes; publication requires its own authorization. |
+| R4 | Regular listening experience | The accepted immersive layout combines artwork, track information, MD3 artwork-derived colors and real local/embedded lyrics. Reuse Material components/color generation, metadata extraction and a suitable lyric component. Manual lyric browsing, automatic return, offsets, seek and narrow-window behavior work together. |
+| R5 | Library browsing and synchronization | Tracks, albums, artists, genres and folders support sorting, search and automatic source updates. Extend the existing SQLite catalog and scanner, reuse filesystem notifications and adapt Ame's reconciliation behavior. Updates preserve identities and user choices; unavailable sources and interrupted scans recover. |
+| R6 | Personal library and restoration | Favorites, playlists, M3U/M3U8 exchange, history and play counts use the existing persistence boundary. Home provides continue listening, recently played and recently added music. Restore the queue, position, volume, window and settings after restart or interruption, including unavailable sources. |
+| R7 | Windows and player forms | Integrate the backend's system media support, media keys, a tray plugin and the existing window adapter. Mini/fullscreen views and theme, typography and lyric-style options share the same session. Window close, exit and restoration remain consistent across entrypoints. |
+| R8 | Advanced audio | Integrate backend gapless playback, output selection/recovery and audio filters; qualify a supported crossfade path. Continuous albums, rapid switching, device changes, loudness handling, EQ, preamp and clipping protection work together. Settings persist and native resources retire correctly. |
+| R9 | Reliability and release | Qualify large libraries, long playback, supported devices/displays and clean Windows systems. Reuse established packaging tools for installation, upgrade and uninstall. Migrations, diagnostics and notices accompany the versioned distributable; publication requires its own authorization. |
 
-## Integration gates
+## Dependencies and stage gates
 
-| Through | Integrated scope |
-| --- | --- |
-| R4 | Catalog import, browsing/search queries and the playback session. |
-| R7 | Source synchronization, session restoration and persistent personal collections. |
-| R13 | Advanced audio, lyrics, Windows integration and all planned player presentations. |
-| R15 | Versioned distribution with package, migration and compatibility evidence. |
-
-## Dependencies across stages
-
-- Each stage validates the dependencies and native capabilities needed for its own complete
-  workflow. R2 admits basic playback; R8-R10 validate transitions, processing and device management
-  when implemented. Keep replacement boundaries explicit so later findings can change an adapter.
-- R1 and R5 share a Dart-owned scan model informed by Ame. Adapt its lifecycle, identity,
-  synchronization and recovery scenarios; adapt media inspection and persistence to music.
-- R1-R4 include the regular-player presentation and its interaction contracts. R13 adds alternate
-  forms and personalization on that foundation.
-- R6 establishes restoration ownership. Every later feature adds its own durable settings and
-  recovery checks when introduced.
-- Performance, source-data safety, accessibility, cancellation and failure handling apply from
-  each feature's first implementation. R14 qualifies their combined behavior across supported PCs.
-- Define the initial Windows versions and processor architectures during R0. R14 and R15 use that
-  matrix, including clean installations without the development environment.
+- Complete the remaining R3 review before R4. R0-R3 keep their existing ownership and evidence.
+- R4 uses the existing artwork cache and playback session. Color generation is a Material API
+  integration within this stage. Lyrics use real media; choose the reusable parser/view before
+  implementing any missing behavior.
+- R5 extends the R1 library and R3 collection-selection path. R6 consumes that stable catalog for
+  personal collections and Home. R7 connects Windows entrypoints and alternate views to the same
+  session; it does not establish another player owner.
+- Persist each feature's user choices when introduced, including R4 lyric offsets. R5 preserves
+  those identities through proven moves, offline sources and rebinding. R6 integrates full-session
+  recovery; persistence begins with the features that need it.
+- R8 uses the admitted backend's native capabilities first. Its stage plan sequences transition,
+  output and processing integration in bounded steps, and qualifies their interactions. Any
+  playback-lifetime change preserves R3 session policy and R7 media controls.
+- Performance, accessibility, source preservation and failure recovery apply in every stage.
+  R9 consolidates qualification across the admitted Windows/platform matrix and release package.
+- Before advancing, complete the [stage review](development/verification.md#stage-exit-review)
+  and resolve major experience or interaction defects. A larger roadmap stage still has a scoped
+  implementation plan and incremental checks; it is not one unreviewed batch of changes.
 
 ## Scope control
 

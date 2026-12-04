@@ -10,7 +10,7 @@ append, reorder, remove and clear share this owner. Removing the current entry o
 keeps current audio playing. Unplayable files are skipped with visible feedback; an exhausted
 failure traversal stops. External-file activation replaces the queue with that file.
 
-R6 owns persistence and R8 owns gapless playback and crossfade. Preserve existing navigation,
+R6 owns playback-session restoration and R8 owns gapless playback and crossfade. Preserve existing navigation,
 slider/volume behavior and engine retirement. Do not redesign the library or navigation rail.
 
 ## Dependencies and boundaries

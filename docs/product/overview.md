@@ -46,7 +46,7 @@ accepted navigation, regular-player layout, now-playing entry/return and lyric-f
 - Favorites: liked music.
 - Playlists: user-created collections.
 - Now playing: artwork, lyrics and the playback queue.
-- Settings: music sources, audio output, appearance and behavior.
+- Settings: audio output, appearance and behavior. Music sources belong to Library/Folders.
 
 The regular window includes a persistent bottom playback control bar. Component and motion
 baselines follow the architecture decision, with established Material icons. Presentation contracts

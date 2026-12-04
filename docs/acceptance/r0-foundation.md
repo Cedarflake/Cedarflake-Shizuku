@@ -50,7 +50,7 @@ After changing window ownership or the native adapter:
 ## Qualification boundary
 
 The checks ran on the available Windows x64 development host. Windows 10, clean installations,
-additional hardware and package upgrade behavior remain R14/R15 qualifications. The generated
+additional hardware and package upgrade behavior remain R9 qualifications. The generated
 application icon is temporary; the application brand asset is not yet admitted.
 
 CI is configured for formatting, analysis, tests and a Release build. No Git remote is configured,

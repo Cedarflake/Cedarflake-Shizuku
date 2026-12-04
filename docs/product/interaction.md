@@ -17,7 +17,7 @@ components and verify the actual window against the reference at each affected d
   the content surface starts at its button's lower edge,
   64dp from the window top. Align the folder-import FAB with the content heading's center at
   standard text scale, allowing the heading to grow with larger text. Window controls sit 8dp
-  from the upper edge. Reserve the browsing header's search entry for R4.
+  from the upper edge. Reserve the browsing header's search entry for R5.
   Preserve Windows drag, resize, maximize/restore, system menu and window controls. Interactive
   controls remain above the bar's drag background. Now playing uses its own title without a brand.
 - Primary destinations are Home, Library, Favorites and Playlists. Settings remains an icon-only

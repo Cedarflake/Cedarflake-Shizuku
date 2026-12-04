@@ -36,14 +36,14 @@ full music browsing remain separate roadmap stages. All media used here is synth
 
 The timing workload contains 1,000 very short untagged WAVs and six encoded metadata fixtures.
 It establishes the local workflow measurement, not a throughput estimate for a full-length music
-collection. Broader hardware and large-library qualification belongs to R14.
+collection. Broader hardware and large-library qualification belongs to R9.
 
 ## Exit review
 
 R1 exit conditions passed on the available Windows x64 development host. The final Release logs
 contained only the normal renderer announcement. Required library operations, recovery, source
 preservation, keyboard/focus behavior and scaled native-window checks have executed evidence.
-Windows 10, clean-machine packaging and broader hardware remain R14/R15 qualification work.
+Windows 10, clean-machine packaging and broader hardware remain R9 qualification work.
 
 ## Reusable verification
 

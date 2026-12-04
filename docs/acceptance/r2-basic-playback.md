@@ -61,7 +61,7 @@ major R2 interaction defect remains. R3 playback-session planning may proceed.
 
 Queue policy, next/previous, shuffle/repeat, state restoration, transitions, effects, output-device
 selection and lyrics retain their roadmap stages. Physical USB/Bluetooth changes, long-playback
-budgets, clean Windows installations and distribution/source-material checks remain R10/R14/R15
+budgets, clean Windows installations and distribution/source-material checks remain R8/R9
 qualifications. No Git remote is configured, so hosted CI has not run.
 
 ## Reusable acceptance
@@ -101,7 +101,7 @@ no visible label.
 | Source preservation | Both synthetic Release fixture hashes matched their original values after external replacement. No source folder was imported by file activation. |
 
 The checks use synthetic silent files and an isolated catalog. Installer registration of file
-associations remains R15; this delivery implements command-line file activation without changing
+associations remains a scope candidate for R9; this delivery implements command-line file activation without changing
 Windows defaults. Broader media controls, tray and device qualification retain their roadmap stages.
 
 ## Startup and focus correction
