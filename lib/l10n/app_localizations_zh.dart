@@ -173,7 +173,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backToLibrary => '返回';
 
   @override
-  String get chooseTrack => '选择歌曲';
+  String get nothingPlaying => '暂无播放';
 
   @override
   String get play => '播放';

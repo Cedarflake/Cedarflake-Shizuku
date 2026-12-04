@@ -49,6 +49,10 @@ class _PlaybackBarState extends State<PlaybackBar> {
       final details = widget.listening?.details;
       final strings = AppLocalizations.of(context);
       final colors = Theme.of(context).colorScheme;
+      final title = track == null
+          ? strings.nothingPlaying
+          : details?.title ?? track.title;
+      final artist = details?.artist ?? track?.artist ?? strings.unknownArtist;
       final artwork = TrackArtwork(
         path: track?.artworkPath,
         bytes: details?.artwork,
@@ -58,8 +62,10 @@ class _PlaybackBarState extends State<PlaybackBar> {
         container: true,
         button: true,
         enabled: track != null,
+        hint: track == null ? null : strings.openNowPlaying,
         child: Tooltip(
-          message: strings.openNowPlaying,
+          message: track == null ? title : '$title\n$artist',
+          excludeFromSemantics: true,
           child: InkWell(
             key: const ValueKey('now-playing-entry'),
             focusNode: widget.entryFocus,
@@ -86,16 +92,14 @@ class _PlaybackBarState extends State<PlaybackBar> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          details?.title ?? track?.title ?? strings.chooseTrack,
+                          title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.titleSmall,
                         ),
                         if (track != null)
                           Text(
-                            details?.artist ??
-                                track.artist ??
-                                strings.unknownArtist,
+                            artist,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.bodySmall

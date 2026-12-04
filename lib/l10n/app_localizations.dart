@@ -409,11 +409,11 @@ abstract class AppLocalizations {
   /// **'返回'**
   String get backToLibrary;
 
-  /// No description provided for @chooseTrack.
+  /// No description provided for @nothingPlaying.
   ///
   /// In zh, this message translates to:
-  /// **'选择歌曲'**
-  String get chooseTrack;
+  /// **'暂无播放'**
+  String get nothingPlaying;
 
   /// No description provided for @play.
   ///

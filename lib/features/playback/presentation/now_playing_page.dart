@@ -58,7 +58,7 @@ class NowPlayingPage extends StatelessWidget {
               );
       }
 
-      final title = details?.title ?? track?.title ?? strings.chooseTrack;
+      final title = details?.title ?? track?.title ?? strings.nothingPlaying;
       final artist = details?.artist ?? track?.artist ?? strings.unknownArtist;
       final album = details?.album ?? track?.album;
       final titleStyle = text.headlineMedium!.copyWith(
