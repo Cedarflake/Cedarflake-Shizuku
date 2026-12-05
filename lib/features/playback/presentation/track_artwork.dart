@@ -9,11 +9,55 @@ class TrackArtwork extends StatelessWidget {
     required this.path,
     required this.size,
     this.bytes,
+    this.cornerRadius,
     super.key,
   });
   final String? path;
   final double size;
   final Uint8List? bytes;
+  final double? cornerRadius;
+
+  double get _cornerRadius => cornerRadius ?? (size > 100 ? 24 : 10);
+
+  static Widget buildHeroFlight(
+    BuildContext flightContext,
+    Animation<double> animation,
+    HeroFlightDirection direction,
+    BuildContext fromContext,
+    BuildContext toContext,
+  ) {
+    final from = (fromContext.widget as Hero).child as TrackArtwork;
+    final to = (toContext.widget as Hero).child as TrackArtwork;
+    double radius(BuildContext context, TrackArtwork artwork) {
+      final box = context.findRenderObject()! as RenderBox;
+      return artwork._cornerRadius *
+          box.getTransformTo(null).getMaxScaleOnAxis();
+    }
+
+    final fromRadius = radius(fromContext, from);
+    final toRadius = radius(toContext, to);
+    final radiusTween = Tween<double>(
+      begin: direction == HeroFlightDirection.push ? fromRadius : toRadius,
+      end: direction == HeroFlightDirection.push ? toRadius : fromRadius,
+    );
+    final larger = from.size >= to.size ? from : to;
+    return AnimatedBuilder(
+      animation: animation,
+      child: FittedBox(
+        fit: BoxFit.cover,
+        child: TrackArtwork(
+          path: larger.path,
+          bytes: larger.bytes,
+          size: larger.size,
+          cornerRadius: 0,
+        ),
+      ),
+      builder: (context, child) => ClipRRect(
+        borderRadius: BorderRadius.circular(radiusTween.evaluate(animation)),
+        child: child,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +75,7 @@ class TrackArtwork extends StatelessWidget {
     );
     return ExcludeSemantics(
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(size > 100 ? 24 : 10),
+        borderRadius: BorderRadius.circular(_cornerRadius),
         child: SizedBox.square(
           dimension: size,
           child: provider == null

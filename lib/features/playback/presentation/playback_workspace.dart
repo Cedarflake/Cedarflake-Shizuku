@@ -45,8 +45,13 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
   final _queueScroll = ScrollController();
   final _queueStorage = PageStorageBucket();
   final _nowPlaying = ValueNotifier(false);
+  final _playerVisible = ValueNotifier(false);
   final _queueOpen = ValueNotifier(false);
-  late final _viewChanges = Listenable.merge([_nowPlaying, _queueOpen]);
+  late final _viewChanges = Listenable.merge([
+    _nowPlaying,
+    _playerVisible,
+    _queueOpen,
+  ]);
   final _artworkColors = ArtworkColors();
   PageRoute<void>? _playerRoute;
   Rect? _browserBarBounds;
@@ -99,8 +104,10 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
       reduceMotion: _motionDisabled,
     );
     _playerRoute = route;
+    _playerVisible.value = true;
     _nowPlaying.value = true;
     unawaited(navigator.push<void>(route));
+    route.animation?.addStatusListener(_handlePlayerTransition);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _nowPlaying.value && route.isCurrent) {
         _backFocus.requestFocus();
@@ -108,8 +115,10 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
     });
     unawaited(
       route.completed.then((_) {
+        route.animation?.removeStatusListener(_handlePlayerTransition);
         if (!mounted || !identical(route, _playerRoute)) return;
         _playerRoute = null;
+        _playerVisible.value = false;
         _nowPlaying.value = false;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && !_nowPlaying.value) _entryFocus.requestFocus();
@@ -118,10 +127,20 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
     );
   }
 
+  void _handlePlayerTransition(AnimationStatus status) {
+    if (mounted && status == AnimationStatus.dismissed && !_nowPlaying.value) {
+      _playerVisible.value = false;
+    }
+  }
+
   void _returnToBrowser() {
     if (!_nowPlaying.value) return;
     _measureBrowserBar();
     _nowPlaying.value = false;
+    if (_motionDisabled ||
+        _playerRoute?.animation?.status == AnimationStatus.dismissed) {
+      _playerVisible.value = false;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && !_nowPlaying.value) _measureBrowserBar();
     });
@@ -228,7 +247,11 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
               child: Overlay.wrap(
                 child: widget.browserBuilder(
                   _playbackBar(nowPlaying: false),
-                  _nowPlaying.value ? null : _queuePanel(),
+                  !_queueOpen.value
+                      ? null
+                      : _playerVisible.value
+                      ? const SizedBox.expand()
+                      : _queuePanel(),
                 ),
               ),
             ),
@@ -256,7 +279,7 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
             child: ExcludeSemantics(
               excluding: !_nowPlaying.value,
               child: TickerMode(
-                enabled: _nowPlaying.value,
+                enabled: _playerVisible.value,
                 child: Overlay.wrap(
                   child: ArtworkTheme(
                     colors: _artworkColors,
@@ -270,11 +293,10 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
                                 controller: widget.session.playback,
                                 listening: widget.listening,
                                 artworkHeroTag: _artworkHeroTag,
-                                supportingPanel: !_queueOpen.value
-                                    ? null
-                                    : _nowPlaying.value
+                                supportingPanel:
+                                    _queueOpen.value && _playerVisible.value
                                     ? _queuePanel()
-                                    : const SizedBox.expand(),
+                                    : null,
                                 nativeRegions: widget.nativeRegions,
                                 backFocus: _backFocus,
                                 onBack: _closeNowPlaying,
@@ -345,11 +367,13 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
 
   @override
   void dispose() {
+    _playerRoute?.animation?.removeStatusListener(_handlePlayerTransition);
     widget.session.playback.removeListener(_updateArtwork);
     widget.listening?.removeListener(_updateArtwork);
     _artworkColors.dispose();
     _heroController.dispose();
     _nowPlaying.dispose();
+    _playerVisible.dispose();
     _queueOpen.dispose();
     _entryFocus.dispose();
     _playerEntryFocus.dispose();

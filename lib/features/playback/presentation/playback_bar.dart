@@ -81,6 +81,7 @@ class _PlaybackBarState extends State<PlaybackBar> {
                       tag: tag,
                       curve: nowPlayingMotionCurve,
                       reverseCurve: nowPlayingMotionCurve,
+                      flightShuttleBuilder: TrackArtwork.buildHeroFlight,
                       child: artwork,
                     )
                   else

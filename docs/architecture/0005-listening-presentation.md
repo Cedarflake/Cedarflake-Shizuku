@@ -75,6 +75,10 @@ Hero moves the browsing-bar artwork to the large now-playing artwork; the now-pl
 no matching Hero. The two routes have separate bar/focus resources, while the queue transfers
 its single presentation and scroll owner. Queue presentation retains its Expressive transition.
 Route-local view resources do not create another audio owner.
+Both artwork endpoints share a Hero flightShuttleBuilder that interpolates their displayed
+corner radii using the existing flight animation and keeps one fixed decode size during flight.
+The outgoing page retains its tickers and queue until the route finishes; input and semantics
+are disabled immediately, while a same-size browsing placeholder preserves the destination layout.
 The now-playing bar uses the same route animation to interpolate its horizontal layout insets
 from the measured browsing-bar bounds to the now-playing bounds. AnimatedBuilder and Padding
 perform real layout at each width; no additional animation controller or horizontal scaling of

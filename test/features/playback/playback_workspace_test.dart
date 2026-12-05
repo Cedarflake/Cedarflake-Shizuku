@@ -469,9 +469,19 @@ void main() {
     expect(scroll.positions, hasLength(1));
     expect(scroll.offset, offset);
     await tester.tap(find.byKey(const ValueKey('now-playing-back')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      find.descendant(of: find.byType(NowPlayingPage), matching: list),
+      findsOneWidget,
+    );
+    expect(list, findsOneWidget);
+    expect(scroll.positions, hasLength(1));
+    expect(close.hitTestable(), findsNothing);
     await finishTransitions(tester);
     expect(list, findsOneWidget);
     expect(scroll.positions, hasLength(1));
+    expect(scroll.offset, offset);
     tester.view.physicalSize = const Size(720, 560);
     await finishTransitions(tester);
     expect(close.hitTestable(), findsOneWidget);

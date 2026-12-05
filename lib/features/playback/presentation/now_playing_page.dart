@@ -54,6 +54,7 @@ class NowPlayingPage extends StatelessWidget {
                 tag: artworkHeroTag!,
                 curve: nowPlayingMotionCurve,
                 reverseCurve: nowPlayingMotionCurve,
+                flightShuttleBuilder: TrackArtwork.buildHeroFlight,
                 child: cover,
               );
       }
