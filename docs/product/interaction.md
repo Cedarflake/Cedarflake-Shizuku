@@ -60,7 +60,8 @@ components and verify the actual window against the reference at each affected d
   and text up to its available width; long text truncates without displacing transport controls.
   The second row places the seek slider across the available width,
   with elapsed time and duration at its ends. The seek handle's bottom inset matches the first-row
-  controls' top inset. The played segment uses a thin wave that moves only during playback;
+  controls' top inset. The played segment uses a thin wave that moves only during playback,
+  at a fixed 80 logical pixels per second independently of track duration and seek progress;
   pausing freezes its current shape and phase, and resuming continues from that phase.
   Reduced motion also freezes the wave. The remaining segment and volume use thin straight tracks.
   The progress handle advances smoothly between playback-clock updates. Pause and buffering stop

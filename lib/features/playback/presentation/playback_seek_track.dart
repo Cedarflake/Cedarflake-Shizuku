@@ -20,9 +20,9 @@ class PlaybackSeekTrack extends StatefulWidget {
 
 class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
     with SingleTickerProviderStateMixin {
+  static const _period = Duration(milliseconds: 500);
   late final _phase = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 1),
     animationBehavior: AnimationBehavior.preserve,
   );
   late final AppLifecycleListener _lifecycle;
@@ -64,7 +64,9 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
         TickerMode.valuesOf(context).enabled &&
         !MediaQuery.disableAnimationsOf(context) &&
         !MediaQuery.reduceMotionOf(context);
-    if (animate && !_phase.isAnimating) {
+    final periodChanged = _phase.duration != _period;
+    if (periodChanged) _phase.duration = _period;
+    if (animate && (!_phase.isAnimating || periodChanged)) {
       _phase.repeat();
     } else if (!animate && _phase.isAnimating) {
       _phase.stop();

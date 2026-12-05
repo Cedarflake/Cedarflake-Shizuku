@@ -75,6 +75,11 @@ Hero moves the browsing-bar artwork to the large now-playing artwork; the now-pl
 no matching Hero. The two routes have separate bar/focus resources, while the queue transfers
 its single presentation and scroll owner. Queue presentation retains its Expressive transition.
 Route-local view resources do not create another audio owner.
+During entry, SnapshotWidget retains the browsing queue's last painted frame before the live queue
+moves into the incoming route. The page's container transition then covers that frame naturally.
+The workspace guards the one-frame capture against repeated entry, owns its SnapshotController,
+and releases the raster when the transition completes, is dismissed or the workspace retires.
+Reduced motion skips capture; no second interactive queue, focus tree or scroll owner is created.
 Queue drag feedback uses ReorderableListView.proxyDecorator with the same rounded row shape
 and surface. The static equalizer glyph has no playback animation API; a small decorative painter
 uses AnimationController for three bars, with playback, visibility and reduced-motion gating.
@@ -119,6 +124,7 @@ No global semantics suppression, SDK patch or replacement tooltip is introduced.
 - [Flutter traversal-parent merge issue](https://github.com/flutter/flutter/pull/190344)
 - [Flutter FadeTransition semantics](https://api.flutter.dev/flutter/widgets/FadeTransition/alwaysIncludeSemantics.html)
 - [Flutter Hero](https://api.flutter.dev/flutter/widgets/Hero-class.html)
+- [Flutter SnapshotWidget](https://api.flutter.dev/flutter/widgets/SnapshotWidget-class.html)
 - [Flutter OverlayPortal layout](https://api.flutter.dev/flutter/widgets/OverlayPortal/OverlayPortal.overlayChildLayoutBuilder.html)
 - [Official mini-player transition video](https://firebasestorage.googleapis.com/v0/b/design-spec/o/projects%2Fgoogle-material-3%2Fimages%2Flyfrf9ld-GM3-Transitions-TransitionPatterns-3-6-v01.mp4?alt=media)
 - [OpenContainer source](https://github.com/flutter/packages/blob/animations-v3.0.0/packages/animations/lib/src/open_container.dart)

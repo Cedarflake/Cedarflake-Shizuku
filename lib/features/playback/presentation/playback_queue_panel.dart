@@ -56,7 +56,7 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
             Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
+                  padding: const EdgeInsets.fromLTRB(16, 20, 8, 7),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -88,6 +88,10 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                           ),
                           IconButton(
                             key: const ValueKey('close-queue'),
+                            style: IconButton.styleFrom(
+                              minimumSize: const Size.square(40),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
                             focusNode: widget.closeFocus,
                             tooltip: strings.closeQueue,
                             onPressed: widget.onClose,
@@ -106,6 +110,7 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                     ],
                   ),
                 ),
+                const Divider(height: 1),
                 if (queue.loading)
                   LinearProgressIndicator(semanticsLabel: strings.loadingQueue),
                 Expanded(
@@ -274,7 +279,22 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
               ],
             ),
             if (queue.entries.isEmpty)
-              IgnorePointer(child: Center(child: Text(strings.emptyQueue))),
+              IgnorePointer(
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Symbols.queue_music_rounded,
+                        size: 48,
+                        color: colors.primary,
+                      ),
+                      const SizedBox(height: 16),
+                      Text(strings.emptyQueue),
+                    ],
+                  ),
+                ),
+              ),
           ],
         ),
       );

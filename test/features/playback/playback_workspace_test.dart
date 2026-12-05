@@ -464,6 +464,8 @@ void main() {
     scroll.jumpTo(scroll.position.maxScrollExtent);
     final offset = scroll.offset;
     await tester.tap(find.byKey(const ValueKey('now-playing-entry')));
+    await tester.tap(find.byKey(const ValueKey('now-playing-entry')));
+    await tester.pump();
     await finishTransitions(tester);
     expect(list, findsOneWidget);
     expect(scroll.positions, hasLength(1));

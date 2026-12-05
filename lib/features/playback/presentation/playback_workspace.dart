@@ -44,6 +44,8 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
   final _queueCloseFocus = FocusNode();
   final _queueScroll = ScrollController();
   final _queueStorage = PageStorageBucket();
+  final _browserQueueSnapshot = SnapshotController();
+  bool _preparingPlayer = false;
   final _nowPlaying = ValueNotifier(false);
   final _playerVisible = ValueNotifier(false);
   final _queueOpen = ValueNotifier(false);
@@ -89,12 +91,29 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
     ),
   );
 
-  void _openNowPlaying() {
+  Future<void> _openNowPlaying() async {
     final navigator = _navigatorKey.currentState;
-    if (_nowPlaying.value || _playerRoute != null || navigator == null) return;
+    if (_preparingPlayer ||
+        _nowPlaying.value ||
+        _playerRoute != null ||
+        navigator == null) {
+      return;
+    }
+    if (_queueOpen.value && !_motionDisabled) {
+      _preparingPlayer = true;
+      _browserQueueSnapshot.allowSnapshotting = true;
+      // Capture the source before its live queue moves into the incoming route.
+      await WidgetsBinding.instance.endOfFrame;
+      _preparingPlayer = false;
+      if (!mounted) return;
+    }
+    if (_motionDisabled) _browserQueueSnapshot.allowSnapshotting = false;
     _measureBrowserBar();
     final bounds = _browserBarBounds;
-    if (bounds == null) return;
+    if (bounds == null) {
+      _browserQueueSnapshot.allowSnapshotting = false;
+      return;
+    }
     final colors = Theme.of(context).colorScheme;
     final route = createNowPlayingRoute(
       builder: _buildNowPlaying,
@@ -117,6 +136,7 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
       route.completed.then((_) {
         route.animation?.removeStatusListener(_handlePlayerTransition);
         if (!mounted || !identical(route, _playerRoute)) return;
+        _browserQueueSnapshot.allowSnapshotting = false;
         _playerRoute = null;
         _playerVisible.value = false;
         _nowPlaying.value = false;
@@ -128,6 +148,11 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
   }
 
   void _handlePlayerTransition(AnimationStatus status) {
+    if (!mounted) return;
+    if (status == AnimationStatus.completed ||
+        status == AnimationStatus.dismissed) {
+      _browserQueueSnapshot.allowSnapshotting = false;
+    }
     if (mounted && status == AnimationStatus.dismissed && !_nowPlaying.value) {
       _playerVisible.value = false;
     }
@@ -249,9 +274,12 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
                   _playbackBar(nowPlaying: false),
                   !_queueOpen.value
                       ? null
-                      : _playerVisible.value
-                      ? const SizedBox.expand()
-                      : _queuePanel(),
+                      : SnapshotWidget(
+                          controller: _browserQueueSnapshot,
+                          child: _playerVisible.value
+                              ? const SizedBox.expand()
+                              : _queuePanel(),
+                        ),
                 ),
               ),
             ),
@@ -383,6 +411,7 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
     _playerQueueFocus.dispose();
     _queueCloseFocus.dispose();
     _queueScroll.dispose();
+    _browserQueueSnapshot.dispose();
     super.dispose();
   }
 }
