@@ -14,6 +14,7 @@ R4 regular listening experience is complete under its
 [implementation plan](plans/r4-regular-listening.md). R5 through R9 remain planned.
 The theme-control follow-up brings System/Light/Dark selection and preference persistence forward
 from R7; R4 integrates artwork-derived color and lyrics within its accepted scope.
+Volume and mute preferences also persist through restart; full-session restoration remains R6.
 The R2 desktop follow-up also delivers single-instance startup with external-file replacement;
 broader Windows integration remains R7 and release qualification remains R9.
 Advance only after the current stage's integrated exit conditions and

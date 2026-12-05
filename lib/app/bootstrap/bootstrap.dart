@@ -13,6 +13,7 @@ import '../../features/playback/application/playback_controller.dart';
 import '../../features/playback/application/listening_controller.dart';
 import '../../features/playback/adapters/local_listening_details_reader.dart';
 import '../../features/playback/adapters/native_lyric_offset_store.dart';
+import '../../features/playback/adapters/native_volume_preference_store.dart';
 import '../../features/playback/application/playback_session.dart';
 
 import '../../features/settings/adapters/native_theme_preference_store.dart';
@@ -70,7 +71,10 @@ class _ApplicationHostState extends State<_ApplicationHost> {
       final directory = await getApplicationSupportDirectory();
       return SqliteLibraryGateway.open(p.join(directory.path, 'Shizuku'));
     });
-    _playback = PlaybackController(MpvPlaybackBackend.create);
+    _playback = PlaybackController(
+      MpvPlaybackBackend.create,
+      volumeStore: const NativeVolumePreferenceStore(),
+    );
     _session = PlaybackSession(_playback);
     _listening = ListeningController(
       _playback,

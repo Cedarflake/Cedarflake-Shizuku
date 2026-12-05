@@ -34,6 +34,17 @@ open an output must produce a recoverable playback error. Application shutdown
 joins playback before closing the library and native window. Failed retirement
 retains ownership for the existing shutdown retry action.
 
+## Volume preferences
+
+PlaybackController owns a PlaybackVolume instance for the current and last nonzero levels.
+VolumePreferenceStore isolates persistence; the native adapter reuses the admitted nativeapi
+Preferences scope and stores both levels in one value. Construction restores them before any
+external-file activation can open audio. Missing or invalid data uses the initial default.
+Changes take effect immediately and coalesce into a save after 250 ms without another change.
+Controller retirement cancels the timer and saves the latest value before native window close.
+A rejected write retains the current level, reports a diagnostic and retries on the next change
+or retirement; it does not stop playback. Full queue/position restoration remains R6.
+
 ## Application-owned playback session
 
 R3 adds `PlaybackSession` above the existing single-source engine controller. Keep the R2 backend
