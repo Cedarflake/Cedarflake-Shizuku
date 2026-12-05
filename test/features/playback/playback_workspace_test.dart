@@ -15,7 +15,7 @@ import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart'
 import 'package:cedarflake_shizuku/features/playback/presentation/now_playing_page.dart';
 import 'package:cedarflake_shizuku/features/playback/presentation/track_artwork.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
-import 'package:flutter/gestures.dart' show kPressTimeout;
+import 'package:flutter/gestures.dart' show PointerDeviceKind, kPressTimeout;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,9 +24,13 @@ import '../../support/fake_playback_backend.dart';
 import '../../support/fake_window_backend.dart';
 
 void main() {
-  testWidgets('Escape dismisses lyric offsets before leaving the player', (
+  testWidgets('lyric dialogs and mouse double taps preserve player controls', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(1400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final reader = _DetailsReader();
     final backend = FakePlaybackBackend();
     final playback = await pumpPlayer(tester, backend, detailsReader: reader);
@@ -57,9 +61,49 @@ void main() {
           ?.hasFocus,
       isTrue,
     );
-    await tester.tap(find.byKey(const ValueKey('play-pause')));
+    final lyrics = tester.getRect(find.byKey(const ValueKey('lyrics-focus')));
+    final cover = find.descendant(
+      of: find.byType(NowPlayingPage),
+      matching: find.byType(TrackArtwork),
+    );
+    final blank = Offset(lyrics.right - 150, tester.getCenter(cover).dy);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    for (var tap = 0; tap < 2; tap++) {
+      await mouse.down(blank);
+      await tester.pump(const Duration(milliseconds: 16));
+      await mouse.up();
+      await tester.pump(const Duration(milliseconds: 80));
+    }
+    await finishPlayback(tester, playback);
+    expect(backend.seeks, isNotEmpty);
+    await mouse.down(
+      tester.getCenter(find.byKey(const ValueKey('play-pause'))),
+    );
+    await mouse.up();
     await finishTransitions(tester);
     expect(playback.snapshot.phase, PlaybackPhase.paused);
+    await mouse.removePointer();
+    await tester.tap(find.byKey(const ValueKey('open-queue')));
+    await finishTransitions(tester);
+    await tester.tap(find.byKey(const ValueKey('lyrics-offset')));
+    await finishTransitions(tester);
+    tester.view.physicalSize = const Size(720, 560);
+    await finishTransitions(tester);
+    expect(
+      FocusScope.of(tester.element(find.byType(AlertDialog))).hasFocus,
+      isTrue,
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await finishTransitions(tester);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(
+      FocusScope.of(tester.element(find.byKey(const ValueKey('close-queue'))))
+          .hasFocus,
+      isTrue,
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await finishTransitions(tester);
+    expect(find.byKey(const ValueKey('close-queue')), findsNothing);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await finishTransitions(tester);
     expect(find.byKey(const ValueKey('now-playing-back')), findsNothing);
@@ -449,8 +493,10 @@ void main() {
     final close = find.byKey(const ValueKey('close-queue'));
     await tester.tap(toggle);
     await tester.pump();
+    final enteringFrom = tester.getTopLeft(close).dx;
     await tester.pump(const Duration(milliseconds: 80));
     final beforeReverse = tester.getTopLeft(close);
+    expect(beforeReverse.dx, lessThan(enteringFrom));
     await tester.tap(toggle);
     await tester.pump();
     expect(tester.getTopLeft(close), beforeReverse);
@@ -484,14 +530,23 @@ void main() {
     expect(list, findsOneWidget);
     expect(scroll.positions, hasLength(1));
     expect(scroll.offset, offset);
+    final firstTrack = find.byKey(const ValueKey('track-0'));
     tester.view.physicalSize = const Size(720, 560);
+    await tester.pump();
+    await tester.pump();
+    final narrowStart = tester.getSize(firstTrack).width;
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(tester.getSize(firstTrack).width, greaterThan(narrowStart));
     await finishTransitions(tester);
     expect(close.hitTestable(), findsOneWidget);
-    final firstTrack = find.byKey(const ValueKey('track-0'));
     expect(firstTrack, findsOneWidget);
     expect(firstTrack.hitTestable(), findsNothing);
     final contentBounds = tester.getRect(firstTrack);
+    final leavingFrom = tester.getTopLeft(close).dx;
     await tester.tapAt(contentBounds.topLeft + const Offset(8, 8));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(tester.getTopLeft(close).dx, greaterThan(leavingFrom));
     await finishTransitions(tester);
     expect(close, findsNothing);
     expect(firstTrack.hitTestable(), findsOneWidget);
@@ -500,6 +555,11 @@ void main() {
     await tester.tap(toggle);
     await finishTransitions(tester);
     tester.view.physicalSize = const Size(1400, 800);
+    await tester.pump();
+    await tester.pump();
+    final wideStart = tester.getSize(firstTrack).width;
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(tester.getSize(firstTrack).width, lessThan(wideStart));
     await finishTransitions(tester);
     expect(firstTrack.hitTestable(), findsOneWidget);
     expect(close.hitTestable(), findsOneWidget);
@@ -775,6 +835,7 @@ class _Gateway implements LibraryGateway {
 
 Future<void> finishTransitions(WidgetTester tester) async {
   // Playback keeps a continuous wave ticker after finite UI transitions finish.
+  await tester.pump();
   await tester.pump();
   await tester.pump(const Duration(seconds: 1));
 }

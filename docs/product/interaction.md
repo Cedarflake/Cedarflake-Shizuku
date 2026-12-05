@@ -133,9 +133,11 @@ Closing the panel or pressing Escape returns focus to the bar's queue control.
 Escape closes an open queue before leaving Now playing. Pointer dragging and keyboard-accessible
 move actions change the same queue order.
 
-Animate queue entry and exit with Expressive spatial motion and a separate opacity effect.
-Reversing mid-transition continues from the displayed position and velocity. The panel keeps its
-scroll position when closed/reopened or moved between browsing and Now playing. Closing disables
+Animate queue entry from the right and exit toward the right with Expressive spatial motion and a
+separate opacity effect. Switching between overlay and inline layouts animates the main content's
+reserved space and the scrim while retaining one panel. Reversing mid-transition continues from
+the displayed position and velocity. The panel keeps its scroll position when closed/reopened or
+moved between browsing and Now playing. Closing disables
 its input immediately and returns focus; reduced motion changes directly to the final layout.
 
 Transport uses the admitted Expressive IconButton variants: a prominent filled primary play/pause

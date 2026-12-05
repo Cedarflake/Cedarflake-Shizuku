@@ -84,10 +84,13 @@ Queue drag feedback uses ReorderableListView.proxyDecorator with the same rounde
 and surface. The static equalizer glyph has no playback animation API; a small decorative painter
 uses AnimationController for three bars, with playback, visibility and reduced-motion gating.
 The existing Material list retains drag handling, focus, semantics and elevation motion.
-At constrained widths, OverlayPortal.overlayChildLayoutBuilder positions the queue in its original
-content rectangle while the nearest page-owned Overlay carries the full-page ModalBarrier.
-The same spatial/effects clocks drive entry and exit; FocusScope retains modal keyboard traversal.
-The queue is mounted once, either inline or in that portal, and retires with its page semantics.
+OverlayPortal.overlayChildLayoutBuilder positions the queue at the content's right edge in both
+layout modes. Wide layouts reserve space for it; constrained layouts use a full-page ModalBarrier.
+Separate Expressive spatial/effects clocks interpolate the reserved space and scrim at layout
+changes without reparenting the panel. The persistent FocusScope uses closed-loop traversal only
+for the modal layout and receives focus when the layout becomes modal. Entry and exit move toward
+and away from the right edge without clipping the panel at the content boundary.
+The queue is mounted once in the portal and retires with its page semantics.
 Both artwork endpoints share a Hero flightShuttleBuilder that interpolates their displayed
 corner radii using the existing flight animation and keeps one fixed decode size during flight.
 The large artwork uses the same bounded decode size across responsive layouts and queue motion;
