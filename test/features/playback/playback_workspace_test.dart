@@ -487,7 +487,26 @@ void main() {
     tester.view.physicalSize = const Size(720, 560);
     await finishTransitions(tester);
     expect(close.hitTestable(), findsOneWidget);
-    expect(find.byKey(const ValueKey('track-0')).hitTestable(), findsNothing);
+    final firstTrack = find.byKey(const ValueKey('track-0'));
+    expect(firstTrack, findsOneWidget);
+    expect(firstTrack.hitTestable(), findsNothing);
+    final contentBounds = tester.getRect(firstTrack);
+    await tester.tapAt(contentBounds.topLeft + const Offset(8, 8));
+    await finishTransitions(tester);
+    expect(close, findsNothing);
+    expect(firstTrack.hitTestable(), findsOneWidget);
+    expect(tester.getRect(firstTrack), contentBounds);
+    expect(tester.widget<IconButton>(toggle).focusNode?.hasFocus, isTrue);
+    await tester.tap(toggle);
+    await finishTransitions(tester);
+    tester.view.physicalSize = const Size(1400, 800);
+    await finishTransitions(tester);
+    expect(firstTrack.hitTestable(), findsOneWidget);
+    expect(close.hitTestable(), findsOneWidget);
+    expect(scroll.positions, hasLength(1));
+    expect(scroll.offset, offset);
+    tester.view.physicalSize = const Size(720, 560);
+    await finishTransitions(tester);
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(reduceMotion: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);

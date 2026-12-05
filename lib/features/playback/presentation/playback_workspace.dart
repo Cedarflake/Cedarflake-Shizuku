@@ -24,7 +24,12 @@ class PlaybackWorkspace extends StatefulWidget {
   final PlaybackSession session;
   final ListeningController? listening;
   final bool nativeRegions;
-  final Widget Function(Widget? footer, Widget? supportingPanel) browserBuilder;
+  final Widget Function(
+    Widget? footer,
+    Widget? supportingPanel,
+    VoidCallback onCloseSupportingPanel,
+  )
+  browserBuilder;
   @override
   State<PlaybackWorkspace> createState() => _PlaybackWorkspaceState();
 }
@@ -280,6 +285,7 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
                               ? const SizedBox.expand()
                               : _queuePanel(),
                         ),
+                  () => _showQueue(false),
                 ),
               ),
             ),

@@ -127,12 +127,17 @@ class _ApplicationShell extends StatelessWidget {
   }
 
   Widget _libraryContent() {
-    Widget page(Widget? footer, Widget? supportingPanel) => AppBrowser(
+    Widget page(
+      Widget? footer,
+      Widget? supportingPanel,
+      VoidCallback? onCloseSupportingPanel,
+    ) => AppBrowser(
       library: library!,
       theme: theme,
       selectFolder: selectFolder!,
       footer: footer,
       supportingPanel: supportingPanel,
+      onCloseSupportingPanel: onCloseSupportingPanel,
       nativeRegions: nativeRegions,
       playTrack: session == null
           ? null
@@ -148,7 +153,7 @@ class _ApplicationShell extends StatelessWidget {
           : (track) => session!.append(_playbackTrack(track)),
     );
     return session == null
-        ? page(null, null)
+        ? page(null, null, null)
         : PlaybackWorkspace(
             session: session!,
             listening: listening,

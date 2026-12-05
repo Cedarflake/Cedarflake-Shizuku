@@ -17,6 +17,7 @@ class AppBrowser extends StatefulWidget {
     this.playNext,
     this.addToQueue,
     this.supportingPanel,
+    this.onCloseSupportingPanel,
     this.footer,
     this.theme,
     this.nativeRegions = true,
@@ -29,6 +30,7 @@ class AppBrowser extends StatefulWidget {
   final void Function(TrackSummary)? playTrack;
   final Widget? footer;
   final Widget? supportingPanel;
+  final VoidCallback? onCloseSupportingPanel;
   final void Function(TrackSummary)? playNext;
   final void Function(TrackSummary)? addToQueue;
   final bool nativeRegions;
@@ -98,6 +100,7 @@ class _AppBrowserState extends State<AppBrowser> {
                       padding: const EdgeInsets.fromLTRB(0, 0, 16, 12),
                       child: SupportingLayout(
                         panel: widget.supportingPanel,
+                        onDismissOverlay: widget.onCloseSupportingPanel,
                         child: Card.filled(
                           margin: EdgeInsets.zero,
                           color: Theme.of(context).colorScheme.surfaceBright,

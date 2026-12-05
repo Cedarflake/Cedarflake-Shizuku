@@ -125,10 +125,10 @@ media is skipped within a finite traversal. When no eligible upcoming entry rema
 stops with retry available. Output, backend startup and other operation failures stop instead of
 being treated as a sequence of bad files.
 
-Open the queue from the playback bar in either browsing or Now playing. In browsing, it sits beside
-the main content at adequate width and occupies that content area at constrained width. In Now
-playing, it sits beside the cover and lyrics only when both retain adequate space; otherwise it
-opens as an inset overlay without resizing the underlying view. Clicking the overlay scrim closes it.
+Open the queue from the playback bar in either browsing or Now playing. It sits beside the main
+content only when both retain adequate space. At constrained widths, both browsing and Now playing
+use an inset overlay without hiding or resizing the underlying view. Clicking the overlay scrim
+closes it.
 Closing the panel or pressing Escape returns focus to the bar's queue control.
 Escape closes an open queue before leaving Now playing. Pointer dragging and keyboard-accessible
 move actions change the same queue order.
