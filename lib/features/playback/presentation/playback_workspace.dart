@@ -293,6 +293,7 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
                                 controller: widget.session.playback,
                                 listening: widget.listening,
                                 artworkHeroTag: _artworkHeroTag,
+                                onCloseQueue: () => _showQueue(false),
                                 supportingPanel:
                                     _queueOpen.value && _playerVisible.value
                                     ? _queuePanel()

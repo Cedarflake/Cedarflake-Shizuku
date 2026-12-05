@@ -75,8 +75,18 @@ Hero moves the browsing-bar artwork to the large now-playing artwork; the now-pl
 no matching Hero. The two routes have separate bar/focus resources, while the queue transfers
 its single presentation and scroll owner. Queue presentation retains its Expressive transition.
 Route-local view resources do not create another audio owner.
+Queue drag feedback uses ReorderableListView.proxyDecorator with the same rounded row shape
+and surface. The static equalizer glyph has no playback animation API; a small decorative painter
+uses AnimationController for three bars, with playback, visibility and reduced-motion gating.
+The existing Material list retains drag handling, focus, semantics and elevation motion.
+At constrained widths, OverlayPortal.overlayChildLayoutBuilder positions the queue in its original
+content rectangle while the nearest page-owned Overlay carries the full-page ModalBarrier.
+The same spatial/effects clocks drive entry and exit; FocusScope retains modal keyboard traversal.
+The queue is mounted once, either inline or in that portal, and retires with its page semantics.
 Both artwork endpoints share a Hero flightShuttleBuilder that interpolates their displayed
 corner radii using the existing flight animation and keeps one fixed decode size during flight.
+The large artwork uses the same bounded decode size across responsive layouts and queue motion;
+layout dimensions do not create a new ResizeImage cache key on each animation frame.
 The outgoing page retains its tickers and queue until the route finishes; input and semantics
 are disabled immediately, while a same-size browsing placeholder preserves the destination layout.
 The now-playing bar uses the same route animation to interpolate its horizontal layout insets
@@ -109,6 +119,7 @@ No global semantics suppression, SDK patch or replacement tooltip is introduced.
 - [Flutter traversal-parent merge issue](https://github.com/flutter/flutter/pull/190344)
 - [Flutter FadeTransition semantics](https://api.flutter.dev/flutter/widgets/FadeTransition/alwaysIncludeSemantics.html)
 - [Flutter Hero](https://api.flutter.dev/flutter/widgets/Hero-class.html)
+- [Flutter OverlayPortal layout](https://api.flutter.dev/flutter/widgets/OverlayPortal/OverlayPortal.overlayChildLayoutBuilder.html)
 - [Official mini-player transition video](https://firebasestorage.googleapis.com/v0/b/design-spec/o/projects%2Fgoogle-material-3%2Fimages%2Flyfrf9ld-GM3-Transitions-TransitionPatterns-3-6-v01.mp4?alt=media)
 - [OpenContainer source](https://github.com/flutter/packages/blob/animations-v3.0.0/packages/animations/lib/src/open_container.dart)
 

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
@@ -7,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
 import 'lyrics_scroll_behavior.dart';
+import 'playback_progress.dart';
 
 class PlaybackLyrics extends StatefulWidget {
   const PlaybackLyrics({
@@ -133,7 +135,15 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
     if (!widget.canSeek || document == null) return;
     final position =
         document.lines[index].start - document.offset - widget.offset;
-    widget.onSeek(position < Duration.zero ? Duration.zero : position);
+    _seekTo(position < Duration.zero ? Duration.zero : position);
+  }
+
+  void _seekTo(Duration position) {
+    if (!widget.canSeek || !_enabled) return;
+    _lyricsFocus.requestFocus();
+    // Following must see the requested position before the host rebuilds.
+    _progress.update(position, false);
+    widget.onSeek(position);
     _resume();
   }
 
@@ -217,14 +227,16 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
     final trackKey = widget.trackKey;
     final selected = _selectedIndex;
     final media = MediaQuery.of(context);
+    final seekButton = _seekButtonMetrics(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Wrap(
-          alignment: WrapAlignment.end,
+          alignment: WrapAlignment.start,
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 8,
           children: [
+            _offsetButton(strings),
             if (!_following)
               TextButton.icon(
                 key: const ValueKey('lyrics-return'),
@@ -232,7 +244,6 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
                 icon: const Icon(Symbols.my_location_rounded),
                 label: Text(strings.lyricsReturnToCurrent),
               ),
-            _offsetButton(strings),
           ],
         ),
         if (widget.offsetSaveFailed)
@@ -300,8 +311,11 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
                               selectionAnchor: anchor,
                               textAlign: TextAlign.start,
                               contentAlignment: LyricContentAlignment.start,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
+                              padding: EdgeInsetsDirectional.fromSTEB(
+                                16,
+                                0,
+                                seekButton.size.width + 24,
+                                0,
                               ),
                               lineSpacing: 28,
                               textStyle: theme.textTheme.titleMedium!.copyWith(
@@ -321,12 +335,11 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
                               countdown: const LyricCountdown.none(),
                               selectionSnapMode: LyricSelectionSnapMode.none,
                               resumeDelay: const Duration(seconds: 5),
+                              resumeOnTap: false,
+                              selectionForegroundBuilder: _selectionForeground,
                             ),
                             onLineTap: widget.canSeek
-                                ? (line) {
-                                    _lyricsFocus.requestFocus();
-                                    widget.onSeek(line.seekPosition);
-                                  }
+                                ? (line) => _seekTo(line.seekPosition)
                                 : null,
                             onSelectionChanged: (line) {
                               if (mounted && widget.trackKey == trackKey) {
@@ -345,6 +358,80 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
                   ),
                 ),
               ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  ({Size size, TextStyle style}) _seekButtonMetrics(BuildContext context) {
+    final style = Theme.of(context).textTheme.labelLarge!
+        .copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+    final document = _document!;
+    final lastPosition =
+        document.lines.last.start - document.offset - widget.offset;
+    final painter = TextPainter(
+      text: TextSpan(text: playbackTime(lastPosition), style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    );
+    try {
+      painter.layout();
+      return (
+        size: Size(
+          painter.width + 20 + 8 + 24,
+          math.max(48.0, painter.height + 12),
+        ),
+        style: style,
+      );
+    } finally {
+      painter.dispose();
+    }
+  }
+
+  Widget _selectionForeground(
+    BuildContext context,
+    LyricSelectionDetails details,
+  ) {
+    if (!_enabled || !widget.canSeek || details.onTap == null) {
+      return const SizedBox.shrink();
+    }
+    final metrics = _seekButtonMetrics(context);
+    final time = playbackTime(details.line.seekPosition);
+    final colors = Theme.of(context).colorScheme;
+    return Stack(
+      children: [
+        PositionedDirectional(
+          end: 8,
+          top: (details.lineRect.center.dy - metrics.size.height / 2).clamp(
+            0.0,
+            math.max(0.0, details.viewportSize.height - metrics.size.height),
+          ),
+          width: metrics.size.width,
+          height: metrics.size.height,
+          child: Tooltip(
+            message: AppLocalizations.of(context).lyricsSeekTo(time),
+            child: TextButton.icon(
+              key: const ValueKey('lyrics-seek'),
+              onPressed: details.onTap,
+              style: TextButton.styleFrom(
+                foregroundColor: colors.onSurfaceVariant,
+                backgroundColor: colors.surfaceContainerHigh,
+                minimumSize: const Size(0, 32),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                textStyle: metrics.style,
+                iconSize: 20,
+                shape: const StadiumBorder(),
+                visualDensity: VisualDensity.standard,
+                tapTargetSize: MaterialTapTargetSize.padded,
+              ),
+              icon: const Icon(Symbols.play_arrow_rounded),
+              label: Text(time),
             ),
           ),
         ),

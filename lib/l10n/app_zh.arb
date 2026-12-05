@@ -125,6 +125,14 @@
   "lyricsUnavailable": "暂无歌词",
   "lyricsReadUnavailable": "无法读取歌词",
   "lyricsReturnToCurrent": "返回当前歌词",
+  "lyricsSeekTo": "跳转至 {time}",
+  "@lyricsSeekTo": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "lyricsOffset": "歌词偏移",
   "secondsUnit": "秒",
   "lyricsEarlier": "提前 0.1 秒",

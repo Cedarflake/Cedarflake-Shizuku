@@ -14,6 +14,7 @@ import 'track_artwork.dart';
 import 'now_playing_route.dart';
 
 class NowPlayingPage extends StatelessWidget {
+  static const _maximumArtworkSize = 520.0;
   const NowPlayingPage({
     required this.controller,
     required this.onBack,
@@ -21,6 +22,7 @@ class NowPlayingPage extends StatelessWidget {
     this.listening,
     this.nativeRegions = true,
     this.supportingPanel,
+    this.onCloseQueue,
     this.artworkHeroTag,
     super.key,
   });
@@ -30,6 +32,7 @@ class NowPlayingPage extends StatelessWidget {
   final FocusNode backFocus;
   final bool nativeRegions;
   final Widget? supportingPanel;
+  final VoidCallback? onCloseQueue;
   final Object? artworkHeroTag;
 
   @override
@@ -47,6 +50,7 @@ class NowPlayingPage extends StatelessWidget {
           path: track?.artworkPath,
           bytes: details?.artwork,
           size: size,
+          decodeSize: _maximumArtworkSize,
         );
         return artworkHeroTag == null
             ? cover
@@ -92,11 +96,11 @@ class NowPlayingPage extends StatelessWidget {
         }
       }
 
-      ({Widget child, double coverHeight}) record(
+      ({Widget child, double coverHeight, double topInset}) record(
         double maximumCoverSize,
         BoxConstraints constraints,
       ) {
-        final width = math.min(400.0, constraints.maxWidth);
+        final width = math.min(maximumCoverSize, constraints.maxWidth);
         final detailsHeight =
             textHeight(title, titleStyle, width, 2) +
             8 +
@@ -111,8 +115,12 @@ class NowPlayingPage extends StatelessWidget {
         final scale = math.min(1.0, constraints.maxHeight / contentHeight);
         return (
           coverHeight: coverSize * scale,
+          topInset: math.max(
+            0,
+            (constraints.maxHeight - contentHeight * scale) / 2,
+          ),
           child: Align(
-            alignment: Alignment.topCenter,
+            alignment: Alignment.center,
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.topLeft,
@@ -206,84 +214,81 @@ class NowPlayingPage extends StatelessWidget {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-                  child: SupportingLayout(
-                    panel: supportingPanel,
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final scale = MediaQuery.textScalerOf(context)
-                            .scale(14);
-                        final wide = constraints.maxWidth >= 600 && scale < 22;
-                        final compact = constraints.maxWidth < 800;
-                        if (wide) {
-                          final gap = compact ? 28.0 : 52.0;
-                          final inset = compact ? 20.0 : 36.0;
-
-                          return Padding(
-                            padding: EdgeInsets.fromLTRB(inset, 12, inset, 28),
-                            child: LayoutBuilder(
-                              builder: (context, bodyConstraints) {
-                                final cover = record(
-                                  400,
-                                  BoxConstraints(
-                                    maxWidth:
-                                        (bodyConstraints.maxWidth - gap) / 2,
-                                    maxHeight: math.max(
-                                      0,
-                                      bodyConstraints.maxHeight - 32,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1600),
+                      child: SupportingLayout(
+                        panel: supportingPanel,
+                        minimumContentWidth: 800,
+                        onDismissOverlay: onCloseQueue,
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final textScale = MediaQuery.textScalerOf(context)
+                                .scale(14);
+                            final wide =
+                                constraints.maxWidth >= 600 && textScale < 22;
+                            final inset = wide
+                                ? (constraints.maxWidth * .025).clamp(
+                                    16.0,
+                                    40.0,
+                                  )
+                                : 12.0;
+                            return Padding(
+                              padding: EdgeInsets.symmetric(horizontal: inset),
+                              child: LayoutBuilder(
+                                builder: (context, body) {
+                                  final gap = wide
+                                      ? (body.maxWidth * .045).clamp(24.0, 56.0)
+                                      : 16.0;
+                                  final recordHeight = wide
+                                      ? body.maxHeight
+                                      : (body.maxHeight - gap) * .42;
+                                  final cover = record(
+                                    wide
+                                        ? math.min(
+                                            _maximumArtworkSize,
+                                            body.maxHeight * .6,
+                                          )
+                                        : 240,
+                                    BoxConstraints(
+                                      maxWidth: wide
+                                          ? (body.maxWidth - gap) / 2
+                                          : body.maxWidth,
+                                      maxHeight: recordHeight,
                                     ),
-                                  ),
-                                );
-                                return Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Expanded(
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          vertical: 16,
-                                        ),
+                                  );
+                                  return Flex(
+                                    direction: wide
+                                        ? Axis.horizontal
+                                        : Axis.vertical,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Expanded(
+                                        flex: wide ? 1 : 42,
                                         child: cover.child,
                                       ),
-                                    ),
-                                    SizedBox(width: gap),
-                                    Expanded(
-                                      child: Padding(
-                                        padding: const EdgeInsets.only(top: 16),
-                                        child: SizedBox(
-                                          height: math.max(
-                                            0,
-                                            math.min(
-                                              bodyConstraints.maxHeight - 16,
-                                              compact ? 360 : 420,
-                                            ),
-                                          ),
-                                          child: lyrics(
-                                            lineAnchorY: cover.coverHeight / 2,
-                                          ),
+                                      SizedBox(
+                                        width: wide ? gap : 0,
+                                        height: wide ? 0 : gap,
+                                      ),
+                                      Expanded(
+                                        flex: wide ? 1 : 58,
+                                        child: lyrics(
+                                          lineAnchorY: wide
+                                              ? cover.topInset +
+                                                    cover.coverHeight / 2
+                                              : null,
                                         ),
                                       ),
-                                    ),
-                                  ],
-                                );
-                              },
-                            ),
-                          );
-                        }
-                        return Column(
-                          children: [
-                            SizedBox(
-                              height: constraints.maxHeight * .46,
-                              child: Padding(
-                                padding: const EdgeInsets.all(12),
-                                child: LayoutBuilder(
-                                  builder: (context, recordConstraints) =>
-                                      record(140, recordConstraints).child,
-                                ),
+                                    ],
+                                  );
+                                },
                               ),
-                            ),
-                            Expanded(child: lyrics()),
-                          ],
-                        );
-                      },
+                            );
+                          },
+                        ),
+                      ),
                     ),
                   ),
                 ),

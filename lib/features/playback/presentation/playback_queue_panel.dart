@@ -7,6 +7,7 @@ import '../application/listening_controller.dart';
 import '../application/playback_session.dart';
 import '../domain/playback_state.dart';
 import '../domain/playback_queue.dart';
+import 'playback_activity_indicator.dart';
 import 'playback_failure_text.dart';
 import 'track_artwork.dart';
 
@@ -30,6 +31,10 @@ class PlaybackQueuePanel extends StatefulWidget {
 }
 
 class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
+  static const _rowShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.all(Radius.circular(16)),
+  );
+
   List<QueueEntry>? _draggedEntries;
   PlaybackSession get session => widget.session;
 
@@ -43,34 +48,45 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
       final colors = Theme.of(context).colorScheme;
       return Card.filled(
         margin: EdgeInsets.zero,
-        color: colors.surfaceBright,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         clipBehavior: Clip.antiAlias,
         child: Column(
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            strings.playbackQueue,
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                strings.playbackQueue,
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              strings.queueTrackCount(queue.entries.length),
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: colors.onSurfaceVariant),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 8),
-                        Text(
-                          strings.queueTrackCount(queue.entries.length),
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: colors.onSurfaceVariant),
-                        ),
-                      ],
-                    ),
+                      ),
+                      IconButton(
+                        key: const ValueKey('close-queue'),
+                        focusNode: widget.closeFocus,
+                        tooltip: strings.closeQueue,
+                        onPressed: widget.onClose,
+                        icon: const Icon(Symbols.close_rounded),
+                      ),
+                    ],
                   ),
                   IconButton(
                     key: const ValueKey('clear-queue'),
@@ -79,13 +95,6 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                         ? null
                         : session.clear,
                     icon: const Icon(Symbols.playlist_remove_rounded),
-                  ),
-                  IconButton(
-                    key: const ValueKey('close-queue'),
-                    focusNode: widget.closeFocus,
-                    tooltip: strings.closeQueue,
-                    onPressed: widget.onClose,
-                    icon: const Icon(Symbols.close_rounded),
                   ),
                 ],
               ),
@@ -99,6 +108,22 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                       key: const PageStorageKey('queue-list'),
                       scrollController: widget.scrollController,
                       buildDefaultDragHandles: false,
+                      proxyDecorator: (child, index, animation) =>
+                          AnimatedBuilder(
+                            animation: animation,
+                            child: child,
+                            builder: (context, child) => Material(
+                              color:
+                                  CardTheme.of(context).color ??
+                                  colors.surfaceContainerHighest,
+                              shape: _rowShape,
+                              clipBehavior: Clip.antiAlias,
+                              elevation:
+                                  6 *
+                                  Curves.easeInOut.transform(animation.value),
+                              child: child,
+                            ),
+                          ),
                       padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
                       itemCount: queue.entries.length,
                       onReorderStart: (_) => _draggedEntries = queue.entries,
@@ -128,9 +153,7 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                           selected: current,
                           selectedTileColor: colors.secondaryContainer,
                           selectedColor: colors.onSecondaryContainer,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
+                          shape: _rowShape,
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 8,
                             vertical: 2,
@@ -175,8 +198,10 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                                   icon: const Icon(Symbols.replay_rounded),
                                 )
                               else if (current)
-                                Icon(
-                                  Symbols.equalizer_rounded,
+                                PlaybackActivityIndicator(
+                                  playing:
+                                      playback.phase == PlaybackPhase.playing &&
+                                      !playback.buffering,
                                   color: colors.primary,
                                 ),
                               ActionMenuButton(

@@ -17,12 +17,11 @@ class LyricsScrollBehavior extends MaterialScrollBehavior {
     Widget child,
     ScrollableDetails details,
   ) {
-    final decorated = super.buildScrollbar(context, child, details);
     final controller = details.controller;
     if (controller == null || details.direction != AxisDirection.down) {
-      return decorated;
+      return child;
     }
-    return _LyricsWheelMotion(controller: controller, child: decorated);
+    return _LyricsWheelMotion(controller: controller, child: child);
   }
 }
 

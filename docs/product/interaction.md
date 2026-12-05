@@ -124,9 +124,11 @@ media is skipped within a finite traversal. When no eligible upcoming entry rema
 stops with retry available. Output, backend startup and other operation failures stop instead of
 being treated as a sequence of bad files.
 
-Open the queue from the playback bar in either browsing or Now playing. At adequate width it sits
-beside the main content; at constrained width it occupies that content area while preserving the
-underlying view. Closing the panel or pressing Escape returns focus to the bar's queue control.
+Open the queue from the playback bar in either browsing or Now playing. In browsing, it sits beside
+the main content at adequate width and occupies that content area at constrained width. In Now
+playing, it sits beside the cover and lyrics only when both retain adequate space; otherwise it
+opens as an inset overlay without resizing the underlying view. Clicking the overlay scrim closes it.
+Closing the panel or pressing Escape returns focus to the bar's queue control.
 Escape closes an open queue before leaving Now playing. Pointer dragging and keyboard-accessible
 move actions change the same queue order.
 
@@ -139,13 +141,13 @@ Transport uses the admitted Expressive IconButton variants: a prominent filled p
 action, tonal previous/next actions, and standard low-emphasis shuffle/repeat toggles. Preserve component-owned
 hover, press, focus, selected and disabled states, and the compact two-row playback-bar layout.
 
-Align the queue header with the main-content heading and keep its actions at the right edge.
-Show its adjacent song count with the unit “首”.
+Align the queue header with the main-content heading and keep its close action at the right edge.
+Place the clear action below the title. Show the adjacent song count with the unit “首”.
 
-Identify the current entry with its selected row and the Material Symbols `equalizer_rounded`
-icon, without an additional “正在播放” label. Failed rows show their short status and an inline
-retry action. Keep the track title in its normal text color; apply the status color only to the
-failure text.
+Identify the current entry with its selected row and a rounded three-bar playback indicator
+that moves while playing and freezes while paused or buffering. Reduced motion keeps it static.
+Failed rows show their short status and an inline retry action. Keep the track title in its normal
+text color; apply the status color only to the failure text.
 
 | Failure | Status text | Status color |
 | --- | --- | --- |
@@ -169,14 +171,19 @@ Escape returns to the preceding browsing context. Returning does not change the 
 Focus returns to the entry control. Opening a different album or artist remains an explicit action.
 
 At adequate widths, show artwork and track information on the left and lyrics on the right.
+Center the artwork and information group vertically and size the artwork to the available space.
+Lyrics use the remaining vertical space rather than a fixed-height viewport. Bound the overall
+content width on large displays to keep the two columns visually connected.
 Group the title, artist and album below the artwork; short titles occupy one line and longer
 titles may occupy two. In the side-by-side layout, align the current lyric line's center with
-the artwork center. The lyric toolbar remains aligned with the artwork top.
+the artwork center. The lyric toolbar aligns with the top of the queue area.
 At constrained widths, reflow into one column with reachable playback controls. Long original
 titles, artwork absence and increased text scale must remain usable.
 
-The queue uses the supporting area described above. Closing it restores the underlying Now playing
-content. The now-playing bottom bar has no separate lyrics button: lyrics are the default
+The queue uses the adaptive supporting area described above. An overlay preserves the underlying
+Now playing layout and blocks its input until closed. Keep the full queue height; align the lyric
+area to its top.
+The now-playing bottom bar has no separate lyrics button: lyrics are the default
 supporting content when available, not a separate destination or toggle.
 
 The bar owns play/pause, previous/next, seek, shuffle/repeat and volume controls. Seeking previews
@@ -197,6 +204,9 @@ Reduced motion keeps the same navigation and focus result without the transition
 
 ## Lyrics
 
+- Keep the lyric viewport free of scrollbars while retaining wheel, drag and keyboard browsing.
+- Manual line selection shows a compact play-icon/time action at the line's right edge. Its click,
+  a line click and keyboard seek share the same offset-corrected target and restore visible focus.
 - Follow the active timestamp during playback, seeking and track changes, applying the saved
   per-track offset. Highlight the current line while adjacent lines remain readable.
 - The offset action opens a compact Material dialog with the current value, 0.1-second earlier/later

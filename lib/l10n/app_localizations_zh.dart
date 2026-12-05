@@ -309,6 +309,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lyricsReturnToCurrent => '返回当前歌词';
 
   @override
+  String lyricsSeekTo(String time) {
+    return '跳转至 $time';
+  }
+
+  @override
   String get lyricsOffset => '歌词偏移';
 
   @override

@@ -48,6 +48,57 @@ void main() {
     },
   );
 
+  testWidgets(
+    'line taps and selection buttons focus the requested offset time',
+    (tester) async {
+      final seeks = <Duration>[];
+      await tester.pumpWidget(
+        _host(
+          text: '[offset:200]\n$_timedLyrics',
+          offset: const Duration(milliseconds: 500),
+          lineAnchorY: 140,
+          disableAnimations: false,
+          onSeek: seeks.add,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final view = find.byType(LyricView);
+      final controller = tester.widget<LyricView>(view).controller;
+      Offset anchoredLine() {
+        final bounds = tester.getRect(view);
+        final anchor = tester.widget<LyricView>(view).preset!.activeAnchor;
+        return Offset(
+          bounds.left + 40,
+          bounds.top + anchor.resolve(bounds.height),
+        );
+      }
+
+      await controller.scrollToLine(10, animate: false);
+      await tester.pumpAndSettle();
+      await tester.tapAt(anchoredLine());
+      expect(seeks.last, const Duration(milliseconds: 9300));
+      expect(controller.activeLineIndex, 10);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('lyrics-seek')), findsNothing);
+      await tester.tapAt(anchoredLine());
+      expect(seeks.last, const Duration(milliseconds: 9300));
+      expect(seeks, hasLength(2));
+      await tester.pumpAndSettle();
+
+      await controller.scrollToLine(13, animate: false);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('lyrics-seek')));
+      expect(seeks.last, const Duration(milliseconds: 12300));
+      expect(controller.activeLineIndex, 13);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('lyrics-seek')), findsNothing);
+      await tester.tapAt(anchoredLine());
+      expect(seeks.last, const Duration(milliseconds: 12300));
+      expect(seeks, hasLength(4));
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('new manual input restarts the five-second follow deadline', (
     tester,
   ) async {
@@ -274,6 +325,7 @@ Widget _host({
   Duration offset = Duration.zero,
   bool enabled = true,
   bool disableAnimations = true,
+  double? lineAnchorY,
   ValueChanged<Duration>? onSeek,
   ValueChanged<Duration>? onOffsetChanged,
 }) => MaterialApp(
@@ -304,6 +356,7 @@ Widget _host({
                 canSeek: true,
                 pendingSeek: null,
                 offset: offset,
+                lineAnchorY: lineAnchorY,
                 onSeek: onSeek ?? (_) {},
                 onOffsetChanged: onOffsetChanged ?? (_) {},
                 onRetry: () {},

@@ -673,6 +673,12 @@ abstract class AppLocalizations {
   /// **'返回当前歌词'**
   String get lyricsReturnToCurrent;
 
+  /// No description provided for @lyricsSeekTo.
+  ///
+  /// In zh, this message translates to:
+  /// **'跳转至 {time}'**
+  String lyricsSeekTo(String time);
+
   /// No description provided for @lyricsOffset.
   ///
   /// In zh, this message translates to:

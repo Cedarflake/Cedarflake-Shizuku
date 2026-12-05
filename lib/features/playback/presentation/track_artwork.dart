@@ -10,12 +10,16 @@ class TrackArtwork extends StatelessWidget {
     required this.size,
     this.bytes,
     this.cornerRadius,
+    this.decodeSize,
     super.key,
   });
   final String? path;
   final double size;
   final Uint8List? bytes;
   final double? cornerRadius;
+
+  /// Logical decode size, independent of an animated display size.
+  final double? decodeSize;
 
   double get _cornerRadius => cornerRadius ?? (size > 100 ? 24 : 10);
 
@@ -49,6 +53,7 @@ class TrackArtwork extends StatelessWidget {
           path: larger.path,
           bytes: larger.bytes,
           size: larger.size,
+          decodeSize: larger.decodeSize,
           cornerRadius: 0,
         ),
       ),
@@ -82,7 +87,8 @@ class TrackArtwork extends StatelessWidget {
               ? fallback
               : Image(
                   image: ResizeImage.resizeIfNeeded(
-                    (size * MediaQuery.devicePixelRatioOf(context))
+                    ((decodeSize ?? size) *
+                            MediaQuery.devicePixelRatioOf(context))
                         .ceil()
                         .clamp(64, 1024),
                     null,
