@@ -512,21 +512,31 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('now-playing-entry')));
     await tester.tap(find.byKey(const ValueKey('now-playing-entry')));
     await tester.pump();
-    await finishTransitions(tester);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 280));
     expect(list, findsOneWidget);
     expect(scroll.positions, hasLength(1));
     expect(scroll.offset, offset);
     await tester.tap(find.byKey(const ValueKey('now-playing-back')));
+    await tester.pump(const Duration(milliseconds: 20));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(NowPlayingPage), findsOneWidget);
     expect(
       find.descendant(of: find.byType(NowPlayingPage), matching: list),
-      findsOneWidget,
+      findsNothing,
     );
+    final outgoingQueue =
+        tester
+                .widget<NowPlayingPage>(find.byType(NowPlayingPage))
+                .supportingPanel!
+            as SnapshotWidget;
+    expect(outgoingQueue.controller.allowSnapshotting, isTrue);
     expect(list, findsOneWidget);
     expect(scroll.positions, hasLength(1));
     expect(close.hitTestable(), findsNothing);
     await finishTransitions(tester);
+    expect(outgoingQueue.controller.allowSnapshotting, isFalse);
     expect(list, findsOneWidget);
     expect(scroll.positions, hasLength(1));
     expect(scroll.offset, offset);

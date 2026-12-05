@@ -95,8 +95,11 @@ Both artwork endpoints share a Hero flightShuttleBuilder that interpolates their
 corner radii using the existing flight animation and keeps one fixed decode size during flight.
 The large artwork uses the same bounded decode size across responsive layouts and queue motion;
 layout dimensions do not create a new ResizeImage cache key on each animation frame.
-The outgoing page retains its tickers and queue until the route finishes; input and semantics
-are disabled immediately, while a same-size browsing placeholder preserves the destination layout.
+On return, SnapshotWidget freezes the outgoing queue before its live presentation transfers back
+to browsing. The reverse route transition reveals that live destination throughout the animation;
+no empty queue slot remains until the final frame. The two snapshot controllers retain at most one
+source frame each, release it on completion and skip capture with reduced motion. The outgoing page
+retains its tickers until the route finishes; its input and semantics are disabled immediately.
 The now-playing bar uses the same route animation to interpolate its horizontal layout insets
 from the measured browsing-bar bounds to the now-playing bounds. AnimatedBuilder and Padding
 perform real layout at each width; no additional animation controller or horizontal scaling of

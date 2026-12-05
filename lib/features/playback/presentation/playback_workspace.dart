@@ -50,6 +50,8 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
   final _queueScroll = ScrollController();
   final _queueStorage = PageStorageBucket();
   final _browserQueueSnapshot = SnapshotController();
+  final _playerQueueSnapshot = SnapshotController();
+  bool _returningToBrowser = false;
   bool _preparingPlayer = false;
   final _nowPlaying = ValueNotifier(false);
   final _playerVisible = ValueNotifier(false);
@@ -142,6 +144,7 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
         route.animation?.removeStatusListener(_handlePlayerTransition);
         if (!mounted || !identical(route, _playerRoute)) return;
         _browserQueueSnapshot.allowSnapshotting = false;
+        _playerQueueSnapshot.allowSnapshotting = false;
         _playerRoute = null;
         _playerVisible.value = false;
         _nowPlaying.value = false;
@@ -158,13 +161,31 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
         status == AnimationStatus.dismissed) {
       _browserQueueSnapshot.allowSnapshotting = false;
     }
-    if (mounted && status == AnimationStatus.dismissed && !_nowPlaying.value) {
-      _playerVisible.value = false;
+    if (status == AnimationStatus.dismissed) {
+      _playerQueueSnapshot.allowSnapshotting = false;
+      if (!_nowPlaying.value) _playerVisible.value = false;
     }
   }
 
-  void _returnToBrowser() {
-    if (!_nowPlaying.value) return;
+  Future<void> _returnToBrowser() async {
+    if (!_nowPlaying.value || _returningToBrowser) return;
+    final route = _playerRoute;
+    _returningToBrowser = true;
+    if (_queueOpen.value && !_motionDisabled) {
+      _playerQueueSnapshot.allowSnapshotting = true;
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    _returningToBrowser = false;
+    if (!mounted) return;
+    if (!_nowPlaying.value ||
+        !identical(route, _playerRoute) ||
+        (route != null &&
+            !route.isCurrent &&
+            route.animation?.status != AnimationStatus.reverse)) {
+      _playerQueueSnapshot.allowSnapshotting = false;
+      return;
+    }
+    _browserQueueSnapshot.allowSnapshotting = false;
     _measureBrowserBar();
     _nowPlaying.value = false;
     if (_motionDisabled ||
@@ -176,10 +197,21 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
     });
   }
 
-  void _closeNowPlaying() {
+  Future<void> _closeNowPlaying() async {
     final route = _playerRoute;
-    if (!_nowPlaying.value || route == null || !route.isCurrent) return;
-    _returnToBrowser();
+    if (_returningToBrowser ||
+        !_nowPlaying.value ||
+        route == null ||
+        !route.isCurrent) {
+      return;
+    }
+    await _returnToBrowser();
+    if (!mounted ||
+        _nowPlaying.value ||
+        !identical(route, _playerRoute) ||
+        !route.isCurrent) {
+      return;
+    }
     if (_motionDisabled) {
       route.navigator?.removeRoute(route);
     } else {
@@ -281,7 +313,7 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
                       ? null
                       : SnapshotWidget(
                           controller: _browserQueueSnapshot,
-                          child: _playerVisible.value
+                          child: _nowPlaying.value
                               ? const SizedBox.expand()
                               : _queuePanel(),
                         ),
@@ -297,7 +329,7 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
 
   Widget _buildNowPlaying(BuildContext context) => PopScope<void>(
     onPopInvokedWithResult: (didPop, result) {
-      if (mounted && didPop) _returnToBrowser();
+      if (mounted && didPop) unawaited(_returnToBrowser());
     },
     child: ListenableBuilder(
       listenable: _viewChanges,
@@ -328,10 +360,14 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
                                 listening: widget.listening,
                                 artworkHeroTag: _artworkHeroTag,
                                 onCloseQueue: () => _showQueue(false),
-                                supportingPanel:
-                                    _queueOpen.value && _playerVisible.value
-                                    ? _queuePanel()
-                                    : null,
+                                supportingPanel: !_queueOpen.value
+                                    ? null
+                                    : SnapshotWidget(
+                                        controller: _playerQueueSnapshot,
+                                        child: _nowPlaying.value
+                                            ? _queuePanel()
+                                            : const SizedBox.expand(),
+                                      ),
                                 nativeRegions: widget.nativeRegions,
                                 backFocus: _backFocus,
                                 onBack: _closeNowPlaying,
@@ -418,6 +454,7 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
     _queueCloseFocus.dispose();
     _queueScroll.dispose();
     _browserQueueSnapshot.dispose();
+    _playerQueueSnapshot.dispose();
     super.dispose();
   }
 }
