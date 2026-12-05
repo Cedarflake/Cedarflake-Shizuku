@@ -432,7 +432,8 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
     queueOpen: _queueOpen.value,
     toggleQueue: () => _showQueue(!_queueOpen.value),
     entryFocus: nowPlaying ? _playerEntryFocus : _entryFocus,
-    openNowPlaying: _openNowPlaying,
+    nowPlaying: nowPlaying,
+    toggleNowPlaying: nowPlaying ? _closeNowPlaying : _openNowPlaying,
     artworkHeroTag: nowPlaying ? null : _artworkHeroTag,
   );
 

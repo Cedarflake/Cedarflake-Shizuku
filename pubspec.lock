@@ -382,10 +382,9 @@ packages:
   material_navigation:
     dependency: "direct main"
     description:
-      name: material_navigation
-      sha256: "8c0b9aa8febb979d3638fa35461877b302868ddbce1f631dce5ab46f944661db"
-      url: "https://pub.dev"
-    source: hosted
+      path: "third_party/material_navigation"
+      relative: true
+    source: path
     version: "0.1.1"
   material_symbols_icons:
     dependency: "direct main"

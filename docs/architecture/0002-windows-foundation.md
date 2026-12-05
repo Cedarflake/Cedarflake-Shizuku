@@ -56,6 +56,14 @@ the FAB label reveals with the rail's animation and its width follows the conten
 Validate the package's modal and scaled-text behavior in the integrated application before
 accepting an upgrade.
 
+The local 0.1.1 patch preserves the existing spring's spatial overshoot for rail and FAB width.
+The published component filters width and public expansion progress into a monotonic 0..1
+range, with no configuration to retain the spring's settling motion. Its new read-only
+`spatialAnimation` exposes the same controller for geometry; opacity and destination reveals
+keep the bounded progress. The original input, focus and modal retirement remain unchanged.
+[Upstream provenance and patch scope](../../third_party/material_navigation/UPSTREAM.md)
+identify the unchanged MIT source and the condition for restoring the hosted dependency.
+
 `WindowController` owns window subscriptions and deduplicates close requests. Application work
 registered at the composition boundary must finish before native close. Error feedback permits a
 failed shutdown to be retried; a UI widget does not own backend lifetimes.

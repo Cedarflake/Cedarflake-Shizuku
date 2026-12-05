@@ -182,7 +182,6 @@ class _SupportingLayoutState extends State<SupportingLayout>
       _updateLayout(wide);
       final modal = _open && !wide;
       final panelWidth = constraints.maxWidth.clamp(0.0, 360.0);
-      final travel = (constraints.maxWidth - panelWidth).clamp(0.0, 16.0);
       return Semantics(
         container: true,
         child: OverlayPortal.overlayChildLayoutBuilder(
@@ -196,7 +195,7 @@ class _SupportingLayoutState extends State<SupportingLayout>
               animation: _layoutMotion,
               builder: (context, _) {
                 if (_panel == null) return const SizedBox.shrink();
-                final offset = (1 - _spatial.value).clamp(0.0, 1.0) * travel;
+                final offset = (1 - _spatial.value) * panelWidth;
                 final scrim =
                     _effects.value.clamp(0.0, 1.0) *
                     (1 - _layoutEffects.value).clamp(0.0, 1.0);
@@ -235,11 +234,10 @@ class _SupportingLayoutState extends State<SupportingLayout>
             child: widget.child,
             builder: (context, child) => Padding(
               padding: EdgeInsets.only(
-                right:
-                    (376 *
-                            _spatial.value.clamp(0.0, 1.0) *
-                            _layoutSpatial.value.clamp(0.0, 1.0))
-                        .clamp(0.0, constraints.maxWidth),
+                right: (376 * _spatial.value * _layoutSpatial.value).clamp(
+                  0.0,
+                  constraints.maxWidth,
+                ),
               ),
               child: ExcludeFocus(
                 excluding: modal,

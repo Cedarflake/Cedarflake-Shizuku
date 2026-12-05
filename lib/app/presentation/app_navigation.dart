@@ -119,9 +119,12 @@ class _AppNavigationState extends State<AppNavigation> {
         builder: (context) {
           final rail = nav.NavigationRail.of(context);
           return AnimatedBuilder(
-            animation: rail.expandAnimation,
+            animation: rail.spatialAnimation,
             builder: (context, _) {
-              final progress = rail.expandAnimation.value.clamp(0.0, 1.0);
+              final progress = rail.spatialAnimation.value.clamp(
+                0.0,
+                double.infinity,
+              );
               return FloatingActionButton.extended(
                 key: const ValueKey('import-folder'),
                 heroTag: 'import-folder',
@@ -149,7 +152,7 @@ class _AppNavigationState extends State<AppNavigation> {
                     alignment: AlignmentDirectional.centerStart,
                     widthFactor: progress,
                     child: Opacity(
-                      opacity: progress,
+                      opacity: rail.expandAnimation.value,
                       child: Text(strings.importFolder),
                     ),
                   ),

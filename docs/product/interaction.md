@@ -169,8 +169,9 @@ transport controls.
 
 ## Now playing
 
-Clicking the cover/title area in the bottom bar opens Now playing. The top-left back action or
-Escape returns to the preceding browsing context. Returning does not change the queue or playback.
+Clicking the cover/title area in the bottom bar opens Now playing; clicking it again returns to the
+preceding browsing context. The top-left back action and Escape also return. Returning does not
+change the queue or playback.
 Focus returns to the entry control. Opening a different album or artist remains an explicit action.
 
 At adequate widths, show artwork and track information on the left and lyrics on the right.

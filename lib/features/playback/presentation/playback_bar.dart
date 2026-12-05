@@ -17,7 +17,8 @@ class PlaybackBar extends StatefulWidget {
     required this.toggleQueue,
     required this.queueFocus,
     required this.queueOpen,
-    required this.openNowPlaying,
+    required this.nowPlaying,
+    required this.toggleNowPlaying,
     required this.entryFocus,
     this.artworkHeroTag,
     super.key,
@@ -27,7 +28,8 @@ class PlaybackBar extends StatefulWidget {
   final VoidCallback toggleQueue;
   final FocusNode queueFocus;
   final bool queueOpen;
-  final VoidCallback openNowPlaying;
+  final bool nowPlaying;
+  final VoidCallback toggleNowPlaying;
   final FocusNode entryFocus;
   final Object? artworkHeroTag;
 
@@ -58,18 +60,23 @@ class _PlaybackBarState extends State<PlaybackBar> {
         bytes: details?.artwork,
         size: 48,
       );
+      final canToggle = widget.nowPlaying || track != null;
       final entry = Semantics(
         container: true,
         button: true,
-        enabled: track != null,
-        hint: track == null ? null : strings.openNowPlaying,
+        enabled: canToggle,
+        hint: !canToggle
+            ? null
+            : widget.nowPlaying
+            ? strings.backToLibrary
+            : strings.openNowPlaying,
         child: Tooltip(
           message: track == null ? title : '$title\n$artist',
           excludeFromSemantics: true,
           child: InkWell(
             key: const ValueKey('now-playing-entry'),
             focusNode: widget.entryFocus,
-            onTap: track == null ? null : widget.openNowPlaying,
+            onTap: canToggle ? widget.toggleNowPlaying : null,
             borderRadius: BorderRadius.circular(16),
             child: Padding(
               padding: const EdgeInsets.all(4),

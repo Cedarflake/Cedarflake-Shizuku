@@ -15,7 +15,8 @@ dependencies:
   material_ui: 1.12.0
   material_color_utilities: 0.13.0
   flutter_lyric: 4.1.0
-  material_navigation: 0.1.1
+  material_navigation:
+    path: third_party/material_navigation
   material_symbols_icons: 4.2960.0
   window_manager: 0.7.0
   nativeapi: 0.6.3

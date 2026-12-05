@@ -310,9 +310,19 @@ void main() {
       expect(libraryScroll.position.viewportDimension, viewport);
       expect(libraryScroll.position.pixels, offset);
       expect(lastTrack.hitTestable(), findsNothing);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.tap(
+        find.byKey(const ValueKey('now-playing-entry')).hitTestable(),
+      );
       await finishTransitions(tester);
+      await tester.pump();
       expect(lastTrack.hitTestable(), findsOneWidget);
+      expect(
+        tester
+            .widget<InkWell>(find.byKey(const ValueKey('now-playing-entry')))
+            .focusNode
+            ?.hasFocus,
+        isTrue,
+      );
       expect(tester.getTopLeft(lastTrack), position);
       expect(libraryScroll.position.pixels, offset);
       expect(tester.takeException(), isNull);
@@ -517,7 +527,9 @@ void main() {
     expect(list, findsOneWidget);
     expect(scroll.positions, hasLength(1));
     expect(scroll.offset, offset);
-    await tester.tap(find.byKey(const ValueKey('now-playing-back')));
+    await tester.tap(
+      find.byKey(const ValueKey('now-playing-entry')).hitTestable(),
+    );
     await tester.pump(const Duration(milliseconds: 20));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
