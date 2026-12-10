@@ -55,11 +55,6 @@ class _PlaybackBarState extends State<PlaybackBar> {
           ? strings.nothingPlaying
           : details?.title ?? track.title;
       final artist = details?.artist ?? track?.artist ?? strings.unknownArtist;
-      final artwork = TrackArtwork(
-        path: track?.artworkPath,
-        bytes: details?.artwork,
-        size: 48,
-      );
       final canToggle = widget.nowPlaying || track != null;
       final entry = Semantics(
         container: true,
@@ -80,43 +75,65 @@ class _PlaybackBarState extends State<PlaybackBar> {
             borderRadius: BorderRadius.circular(16),
             child: Padding(
               padding: const EdgeInsets.all(4),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (widget.artworkHeroTag case final tag?)
-                    Hero(
-                      tag: tag,
-                      curve: nowPlayingMotionCurve,
-                      reverseCurve: nowPlayingMotionCurve,
-                      flightShuttleBuilder: TrackArtwork.buildHeroFlight,
-                      child: artwork,
-                    )
-                  else
-                    artwork,
-                  const SizedBox(width: 12),
-                  Flexible(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final showDetails = constraints.maxWidth > 60;
+                  final artwork = TrackArtwork(
+                    path: track?.artworkPath,
+                    bytes: details?.artwork,
+                    size: constraints.maxWidth.clamp(0.0, 48.0),
+                    decodeSize: 48,
+                  );
+                  return Semantics(
+                    label: showDetails
+                        ? null
+                        : track == null
+                        ? title
+                        : '$title, $artist',
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                        if (track != null)
-                          Text(
-                            artist,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: colors.onSurfaceVariant),
+                        if (widget.artworkHeroTag case final tag?)
+                          Hero(
+                            tag: tag,
+                            curve: nowPlayingMotionCurve,
+                            reverseCurve: nowPlayingMotionCurve,
+                            flightShuttleBuilder: TrackArtwork.buildHeroFlight,
+                            child: artwork,
+                          )
+                        else
+                          artwork,
+                        if (showDetails) ...[
+                          const SizedBox(width: 12),
+                          Flexible(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.titleSmall,
+                                ),
+                                if (track != null)
+                                  Text(
+                                    artist,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(
+                                          color: colors.onSurfaceVariant,
+                                        ),
+                                  ),
+                              ],
+                            ),
                           ),
+                        ],
                       ],
                     ),
-                  ),
-                ],
+                  );
+                },
               ),
             ),
           ),
@@ -150,8 +167,9 @@ class _PlaybackBarState extends State<PlaybackBar> {
                       Expanded(
                         child: Align(
                           alignment: AlignmentDirectional.centerEnd,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
+                          child: Wrap(
+                            alignment: WrapAlignment.end,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               if (wide)
                                 SizedBox(

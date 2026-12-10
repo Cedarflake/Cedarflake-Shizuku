@@ -486,6 +486,38 @@ void main() {
     },
   );
 
+  testWidgets('resizing an open player keeps the compact entry usable', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1100, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final backend = FakePlaybackBackend();
+    final playback = await pumpPlayer(tester, backend);
+    await tester.tap(find.byKey(const ValueKey('track-0')));
+    await finishPlayback(tester, playback);
+    await tester.tap(find.byKey(const ValueKey('navigation-menu')));
+    await finishTransitions(tester);
+    final entry = find.byKey(const ValueKey('now-playing-entry'));
+    await tester.tap(entry);
+    await finishTransitions(tester);
+    tester.view.physicalSize = const Size(720, 560);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    await finishTransitions(tester);
+    expect(entry.hitTestable(), findsOneWidget);
+    await tester.tap(entry.hitTestable());
+    await finishTransitions(tester);
+    expect(find.byType(NowPlayingPage), findsNothing);
+    expect(entry.hitTestable(), findsOneWidget);
+    await tester.tap(entry);
+    await finishTransitions(tester);
+    expect(find.byType(NowPlayingPage), findsOneWidget);
+    expect(backend.opened, hasLength(1));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'queue navigation and edits preserve playback and keyboard return',
     (tester) async {
