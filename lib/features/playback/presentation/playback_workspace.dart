@@ -251,15 +251,12 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
       ? PageStorage(
           key: _queuePanelKey,
           bucket: _queueStorage,
-          child: Theme(
-            data: Theme.of(context),
-            child: PlaybackQueuePanel(
-              session: widget.session,
-              listening: widget.listening,
-              onClose: () => _showQueue(false),
-              closeFocus: _queueCloseFocus,
-              scrollController: _queueScroll,
-            ),
+          child: PlaybackQueuePanel(
+            session: widget.session,
+            listening: widget.listening,
+            onClose: () => _showQueue(false),
+            closeFocus: _queueCloseFocus,
+            scrollController: _queueScroll,
           ),
         )
       : null;

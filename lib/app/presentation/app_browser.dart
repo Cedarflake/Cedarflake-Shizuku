@@ -7,6 +7,7 @@ import '../../features/settings/application/theme_controller.dart';
 import '../../features/settings/presentation/settings_page.dart';
 import '../window/window_app_bar.dart';
 import 'app_navigation.dart';
+import 'shizuku_layout.dart';
 import 'supporting_layout.dart';
 
 class AppBrowser extends StatefulWidget {
@@ -99,6 +100,16 @@ class _AppBrowserState extends State<AppBrowser> {
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(0, 0, 16, 12),
                       child: SupportingLayout(
+                        breakpointConstraints: BoxConstraints(
+                          minWidth:
+                              (constraints.maxWidth -
+                                      expandedNavigationWidth -
+                                      16)
+                                  .clamp(0.0, double.infinity),
+                          maxWidth:
+                              (constraints.maxWidth - navigationRailWidth - 16)
+                                  .clamp(0.0, double.infinity),
+                        ),
                         panel: widget.supportingPanel,
                         onDismissOverlay: widget.onCloseSupportingPanel,
                         child: Card.filled(

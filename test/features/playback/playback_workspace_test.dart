@@ -547,6 +547,47 @@ void main() {
     },
   );
 
+  testWidgets('navigation overshoot keeps an inline queue interactive', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1157, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await pumpPlayer(tester, FakePlaybackBackend());
+    await tester.tap(find.byKey(const ValueKey('open-queue')));
+    await finishTransitions(tester);
+    final track = find.byKey(const ValueKey('track-0'));
+    final menu = find.byKey(const ValueKey('navigation-menu'));
+    final rail = find.byKey(const ValueKey('navigation-rail'));
+    final modalFrames = <int>[];
+    var widestRail = 0.0;
+    expect(track.hitTestable(), findsOneWidget);
+    await tester.tap(menu);
+    await tester.pump();
+    for (var frame = 0; frame < 45; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      final railWidth = tester.getSize(rail).width;
+      if (railWidth > widestRail) widestRail = railWidth;
+      if (tester
+          .widgetList<ModalBarrier>(find.byType(ModalBarrier))
+          .any((barrier) => barrier.dismissible)) {
+        modalFrames.add(frame);
+      }
+    }
+    expect(widestRail, greaterThan(260));
+    expect(modalFrames, isEmpty, reason: 'Rail peaked at $widestRail px');
+    expect(track.hitTestable(), findsOneWidget);
+    expect(tester.widget<IconButton>(menu).focusNode?.hasFocus, isTrue);
+    tester.view.physicalSize = const Size(1155, 800);
+    await finishTransitions(tester);
+    expect(track.hitTestable(), findsNothing);
+    tester.view.physicalSize = const Size(1157, 800);
+    await finishTransitions(tester);
+    expect(track.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('queue motion reverses and preserves one panel across pages', (
     tester,
   ) async {

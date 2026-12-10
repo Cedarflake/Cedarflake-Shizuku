@@ -6,12 +6,16 @@ class SupportingLayout extends StatefulWidget {
     required this.child,
     this.panel,
     this.minimumContentWidth = 504,
+    this.breakpointConstraints,
     this.onDismissOverlay,
     super.key,
   }) : assert(minimumContentWidth >= 0);
   final Widget child;
   final Widget? panel;
   final double minimumContentWidth;
+
+  /// Normal width bounds for responsive decisions during parent overshoot.
+  final BoxConstraints? breakpointConstraints;
   final VoidCallback? onDismissOverlay;
 
   @override
@@ -176,8 +180,11 @@ class _SupportingLayoutState extends State<SupportingLayout>
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
+      final breakpointWidth =
+          widget.breakpointConstraints?.constrainWidth(constraints.maxWidth) ??
+          constraints.maxWidth;
       final wide =
-          constraints.maxWidth >= widget.minimumContentWidth + 376 &&
+          breakpointWidth >= widget.minimumContentWidth + 376 &&
           MediaQuery.textScalerOf(context).scale(14) < 22;
       _updateLayout(wide);
       final modal = _open && !wide;
