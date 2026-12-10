@@ -20,7 +20,7 @@ class PlaybackSeekTrack extends StatefulWidget {
 
 class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
     with SingleTickerProviderStateMixin {
-  static const _period = Duration(milliseconds: 500);
+  static const _period = Duration(milliseconds: 750);
   late final _phase = AnimationController(
     vsync: this,
     animationBehavior: AnimationBehavior.preserve,
