@@ -89,7 +89,9 @@ layout modes. Wide layouts reserve space for it; constrained layouts use a full-
 Separate Expressive spatial/effects clocks interpolate the reserved space and scrim at layout
 changes without reparenting the panel. The persistent FocusScope uses closed-loop traversal only
 for the modal layout and receives focus when the layout becomes modal. Entry and exit move toward
-and away from the right edge without clipping the panel at the content boundary.
+and away from the right edge without clipping the panel at the content boundary. The panel stays
+opaque during spatial motion; its exit distance reaches the overlay's outer edge, including the
+margin outside centered content. Only the modal scrim uses the separate effects clock.
 The queue is mounted once in the portal and retires with its page semantics.
 Both artwork endpoints share a Hero flightShuttleBuilder that interpolates their displayed
 corner radii using the existing flight animation and keeps one fixed decode size during flight.

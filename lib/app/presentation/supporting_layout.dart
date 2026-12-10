@@ -169,10 +169,7 @@ class _SupportingLayoutState extends State<SupportingLayout>
       excluding: !_open,
       child: ExcludeSemantics(
         excluding: !_open,
-        child: Opacity(
-          opacity: _effects.value.clamp(0, 1),
-          child: FocusScope(node: _panelFocus, child: _panel!),
-        ),
+        child: FocusScope(node: _panelFocus, child: _panel!),
       ),
     ),
   );
@@ -202,7 +199,9 @@ class _SupportingLayoutState extends State<SupportingLayout>
               animation: _layoutMotion,
               builder: (context, _) {
                 if (_panel == null) return const SizedBox.shrink();
-                final offset = (1 - _spatial.value) * panelWidth;
+                final exitDistance =
+                    info.overlaySize.width - bounds.right + panelWidth;
+                final offset = (1 - _spatial.value) * exitDistance;
                 final scrim =
                     _effects.value.clamp(0.0, 1.0) *
                     (1 - _layoutEffects.value).clamp(0.0, 1.0);
