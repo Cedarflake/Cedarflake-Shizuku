@@ -137,7 +137,7 @@ void main() {
     await library.retire();
     final reopened = await SqliteLibraryGateway.open(data);
     try {
-      expect((await reopened.snapshot(0)).total, 6);
+      expect((await reopened.snapshot()).total, 6);
     } finally {
       await reopened.close();
     }

@@ -26,8 +26,11 @@ class LibraryController extends ChangeNotifier {
       !_retiring &&
       failure != 'storage';
   String? _lastImport;
+  String? get importPath => _lastImport;
   int _revision = 0;
-  int _requestedPage = 0;
+  int _requestedTracks = 100;
+  bool _refreshing = false;
+  Future<void>? _loadingMore;
   Future<void>? _initializing;
   Future<void>? _retirement;
 
@@ -58,21 +61,37 @@ class LibraryController extends ChangeNotifier {
     }
   }
 
-  Future<void> refresh({int? page}) async {
+  Future<void> refresh() async {
     if (_disposed || _retiring) return;
-    if (page != null) _requestedPage = page;
     final revision = ++_revision;
+    _refreshing = true;
     try {
-      final value = await _gateway?.snapshot(_requestedPage);
+      final value = await _gateway?.snapshot(trackLimit: _requestedTracks);
       if (!_disposed && !_retiring && revision == _revision && value != null) {
         snapshot = value;
-        _requestedPage = value.page;
         failure = null;
       }
     } catch (_) {
-      if (revision == _revision) failure = 'storage';
+      if (!_disposed && !_retiring && revision == _revision) {
+        failure = 'storage';
+      }
+    } finally {
+      if (revision == _revision) _refreshing = false;
+      _notify();
     }
-    _notify();
+  }
+
+  Future<void> loadMore() {
+    if (_loadingMore case final pending?) return pending;
+    if (!isReady ||
+        _disposed ||
+        _refreshing ||
+        failure != null ||
+        snapshot.tracks.length >= snapshot.total) {
+      return Future<void>.value();
+    }
+    _requestedTracks = (_requestedTracks + 100).clamp(0, snapshot.total);
+    return _loadingMore = refresh().whenComplete(() => _loadingMore = null);
   }
 
   Future<List<TrackSummary>> playbackTracks() async {

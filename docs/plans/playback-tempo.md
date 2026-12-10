@@ -31,6 +31,11 @@ against individual tracks. Retain SoundTouch's LGPL boundary.
 4. Check stale results, cache bounds, unreadable/silent input and cleanup, then exercise
    the integrated wave through playback, pause and track replacement.
 
+The admitted detector currently accepts 45–190 BPM and analyzes the opening 60 seconds.
+High-tempo and variable-tempo tracks can produce slower metrical aliases; high-tempo
+qualification remains open. Evaluate a supported wider-range approach against slow and fast
+references before changing the mapping. Do not correct individual songs with hard-coded multipliers.
+
 The follow-up completes when native detection, application lifetime and presentation
 operate together. It estimates overall tempo; beat-phase synchronization and variable-tempo
 tracking are outside this change.

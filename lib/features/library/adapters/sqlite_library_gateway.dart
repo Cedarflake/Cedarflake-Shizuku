@@ -122,9 +122,10 @@ class SqliteLibraryGateway implements LibraryGateway {
   @override
   Stream<void> get changes => _changes.stream;
   @override
-  Future<LibrarySnapshot> snapshot(int page) async => LibrarySnapshot.fromMap(
-    (await _call('snapshot', page)) as Map<Object?, Object?>,
-  );
+  Future<LibrarySnapshot> snapshot({int trackLimit = 100}) async =>
+      LibrarySnapshot.fromMap(
+        (await _call('snapshot', trackLimit)) as Map<Object?, Object?>,
+      );
   @override
   Future<List<TrackSummary>> playbackTracks() async => List.unmodifiable(
     ((await _call('playbackTracks')) as List).map(
@@ -399,10 +400,7 @@ void _libraryWorker((SendPort, String) arguments) {
         case 'snapshot':
           final total =
               db.select('SELECT COUNT(*) AS n FROM tracks').first['n'] as int;
-          final page = (request['argument'] as int).clamp(
-            0,
-            total == 0 ? 0 : (total - 1) ~/ 100,
-          );
+          final trackLimit = (request['argument'] as int).clamp(0, total);
           value = {
             'sources': db
                 .select('SELECT * FROM sources ORDER BY id')
@@ -410,8 +408,8 @@ void _libraryWorker((SendPort, String) arguments) {
                 .toList(),
             'tracks': db
                 .select(
-                  'SELECT * FROM tracks ORDER BY title COLLATE NOCASE,id LIMIT 100 OFFSET ?',
-                  [page * 100],
+                  'SELECT * FROM tracks ORDER BY title COLLATE NOCASE,id LIMIT ?',
+                  [trackLimit],
                 )
                 .map((r) => Map<String, Object?>.from(r))
                 .toList(),
@@ -420,7 +418,6 @@ void _libraryWorker((SendPort, String) arguments) {
                 .map((r) => Map<String, Object?>.from(r))
                 .toList(),
             'total': total,
-            'page': page,
           };
         case 'playbackTracks':
           final count =

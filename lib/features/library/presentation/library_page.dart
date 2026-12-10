@@ -131,52 +131,6 @@ class LibraryPage extends StatelessWidget {
                         ],
                       ),
                     ),
-                  if ((snapshot.scanning || controller.stopping))
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 12,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const LinearProgressIndicator(
-                            key: ValueKey('scan-progress'),
-                          ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: 12,
-                            children: [
-                              Text(
-                                controller.stopping
-                                    ? strings.stoppingScan
-                                    : strings.scanningFiles(
-                                        snapshot.sources
-                                            .where(
-                                              (source) =>
-                                                  source.state ==
-                                                  SourceScanState.scanning,
-                                            )
-                                            .fold<int>(
-                                              0,
-                                              (count, s) => count + s.visited,
-                                            ),
-                                      ),
-                              ),
-                              TextButton(
-                                key: const ValueKey('stop-scan'),
-                                onPressed:
-                                    controller.stopping || controller.isRetiring
-                                    ? null
-                                    : controller.stop,
-                                child: Text(strings.stopScan),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
                   TabBar(
                     padding: const EdgeInsetsDirectional.only(
                       start: 8,

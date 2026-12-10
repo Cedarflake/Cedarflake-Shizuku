@@ -138,7 +138,7 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                                   child: child,
                                 ),
                               ),
-                          padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
+                          padding: const EdgeInsets.fromLTRB(8, 16, 8, 12),
                           itemCount: queue.entries.length,
                           onReorderStart: (_) =>
                               _draggedEntries = queue.entries,
@@ -164,119 +164,138 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                                 : queue.failedIds.contains(entry.id)
                                 ? PlaybackFailure.invalidMedia
                                 : null;
-                            return ListTile(
+                            return Material(
                               key: ValueKey('queue-entry-${entry.id}'),
-                              selected: current,
-                              selectedTileColor: colors.secondaryContainer,
-                              selectedColor: colors.onSecondaryContainer,
+                              type: MaterialType.transparency,
                               shape: _rowShape,
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              onTap: session.isRetiring
-                                  ? null
-                                  : () => session.playEntry(entry.id),
-                              leading: TrackArtwork(
-                                path: entry.track.artworkPath,
-                                bytes: details?.artwork,
-                                size: 40,
-                              ),
-                              title: Text(
-                                details?.title ?? entry.track.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              subtitle: Text(
-                                failure == null
-                                    ? details?.artist ??
-                                          entry.track.artist ??
-                                          strings.unknownArtist
-                                    : playbackFailureText(strings, failure),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: failure == null
-                                      ? colors.onSurfaceVariant
-                                      : playbackFailureColor(colors, failure),
+                              clipBehavior: Clip.antiAlias,
+                              child: ListTile(
+                                selected: current,
+                                selectedTileColor: colors.secondaryContainer,
+                                selectedColor: colors.onSecondaryContainer,
+                                shape: _rowShape,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
                                 ),
-                              ),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (failure != null)
-                                    IconButton(
-                                      key: ValueKey('queue-retry-${entry.id}'),
-                                      tooltip: strings.retry,
-                                      onPressed: session.isRetiring
-                                          ? null
-                                          : () => session.playEntry(entry.id),
-                                      icon: const Icon(Symbols.replay_rounded),
-                                    )
-                                  else if (current)
-                                    ListenableBuilder(
-                                      listenable: session.playback,
-                                      builder: (context, _) {
-                                        final state = session.playback.snapshot;
-                                        return PlaybackActivityIndicator(
-                                          playing:
-                                              state.phase ==
-                                                  PlaybackPhase.playing &&
-                                              !state.buffering,
-                                          color: colors.primary,
-                                        );
-                                      },
-                                    ),
-                                  ActionMenuButton(
-                                    key: ValueKey('queue-menu-${entry.id}'),
-                                    tooltip: strings.trackActions,
-                                    children: [
-                                      MenuItemButton(
-                                        onPressed:
-                                            session.isRetiring || index == 0
-                                            ? null
-                                            : () => session.reorder(
-                                                index,
-                                                index - 1,
-                                              ),
-                                        child: Text(strings.moveUp),
-                                      ),
-                                      MenuItemButton(
-                                        onPressed:
-                                            session.isRetiring ||
-                                                index ==
-                                                    queue.entries.length - 1
-                                            ? null
-                                            : () => session.reorder(
-                                                index,
-                                                index + 1,
-                                              ),
-                                        child: Text(strings.moveDown),
-                                      ),
-                                      MenuItemButton(
+                                onTap: session.isRetiring
+                                    ? null
+                                    : () => session.playEntry(entry.id),
+                                leading: TrackArtwork(
+                                  path: entry.track.artworkPath,
+                                  bytes: details?.artwork,
+                                  size: 40,
+                                ),
+                                title: Text(
+                                  details?.title ?? entry.track.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                subtitle: Text(
+                                  failure == null
+                                      ? details?.artist ??
+                                            entry.track.artist ??
+                                            strings.unknownArtist
+                                      : playbackFailureText(strings, failure),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: failure == null
+                                        ? colors.onSurfaceVariant
+                                        : playbackFailureColor(colors, failure),
+                                  ),
+                                ),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (failure != null)
+                                      IconButton(
+                                        key: ValueKey(
+                                          'queue-retry-${entry.id}',
+                                        ),
+                                        tooltip: strings.retry,
                                         onPressed: session.isRetiring
                                             ? null
-                                            : () => session.remove(entry.id),
-                                        child: Text(strings.removeFromQueue),
+                                            : () => session.playEntry(entry.id),
+                                        icon: const Icon(
+                                          Symbols.replay_rounded,
+                                        ),
+                                      )
+                                    else if (current)
+                                      ListenableBuilder(
+                                        listenable: session.playback,
+                                        builder: (context, _) {
+                                          final state =
+                                              session.playback.snapshot;
+                                          return PlaybackActivityIndicator(
+                                            playing:
+                                                state.phase ==
+                                                    PlaybackPhase.playing &&
+                                                !state.buffering,
+                                            color: colors.primary,
+                                          );
+                                        },
                                       ),
-                                    ],
-                                  ),
-                                  ReorderableDragStartListener(
-                                    key: ValueKey('queue-drag-${entry.id}'),
-                                    index: index,
-                                    enabled: !session.isRetiring,
-                                    child: Tooltip(
-                                      message: strings.reorderTrack,
-                                      child: const SizedBox(
-                                        width: 24,
-                                        height: 48,
-                                        child: Icon(
-                                          Symbols.drag_handle_rounded,
+                                    ActionMenuButton(
+                                      key: ValueKey('queue-menu-${entry.id}'),
+                                      tooltip: strings.trackActions,
+                                      children: [
+                                        MenuItemButton(
+                                          leadingIcon: const Icon(
+                                            Symbols.arrow_upward_rounded,
+                                          ),
+                                          onPressed:
+                                              session.isRetiring || index == 0
+                                              ? null
+                                              : () => session.reorder(
+                                                  index,
+                                                  index - 1,
+                                                ),
+                                          child: Text(strings.moveUp),
+                                        ),
+                                        MenuItemButton(
+                                          leadingIcon: const Icon(
+                                            Symbols.arrow_downward_rounded,
+                                          ),
+                                          onPressed:
+                                              session.isRetiring ||
+                                                  index ==
+                                                      queue.entries.length - 1
+                                              ? null
+                                              : () => session.reorder(
+                                                  index,
+                                                  index + 1,
+                                                ),
+                                          child: Text(strings.moveDown),
+                                        ),
+                                        MenuItemButton(
+                                          leadingIcon: const Icon(
+                                            Symbols.playlist_remove_rounded,
+                                          ),
+                                          onPressed: session.isRetiring
+                                              ? null
+                                              : () => session.remove(entry.id),
+                                          child: Text(strings.removeFromQueue),
+                                        ),
+                                      ],
+                                    ),
+                                    ReorderableDragStartListener(
+                                      key: ValueKey('queue-drag-${entry.id}'),
+                                      index: index,
+                                      enabled: !session.isRetiring,
+                                      child: Tooltip(
+                                        message: strings.reorderTrack,
+                                        child: const SizedBox(
+                                          width: 24,
+                                          height: 48,
+                                          child: Icon(
+                                            Symbols.drag_handle_rounded,
+                                          ),
                                         ),
                                       ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             );
                           },

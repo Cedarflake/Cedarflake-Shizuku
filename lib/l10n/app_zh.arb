@@ -30,7 +30,7 @@
     }
   },
   "stoppingScan": "正在停止扫描",
-  "scanningFiles": "正在扫描，已检查 {count} 个文件和文件夹",
+  "scanningFiles": "正在扫描 · {count} 项",
   "@scanningFiles": {
     "placeholders": {
       "count": {
@@ -47,7 +47,7 @@
   "skippedFile": "已跳过链接或尚未下载的文件",
   "unreadableMetadata": "无法完整读取歌曲信息",
   "emptySourcesTitle": "从一个文件夹开始",
-  "emptySources": "从左侧导入文件夹，在这里查看扫描状态",
+  "emptySources": "从左侧导入文件夹，在这里管理音乐来源",
   "emptyLibrary": "把喜欢的音乐放在这里",
   "emptyLibraryHint": "从左侧导入文件夹，歌曲会保留在原来的位置",
   "unknownArtist": "未知艺人",

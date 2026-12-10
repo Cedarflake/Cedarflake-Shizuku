@@ -16,6 +16,7 @@ import '../../features/settings/domain/app_theme_mode.dart';
 import '../window/window_controller.dart';
 import '../window/window_frame.dart';
 import 'app_browser.dart';
+import 'app_notifications.dart';
 import 'input_focus_policy.dart';
 import 'shizuku_theme.dart';
 
@@ -104,30 +105,32 @@ class _ApplicationShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
     return Scaffold(
-      body: WindowFrame(
-        controller: window,
-        nativeRegions: nativeRegions,
-        child: library != null && selectFolder != null
-            ? Column(
-                children: [
-                  Expanded(child: _libraryContent()),
-                  ListenableBuilder(
-                    listenable: window,
-                    builder: (context, _) => window.closeFailed
-                        ? Row(
-                            children: [
-                              Expanded(child: Text(strings.closeFailed)),
-                              TextButton(
-                                onPressed: window.requestClose,
-                                child: Text(strings.retry),
-                              ),
-                            ],
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                ],
-              )
-            : _foundationContent(context),
+      body: AppNotifications(
+        child: WindowFrame(
+          controller: window,
+          nativeRegions: nativeRegions,
+          child: library != null && selectFolder != null
+              ? Column(
+                  children: [
+                    Expanded(child: _libraryContent()),
+                    ListenableBuilder(
+                      listenable: window,
+                      builder: (context, _) => window.closeFailed
+                          ? Row(
+                              children: [
+                                Expanded(child: Text(strings.closeFailed)),
+                                TextButton(
+                                  onPressed: window.requestClose,
+                                  child: Text(strings.retry),
+                                ),
+                              ],
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                )
+              : _foundationContent(context),
+        ),
       ),
     );
   }

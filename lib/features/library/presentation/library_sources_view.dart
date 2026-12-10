@@ -6,6 +6,7 @@ import '../../../app/presentation/action_menu_button.dart';
 import '../../../l10n/app_localizations.dart';
 import '../domain/library_snapshot.dart';
 import 'library_empty_state.dart';
+import 'library_item_shape.dart';
 
 class LibrarySourcesView extends StatelessWidget {
   const LibrarySourcesView({
@@ -31,9 +32,14 @@ class LibrarySourcesView extends StatelessWidget {
     return ListView(
       key: const PageStorageKey('library-folders'),
       children: [
-        for (final source in snapshot.sources)
+        for (final (index, source) in snapshot.sources.indexed)
           Card.filled(
             key: ValueKey('source-${source.id}'),
+            margin: EdgeInsets.zero,
+            elevation: 0,
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
+            shape: libraryItemShape(index, snapshot.sources.length),
+            clipBehavior: Clip.antiAlias,
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Row(
@@ -50,7 +56,7 @@ class LibrarySourcesView extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '${source.path} · ${_state(strings, source.state)}',
+                          source.path,
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -66,6 +72,7 @@ class LibrarySourcesView extends StatelessWidget {
                         onPressed: onRescan == null
                             ? null
                             : () => onRescan!(source.path),
+                        leadingIcon: const Icon(Symbols.refresh_rounded),
                         child: Text(strings.scanAgain),
                       ),
                       MenuItemButton(
@@ -73,6 +80,7 @@ class LibrarySourcesView extends StatelessWidget {
                         onPressed: onRemove == null
                             ? null
                             : () => onRemove!(source.id),
+                        leadingIcon: const Icon(Symbols.remove_circle_rounded),
                         child: Text(strings.removeSource),
                       ),
                     ],
@@ -100,12 +108,4 @@ class LibrarySourcesView extends StatelessWidget {
       ],
     );
   }
-
-  String _state(AppLocalizations s, SourceScanState state) => switch (state) {
-    SourceScanState.scanning => s.scanRunning,
-    SourceScanState.complete => s.scanComplete,
-    SourceScanState.stopped => s.scanStopped,
-    SourceScanState.unavailable => s.sourceUnavailable,
-    SourceScanState.interrupted || SourceScanState.failed => s.scanInterrupted,
-  };
 }

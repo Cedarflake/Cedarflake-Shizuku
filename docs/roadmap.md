@@ -15,7 +15,8 @@ R4 regular listening and its final desktop qualification are complete;
 R5 through R9 remain planned.
 A [tempo-driven wave follow-up](plans/playback-tempo.md) is active before R5; it adds
 bounded BPM estimation without reopening the completed R4 scope. Its implementation,
-native integration and automated checks are complete; final visual review remains open.
+native integration and automated lifecycle checks are complete. High-tempo estimation
+accuracy and final visual review remain open; the current detector's valid range ends at 190 BPM.
 The theme-control follow-up brings System/Light/Dark selection and preference persistence forward
 from R7; R4 integrates artwork-derived color and lyrics within its accepted scope.
 Volume and mute preferences also persist through restart; full-session restoration remains R6.

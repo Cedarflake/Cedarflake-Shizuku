@@ -1,6 +1,7 @@
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/presentation/app_notifications.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/theme_controller.dart';
 import '../domain/app_theme_mode.dart';
@@ -101,13 +102,14 @@ class _ThemeSetting extends StatelessWidget {
   final ThemeController controller;
 
   void _select(BuildContext context, AppThemeMode mode) {
-    final messenger = ScaffoldMessenger.of(context);
+    final notifications = AppNotifications.of(context);
     final strings = AppLocalizations.of(context);
     void save(AppThemeMode selection) {
-      if (!messenger.mounted || controller.selectMode(selection)) return;
-      messenger.showSnackBar(
+      if (!notifications.mounted || controller.selectMode(selection)) return;
+      notifications.show(
         SnackBar(
           content: Text(strings.themeSaveFailed),
+          persist: false,
           action: SnackBarAction(
             label: strings.retry,
             onPressed: () => save(controller.mode),

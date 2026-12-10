@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:cedarflake_shizuku/app/presentation/shizuku_app.dart';
+import 'package:cedarflake_shizuku/app/presentation/action_menu_button.dart';
 import 'package:cedarflake_shizuku/app/window/window_controller.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_controller.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_gateway.dart';
@@ -25,6 +26,51 @@ import '../../support/fake_playback_backend.dart';
 import '../../support/fake_window_backend.dart';
 
 void main() {
+  testWidgets(
+    'hovered list menus retire without blocking playback pointer input',
+    (tester) async {
+      tester.view.physicalSize = const Size(1400, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final playback = await pumpPlayer(tester, FakePlaybackBackend());
+      await tester.tap(find.byKey(const ValueKey('track-0')));
+      await finishPlayback(tester, playback);
+      await tester.tap(find.byKey(const ValueKey('open-queue')));
+      await finishTransitions(tester);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+
+      for (final listKey in ['library-songs', 'queue-list']) {
+        final list = find.byKey(PageStorageKey(listKey));
+        final scrollable = tester.state<ScrollableState>(
+          find.descendant(of: list, matching: find.byType(Scrollable)).first,
+        );
+        scrollable.position.jumpTo(700);
+        await tester.pump();
+        final menu = find
+            .descendant(of: list, matching: find.byType(ActionMenuButton))
+            .hitTestable()
+            .first;
+        await mouse.moveTo(tester.getCenter(menu));
+        scrollable.position.jumpTo(0);
+        await tester.pump();
+        await mouse.moveBy(const Offset(0, 5));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+
+        final playing = playback.snapshot.playWhenReady;
+        await mouse.down(
+          tester.getCenter(find.byKey(const ValueKey('play-pause'))),
+        );
+        await mouse.up();
+        await finishTransitions(tester);
+        expect(playback.snapshot.playWhenReady, !playing);
+      }
+    },
+  );
+
   testWidgets('lyric dialogs and mouse double taps preserve player controls', (
     tester,
   ) async {
@@ -148,8 +194,10 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('open-queue')));
       await finishTransitions(tester);
-      Finder currentRow() =>
-          find.byKey(ValueKey('queue-entry-${session.snapshot.currentId}'));
+      Finder currentRow() => find.descendant(
+        of: find.byKey(ValueKey('queue-entry-${session.snapshot.currentId}')),
+        matching: find.byType(ListTile),
+      );
       Text currentTitle() =>
           tester.widget<ListTile>(currentRow()).title! as Text;
       Text currentArtist() =>
@@ -960,24 +1008,25 @@ Future<PlaybackController> pumpPlayer(
 class _Gateway implements LibraryGateway {
   @override
   Future<List<TrackSummary>> playbackTracks() async =>
-      (await snapshot(0)).tracks;
+      (await snapshot()).tracks;
 
   @override
   Stream<void> get changes => const Stream.empty();
   @override
-  Future<LibrarySnapshot> snapshot(int page) async => LibrarySnapshot(
-    total: 20,
-    tracks: List.generate(
-      20,
-      (id) => TrackSummary(
-        id: id,
-        sourceId: 1,
-        path: 'track-$id.flac',
-        title: '星の航路 — 長い原曲名が途中で切れても操作できる $id',
-        artist: 'Shizuku Fixture',
-      ),
-    ),
-  );
+  Future<LibrarySnapshot> snapshot({int trackLimit = 100}) async =>
+      LibrarySnapshot(
+        total: 20,
+        tracks: List.generate(
+          20,
+          (id) => TrackSummary(
+            id: id,
+            sourceId: 1,
+            path: 'track-$id.flac',
+            title: '星の航路 — 長い原曲名が途中で切れても操作できる $id',
+            artist: 'Shizuku Fixture',
+          ),
+        ),
+      );
   @override
   Future<void> importFolder(String path) async {}
   @override

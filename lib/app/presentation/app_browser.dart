@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../features/library/application/library_controller.dart';
 import '../../features/library/domain/library_snapshot.dart';
 import '../../features/library/presentation/library_page.dart';
+import '../../features/library/presentation/library_feedback.dart';
 import '../../features/settings/application/theme_controller.dart';
 import '../../features/settings/presentation/settings_page.dart';
 import '../window/window_app_bar.dart';
@@ -45,6 +46,8 @@ class _AppBrowserState extends State<AppBrowser> {
   bool _picking = false;
   final _importFocus = FocusNode();
   final _menuFocus = FocusNode();
+  final _footerKey = GlobalKey();
+  final _contentKey = GlobalKey();
 
   Future<void> _import() async {
     if (_picking) return;
@@ -80,75 +83,86 @@ class _AppBrowserState extends State<AppBrowser> {
           library.importing ||
           library.isRetiring ||
           library.snapshot.scanning;
-      return LayoutBuilder(
-        builder: (context, constraints) => Row(
-          children: [
-            AppNavigation(
-              wide: constraints.maxWidth >= 1000,
-              menuFocus: _menuFocus,
-              importFocus: _importFocus,
-              selectedIndex: _settings ? null : 0,
-              onDestinationSelected: (_) => setState(() => _settings = false),
-              onImport: busy ? null : _import,
-              onSettings: () => setState(() => _settings = true),
-            ),
-            Expanded(
-              child: Column(
-                children: [
-                  WindowAppBar(nativeRegions: widget.nativeRegions),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(0, 0, 16, 12),
-                      child: SupportingLayout(
-                        breakpointConstraints: BoxConstraints(
-                          minWidth:
-                              (constraints.maxWidth -
-                                      expandedNavigationWidth -
-                                      16)
-                                  .clamp(0.0, double.infinity),
-                          maxWidth:
-                              (constraints.maxWidth - navigationRailWidth - 16)
-                                  .clamp(0.0, double.infinity),
-                        ),
-                        panel: widget.supportingPanel,
-                        onDismissOverlay: widget.onCloseSupportingPanel,
-                        child: Card.filled(
-                          margin: EdgeInsets.zero,
-                          color: Theme.of(context).colorScheme.surfaceBright,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(28),
+      return LibraryFeedback(
+        controller: library,
+        anchorKey: _footerKey,
+        contentKey: _contentKey,
+        child: LayoutBuilder(
+          builder: (context, constraints) => Row(
+            children: [
+              AppNavigation(
+                wide: constraints.maxWidth >= 1000,
+                menuFocus: _menuFocus,
+                importFocus: _importFocus,
+                selectedIndex: _settings ? null : 0,
+                onDestinationSelected: (_) => setState(() => _settings = false),
+                onImport: busy ? null : _import,
+                onSettings: () => setState(() => _settings = true),
+              ),
+              Expanded(
+                child: Column(
+                  children: [
+                    WindowAppBar(nativeRegions: widget.nativeRegions),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(0, 0, 16, 12),
+                        child: SupportingLayout(
+                          breakpointConstraints: BoxConstraints(
+                            minWidth:
+                                (constraints.maxWidth -
+                                        expandedNavigationWidth -
+                                        16)
+                                    .clamp(0.0, double.infinity),
+                            maxWidth:
+                                (constraints.maxWidth -
+                                        navigationRailWidth -
+                                        16)
+                                    .clamp(0.0, double.infinity),
                           ),
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              Visibility(
-                                visible: !_settings,
-                                maintainState: true,
-                                child: LibraryPage(
-                                  controller: library,
-                                  onImport: _import,
-                                  selectingFolder: _picking,
-                                  playTrack: widget.playTrack,
-                                  playNext: widget.playNext,
-                                  addToQueue: widget.addToQueue,
+                          panel: widget.supportingPanel,
+                          onDismissOverlay: widget.onCloseSupportingPanel,
+                          child: Card.filled(
+                            key: _contentKey,
+                            margin: EdgeInsets.zero,
+                            color: Theme.of(context).colorScheme.surfaceBright,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(28),
+                            ),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Visibility(
+                                  visible: !_settings,
+                                  maintainState: true,
+                                  child: LibraryPage(
+                                    controller: library,
+                                    onImport: _import,
+                                    selectingFolder: _picking,
+                                    playTrack: widget.playTrack,
+                                    playNext: widget.playNext,
+                                    addToQueue: widget.addToQueue,
+                                  ),
                                 ),
-                              ),
-                              if (_settings) SettingsPage(theme: widget.theme),
-                            ],
+                                if (_settings)
+                                  SettingsPage(theme: widget.theme),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                  if (widget.footer case final footer?)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 16, bottom: 16),
-                      child: footer,
-                    ),
-                ],
+                    if (widget.footer case final footer?)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 16, bottom: 16),
+                        child: SizeChangedLayoutNotifier(
+                          child: KeyedSubtree(key: _footerKey, child: footer),
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     },
