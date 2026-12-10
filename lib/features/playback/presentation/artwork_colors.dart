@@ -136,7 +136,7 @@ class ArtworkTheme extends StatelessWidget {
           : ColorScheme.fromSeed(
               seedColor: seed,
               brightness: inherited.brightness,
-              dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot,
+              dynamicSchemeVariant: DynamicSchemeVariant.content,
             );
       return AnimatedTheme(
         data: inherited.copyWith(

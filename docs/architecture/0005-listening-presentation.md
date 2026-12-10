@@ -25,8 +25,13 @@ a source identity is proven to move. Save failure retains the active offset and 
 ## Artwork color
 
 Use material_color_utilities 0.13.0 (Apache-2.0), the package already used by Material UI.
-QuantizerCelebi and Score select a seed; ColorScheme.fromSeed produces paired semantic
-roles in the currently selected brightness. No application palette algorithm is introduced.
+QuantizerCelebi and Score select a seed; ColorScheme.fromSeed uses the official `content`
+variant to produce paired semantic roles in the currently selected brightness. This retains
+the artwork seed's chroma instead of applying tonalSpot's fixed pastel palette, including
+for low-chroma artwork. Material still adjusts tones for role contrast. The installed
+material_ui 1.12.0 color-scheme example and
+[DynamicSchemeVariant API](https://api.flutter.dev/flutter/material/DynamicSchemeVariant.html)
+provide this supported configuration. No application palette algorithm is introduced.
 The installed material_ui 1.12.0 image-color implementation and example were inspected;
 its helper omits disposal of temporary Image/Picture handles. The adapter instead decodes
 at most 112 by 112 pixels, releases ImageInfo in finally and runs the official quantizer
