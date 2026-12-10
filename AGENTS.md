@@ -218,6 +218,10 @@ proportionate document checks.
   publishing releases and changing access require explicit authorization.
 - Never rewrite history, discard unrelated changes or delete branches without the applicable user
   authorization. A local initial commit does not authorize external publication.
+- An authorized merge includes deleting the completed task branch locally and on its configured
+  remote unless the user asks to retain it. Before cleanup, verify that the target contains its
+  commits and that no unmerged work or active worktree still needs the branch. Use safe deletion;
+  no separate confirmation is needed for this post-merge cleanup.
 - Keep source media, proprietary assets, secrets, models, caches, catalogs, local environments and
   build outputs out of Git. Do not force-add an ignored asset to make a check pass.
 - PR descriptions neutrally describe current modifications and their purpose. Keep diagnostics,

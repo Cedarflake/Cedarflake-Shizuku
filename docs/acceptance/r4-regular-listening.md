@@ -1,7 +1,7 @@
 # R4 regular listening acceptance
 
-- Date: 2026-12-04
-- Result: implementation complete; final desktop qualification remains open
+- Date: 2026-12-10
+- Result: complete
 - Toolchain: pinned Flutter SDK and locked dependencies
 
 ## Verified behavior
@@ -24,9 +24,7 @@ owns the accepted experience.
 
 ## Current qualification boundary
 
-The compact offset dialog, fixed artwork area and desktop lyric input await final running-window
-review. Light-theme presentation and the final integrated visual review remain before the R4 stage exit can close. No source music collection was
-scanned or changed, and no second audio owner was introduced.
+No source music collection was scanned or changed, and no second audio owner was introduced.
 
 This stage does not qualify long-session memory, broad device/DPI coverage, advanced audio or
 release packaging. Those remain with their roadmap owners. No Git remote is configured, so
