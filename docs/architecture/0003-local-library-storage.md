@@ -14,6 +14,7 @@ and transactional publication. Keep playback and later session policy outside th
 | Dependency | Selected version | License | Responsibility |
 | --- | --- | --- | --- |
 | `audio_metadata_reader` | 1.8.1 with the documented local Buffer patch | MIT | Read-only music tags, duration and embedded images |
+| `image` | 4.13.1 | MIT | Bounded first-frame decoding and preview encoding in the library worker |
 | `sqlite3` | 3.9.2 | MIT wrapper; SQLite public domain | Catalog and retained scan work |
 | `file_selector` | 1.1.0 | BSD-3-Clause | Native folder selection |
 | `path_provider` | 2.1.6 | BSD-3-Clause | Default application storage |
@@ -47,14 +48,29 @@ retaining transactions, unique constraints and an explicit repository boundary.
   are opened for reading only, and no tag-writing API is exposed.
 - Derived artwork is stored separately, with 256 MiB and 4,096-file limits enforced before each
   write, including the temporary file. Initialization removes orphaned and partial files;
-  cancellation does not postpone the budget. Eviction clears derived references while retaining
-  track metadata. A cover write failure reports an inspection issue and still publishes the track.
+  cancellation does not postpone the budget. Eviction clears derived references and marks their
+  artwork revision for rebuilding on the next scan, while retaining track metadata.
+  A cover write failure reports an inspection issue and still publishes the track.
   The adapter retains at most
   8 MiB per image and admits PNG/JPEG headers within 4096 × 4096 and 16 Mi pixels. Other artwork
   retains the track with an inspection warning and the default image.
+  The worker uses image 4.13.1's pixel-bounded PNG/JPEG decoders and decodes only the first frame.
+  Cached previews have a longest edge of at most 512 pixels and an encoded limit of 256 KiB;
+  oversize encodings retry at 256 and 128 pixels. PNG retains transparency, and JPEG uses quality 85.
+  The current track's listening reader independently reads the original embedded artwork, so
+  preview sizing does not reduce now-playing artwork or theme-color quality.
 - Catalog version 2 gives issues the same normalized path identity as tracks while retaining
   original paths for display. The transactional version-1 migration copies bounded batches and
-  collapses duplicate path identities deterministically. A newer schema is refused without mutation.
+  collapses duplicate path identities deterministically. Version 3 adds an artwork revision:
+  old entries are re-inspected on their next scan, including previously evicted images. An inspected
+  file without artwork keeps the current revision and does not require repeated metadata reads.
+  A missing preview is also repaired on rescan. Newer schemas are refused without mutation.
+
+The maintained [image package](https://pub.dev/packages/image/versions/4.13.1) supplies preview
+decoding, resizing and encoding through its public APIs; no image codec is implemented locally.
+It is pure Dart and adds no native library. Its [MIT notice](https://pub.dev/packages/image/license)
+is included through Flutter's package license collection. Existing input limits remain in force
+before preview generation, and decoding runs outside the UI isolate.
 
 The parser originally allocated directly from declared tag lengths. A local copy applies allocation
 and cumulative-read limits at its shared Buffer boundary; the original license is retained. The

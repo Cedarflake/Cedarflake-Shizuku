@@ -78,6 +78,16 @@ class TrackArtwork extends StatelessWidget {
         ),
       ),
     );
+    final pixels =
+        ((decodeSize ?? size) * MediaQuery.devicePixelRatioOf(context))
+            .ceil()
+            .clamp(64, 1024);
+    Widget picture(ImageProvider image, {bool original = false}) => Image(
+      image: ResizeImage.resizeIfNeeded(pixels, null, image),
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) =>
+          original && path != null ? picture(FileImage(File(path!))) : fallback,
+    );
     return ExcludeSemantics(
       child: ClipRRect(
         borderRadius: BorderRadius.circular(_cornerRadius),
@@ -85,18 +95,7 @@ class TrackArtwork extends StatelessWidget {
           dimension: size,
           child: provider == null
               ? fallback
-              : Image(
-                  image: ResizeImage.resizeIfNeeded(
-                    ((decodeSize ?? size) *
-                            MediaQuery.devicePixelRatioOf(context))
-                        .ceil()
-                        .clamp(64, 1024),
-                    null,
-                    provider,
-                  ),
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => fallback,
-                ),
+              : picture(provider, original: bytes != null),
         ),
       ),
     );
@@ -104,8 +103,8 @@ class TrackArtwork extends StatelessWidget {
 }
 
 ImageProvider? trackArtworkProvider({String? path, Uint8List? bytes}) =>
-    path != null
-    ? FileImage(File(path))
-    : bytes != null
+    bytes != null
     ? MemoryImage(bytes)
+    : path != null
+    ? FileImage(File(path))
     : null;

@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:cedarflake_shizuku/features/library/adapters/library_artwork_preview.dart';
 import 'package:cedarflake_shizuku/features/library/adapters/sqlite_library_gateway.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_gateway.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
@@ -53,7 +54,7 @@ void main() {
       final databasePath = p.join(catalog, 'library.sqlite');
       final newer = sqlite3.open(databasePath);
       newer.execute(
-        'PRAGMA user_version=3; CREATE TABLE future_data(value TEXT);',
+        'PRAGMA user_version=4; CREATE TABLE future_data(value TEXT);',
       );
       newer.execute("INSERT INTO future_data VALUES('retained')");
       newer.close();
@@ -71,7 +72,7 @@ void main() {
       }
       final untouched = sqlite3.open(databasePath);
       try {
-        expect(untouched.select('PRAGMA user_version').single.values.single, 3);
+        expect(untouched.select('PRAGMA user_version').single.values.single, 4);
         expect(
           untouched.select('SELECT value FROM future_data').single['value'],
           'retained',
@@ -141,7 +142,13 @@ void main() {
       }
       final migrated = sqlite3.open(p.join(catalog, 'library.sqlite'));
       try {
-        expect(migrated.select('PRAGMA user_version').single.values.single, 2);
+        expect(migrated.select('PRAGMA user_version').single.values.single, 3);
+        expect(
+          migrated
+              .select('SELECT artwork_revision FROM tracks')
+              .single['artwork_revision'],
+          0,
+        );
         expect(
           migrated.select('SELECT COUNT(*) AS n FROM issues').single['n'],
           Platform.isWindows ? 251 : 252,
@@ -224,6 +231,90 @@ void main() {
     },
   );
 
+  test('version two covers recover through rescan without re-reading known empty artwork', () async {
+    final song = await File('test/fixtures/audio_metadata/tagged.flac')
+        .copy(p.join(music.path, 'covered.flac'));
+    final plain = File(p.join(music.path, 'plain.wav'));
+    await plain.writeAsBytes(waveBytes());
+    final original = await song.readAsBytes();
+    final stat = await song.stat();
+    final legacy = await versionOneCatalog(catalog, music.path);
+    legacy.execute('''
+        DROP TABLE issues;
+        CREATE TABLE issues(source_id INTEGER NOT NULL REFERENCES sources(id), path TEXT NOT NULL, path_key TEXT NOT NULL, code TEXT NOT NULL, PRIMARY KEY(source_id,path_key));
+        PRAGMA user_version=2;
+      ''');
+    legacy.execute(
+      'INSERT INTO tracks(id,source_id,path,path_key,title,size,modified) VALUES(42,7,?,?,?,?,?)',
+      [
+        song.path,
+        Platform.isWindows ? song.path.toLowerCase() : song.path,
+        'Retained identity',
+        stat.size,
+        stat.modified.millisecondsSinceEpoch,
+      ],
+    );
+    legacy.close();
+    final library = await SqliteLibraryGateway.open(catalog);
+    final database = sqlite3.open(p.join(catalog, 'library.sqlite'));
+    try {
+      expect(database.select('PRAGMA user_version').single.values.single, 3);
+      expect(
+        database
+            .select('SELECT artwork_revision FROM tracks')
+            .single['artwork_revision'],
+        0,
+      );
+      await library.importFolder(music.path);
+      var snapshot = await finished(library);
+      var covered = snapshot.tracks.singleWhere(
+        (track) => track.path == song.path,
+      );
+      final noCover = snapshot.tracks.singleWhere(
+        (track) => track.path == plain.path,
+      );
+      expect(covered.id, 42);
+      expect(covered.artworkPath, isNotNull);
+      expect(noCover.artworkPath, isNull);
+      expect(snapshot.issues, isEmpty);
+      expect(
+        database
+            .select('SELECT artwork_revision FROM tracks')
+            .map((row) => row['artwork_revision']),
+        everyElement(libraryArtworkRevision),
+      );
+      database.execute('''
+          CREATE TRIGGER reject_unchanged_no_cover BEFORE UPDATE ON tracks
+          WHEN OLD.id=${noCover.id}
+          BEGIN SELECT RAISE(ABORT, 'Unchanged audio was inspected again'); END;
+        ''');
+      for (final missingPath in [false, true]) {
+        if (missingPath) {
+          await File(covered.artworkPath!).delete();
+        } else {
+          database.execute(
+            'UPDATE tracks SET artwork=NULL,artwork_revision=0 WHERE id=42',
+          );
+        }
+        await library.importFolder(music.path);
+        snapshot = await finished(library);
+        covered = snapshot.tracks.singleWhere((track) => track.id == 42);
+        expect(snapshot.sources.single.state, SourceScanState.complete);
+        expect(snapshot.total, 2);
+        expect(snapshot.issues, isEmpty);
+        expect(await File(covered.artworkPath!).exists(), isTrue);
+        expect(
+          await File(covered.artworkPath!).length(),
+          lessThanOrEqualTo(libraryArtworkPreviewMaxBytes),
+        );
+      }
+      expect(await song.readAsBytes(), original);
+    } finally {
+      database.close();
+      await library.close();
+    }
+  });
+
   test(
     'real import preserves originals, IDs, issues and reopened catalog',
     () async {
@@ -258,6 +349,46 @@ void main() {
         snapshot = await finished(library);
         expect(snapshot.sources.single.state, SourceScanState.unavailable);
         expect(snapshot.total, 1);
+      } finally {
+        await library.close();
+      }
+    },
+  );
+
+  test(
+    'a corrupt artwork payload retains the playable catalog entry',
+    () async {
+      final bytes = await File('test/fixtures/audio_metadata/tagged.flac')
+          .readAsBytes();
+      final cover = await File('test/fixtures/audio_metadata/cover.png')
+          .readAsBytes();
+      var pictureOffset = -1;
+      for (var index = 0; index <= bytes.length - cover.length; index++) {
+        var matches = true;
+        for (var offset = 0; offset < 8; offset++) {
+          if (bytes[index + offset] != cover[offset]) {
+            matches = false;
+            break;
+          }
+        }
+        if (matches) {
+          pictureOffset = index;
+          break;
+        }
+      }
+      expect(pictureOffset, greaterThanOrEqualTo(0));
+      bytes.fillRange(pictureOffset + 33, pictureOffset + cover.length, 0);
+      final song = await File(p.join(music.path, 'broken-cover.flac'))
+          .writeAsBytes(bytes);
+      final library = await SqliteLibraryGateway.open(catalog);
+      try {
+        await library.importFolder(music.path);
+        final snapshot = await finished(library);
+        expect(snapshot.sources.single.state, SourceScanState.complete);
+        expect(snapshot.tracks.single.title, '星の航路');
+        expect(snapshot.tracks.single.artworkPath, isNull);
+        expect(snapshot.issues.single.kind, ScanIssueKind.metadata);
+        expect(await song.readAsBytes(), bytes);
       } finally {
         await library.close();
       }
