@@ -38,6 +38,17 @@ The timing workload contains 1,000 very short untagged WAVs and six encoded meta
 It establishes the local workflow measurement, not a throughput estimate for a full-length music
 collection. Broader hardware and large-library qualification belongs to R9.
 
+## Ogg page-boundary follow-up
+
+On 2026-12-10, 54 metadata, parser-budget, SQLite and local-listening checks passed. The 15 new
+metadata cases cover continued final packets, split comment fields, continued vendor text,
+oversized declarations and truncated input. Source preservation and file release remain covered.
+
+The current Windows Debug application imported five previously rejected, repaginated Opus fixtures
+into an isolated catalog: five tracks, zero issues and the expected tags and three-second duration.
+The production import controller was invoked through Flutter's debug service; the native picker
+was not re-exercised. The application completed its normal shutdown and the process exited.
+
 ## Exit review
 
 R1 exit conditions passed on the available Windows x64 development host. The final Release logs

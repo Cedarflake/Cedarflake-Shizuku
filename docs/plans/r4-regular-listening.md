@@ -1,6 +1,7 @@
 # R4 regular listening experience
 
-Status: complete
+Status: implementation complete; final desktop qualification remains open in
+[R4 acceptance](../acceptance/r4-regular-listening.md).
 
 ## Outcome and scope
 

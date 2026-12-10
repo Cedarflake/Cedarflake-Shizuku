@@ -30,6 +30,17 @@ The local source modifications are:
 - Reject a breached limit with `MetadataParserException`; the read entrypoint still closes the
   file in `finally`, and the application maps the failure to an individual inspection issue.
 
+`lib/src/parsers/containers/ogg.dart`:
+
+- Derive duration from the final container granule instead of a `LENGTH` comment. Opus uses the
+  fixed 48 kHz granule rate and subtracts its pre-skip, independently of the original input rate.
+  Preserve a nonzero stream origin using the first audio page's granule and completed packet
+  sample counts; page lacing and packet TOC bytes provide those counts.
+- Test the end-of-stream flag as a bit so a final page can also continue the preceding packet.
+- Fill vendor text, comment counts, length fields and comment payloads across page boundaries
+  before accessing them. Reject declarations that cannot fit in the remaining file before
+  collecting further pages. Continued page reads retain the shared Buffer allocation budget.
+
 The limits apply to parser input and do not claim a 64 MiB total process footprint: decoded strings,
 base64 values and parser collections have their own bounded expansion. The application additionally
 limits retained artwork bytes and verifies PNG/JPEG dimensions before handing it to Flutter.
@@ -40,7 +51,13 @@ The regression inputs in `test/fixtures/audio_metadata` exercise oversized ID3 a
 adapter tests also cover the per-read and shared cumulative limits using generated sparse files.
 Generated MP3 fixtures cover a 129-header stream, a 2 MiB invalid frame prefix, source preservation
 and file release after rejection. A valid multiple-tag fixture retains its first tag and timing.
+Generated Ogg fixtures repaginate the existing Opus audio without changing its encoded payloads
+and recompute page checksums. They cover a continued final packet, all four comment-length and
+comment-count boundary positions, a continued vendor, oversized declarations and truncated fields
+or payloads. Successful reads preserve known tags and the three-second duration; rejected reads
+preserve source bytes and release the file.
 
 Remove this local copy when a published upstream release provides equivalent pre-allocation,
-cumulative and parser-work limits. Restore the hosted dependency and rerun format, malformed-input,
-resource-limit and source-preservation checks before removing the patch.
+cumulative and parser-work limits, together with the Ogg timing and page-boundary handling.
+Restore the hosted dependency and rerun format, malformed-input, resource-limit, timing and
+source-preservation checks before removing the patch.

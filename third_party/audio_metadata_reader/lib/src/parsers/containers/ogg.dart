@@ -107,13 +107,13 @@ class OGGParser extends TagParser<VorbisMetadata> {
         }
       }
 
-      while (page?.headerType != 0x04) {
+      while (page == null || page.headerType & 0x04 == 0) {
         page = _parseUniquePageHeader();
       }
 
       final int granuleRate = isOpus ? 48000 : m.sampleRate!;
       final int totalSamples =
-          page!.granulePosition - startGranule - (isOpus ? opusPreSkip : 0);
+          page.granulePosition - startGranule - (isOpus ? opusPreSkip : 0);
 
       m.duration = Duration(
         microseconds: (max(totalSamples, 0) * 1000000 / granuleRate).round(),
@@ -183,21 +183,32 @@ class OGGParser extends TagParser<VorbisMetadata> {
     final dataBuffer = List<int>.from(page.sublist(headerOffset));
     int offset = 0;
 
-    final vendorLength = getUint32LE(dataBuffer.sublist(offset, offset + 4));
-    offset += 4;
-    offset += vendorLength;
-
-    final userCommentListLength =
-        getUint32LE(dataBuffer.sublist(offset, offset + 4));
-    offset += 4;
-
-    for (int i = 0; i < userCommentListLength; i++) {
-      final commentLength = getUint32LE(dataBuffer.sublist(offset, offset + 4));
-      offset += 4;
-
-      while (dataBuffer.length - offset < commentLength) {
+    void requireBytes(int length) {
+      if (length > dataBuffer.length - offset + buffer.remainingBytes) {
+        throw const FormatException('Ogg comment exceeds the remaining file');
+      }
+      // Length fields and vendor text can cross pages just like comment data.
+      while (dataBuffer.length - offset < length) {
         dataBuffer.addAll(_parseUniquePage().data);
       }
+    }
+
+    int readLength() {
+      requireBytes(4);
+      final length = getUint32LE(dataBuffer.sublist(offset, offset + 4));
+      offset += 4;
+      return length;
+    }
+
+    final vendorLength = readLength();
+    requireBytes(vendorLength);
+    offset += vendorLength;
+
+    final userCommentListLength = readLength();
+
+    for (int i = 0; i < userCommentListLength; i++) {
+      final commentLength = readLength();
+      requireBytes(commentLength);
       final commentData = dataBuffer.sublist(offset, offset + commentLength);
       offset += commentLength;
       parseVorbisComment(commentData, m, fetchImage: fetchImage);

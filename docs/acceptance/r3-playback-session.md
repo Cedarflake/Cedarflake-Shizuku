@@ -44,6 +44,19 @@ ownership and the window-edge correction are recorded in the application and Win
 - Supporting-panel springs come from the installed library. Button state feedback remains native
   to the component and is not claimed to use spring physics.
 
+## Queue activity follow-up
+
+On 2026-12-10, all 14 playback-workspace tests passed. The new regression keeps queue entries
+unchanged while checking pause, resume, buffering and completion across browsing and Now playing.
+Only the current row's activity indicator subscribes to transport updates.
+
+The current Windows Debug build played synthetic silent audio through the production backend.
+Commands ran on the application event loop through Flutter's debug service. Inspector captures
+showed changing indicator frames while playing, identical frames after pause and changing frames
+after resume. The requested 8 dp space below the queue divider loaded through hot reload and was
+visually checked in the running page. Native pointer activation was unavailable for this run.
+Flutter analysis, the Windows build and normal application shutdown passed.
+
 ## Desktop pointer exit review
 
 The current development executable was rebuilt and opened from its normal path with the current
@@ -62,8 +75,8 @@ configurations require real-device qualification. Caption movement continues thr
 `DragToMoveArea`; this follow-up verified its double-click action but did not establish additional
 continuous-pointer movement evidence.
 
-The remaining R3 desktop gate passed. R3 is complete; R4 has not started. Broader DPI/hardware
-qualification remains with the roadmap's reliability stage.
+The remaining R3 desktop gate passed. R3 is complete; subsequent delivery status belongs to the
+[roadmap](../roadmap.md). Broader DPI/hardware qualification remains with its reliability stage.
 
 Queue restoration, gapless transitions, audio effects, device switching and broad performance
 qualification retain their roadmap stages. No remote is configured, so hosted CI has not run.

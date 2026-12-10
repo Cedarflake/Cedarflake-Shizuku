@@ -1,7 +1,7 @@
 # R4 regular listening acceptance
 
 - Date: 2026-12-04
-- Result: implementation in review; stage exit remains open
+- Result: implementation complete; final desktop qualification remains open
 - Toolchain: pinned Flutter SDK and locked dependencies
 
 ## Verified behavior

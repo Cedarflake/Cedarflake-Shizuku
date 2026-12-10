@@ -13,6 +13,7 @@ import 'package:cedarflake_shizuku/features/playback/application/playback_sessio
 import 'package:cedarflake_shizuku/features/playback/domain/listening_details.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
 import 'package:cedarflake_shizuku/features/playback/presentation/now_playing_page.dart';
+import 'package:cedarflake_shizuku/features/playback/presentation/playback_activity_indicator.dart';
 import 'package:cedarflake_shizuku/features/playback/presentation/track_artwork.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind, kPressTimeout;
@@ -188,6 +189,63 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('queue activity follows transport without queue edits', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final backend = FakePlaybackBackend();
+    final playback = await pumpPlayer(tester, backend);
+    final session = tester.widget<ShizukuApp>(find.byType(ShizukuApp)).session!;
+    final selection = session.playTrack(
+      const PlaybackTrack(path: 'queue-state.flac', title: 'Queue state'),
+    );
+    await finishPlayback(tester, playback);
+    await selection;
+    await tester.tap(find.byKey(const ValueKey('open-queue')));
+    await finishTransitions(tester);
+    final entries = session.snapshot.entries;
+    bool activityPlaying() => tester
+        .widget<PlaybackActivityIndicator>(
+          find.byType(PlaybackActivityIndicator),
+        )
+        .playing;
+    expect(activityPlaying(), isTrue);
+
+    await tester.tap(find.byKey(const ValueKey('play-pause')));
+    await finishTransitions(tester);
+    expect(playback.snapshot.phase, PlaybackPhase.paused);
+    expect(activityPlaying(), isFalse);
+    await tester.tap(find.byKey(const ValueKey('play-pause')));
+    await finishTransitions(tester);
+    expect(playback.snapshot.phase, PlaybackPhase.playing);
+    expect(activityPlaying(), isTrue);
+
+    backend.events.add(const PlaybackUpdate(buffering: true));
+    await tester.pump();
+    expect(activityPlaying(), isFalse);
+    backend.events.add(const PlaybackUpdate(buffering: false));
+    await tester.pump();
+    expect(activityPlaying(), isTrue);
+
+    await tester.tap(find.byKey(const ValueKey('now-playing-entry')));
+    await finishTransitions(tester);
+    backend.events.add(const PlaybackUpdate(playing: false, buffering: true));
+    await tester.pump();
+    expect(activityPlaying(), isFalse);
+    backend.events.add(const PlaybackUpdate(playing: true, buffering: false));
+    await tester.pump();
+    expect(activityPlaying(), isTrue);
+    backend.events.add(const PlaybackUpdate(completed: true));
+    await finishTransitions(tester);
+    expect(playback.snapshot.phase, PlaybackPhase.completed);
+    expect(activityPlaying(), isFalse);
+    expect(session.snapshot.entries, same(entries));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('buffering preserves a pause action while output is idle', (
     tester,

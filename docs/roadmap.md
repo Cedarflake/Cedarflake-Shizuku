@@ -10,8 +10,9 @@ foundation and R2 basic playback are complete. Their [R0](acceptance/r0-foundati
 acceptance records own the executed checks and qualification boundaries.
 R3 playback-session implementation and its final desktop pointer review are complete;
 [R3 acceptance](acceptance/r3-playback-session.md) owns the integrated exit evidence.
-R4 regular listening experience is complete under its
-[implementation plan](plans/r4-regular-listening.md). R5 through R9 remain planned.
+R4 regular listening implementation is complete under its
+[implementation plan](plans/r4-regular-listening.md); final desktop qualification remains open
+in the [R4 acceptance record](acceptance/r4-regular-listening.md). R5 through R9 remain planned.
 The theme-control follow-up brings System/Light/Dark selection and preference persistence forward
 from R7; R4 integrates artwork-derived color and lyrics within its accepted scope.
 Volume and mute preferences also persist through restart; full-session restoration remains R6.
@@ -55,7 +56,8 @@ Qualify new dependencies only when their stage starts.
 
 ## Dependencies and stage gates
 
-- R0-R4 are complete. R5 starts from the existing library, playback and listening boundaries.
+- R0-R3 are complete. R4 awaits its remaining desktop acceptance checks before R5 starts from
+  the existing library, playback and listening boundaries.
 - R4 uses the existing artwork cache and playback session. Color generation is a Material API
   integration within this stage. Lyrics use real media; choose the reusable parser/view before
   implementing any missing behavior.

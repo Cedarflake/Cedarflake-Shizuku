@@ -138,7 +138,7 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                                   child: child,
                                 ),
                               ),
-                          padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+                          padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
                           itemCount: queue.entries.length,
                           onReorderStart: (_) =>
                               _draggedEntries = queue.entries,
@@ -214,12 +214,18 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                                       icon: const Icon(Symbols.replay_rounded),
                                     )
                                   else if (current)
-                                    PlaybackActivityIndicator(
-                                      playing:
-                                          playback.phase ==
-                                              PlaybackPhase.playing &&
-                                          !playback.buffering,
-                                      color: colors.primary,
+                                    ListenableBuilder(
+                                      listenable: session.playback,
+                                      builder: (context, _) {
+                                        final state = session.playback.snapshot;
+                                        return PlaybackActivityIndicator(
+                                          playing:
+                                              state.phase ==
+                                                  PlaybackPhase.playing &&
+                                              !state.buffering,
+                                          color: colors.primary,
+                                        );
+                                      },
                                     ),
                                   ActionMenuButton(
                                     key: ValueKey('queue-menu-${entry.id}'),
