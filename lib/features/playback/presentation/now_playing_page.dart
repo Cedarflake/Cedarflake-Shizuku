@@ -13,8 +13,7 @@ import 'playback_lyrics.dart';
 import 'track_artwork.dart';
 import 'now_playing_route.dart';
 
-class NowPlayingPage extends StatelessWidget {
-  static const _maximumArtworkSize = 520.0;
+class NowPlayingPage extends StatefulWidget {
   const NowPlayingPage({
     required this.controller,
     required this.onBack,
@@ -36,11 +35,48 @@ class NowPlayingPage extends StatelessWidget {
   final Object? artworkHeroTag;
 
   @override
+  State<NowPlayingPage> createState() => _NowPlayingPageState();
+}
+
+class _NowPlayingPageState extends State<NowPlayingPage> {
+  static const _maximumArtworkSize = 520.0;
+  PlaybackTrack? _track;
+
+  @override
+  void initState() {
+    super.initState();
+    _track = widget.controller.snapshot.track;
+    widget.controller.addListener(_updateTrack);
+  }
+
+  @override
+  void didUpdateWidget(NowPlayingPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_updateTrack);
+      _track = widget.controller.snapshot.track;
+      widget.controller.addListener(_updateTrack);
+    }
+  }
+
+  void _updateTrack() {
+    final track = widget.controller.snapshot.track;
+    if (!identical(track, _track)) setState(() => _track = track);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_updateTrack);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([controller, listening]),
+    listenable: Listenable.merge([widget.listening]),
     builder: (context, _) {
-      final state = controller.snapshot;
-      final track = state.track;
+      final controller = widget.controller;
+      final listening = widget.listening;
+      final track = _track;
       final details = listening?.details;
       final strings = AppLocalizations.of(context);
       final colors = Theme.of(context).colorScheme;
@@ -52,10 +88,10 @@ class NowPlayingPage extends StatelessWidget {
           size: size,
           decodeSize: _maximumArtworkSize,
         );
-        return artworkHeroTag == null
+        return widget.artworkHeroTag == null
             ? cover
             : Hero(
-                tag: artworkHeroTag!,
+                tag: widget.artworkHeroTag!,
                 curve: nowPlayingMotionCurve,
                 reverseCurve: nowPlayingMotionCurve,
                 flightShuttleBuilder: TrackArtwork.buildHeroFlight,
@@ -164,25 +200,31 @@ class NowPlayingPage extends StatelessWidget {
         );
       }
 
-      Widget lyrics({double? lineAnchorY}) => PlaybackLyrics(
-        trackKey: track?.path ?? '',
-        text: details?.lyrics,
-        position: state.position,
-        playing: state.phase == PlaybackPhase.playing,
-        canSeek: state.canSeek,
-        pendingSeek: state.pendingSeek,
-        offset: listening?.offset ?? Duration.zero,
-        loading: listening?.loading ?? false,
-        unavailable: details?.lyricsUnavailable ?? false,
-        offsetSaveFailed: listening?.offsetSaveFailed ?? false,
-        lineAnchorY: lineAnchorY,
-        onSeek: controller.seek,
-        onOffsetChanged: (offset) {
-          if (controller.snapshot.track?.path == track?.path) {
-            listening?.setOffset(offset);
-          }
+      Widget lyrics({double? lineAnchorY}) => ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) {
+          final state = controller.snapshot;
+          return PlaybackLyrics(
+            trackKey: track?.path ?? '',
+            text: details?.lyrics,
+            position: state.position,
+            playing: state.phase == PlaybackPhase.playing,
+            canSeek: state.canSeek,
+            pendingSeek: state.pendingSeek,
+            offset: listening?.offset ?? Duration.zero,
+            loading: listening?.loading ?? false,
+            unavailable: details?.lyricsUnavailable ?? false,
+            offsetSaveFailed: listening?.offsetSaveFailed ?? false,
+            lineAnchorY: lineAnchorY,
+            onSeek: controller.seek,
+            onOffsetChanged: (offset) {
+              if (controller.snapshot.track?.path == track?.path) {
+                listening?.setOffset(offset);
+              }
+            },
+            onRetry: () => listening?.retry(),
+          );
         },
-        onRetry: () => listening?.retry(),
       );
       return Material(
         color: colors.surface,
@@ -200,14 +242,14 @@ class NowPlayingPage extends StatelessWidget {
           child: Column(
             children: [
               WindowAppBar(
-                nativeRegions: nativeRegions,
+                nativeRegions: widget.nativeRegions,
                 backgroundColor: Colors.transparent,
                 title: Text(strings.nowPlaying),
                 leading: IconButton(
                   key: const ValueKey('now-playing-back'),
-                  focusNode: backFocus,
+                  focusNode: widget.backFocus,
                   tooltip: strings.backToLibrary,
-                  onPressed: onBack,
+                  onPressed: widget.onBack,
                   icon: const Icon(Symbols.arrow_back_rounded),
                 ),
               ),
@@ -218,9 +260,9 @@ class NowPlayingPage extends StatelessWidget {
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 1600),
                       child: SupportingLayout(
-                        panel: supportingPanel,
+                        panel: widget.supportingPanel,
                         minimumContentWidth: 800,
-                        onDismissOverlay: onCloseQueue,
+                        onDismissOverlay: widget.onCloseQueue,
                         child: LayoutBuilder(
                           builder: (context, constraints) {
                             final textScale = MediaQuery.textScalerOf(context)

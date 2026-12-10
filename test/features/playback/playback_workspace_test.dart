@@ -17,7 +17,8 @@ import 'package:cedarflake_shizuku/features/playback/presentation/now_playing_pa
 import 'package:cedarflake_shizuku/features/playback/presentation/playback_activity_indicator.dart';
 import 'package:cedarflake_shizuku/features/playback/presentation/track_artwork.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
-import 'package:flutter/gestures.dart' show PointerDeviceKind, kPressTimeout;
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, PointerScrollEvent, kPressTimeout;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,6 +27,62 @@ import '../../support/fake_playback_backend.dart';
 import '../../support/fake_window_backend.dart';
 
 void main() {
+  testWidgets('list scrolling dismisses hover hints and preserves actions', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final playback = await pumpPlayer(tester, FakePlaybackBackend());
+    await tester.tap(find.byKey(const ValueKey('track-0')));
+    await finishPlayback(tester, playback);
+    await tester.tap(find.byKey(const ValueKey('open-queue')));
+    await finishTransitions(tester);
+    final strings = AppLocalizations.of(
+      tester.element(find.byType(ActionMenuButton).first),
+    );
+    final hint = find.text(strings.trackActions, findRichText: true);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+
+    for (final listKey in ['library-songs', 'queue-list']) {
+      final list = find.byKey(PageStorageKey(listKey));
+      Finder menu() => find
+          .descendant(of: list, matching: find.byType(ActionMenuButton))
+          .hitTestable()
+          .first;
+      await mouse.moveTo(tester.getCenter(menu()));
+      await tester.pump(const Duration(seconds: 1));
+      expect(hint, findsOneWidget);
+      final position = tester.getCenter(menu());
+      await tester.sendEventToBinding(
+        PointerScrollEvent(
+          position: position,
+          scrollDelta: const Offset(0, 800),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(hint, findsNothing, reason: listKey);
+      expect(tester.takeException(), isNull);
+
+      await mouse.moveTo(Offset.zero);
+      await tester.pump();
+      await mouse.moveTo(tester.getCenter(menu()));
+      await tester.pump(const Duration(seconds: 1));
+      expect(hint, findsOneWidget);
+      await tester.tap(menu());
+      await finishTransitions(tester);
+      expect(find.byType(MenuItemButton).hitTestable(), findsWidgets);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await finishTransitions(tester);
+      await mouse.moveTo(Offset.zero);
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+  });
+
   testWidgets(
     'hovered list menus retire without blocking playback pointer input',
     (tester) async {

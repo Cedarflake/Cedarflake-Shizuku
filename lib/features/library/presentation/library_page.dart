@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/presentation/scroll_tooltip_dismissal.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/library_controller.dart';
 import '../domain/library_snapshot.dart';
@@ -153,23 +154,25 @@ class LibraryPage extends StatelessWidget {
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: TabBarView(
-                        children: [
-                          LibrarySongsView(
-                            controller: controller,
-                            snapshot: snapshot,
-                            playTrack: playTrack,
-                            playNext: playNext,
-                            addToQueue: addToQueue,
-                          ),
-                          LibrarySourcesView(
-                            snapshot: snapshot,
-                            onRescan: busy
-                                ? null
-                                : (path) => controller.importFolder(path),
-                            onRemove: busy ? null : controller.removeSource,
-                          ),
-                        ],
+                      child: ScrollTooltipDismissal(
+                        child: TabBarView(
+                          children: [
+                            LibrarySongsView(
+                              controller: controller,
+                              snapshot: snapshot,
+                              playTrack: playTrack,
+                              playNext: playNext,
+                              addToQueue: addToQueue,
+                            ),
+                            LibrarySourcesView(
+                              snapshot: snapshot,
+                              onRescan: busy
+                                  ? null
+                                  : (path) => controller.importFolder(path),
+                              onRemove: busy ? null : controller.removeSource,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),

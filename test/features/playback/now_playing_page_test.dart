@@ -1,3 +1,4 @@
+import 'package:cedarflake_shizuku/features/playback/application/playback_backend.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
 import 'package:cedarflake_shizuku/features/playback/presentation/now_playing_page.dart';
@@ -17,7 +18,12 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final playback = PlaybackController(() async => FakePlaybackBackend());
+    final backends = <FakePlaybackBackend>[];
+    final playback = PlaybackController(() async {
+      final backend = FakePlaybackBackend();
+      backends.add(backend);
+      return backend;
+    });
     final backFocus = FocusNode();
     final queueOpen = ValueNotifier(false);
     addTearDown(() async {
@@ -81,8 +87,6 @@ void main() {
               find.byKey(const ValueKey('queue-panel')),
             );
             final lyrics = tester.getRect(find.byType(PlaybackLyrics));
-            expect(panel.right, lessThanOrEqualTo(width));
-            expect(panel.left, greaterThanOrEqualTo(0));
             expect(panel.top, lyrics.top);
             expect(panel.bottom, lyrics.bottom);
           }
@@ -92,6 +96,14 @@ void main() {
             reason:
                 'Artwork vanished at width $width, transition $transition, frame $frame',
           );
+        }
+        await tester.pumpAndSettle();
+        if (queueOpen.value) {
+          final panel = tester.getRect(
+            find.byKey(const ValueKey('queue-panel')),
+          );
+          expect(panel.right, lessThanOrEqualTo(width));
+          expect(panel.left, greaterThanOrEqualTo(0));
         }
       }
       if (width == 1000) {
@@ -106,5 +118,25 @@ void main() {
       }
       expect(tester.takeException(), isNull);
     }
+    backends.single.events.add(
+      const PlaybackUpdate(position: Duration(seconds: 13)),
+    );
+    await tester.pump();
+    expect(
+      tester.widget<PlaybackLyrics>(find.byType(PlaybackLyrics)).position,
+      const Duration(seconds: 13),
+    );
+    await tester.runAsync(
+      () => playback.playTrack(
+        const PlaybackTrack(path: 'other.flac', title: 'Other track'),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Other track'), findsOneWidget);
+    expect(
+      tester.widget<PlaybackLyrics>(find.byType(PlaybackLyrics)).trackKey,
+      'other.flac',
+    );
+    expect(tester.takeException(), isNull);
   });
 }

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Supplies the missing wavy track while Slider owns input and accessibility.
@@ -36,6 +37,7 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
     vsync: this,
     animationBehavior: AnimationBehavior.preserve,
   );
+  late final _trackShape = _WaveTrackShape(phase: _phase);
   late final AppLifecycleListener _lifecycle;
   bool _visible = true;
 
@@ -88,17 +90,16 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
   Widget build(BuildContext context) => RepaintBoundary(
     child: SizedBox(
       height: 40,
-      child: AnimatedBuilder(
+      child: _WaveRepaint(
         animation: _phase,
-        // Keep this portal separate from the volume slider's traversal parent.
-        child: Semantics(container: true, child: widget.child),
-        builder: (context, child) => SliderTheme(
+        child: SliderTheme(
           data: SliderTheme.of(context).copyWith(
             trackHeight: 4,
-            trackShape: _WaveTrackShape(phase: _phase.value),
+            trackShape: _trackShape,
             showValueIndicator: ShowValueIndicator.onDrag,
           ),
-          child: child!,
+          // Keep this portal separate from the volume slider's traversal parent.
+          child: Semantics(container: true, child: widget.child),
         ),
       ),
     ),
@@ -112,10 +113,56 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
   }
 }
 
+// The track reads the phase during paint. Its clock does not change Slider layout,
+// input or semantics, so it must not rebuild SliderTheme on every animation tick.
+class _WaveRepaint extends SingleChildRenderObjectWidget {
+  const _WaveRepaint({required this.animation, required super.child});
+
+  final Animation<double> animation;
+
+  @override
+  _RenderWaveRepaint createRenderObject(BuildContext context) =>
+      _RenderWaveRepaint(animation);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderWaveRepaint renderObject,
+  ) {
+    renderObject.animation = animation;
+  }
+}
+
+class _RenderWaveRepaint extends RenderProxyBox {
+  _RenderWaveRepaint(this._animation);
+
+  Animation<double> _animation;
+
+  set animation(Animation<double> value) {
+    if (identical(_animation, value)) return;
+    if (attached) _animation.removeListener(markNeedsPaint);
+    _animation = value;
+    if (attached) _animation.addListener(markNeedsPaint);
+    markNeedsPaint();
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _animation.addListener(markNeedsPaint);
+  }
+
+  @override
+  void detach() {
+    _animation.removeListener(markNeedsPaint);
+    super.detach();
+  }
+}
+
 class _WaveTrackShape extends SliderTrackShape with BaseSliderTrackShape {
   const _WaveTrackShape({required this.phase});
 
-  final double phase;
+  final Animation<double> phase;
   static const _wavelength = 40.0;
   static const _amplitude = 3.0;
 
@@ -198,11 +245,11 @@ class _WaveTrackShape extends SliderTrackShape with BaseSliderTrackShape {
       final path = Path();
       const frequency = math.pi * 2 / _wavelength;
       double height(double x) =>
-          _amplitude * math.sin(x * frequency - phase * math.pi * 2);
+          _amplitude * math.sin(x * frequency - phase.value * math.pi * 2);
       double slope(double x) =>
           _amplitude *
           frequency *
-          math.cos(x * frequency - phase * math.pi * 2);
+          math.cos(x * frequency - phase.value * math.pi * 2);
       var x = inset;
       path.moveTo(x, height(x));
       // Quarter-wave cubic segments keep work proportional to the visible width.

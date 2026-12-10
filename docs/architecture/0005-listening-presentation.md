@@ -48,6 +48,8 @@ Shizuku adds keyboard selection/seek and selection semantics around that view, p
 existing playback timeline and combines disableAnimations with reduceMotion. Hidden views
 detach progress, and the component retires its scroll/ticker/timer resources. Untimed lyrics
 use normal scrollable text; missing lyrics never imply that a recording is instrumental.
+Playback position notifications rebuild the lyric region only. Artwork, metadata measurement
+and page layout observe track/details changes independently from the playback clock.
 
 The pinned lyric view owns its ScrollController and exposes no wheel-motion parameter.
 Its scrollAnimation setting controls follow/line navigation, while Flutter pointerScroll moves

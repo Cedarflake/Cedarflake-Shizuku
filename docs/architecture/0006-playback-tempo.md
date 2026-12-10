@@ -53,6 +53,9 @@ Unavailable media, silence and unusable estimates leave the wave on its fallback
 period. Native/backend errors stay in the adapter and do not change playback state.
 The existing Slider retains seeking, focus and semantics; changing tempo only updates
 the track animation period. Pause, hidden views and reduced motion freeze the phase.
+The track shape reads that phase during paint. A RenderProxyBox subscribes only while
+attached and marks painting dirty; wave ticks do not rebuild SliderTheme or request
+layout/semantics work. Slider continues to own all pointer and keyboard input.
 
 ## Alternatives and validation
 
