@@ -15,6 +15,7 @@ void main() {
       bool playing = false,
       bool reduced = false,
       bool ticking = true,
+      double? bpm,
     }) => MaterialApp(
       theme: shizukuTheme(Brightness.light),
       home: MediaQuery(
@@ -29,6 +30,7 @@ void main() {
                   key: const ValueKey('capture'),
                   child: PlaybackSeekTrack(
                     playing: playing,
+                    bpm: bpm,
                     child: Slider(value: 0.65, onChanged: (_) {}),
                   ),
                 ),
@@ -61,6 +63,14 @@ void main() {
     await tester.pumpWidget(scene(playing: true));
     await tester.pump(const Duration(milliseconds: 125));
     expect(await pixels(), isNot(orderedEquals(initial)));
+
+    final beforeTempo = await pixels();
+    await tester.pumpWidget(scene(playing: true, bpm: 120));
+    expect(await pixels(), orderedEquals(beforeTempo));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(await pixels(), isNot(orderedEquals(beforeTempo)));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(await pixels(), orderedEquals(beforeTempo));
 
     await tester.pumpWidget(scene());
     final paused = await pixels();

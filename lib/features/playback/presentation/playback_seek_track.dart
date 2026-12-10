@@ -7,12 +7,14 @@ class PlaybackSeekTrack extends StatefulWidget {
   const PlaybackSeekTrack({
     required this.playing,
     required this.child,
+    this.bpm,
     super.key,
   });
 
   static const verticalOffset = 10.0;
   final bool playing;
   final Slider child;
+  final double? bpm;
 
   @override
   State<PlaybackSeekTrack> createState() => _PlaybackSeekTrackState();
@@ -20,7 +22,16 @@ class PlaybackSeekTrack extends StatefulWidget {
 
 class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
     with SingleTickerProviderStateMixin {
-  static const _period = Duration(milliseconds: 750);
+  Duration get _period {
+    final bpm = widget.bpm;
+    if (bpm == null || !bpm.isFinite || bpm <= 0) {
+      return const Duration(milliseconds: 750);
+    }
+    return Duration(
+      microseconds: (120000000 / bpm).clamp(600000, 1800000).round(),
+    );
+  }
+
   late final _phase = AnimationController(
     vsync: this,
     animationBehavior: AnimationBehavior.preserve,

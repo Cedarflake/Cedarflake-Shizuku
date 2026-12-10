@@ -2,15 +2,19 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
+import 'package:flutter/foundation.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
+import 'package:soundtouch_bpm/soundtouch_bpm.dart';
 
 import '../../features/library/application/library_controller.dart';
 import '../../features/library/adapters/sqlite_library_gateway.dart';
 import '../../features/playback/adapters/mpv_playback_backend.dart';
 import '../../features/playback/application/playback_controller.dart';
 import '../../features/playback/application/listening_controller.dart';
+import '../../features/playback/application/playback_tempo.dart';
+import '../../features/playback/adapters/mpv_tempo_analyzer.dart';
 import '../../features/playback/adapters/local_listening_details_reader.dart';
 import '../../features/playback/adapters/native_lyric_offset_store.dart';
 import '../../features/playback/adapters/native_volume_preference_store.dart';
@@ -29,6 +33,11 @@ import '../window/window_controller.dart';
 void bootstrap() {
   WidgetsFlutterBinding.ensureInitialized();
   MpvPlaybackBackend.registerLicenses();
+  LicenseRegistry.addLicense(
+    () => Stream.value(
+      LicenseEntryWithLineBreaks(['SoundTouch'], soundTouchLicense),
+    ),
+  );
   // Native chrome and size changes synchronously dispatch window metrics.
   // Configure the window before the widget tree starts building.
   final backend = NativeWindowBackend.create();
@@ -52,6 +61,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
   late final PlaybackController _playback;
   late final PlaybackSession _session;
   late final ListeningController _listening;
+  late final PlaybackTempo _tempo;
   late final ActivationController _activation;
   late final NativeActivationSource _activationSource;
 
@@ -76,6 +86,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
       volumeStore: const NativeVolumePreferenceStore(),
     );
     _session = PlaybackSession(_playback);
+    _tempo = PlaybackTempo(_playback, MpvTempoAnalyzer());
     _listening = ListeningController(
       _playback,
       const LocalListeningDetailsReader(),
@@ -90,6 +101,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
       backend,
       beforeClose: () async {
         await _activationSource.beginClose();
+        await _tempo.retire();
         await _listening.retire();
         await _session.retire();
         await _library.retire();
@@ -123,6 +135,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     library: _library,
     session: _session,
     listening: _listening,
+    tempo: _tempo,
     selectFolder: () => getDirectoryPath(),
   );
 
@@ -131,6 +144,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     _activationSource.dispose();
     _activation.dispose();
     _window.dispose();
+    _tempo.dispose();
     _listening.dispose();
     _session.dispose();
     _playback.dispose();

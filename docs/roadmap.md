@@ -13,6 +13,9 @@ R3 playback-session implementation and its final desktop pointer review are comp
 R4 regular listening and its final desktop qualification are complete;
 [R4 acceptance](acceptance/r4-regular-listening.md) owns the qualification boundary.
 R5 through R9 remain planned.
+A [tempo-driven wave follow-up](plans/playback-tempo.md) is active before R5; it adds
+bounded BPM estimation without reopening the completed R4 scope. Its implementation,
+native integration and automated checks are complete; final visual review remains open.
 The theme-control follow-up brings System/Light/Dark selection and preference persistence forward
 from R7; R4 integrates artwork-derived color and lyrics within its accepted scope.
 Volume and mute preferences also persist through restart; full-session restoration remains R6.

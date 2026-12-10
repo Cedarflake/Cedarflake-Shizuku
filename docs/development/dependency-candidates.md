@@ -14,6 +14,7 @@ from candidates and link to the relevant integration decisions.
 | R1 | Storage and files | `sqlite3` 3.9.2, `file_selector`, `path_provider` and `path`; retain the existing catalog worker and migrations |
 | R2 | Playback | Patched `mpv_audio_kit` 0.8.1 for Windows x64; [ADR 0004](../architecture/0004-basic-playback.md) owns native artifacts, licensing and retirement |
 | R3 | Session and composition | Existing Dart/Flutter ownership and playback-session operations; add a state-management dependency only for a demonstrated shared-state need |
+| R4 follow-up | Tempo-driven wave | SoundTouch 2.4.1 `getBpm` through a replaceable LGPL DLL; existing libmpv supplies bounded silent decoding; [ADR 0006](../architecture/0006-playback-tempo.md) owns estimation limits and retirement |
 
 [ADR 0003](../architecture/0003-local-library-storage.md) owns the library admissions.
 Drift remains an option if later relational/reactive requirements justify migration. Playback

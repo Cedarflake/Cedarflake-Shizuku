@@ -61,8 +61,10 @@ components and verify the actual window against the reference at each affected d
   The second row places the seek slider across the available width,
   with elapsed time and duration at its ends. The seek handle's bottom inset matches the first-row
   controls' top inset. The played segment uses a thin wave that moves only during playback,
-  with a 750 ms cycle independently of track duration, window width and seek progress;
-  pausing freezes its current shape and phase, and resuming continues from that phase.
+  with a cycle of two detected beats, bounded to 600–1800 ms, independently of track
+  duration, window width and seek progress. Missing tempo uses the 750 ms cycle;
+  a new estimate changes the period without resetting the displayed phase.
+  Pausing freezes its current shape and phase, and resuming continues from that phase.
   Reduced motion also freezes the wave. The remaining segment and volume use thin straight tracks.
   The progress handle advances smoothly between playback-clock updates. Pause and buffering stop
   prediction; dragging, seeking and track changes take priority immediately. Predictions are bounded

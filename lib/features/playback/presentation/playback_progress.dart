@@ -14,11 +14,13 @@ class PlaybackProgress extends StatefulWidget {
   const PlaybackProgress({
     required this.state,
     required this.onSeek,
+    this.bpm,
     super.key,
   });
 
   final PlaybackSnapshot state;
   final ValueChanged<Duration> onSeek;
+  final double? bpm;
 
   @override
   State<PlaybackProgress> createState() => _PlaybackProgressState();
@@ -163,6 +165,7 @@ class _PlaybackProgressState extends State<PlaybackProgress>
             ),
             Expanded(
               child: PlaybackSeekTrack(
+                bpm: widget.bpm,
                 playing:
                     state.phase == PlaybackPhase.playing && !state.buffering,
                 child: Slider(

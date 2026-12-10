@@ -93,6 +93,16 @@ install(DIRECTORY "${NATIVE_ASSETS_DIR}"
    DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
    COMPONENT Runtime)
 
+# Keep the LGPL detector's corresponding source alongside its replaceable DLL.
+set(TEMPO_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/soundtouch_bpm")
+set(TEMPO_NOTICE_DIR "${INSTALL_BUNDLE_DATA_DIR}/licenses/soundtouch_bpm")
+install(FILES "${TEMPO_SOURCE_DIR}/LICENSE" "${TEMPO_SOURCE_DIR}/README.md"
+  "${TEMPO_SOURCE_DIR}/UPSTREAM.md" "${TEMPO_SOURCE_DIR}/pubspec.yaml"
+  DESTINATION "${TEMPO_NOTICE_DIR}" COMPONENT Runtime)
+install(DIRECTORY "${TEMPO_SOURCE_DIR}/hook" "${TEMPO_SOURCE_DIR}/lib"
+  "${TEMPO_SOURCE_DIR}/src"
+  DESTINATION "${TEMPO_NOTICE_DIR}" COMPONENT Runtime)
+
 # Fully re-copy the assets directory on each build to avoid having stale files
 # from a previous install.
 set(FLUTTER_ASSET_DIR_NAME "flutter_assets")

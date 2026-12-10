@@ -17,3 +17,7 @@
 *.7z binary
 *.dll binary
 *.exe binary
+
+# Preserve whitespace in the upstream LGPL text and its embedded copy.
+third_party/soundtouch_bpm/LICENSE whitespace=-blank-at-eol
+third_party/soundtouch_bpm/lib/src/license.dart whitespace=-blank-at-eol

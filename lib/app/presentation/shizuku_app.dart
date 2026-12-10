@@ -5,6 +5,7 @@ import '../../l10n/app_localizations.dart';
 import '../../features/library/application/library_controller.dart';
 import '../../features/playback/application/playback_session.dart';
 import '../../features/playback/application/listening_controller.dart';
+import '../../features/playback/application/playback_tempo.dart';
 import '../../features/playback/domain/playback_queue.dart';
 import '../../features/library/application/library_gateway.dart';
 import '../../features/library/domain/library_snapshot.dart';
@@ -26,6 +27,7 @@ class ShizukuApp extends StatelessWidget {
     this.selectFolder,
     this.session,
     this.listening,
+    this.tempo,
     this.theme,
     this.accentColor,
     super.key,
@@ -37,6 +39,7 @@ class ShizukuApp extends StatelessWidget {
   final Future<String?> Function()? selectFolder;
   final PlaybackSession? session;
   final ListeningController? listening;
+  final PlaybackTempo? tempo;
   final ThemeController? theme;
   final ValueListenable<Color>? accentColor;
 
@@ -71,6 +74,7 @@ class ShizukuApp extends StatelessWidget {
       selectFolder: selectFolder,
       session: session,
       listening: listening,
+      tempo: tempo,
       theme: theme,
     ),
   );
@@ -84,6 +88,7 @@ class _ApplicationShell extends StatelessWidget {
     this.selectFolder,
     this.session,
     this.listening,
+    this.tempo,
     this.theme,
   });
   final WindowController window;
@@ -92,6 +97,7 @@ class _ApplicationShell extends StatelessWidget {
   final Future<String?> Function()? selectFolder;
   final PlaybackSession? session;
   final ListeningController? listening;
+  final PlaybackTempo? tempo;
   final ThemeController? theme;
 
   @override
@@ -157,6 +163,7 @@ class _ApplicationShell extends StatelessWidget {
         : PlaybackWorkspace(
             session: session!,
             listening: listening,
+            tempo: tempo,
             browserBuilder: page,
             nativeRegions: nativeRegions,
           );

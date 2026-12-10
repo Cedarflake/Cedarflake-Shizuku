@@ -566,6 +566,13 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
+  soundtouch_bpm:
+    dependency: "direct main"
+    description:
+      path: "third_party/soundtouch_bpm"
+      relative: true
+    source: path
+    version: "0.1.0"
   source_span:
     dependency: transitive
     description:
