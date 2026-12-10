@@ -366,6 +366,64 @@ void main() {
     );
   }
 
+  test(
+    'source removal is atomic and preserves media and other sources',
+    () async {
+      final bytes = waveBytes();
+      final sourceFile = await File(p.join(music.path, 'retained.wav'))
+          .writeAsBytes(bytes);
+      final other = await Directory(p.join(scratch.path, 'other')).create();
+      await File(p.join(other.path, 'other.wav')).writeAsBytes(bytes);
+      final library = await SqliteLibraryGateway.open(catalog);
+      final database = sqlite3.open(p.join(catalog, 'library.sqlite'));
+      try {
+        await library.importFolder(music.path);
+        final sourceId = (await finished(library)).sources.single.id;
+        await library.importFolder(other.path);
+        await finished(library);
+        database.execute('INSERT INTO work VALUES(?,?,?)', [
+          sourceId,
+          music.path,
+          'directory',
+        ]);
+        database.execute('INSERT INTO issues VALUES(?,?,?,?)', [
+          sourceId,
+          sourceFile.path,
+          sourceFile.path,
+          'inspection',
+        ]);
+        database.execute('''
+        CREATE TRIGGER reject_source_removal BEFORE DELETE ON sources
+        BEGIN SELECT RAISE(ABORT, 'Injected removal failure'); END;
+      ''');
+        await expectLater(
+          library.removeSource(sourceId),
+          throwsA(isA<LibraryFailure>()),
+        );
+        final retained = await library.snapshot(0);
+        expect(retained.total, 2);
+        expect(retained.sources, hasLength(2));
+        expect(retained.issues, hasLength(1));
+        expect(database.select('SELECT * FROM work'), hasLength(1));
+        database.execute('DROP TRIGGER reject_source_removal');
+        await library.removeSource(sourceId);
+        final removed = await library.snapshot(0);
+        expect(removed.sources.single.path, other.path);
+        expect(removed.total, 1);
+        expect(removed.tracks.single.path, p.join(other.path, 'other.wav'));
+        expect(removed.issues, isEmpty);
+        expect(database.select('SELECT * FROM work'), isEmpty);
+        expect(database.select('PRAGMA foreign_key_check'), isEmpty);
+        expect(await sourceFile.readAsBytes(), bytes);
+        await library.importFolder(music.path);
+        expect((await finished(library)).total, 2);
+      } finally {
+        database.close();
+        await library.close();
+      }
+    },
+  );
+
   test('database failure retains pending work until recovery', () async {
     final album = await Directory(p.join(music.path, 'album')).create();
     await File(p.join(album.path, 'song.wav')).writeAsBytes(waveBytes());

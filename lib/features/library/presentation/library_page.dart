@@ -213,6 +213,7 @@ class LibraryPage extends StatelessWidget {
                             onRescan: busy
                                 ? null
                                 : (path) => controller.importFolder(path),
+                            onRemove: busy ? null : controller.removeSource,
                           ),
                         ],
                       ),

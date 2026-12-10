@@ -22,7 +22,10 @@ components and verify the actual window against the reference at each affected d
   button with a tooltip at the bottom of the navigation rail. Songs, Albums, Artists, Genres and
   Folders are Library subviews. Registered music sources and their scan/recovery actions belong
   to the Folders tab inside Library; Settings does not contain source management. Folder entries
-  show their name, original path and actual scan state. Import remains the rail action.
+  show their name, with the original path and actual scan state in one metadata block.
+  Rescan and Remove live in the trailing overflow menu, without a separate action row.
+  Remove unregisters the source and its catalog entries; files on disk are preserved.
+  Import remains the rail action.
   Place the song count beside the Library heading. Library subviews have no separate descriptive
   subtitle row between the heading and tabs.
 - The rail has a menu control and a prominent folder-import action below it, followed by a 24dp

@@ -5,6 +5,7 @@ abstract interface class LibraryGateway {
   Future<LibrarySnapshot> snapshot(int page);
   Future<List<TrackSummary>> playbackTracks();
   Future<void> importFolder(String path);
+  Future<void> removeSource(int sourceId);
   Future<void> stop();
   Future<void> close();
 }

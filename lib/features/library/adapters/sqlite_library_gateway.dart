@@ -137,6 +137,11 @@ class SqliteLibraryGateway implements LibraryGateway {
   }
 
   @override
+  Future<void> removeSource(int sourceId) async {
+    await _call('removeSource', sourceId);
+  }
+
+  @override
   Future<void> stop() async {
     await _call('stop');
   }
@@ -469,6 +474,21 @@ void _libraryWorker((SendPort, String) arguments) {
           ]);
           stopping = false;
           active = scan(source, root);
+          changed(force: true);
+        case 'removeSource':
+          if (active != null || retiring) throw const LibraryFailure('busy');
+          final sourceId = request['argument'] as int;
+          db.execute('BEGIN IMMEDIATE');
+          try {
+            db.execute('DELETE FROM work WHERE source_id=?', [sourceId]);
+            db.execute('DELETE FROM issues WHERE source_id=?', [sourceId]);
+            db.execute('DELETE FROM tracks WHERE source_id=?', [sourceId]);
+            db.execute('DELETE FROM sources WHERE id=?', [sourceId]);
+            db.execute('COMMIT');
+          } catch (_) {
+            db.execute('ROLLBACK');
+            rethrow;
+          }
           changed(force: true);
         case 'stop':
           stopping = true;

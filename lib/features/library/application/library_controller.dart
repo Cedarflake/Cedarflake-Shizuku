@@ -15,11 +15,16 @@ class LibraryController extends ChangeNotifier {
   bool loading = true;
   bool stopping = false;
   bool importing = false;
+  bool removing = false;
   bool _disposed = false;
   bool _retiring = false;
   bool get isRetiring => _retiring;
   bool get isReady =>
-      _gateway != null && !loading && !_retiring && failure != 'storage';
+      _gateway != null &&
+      !loading &&
+      !removing &&
+      !_retiring &&
+      failure != 'storage';
   String? _lastImport;
   int _revision = 0;
   int _requestedPage = 0;
@@ -80,6 +85,7 @@ class LibraryController extends ChangeNotifier {
   Future<void> importFolder(String path) async {
     if (_gateway == null ||
         importing ||
+        removing ||
         snapshot.scanning ||
         _retiring ||
         _disposed) {
@@ -105,8 +111,28 @@ class LibraryController extends ChangeNotifier {
     _notify();
   }
 
+  Future<void> removeSource(int sourceId) async {
+    if (!isReady || importing || snapshot.scanning || _disposed) return;
+    final source = snapshot.sources.where((source) => source.id == sourceId);
+    if (source.isEmpty) return;
+    final path = source.single.path;
+    removing = true;
+    failure = null;
+    _notify();
+    try {
+      await _gateway!.removeSource(sourceId);
+      if (_lastImport == path) _lastImport = null;
+      await refresh();
+    } catch (error) {
+      failure = error is LibraryFailure ? error.code : 'storage';
+    } finally {
+      removing = false;
+      _notify();
+    }
+  }
+
   Future<void> retry() async {
-    if (_disposed || _retiring || loading || importing) return;
+    if (_disposed || _retiring || loading || importing || removing) return;
     if (failure == 'storage') {
       loading = true;
       ++_revision;

@@ -92,6 +92,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scanAgain => '重新扫描';
 
   @override
+  String get sourceActions => '文件夹操作';
+
+  @override
+  String get removeSource => '移除';
+
+  @override
   String get resumeScan => '继续扫描';
 
   @override

@@ -2,6 +2,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../app/presentation/action_menu_button.dart';
 import '../../../l10n/app_localizations.dart';
 import '../domain/library_snapshot.dart';
 import 'library_empty_state.dart';
@@ -10,11 +11,13 @@ class LibrarySourcesView extends StatelessWidget {
   const LibrarySourcesView({
     required this.snapshot,
     required this.onRescan,
+    this.onRemove,
     super.key,
   });
 
   final LibrarySnapshot snapshot;
   final ValueChanged<String>? onRescan;
+  final ValueChanged<int>? onRemove;
 
   @override
   Widget build(BuildContext context) {
@@ -33,46 +36,44 @@ class LibrarySourcesView extends StatelessWidget {
             key: ValueKey('source-${source.id}'),
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(Symbols.folder_rounded),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              p.windows.basename(source.path),
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              source.path,
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ],
+                  const Icon(Symbols.folder_rounded),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          p.windows.basename(source.path),
+                          style: Theme.of(context).textTheme.titleMedium,
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 4),
+                        Text(
+                          '${source.path} · ${_state(strings, source.state)}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 8),
-                  Row(
+                  const SizedBox(width: 12),
+                  ActionMenuButton(
+                    key: ValueKey('source-menu-${source.id}'),
+                    tooltip: strings.sourceActions,
                     children: [
-                      Expanded(child: Text(_state(strings, source.state))),
-                      const SizedBox(width: 12),
-                      TextButton(
+                      MenuItemButton(
+                        key: ValueKey('source-rescan-${source.id}'),
                         onPressed: onRescan == null
                             ? null
                             : () => onRescan!(source.path),
-                        child: Text(
-                          source.state == SourceScanState.complete
-                              ? strings.scanAgain
-                              : strings.resumeScan,
-                        ),
+                        child: Text(strings.scanAgain),
+                      ),
+                      MenuItemButton(
+                        key: ValueKey('source-remove-${source.id}'),
+                        onPressed: onRemove == null
+                            ? null
+                            : () => onRemove!(source.id),
+                        child: Text(strings.removeSource),
                       ),
                     ],
                   ),

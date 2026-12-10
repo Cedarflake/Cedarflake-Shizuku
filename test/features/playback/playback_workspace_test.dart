@@ -981,6 +981,8 @@ class _Gateway implements LibraryGateway {
   @override
   Future<void> importFolder(String path) async {}
   @override
+  Future<void> removeSource(int sourceId) async {}
+  @override
   Future<void> stop() async {}
   @override
   Future<void> close() async {}

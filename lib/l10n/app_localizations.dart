@@ -247,6 +247,18 @@ abstract class AppLocalizations {
   /// **'重新扫描'**
   String get scanAgain;
 
+  /// No description provided for @sourceActions.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件夹操作'**
+  String get sourceActions;
+
+  /// No description provided for @removeSource.
+  ///
+  /// In zh, this message translates to:
+  /// **'移除'**
+  String get removeSource;
+
   /// No description provided for @resumeScan.
   ///
   /// In zh, this message translates to:

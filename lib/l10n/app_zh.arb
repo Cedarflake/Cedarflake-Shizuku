@@ -40,6 +40,8 @@
   },
   "stopScan": "停止",
   "scanAgain": "重新扫描",
+  "sourceActions": "文件夹操作",
+  "removeSource": "移除",
   "resumeScan": "继续扫描",
   "scanIssues": "扫描中遇到的问题（最多显示 100 项）",
   "skippedFile": "已跳过链接或尚未下载的文件",
