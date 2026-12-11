@@ -725,6 +725,58 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'modal queue retains accessible actions and restores the player content',
+    (tester) async {
+      tester.view.physicalSize = const Size(720, 560);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final playback = await pumpPlayer(tester, FakePlaybackBackend());
+      await tester.tap(find.byKey(const ValueKey('track-0')));
+      await finishPlayback(tester, playback);
+      await tester.tap(find.byKey(const ValueKey('now-playing-entry')));
+      await finishTransitions(tester);
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(NowPlayingPage)),
+      );
+      final content = find.semantics.byLabel(
+        RegExp(RegExp.escape(strings.lyricsUnavailable)),
+      );
+      final panel = find.semantics.byLabel(
+        RegExp(RegExp.escape(strings.playbackQueue)),
+      );
+      final close = find.semantics.descendant(
+        of: panel,
+        matching: find.semantics.byPredicate(
+          (node) => node.tooltip == strings.closeQueue,
+        ),
+      );
+      expect(content, findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('open-queue')));
+      await finishTransitions(tester);
+      expect(content, findsNothing);
+      expect(panel, findsOneWidget);
+      expect(close, findsOneWidget);
+      expect(
+        find.semantics.descendant(
+          of: panel,
+          matching: find.semantics.byPredicate(
+            (node) => node.tooltip == strings.clearQueue,
+          ),
+        ),
+        findsOneWidget,
+      );
+      tester.semantics.tap(close);
+      await finishTransitions(tester);
+      expect(close, findsNothing);
+      expect(content, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
   testWidgets('queue motion reverses and preserves one panel across pages', (
     tester,
   ) async {
