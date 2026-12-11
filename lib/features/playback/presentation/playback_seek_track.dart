@@ -302,9 +302,9 @@ class _WaveTrackShape extends SliderTrackShape with BaseSliderTrackShape {
       final state = wave.value;
       var x = inset;
       path.moveTo(x, state.height(x));
-      // Eighth-wave cubics also resolve the blended accent's second harmonic.
+      // Resolve the shortest deposited waves even while the inlet grows longer.
       while (x < activeEnd) {
-        final next = math.min(x + state.wavelength / 8, activeEnd);
+        final next = math.min(x + 4, activeEnd);
         final third = (next - x) / 3;
         path.cubicTo(
           x + third,

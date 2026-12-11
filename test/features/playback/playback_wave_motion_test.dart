@@ -26,8 +26,10 @@ void main() {
       final impulsive = clock.state;
       expect(impulsive.pulse, greaterThan(impulsive.flow));
       expect(impulsive.wavelength, lessThan(flowing.wavelength));
+      expect(impulsive.speed, greaterThan(flowing.speed));
       run(_sustained, 300);
       expect(clock.state.flow, greaterThan(clock.state.pulse));
+      expect(clock.state.speed, lessThan(impulsive.speed));
     },
   );
 
@@ -47,7 +49,7 @@ void main() {
             : null,
       );
       speeds.add(state.speed);
-      expect(state.speed, inInclusiveRange(0.16, 2.85));
+      expect(state.speed, inInclusiveRange(1, 320));
     }
     expect(speeds.reduce(math.min), lessThan(steady * 0.8));
     expect(speeds.last, closeTo(steady, 0.02));
@@ -55,6 +57,72 @@ void main() {
     clock.clearTransient();
     expect(clock.state, same(previous));
     expect(clock.advance(seconds: 0), same(previous));
+  });
+
+  test('wavelength changes carry every existing wave at the same speed', () {
+    final clock = PlaybackWaveMotion();
+    const positions = [8.0, 100.0, 600.0, 1600.0, 8000.0];
+    // Continue through ring wrap as well as dense-to-calm transitions.
+    for (var frame = 0; frame < 19000; frame++) {
+      final before = clock.state;
+      final phases = positions.map(before.phaseAt).toList();
+      final state = clock.advance(
+        seconds: 1 / 60,
+        features: frame % 600 < 300 ? _percussive : _sustained,
+      );
+      final shift = state.distance - before.distance;
+      expect(shift, greaterThan(0));
+      for (var i = 0; i < positions.length; i++) {
+        final difference = state.phaseAt(positions[i] + shift) - phases[i];
+        expect(
+          math.atan2(math.sin(difference), math.cos(difference)),
+          closeTo(0, 1e-8),
+        );
+      }
+      if (frame % 300 == 0) {
+        for (final x in positions) {
+          const h = 0.001;
+          final numericalSlope =
+              (state.height(x + h) - state.height(x - h)) / (2 * h);
+          expect(state.slope(x), closeTo(numericalSlope, 1e-5));
+        }
+      }
+    }
+    final before = clock.state;
+    final phase = before.phaseAt(600);
+    clock.clearTransient();
+    final after = clock.advance(seconds: 1 / 60, features: _sustained);
+    expect(
+      after.phaseAt(600 + after.distance - before.distance),
+      closeTo(phase, 1e-8),
+    );
+  });
+
+  test('dense accents cannot accumulate braking or reverse the wave', () {
+    for (final interval in [30, 15, 8, 5]) {
+      final baseline = PlaybackWaveMotion();
+      final accented = PlaybackWaveMotion();
+      for (var frame = 0; frame < 900; frame++) {
+        final reference = baseline.advance(
+          seconds: 1 / 60,
+          features: _percussive,
+        );
+        final previousDistance = accented.state.distance;
+        final state = accented.advance(
+          seconds: 1 / 60,
+          features: _percussive,
+          accent: frame < 600 && frame % interval == 0
+              ? const PlaybackAccent(strength: 1, low: 1, confidence: 1)
+              : null,
+        );
+        expect(state.distance, greaterThan(previousDistance));
+        expect(
+          state.distance - reference.distance,
+          inInclusiveRange(-1e-8, 12),
+        );
+      }
+      expect(accented.state.distance, closeTo(baseline.state.distance, 1e-7));
+    }
   });
 
   test('invalid measurements and missing analysis retain bounded motion', () {

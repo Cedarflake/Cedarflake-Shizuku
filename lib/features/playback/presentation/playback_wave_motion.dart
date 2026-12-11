@@ -1,13 +1,16 @@
 import 'dart:math' as math;
 
 import '../domain/playback_dynamics.dart';
+import 'playback_wave_field.dart';
 
 typedef _Mix = ({double pulse, double elastic, double flow});
 
 class PlaybackWaveState {
   const PlaybackWaveState({
     this.phase = 0,
-    this.speed = 4 / 3,
+    this.speed = 160 / 3,
+    this.distance = 0,
+    this.field,
     this.amplitude = 3,
     this.wavelength = 40,
     this.sharpness = 0,
@@ -19,7 +22,11 @@ class PlaybackWaveState {
 
   /// Radians at x = 0, independent of viewport width and playback progress.
   final double phase;
+
+  /// Shared translation in logical pixels per second, independent of wavelength.
   final double speed;
+  final double distance;
+  final PlaybackWaveField? field;
   final double amplitude;
   final double wavelength;
   final double sharpness;
@@ -28,8 +35,12 @@ class PlaybackWaveState {
   final double elastic;
   final double flow;
 
+  double phaseAt(double x) => field == null
+      ? x / wavelength * _tau - phase
+      : -field!.sample(distance - x).phase;
+
   double height(double x) {
-    final angle = x / wavelength * _tau - phase;
+    final angle = phaseAt(x);
     final sine = math.sin(angle);
     final edged = _tanh(sine * 2.2) / _tanh(2.2);
     final bounce = elastic * impact * 0.16;
@@ -41,13 +52,14 @@ class PlaybackWaveState {
   }
 
   double slope(double x) {
-    final angle = x / wavelength * _tau - phase;
+    final sample = field?.sample(distance - x);
+    final angle = sample == null ? phaseAt(x) : -sample.phase;
+    final waveNumber = sample?.waveNumber ?? _tau / wavelength;
     final cosine = math.cos(angle);
     final edge = _tanh(math.sin(angle) * 2.2);
     final bounce = elastic * impact * 0.16;
     return amplitude *
-        _tau /
-        wavelength *
+        waveNumber *
         (cosine * (1 - sharpness) +
             (1 - edge * edge) * 2.2 * cosine / _tanh(2.2) * sharpness +
             bounce * 2 * math.cos(angle * 2)) /
@@ -58,6 +70,7 @@ class PlaybackWaveState {
 /// One continuously integrated gesture, blending audio evidence rather than genres.
 class PlaybackWaveMotion {
   PlaybackWaveState _state = const PlaybackWaveState();
+  final _field = PlaybackWaveField();
   double _time = 0;
   double _lastAccent = double.negativeInfinity;
   double _accentStrength = 0;
@@ -66,7 +79,11 @@ class PlaybackWaveMotion {
   double _activity = 0;
   double _sustain = 0;
   double _regularity = 0;
-  double _baseSpeed = 4 / 3;
+  double _baseSpeed = 160 / 3;
+  double _travelSpeed = 160 / 3;
+  double _travelDistance = 0;
+  double _kickOffset = 0;
+  double _kickVelocity = 0;
   double _baseAmplitude = 3;
   double _baseWavelength = 40;
   double _edge = 0;
@@ -78,6 +95,8 @@ class PlaybackWaveMotion {
   void clearTransient() {
     _lastAccent = double.negativeInfinity;
     _accentStrength = 0;
+    _travelDistance = _state.distance;
+    _kickOffset = _kickVelocity = 0;
     _evidence = 0;
     _fresh = true;
   }
@@ -119,7 +138,8 @@ class PlaybackWaveMotion {
           math.exp(-sinceAccent / 0.3) *
           (0.5 + 0.35 * math.exp(-sinceAccent / 0.12)),
     );
-    if (score >= threshold && sinceAccent >= 0.075) {
+    final newAccent = score >= threshold && sinceAccent >= 0.075;
+    if (newAccent) {
       _accentStrength = score;
       _lastAccent = _time;
       _evidence = math.max(_evidence, score);
@@ -134,11 +154,11 @@ class PlaybackWaveMotion {
     double blend(double pulse, double elastic, double flow) =>
         pulse * target.pulse + elastic * target.elastic + flow * target.flow;
     final fallback = bpm == null || !bpm.isFinite || bpm <= 0
-        ? 4 / 3
-        : 1000 / (120000 / bpm).clamp(500, 1800);
+        ? 160 / 3
+        : 40000 / (120000 / bpm).clamp(500, 1800);
     _baseSpeed = _approach(
       _baseSpeed,
-      source == null ? fallback : blend(1.12, 1.1, 0.79),
+      source == null ? fallback : blend(64, 48, 28),
       dt,
       0.65,
     );
@@ -158,26 +178,48 @@ class PlaybackWaveMotion {
 
     final age = _time - _lastAccent;
     final impulse = _accentStrength * math.exp(-age / 0.075);
-    final shove = _accentStrength * math.exp(-age / 0.02);
-    final hold = _accentStrength * _gaussian(age, 0.06, 0.025);
     final rebound = _accentStrength * _gaussian(age, 0.135, 0.05);
-    final speed = _approach(
-      _state.speed,
-      (_baseSpeed +
-              _energy * 0.28 +
-              _activity * 0.12 -
-              mix.flow * _sustain * 0.12 +
-              mix.pulse *
-                  (0.8 + _regularity * 0.2) *
-                  (2.8 * shove - 3.2 * hold + 0.35 * rebound) +
-              mix.elastic * (0.7 * shove - 0.3 * hold + 0.48 * rebound))
-          .clamp(0.16, 2.85),
+    final previousSpeed = _travelSpeed;
+    _travelSpeed = _approach(
+      _travelSpeed,
+      _baseSpeed + _energy * 10 + _activity * 6 - mix.flow * _sustain * 4,
       dt,
-      0.022,
+      0.22,
+    );
+    final travel = (previousSpeed + _travelSpeed) * 0.5 * dt;
+    _travelDistance += travel;
+    if (newAccent) {
+      _kickVelocity = math.min(
+        220,
+        _kickVelocity +
+            score * (mix.pulse * (180 + 40 * _regularity) + mix.elastic * 100),
+      );
+    }
+    // A critically damped forward displacement returns to zero. Dense accents
+    // can interrupt it without accumulating the old envelope's braking debt.
+    const stiffness = 25.0;
+    final velocity = _kickVelocity + stiffness * _kickOffset;
+    final decay = math.exp(-stiffness * dt);
+    final nextOffset = (_kickOffset + velocity * dt) * decay;
+    _kickVelocity = (_kickVelocity - stiffness * velocity * dt) * decay;
+    final minimumOffset = math.max(0.0, _kickOffset - travel * 0.65);
+    if (nextOffset < minimumOffset) {
+      _kickVelocity = (minimumOffset - _kickOffset) / dt;
+    }
+    _kickOffset = math.max(nextOffset, minimumOffset);
+    final distance = _travelDistance + _kickOffset;
+    final speed = (distance - _state.distance) / dt;
+    final wavelength = _approach(
+      _state.wavelength,
+      _baseWavelength + mix.flow * _sustain * 8 - _activity * 2,
+      dt,
+      0.85,
     );
     _state = PlaybackWaveState(
-      phase: (_state.phase + (_state.speed + speed) * 0.5 * dt * _tau) % _tau,
+      phase: _field.advance(distance, wavelength),
       speed: speed,
+      distance: distance,
+      field: _field,
       amplitude: _approach(
         _state.amplitude,
         (_baseAmplitude +
@@ -192,12 +234,7 @@ class PlaybackWaveMotion {
         dt,
         0.025,
       ),
-      wavelength: _approach(
-        _state.wavelength,
-        _baseWavelength + mix.flow * _sustain * 8 - _activity * 2,
-        dt,
-        0.85,
-      ),
+      wavelength: wavelength,
       sharpness: _approach(
         _state.sharpness,
         (_edge * _evidence + mix.pulse * 0.5 * impulse).clamp(0, 0.78),

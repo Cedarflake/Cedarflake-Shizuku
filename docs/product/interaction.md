@@ -74,8 +74,11 @@ components and verify the actual window against the reference at each affected d
   controls' top inset. The played segment uses a thin wave that moves only during playback,
   continuously mixing short impulses, elastic movement and sustained flow from the
   current audio. Rhythmic attacks, sustained sound and repeating patterns change the
-  mixture within a song; no fixed genre preset is selected. Wavelength, shape and
-  amplitude ease between mixtures while clear accents briefly push and hold the wave.
+  mixture within a song; no fixed genre preset is selected. Shape and amplitude ease
+  between mixtures while clear accents briefly push and hold the wave. Existing waves
+  move together at one speed; new spacing enters from the start of the track without
+  stretching existing waves. Dense passages increase overall travel, and sustained
+  passages reduce it; repeated accents do not accumulate slowdown.
   Timing is independent of track duration, window width, seek progress and output volume.
   Without signal measurements it uses two detected beats per cycle, bounded to
   500–1800 ms; without either input it uses 750 ms. Changes preserve displayed phase.

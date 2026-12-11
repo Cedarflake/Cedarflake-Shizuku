@@ -92,10 +92,19 @@ Presentation combines weighted onset density, sustained energy and rhythmic regu
 using the accepted experiment's continuous mixture. Percussive evidence gates impulse
 weight so numerous harmonic note attacks do not automatically become forceful kicks.
 The mixture changes wavelength, amplitude and shape; a new accent briefly pushes,
-holds and rebounds the same wave. One clock integrates speed without reversing or
-resetting phase. Mixtures ease over 450 ms, base style over 650 ms and wavelength
-over 850 ms; the accent response remains faster. Speed is bounded to 0.16–2.85 cycles
-per second, amplitude to 2–6 logical pixels. No song names, metadata genres or
+holds and rebounds the same wave. A shared distance clock translates existing waves
+in logical pixels rather than cycles; dense mixtures move faster than sustained ones
+without multiplying speed by their wavelength. An inlet phase field deposits new
+wavelengths into a fixed-size ring at four-pixel intervals. Local Hermite interpolation
+preserves phase and slope; changing density propagates along the track instead of
+stretching every visible wave around its left edge. The ring retains approximately
+16,000 logical pixels and extrapolates its oldest spacing beyond that extent.
+Mixtures ease over 450 ms, base style over 650 ms and inlet wavelength over 850 ms.
+Accents add a positive, critically damped displacement to the shared distance clock;
+the displacement returns to zero, so repeated accents do not accumulate braking.
+The return cannot consume more than 65% of a frame's baseline travel. Pause retains
+the displacement; seek/source replacement rebases the clock at its displayed distance.
+Amplitude remains bounded to 2–6 logical pixels. No song names, metadata genres or
 hand-authored timestamps influence the mixture.
 
 The existing Material Slider input and paint-only invalidation remain in place.
