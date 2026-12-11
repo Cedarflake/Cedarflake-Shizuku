@@ -4,9 +4,9 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:bass_bpm/bass_bpm.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
 import 'package:path/path.dart' as p;
-import 'package:soundtouch_bpm/soundtouch_bpm.dart';
 
 import '../../library/adapters/local_file_access.dart';
 import '../application/playback_tempo.dart';
@@ -186,35 +186,26 @@ class _MpvTempoAnalysis implements TempoAnalysis {
     final subscription = cancellation.listen((_) => cancelled = true);
     ready.send(cancellation.sendPort);
     RandomAccessFile? file;
-    SoundTouchBpmDetector? detector;
     try {
-      file = File(path).openSync();
-      final length = file.lengthSync();
+      file = await File(path).open();
+      final length = await file.length();
       if (length < _sampleRate * 4 * 10 ||
           length > _maxBytes ||
-          length % 4 != 0) {
+          length % 4 != 0 ||
+          cancelled) {
         return null;
       }
-      detector = SoundTouchBpmDetector();
-      final bytes = Uint8List(4096 * 4);
-      var remaining = length;
-      while (remaining > 0) {
-        if (cancelled) return null;
-        final count = file.readIntoSync(
-          bytes,
-          0,
-          remaining.clamp(0, bytes.length),
-        );
-        if (count == 0 || count % 4 != 0) return null;
-        detector.addSamples(Float32List.view(bytes.buffer, 0, count ~/ 4));
-        remaining -= count;
-        await Future<void>.delayed(Duration.zero);
-      }
-      if (cancelled) return null;
-      return detector.finish();
+      final bytes = await file.read(length);
+      if (cancelled || bytes.length != length) return null;
+      final estimate = analyzeMono(
+        Float32List.sublistView(bytes),
+        sampleRate: _sampleRate,
+      );
+      // Native analysis is bounded and synchronous; cancellation joins its return.
+      await Future<void>.delayed(Duration.zero);
+      return cancelled ? null : estimate;
     } finally {
-      detector?.dispose();
-      file?.closeSync();
+      await file?.close();
       await subscription.cancel();
       cancellation.close();
     }

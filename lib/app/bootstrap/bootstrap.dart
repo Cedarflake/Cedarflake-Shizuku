@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:bass_bpm/bass_bpm.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/foundation.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
-import 'package:soundtouch_bpm/soundtouch_bpm.dart';
 
 import '../../features/library/application/library_controller.dart';
 import '../../features/library/adapters/sqlite_library_gateway.dart';
@@ -34,9 +34,10 @@ void bootstrap() {
   WidgetsFlutterBinding.ensureInitialized();
   MpvPlaybackBackend.registerLicenses();
   LicenseRegistry.addLicense(
-    () => Stream.value(
-      LicenseEntryWithLineBreaks(['SoundTouch'], soundTouchLicense),
-    ),
+    () => Stream.fromIterable([
+      LicenseEntryWithLineBreaks(['BASS'], bassLicense),
+      LicenseEntryWithLineBreaks(['BASS FX'], bassFxLicense),
+    ]),
   );
   // Native chrome and size changes synchronously dispatch window metrics.
   // Configure the window before the widget tree starts building.

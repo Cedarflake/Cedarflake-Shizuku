@@ -14,21 +14,30 @@ continuous analysis input. The native PCM output is untimed, fixed to mono float
 It writes at most approximately 5.3 MB into a unique temporary directory. The decoder
 retires before the samples are read, and the directory is removed when the job finishes.
 
-SoundTouch 2.4.1 supplies an approximate tempo through its public getBpm API.
+BASS 2.4.18.3 and BASS FX 2.4.12.6 supply an approximate tempo through the public
+`BASS_FX_BPM_DecodeGet` API. Configure 40–320 BPM with no automatic-doubling flag.
+Pass only the bounded decoded PCM in an in-memory float WAV to a decode-only stream;
+initialize the BASS no-sound device, never a playback device.
 This estimate controls decorative motion, not a displayed musical measurement or
 beat grid. Harmonic ambiguity is accepted: a detector may choose a slower or faster
 metrical level. Keep upstream DSP and peak selection unchanged; do not guess
-corrective multipliers or infer tempo from unfiltered getBeats intervals.
+corrective multipliers or infer tempo from unfiltered beat intervals.
 
 Presentation maps two estimated beats to one wave cycle, bounded to 600–1800 ms.
 An unavailable estimate retains the 750 ms fallback. These limits keep detection
 errors from producing a nearly stationary or excessively fast animation. Only track
 replacement changes the estimate; seeking and window resizing do not restart analysis.
 
-The local soundtouch_bpm package uses the standard Dart native-assets build hook.
-Its pinned upstream sources, LGPL notices and thin exception-safe C ABI are kept
-with the package. Windows bundles the corresponding source under data/licenses and
-keeps the DLL replaceable. The Flutter license registry exposes the same notices.
+The local bass_bpm package uses the standard Dart native-assets build hook. Download
+official archives, verify pinned SHA256 digests and extract only the two Windows x64
+DLLs. Reuse verified build-cache artifacts; do not track proprietary binaries or depend
+on machine-specific paths. The wrapper validates input and releases the BPM state,
+stream, no-sound device and native allocation in finally blocks.
+
+BASS is closed source and free for qualifying non-commercial use; commercial use
+requires an appropriate license. This distribution condition is accepted for the
+detector without changing the application's own license. Windows bundles the required
+notices under data/licenses; Flutter's license registry exposes both BASS and BASS FX.
 
 ## Ownership and bounds
 
@@ -42,12 +51,13 @@ Inspection rejects reparse points and cloud placeholders before reading media.
 Only the selected track is analyzed; the library is not rescanned and source tags
 are never written. The source fingerprint is checked again before caching a result.
 
-Detection runs on a worker isolate with 4096-frame blocks. Cancellation crosses a
-SendPort and is checked between blocks; the worker releases the detector and file
-before completing. A 15-second deadline requests cancellation of decoding or detection.
-Blocking native finalization and individual filesystem calls must still return before
-retirement completes. The native boundary independently bounds input to 90 seconds
-and retires handles explicitly, with a NativeFinalizer as a fallback.
+Detection runs on a worker isolate. Cancellation crosses a SendPort and is checked
+before and after file reading and the bounded native call. Native detection is
+synchronous: cancellation joins its return instead of freeing an in-use native stream.
+The worker releases every native resource and the file before completing. A 15-second
+deadline requests cancellation of decoding or detection; individual filesystem and
+native calls must return before retirement completes. The native wrapper independently
+bounds input to 60 seconds and rejects non-finite samples.
 
 Unavailable media, silence and unusable estimates leave the wave on its fallback
 period. Native/backend errors stay in the adapter and do not change playback state.
@@ -59,21 +69,32 @@ layout/semantics work. Slider continues to own all pointer and keyboard input.
 
 ## Alternatives and validation
 
-Using the current playback PCM snapshots would duplicate samples. Adding another
-decoder would duplicate the admitted libmpv capability. Reimplementing tempo detection
-would add DSP maintenance without a demonstrated need.
+Using the current playback PCM snapshots would duplicate samples. Source-file decoding
+remains with libmpv; BASS consumes only its bounded float PCM. Reimplementing tempo
+detection would add DSP maintenance without a demonstrated need.
+
+SoundTouch's fixed valid range ends at 190 BPM and produced third-time aliases on
+some fast tracks. BASS FX's configurable range improved those real-track examples
+without editing the detector or adding per-song correction. Whole-track BASS analysis
+also produced inconsistent metrical choices, so analysis retains the same bounded window.
+Mixxx 2.5.6 was compared through its complete Queen Mary analysis workflow, including
+predominant-tempo selection; that GPL implementation is not integrated. The selected
+backend remains an approximate input for decorative motion.
 
 Qualify known-tempo and silent PCM through the packaged decoder and detector, source
 preservation, cache invalidation, cancellation and stale-result rejection. Verify wave
 phase continuity and the actual playback/pause/track-change flow before admission.
 Known-tempo checks establish representative detection and cache invalidation, not
 an accuracy guarantee across genres. Complex accents, weak beats and variable-tempo
-tracks can select a different metrical level. Queen Mary also selects half-time
-on some fixtures; its GPL integration is not admitted for this visual-only use.
+tracks can select a different metrical level. Both known-tempo signals and real music
+are required when comparing detectors; synthetic pulses alone do not establish
+usefulness on the music library.
 
 ## Evidence
 
-- [Pinned source and build APIs](../../third_party/soundtouch_bpm/UPSTREAM.md)
+- [Pinned artifacts, notices and build APIs](../../third_party/bass_bpm/UPSTREAM.md)
 - [mpv PCM output](https://mpv.io/manual/stable/#audio-output-drivers)
 - [Native PCM driver](https://github.com/mpv-player/mpv/blob/v0.42.0/audio/out/ao_pcm.c)
-- [SoundTouch BPM API](https://codeberg.org/soundtouch/soundtouch/src/tag/2.4.1/include/BPMDetect.h)
+- [BASS distribution and licensing](https://www.un4seen.com/bass.html)
+- [BASS FX BPM API](https://documentation.help/BASS_FX/BASS_FX_BPM_DecodeGet.htm)
+- [Mixxx beat analysis](https://github.com/mixxxdj/mixxx/blob/2.5.6/src/analyzer/analyzerbeats.cpp)

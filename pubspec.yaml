@@ -31,8 +31,8 @@ dependencies:
   image: 4.13.1
   mpv_audio_kit:
     path: third_party/mpv_audio_kit
-  soundtouch_bpm:
-    path: third_party/soundtouch_bpm
+  bass_bpm:
+    path: third_party/bass_bpm
 
 dev_dependencies:
   flutter_test:

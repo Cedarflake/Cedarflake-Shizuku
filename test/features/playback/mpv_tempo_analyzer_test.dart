@@ -2,10 +2,10 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:bass_bpm/bass_bpm.dart';
 import 'package:cedarflake_shizuku/features/playback/adapters/mpv_tempo_analyzer.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:soundtouch_bpm/soundtouch_bpm.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -36,45 +36,33 @@ void main() {
     },
   );
 
-  test(
-    'silence, unreadable input and cancellation recover without artifacts',
-    () async {
-      final root = await Directory.systemTemp.createTemp('shizuku-tempo-test-');
-      final scratch = await Directory('${root.path}/analysis').create();
-      final source = File('${root.path}/silent.wav');
-      final analyzer = MpvTempoAnalyzer(temporaryDirectory: scratch);
-      try {
-        await source.writeAsBytes(_wave(null));
-        final cancelled = analyzer.analyze(source.path);
-        cancelled.cancel();
-        expect(await cancelled.result, isNull);
-        expect(await analyzer.analyze(source.path).result, isNull);
-        expect(
-          await analyzer.analyze('${root.path}/missing.wav').result,
-          isNull,
-        );
-        final invalid = await File('${root.path}/invalid.flac')
-            .writeAsString('invalid');
-        expect(await analyzer.analyze(invalid.path).result, isNull);
-        expect(await scratch.list().toList(), isEmpty);
+  test('silence, unreadable input and cancellation recover without artifacts', () async {
+    final root = await Directory.systemTemp.createTemp('shizuku-tempo-test-');
+    final scratch = await Directory('${root.path}/analysis').create();
+    final source = File('${root.path}/silent.wav');
+    final analyzer = MpvTempoAnalyzer(temporaryDirectory: scratch);
+    try {
+      await source.writeAsBytes(_wave(null));
+      final cancelled = analyzer.analyze(source.path);
+      cancelled.cancel();
+      expect(await cancelled.result, isNull);
+      expect(await analyzer.analyze(source.path).result, isNull);
+      expect(await analyzer.analyze('${root.path}/missing.wav').result, isNull);
+      final invalid = await File('${root.path}/invalid.flac')
+          .writeAsString('invalid');
+      expect(await analyzer.analyze(invalid.path).result, isNull);
+      expect(await scratch.list().toList(), isEmpty);
 
-        final detector = SoundTouchBpmDetector();
-        try {
-          expect(
-            () => detector.addSamples(Float32List.fromList([double.nan])),
-            throwsA(isA<SoundTouchBpmException>()),
-          );
-          expect(detector.finish(), isNull);
-          expect(detector.finish, throwsStateError);
-        } finally {
-          detector.dispose();
-          detector.dispose();
-        }
-      } finally {
-        await root.delete(recursive: true);
-      }
-    },
-  );
+      expect(
+        () => analyzeMono(Float32List(22050 * 10)..[0] = double.nan),
+        throwsArgumentError,
+      );
+      // A rejected input must not retain the no-sound device or native stream.
+      expect(analyzeMono(Float32List(22050 * 10)), isNull);
+    } finally {
+      await root.delete(recursive: true);
+    }
+  });
 }
 
 Uint8List _wave(double? bpm) {

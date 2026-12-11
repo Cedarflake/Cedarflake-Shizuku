@@ -18,6 +18,6 @@
 *.dll binary
 *.exe binary
 
-# Preserve whitespace in the upstream LGPL text and its embedded copy.
-third_party/soundtouch_bpm/LICENSE whitespace=-blank-at-eol
-third_party/soundtouch_bpm/lib/src/license.dart whitespace=-blank-at-eol
+# Preserve upstream notices, whose heading underlines include seven equals signs.
+third_party/bass_bpm/licenses/*.txt whitespace=-blank-at-eol,-blank-at-eof conflict-marker-size=32
+third_party/bass_bpm/lib/src/licenses.dart whitespace=-blank-at-eol conflict-marker-size=32
