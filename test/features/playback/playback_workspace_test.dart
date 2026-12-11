@@ -57,6 +57,16 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(hint, findsOneWidget);
       final position = tester.getCenter(menu());
+      final scroll = tester
+          .state<ScrollableState>(
+            find.descendant(of: list, matching: find.byType(Scrollable)).first,
+          )
+          .position;
+      final origin = scroll.pixels;
+      final target = (origin + 800).clamp(
+        scroll.minScrollExtent,
+        scroll.maxScrollExtent,
+      );
       await tester.sendEventToBinding(
         PointerScrollEvent(
           position: position,
@@ -64,7 +74,12 @@ void main() {
         ),
       );
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 250));
+      expect(scroll.pixels, origin, reason: listKey);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(scroll.pixels, greaterThan(origin), reason: listKey);
+      expect(scroll.pixels, lessThan(target), reason: listKey);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(scroll.pixels, closeTo(target, .01), reason: listKey);
       expect(hint, findsNothing, reason: listKey);
       expect(tester.takeException(), isNull);
 
@@ -81,7 +96,7 @@ void main() {
       await mouse.moveTo(Offset.zero);
       await tester.pump(const Duration(milliseconds: 250));
     }
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets(
     'hovered list menus retire without blocking playback pointer input',

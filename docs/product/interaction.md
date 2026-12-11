@@ -55,6 +55,10 @@ components and verify the actual window against the reference at each affected d
   keyboard focus cues remain active.
 - Pointer clicks retain logical focus for return paths without keeping a keyboard focus highlight.
   Keyboard input restores visible focus cues; hovering does not change the input mode.
+- Vertical browsing, queue and settings views share the lyric view's short mouse-wheel easing.
+  Repeated wheel input preserves its distance; reversing or pressing a control interrupts the
+  previous motion. Retain native touchpad input, scrollbar dragging and queue reordering.
+  Reduced motion uses immediate wheel movement.
 - Search belongs to the browsing header. The rail import action invokes source registration.
 - The bottom playback bar persists across browsing and the full now-playing presentation. The
   application session owns playback independently of navigation and widget lifetime.

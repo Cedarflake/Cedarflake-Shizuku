@@ -18,6 +18,7 @@ import '../window/window_frame.dart';
 import 'app_browser.dart';
 import 'app_notifications.dart';
 import 'input_focus_policy.dart';
+import 'shizuku_scroll_behavior.dart';
 import 'shizuku_theme.dart';
 
 class ShizukuApp extends StatelessWidget {
@@ -57,6 +58,7 @@ class ShizukuApp extends StatelessWidget {
 
   Widget _buildApp(ThemeMode mode) => MaterialApp(
     debugShowCheckedModeBanner: false,
+    scrollBehavior: const ShizukuScrollBehavior(),
     onGenerateTitle: (context) => AppLocalizations.of(context).appName,
     locale: const Locale('zh'),
     supportedLocales: AppLocalizations.supportedLocales,

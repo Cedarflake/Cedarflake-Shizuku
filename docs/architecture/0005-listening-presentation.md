@@ -59,13 +59,20 @@ and page layout observe track/details changes independently from the playback cl
 The pinned lyric view owns its ScrollController and exposes no wheel-motion parameter.
 Its scrollAnimation setting controls follow/line navigation, while Flutter pointerScroll moves
 immediately. External controller-based wheel packages cannot attach through that public API.
-LyricsScrollBehavior therefore uses Flutter's public ScrollableDetails controller and
+The shared ShizukuScrollBehavior therefore uses Flutter's public ScrollableDetails controller and
 PointerSignalResolver to add a scoped wheel input adapter. A translucent sibling listener retains
 native pointer dispatch to the lyric view. DrivenScrollActivity owns the short easing animation;
 no lyric renderer, parser, drag physics or global binding is replaced. Repeated wheel input keeps
-its accumulated target, reversal uses the displayed position, and pointer input, layout changes,
-hidden views and retirement cancel the adapter's activity. Reduced motion uses native immediate
-wheel movement. Enabling mouse in dragDevices reuses Flutter's existing ballistic scrolling.
+its accumulated target, reversal uses the displayed position, and pointer input, invalidated targets,
+hidden views and retirement cancel the adapter's activity. Lazy extent estimates retain valid motion.
+Reduced motion uses native immediate wheel movement. Enabling mouse in dragDevices reuses
+Flutter's existing ballistic scrolling.
+
+MaterialApp applies that same adapter to vertical browsing, queue and settings views while
+retaining Material's scrollbar. LyricsScrollBehavior only opts out of scrollbars and enables
+mouse dragging. Existing ScrollController ownership, lazy lists and ReorderableListView remain
+unchanged. Controller-replacing wheel packages cannot also serve the lyric view's private controller;
+the shared adapter reuses the existing verified extension instead of adding another scrolling system.
 
 The accepted official mini-player example expands the complete playback container, moves the
 artwork independently, and fades text and controls between layouts. OpenContainer 3.0.0 scales
