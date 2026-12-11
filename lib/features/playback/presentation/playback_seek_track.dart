@@ -85,7 +85,8 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
           elapsed > const Duration(milliseconds: 500)) {
         _strength = target;
       } else {
-        final blend = 1 - math.exp(-elapsed.inMicroseconds / 250000);
+        final smoothingUs = target > _strength! ? 80000 : 180000;
+        final blend = 1 - math.exp(-elapsed.inMicroseconds / smoothingUs);
         _strength = _strength! + (target - _strength!) * blend;
       }
       _signalPosition = signal.position;

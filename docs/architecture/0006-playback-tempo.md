@@ -58,9 +58,10 @@ generation, playback intent, buffering, seek state and proximity to the playback
 Signal frames do not notify transport or rebuild the playback bar. Analysis failure
 ends that optional stream and falls back without changing playback state.
 
-The wave maps level and spectral activity to a bounded visual strength, smoothing
-over 250 ms. Strength supplies up to 950 ms of period change and BPM at most 150 ms;
-the resulting cycle is 500–1600 ms. This limits the visible impact of metrical aliases
+The wave maps level and spectral activity to a bounded visual strength with exponential
+smoothing: an 80 ms attack time constant follows accents, and a 180 ms release avoids
+abrupt deceleration between them. Strength supplies up to 950 ms of period change and
+BPM at most 150 ms; the resulting cycle is 500–1600 ms. This limits the visible impact of metrical aliases
 without presenting corrected BPM values. The existing Slider input, track geometry
 and paint-only invalidation remain in place. A single Ticker integrates elapsed frame
 time using the current period; frequent signal updates do not restart its clock.

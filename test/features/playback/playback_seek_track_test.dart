@@ -50,6 +50,36 @@ void main() {
     }
     // Continuous signal updates must not restart the clock and lose elapsed time.
     expect(distance, greaterThan(0.63));
+
+    var signalMs = 960;
+    Future<double> periodAfter(
+      double level,
+      double activity,
+      int frames,
+    ) async {
+      var advance = 0.0;
+      for (var frame = 0; frame < frames; frame++) {
+        signalMs += 16;
+        final previous = phase.value;
+        dynamics.value = PlaybackDynamics(
+          levelDb: level,
+          activity: activity,
+          position: Duration(milliseconds: signalMs),
+        );
+        expect(phase.value, previous);
+        await tester.pump(const Duration(milliseconds: 16));
+        advance = (phase.value - previous) % 1;
+      }
+      return 16 / advance;
+    }
+
+    await periodAfter(-24, 0.1, 60);
+    final accent = await periodAfter(-6, 0.25, 8);
+    expect(accent, lessThan(900));
+    final release = await periodAfter(-24, 0.1, 1);
+    expect(release, greaterThan(accent));
+    expect(release, lessThan(900));
+    expect(await periodAfter(-24, 0.1, 24), greaterThan(1100));
     await tester.pumpWidget(const SizedBox.shrink());
     expect(tester.binding.transientCallbackCount, 0);
   });

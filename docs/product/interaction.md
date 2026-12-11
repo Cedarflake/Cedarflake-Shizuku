@@ -80,8 +80,9 @@ components and verify the actual window against the reference at each affected d
   Tempo follows local segments throughout playback, refreshing every two seconds from
   a centered 12-second window and filtering isolated estimates through a three-result median.
   Seeking re-evaluates the new position; pause and buffering suspend analysis. Tempo
-  recognition has a short delay; signal measurements follow the audible position and
-  smooth motion over 250 ms. This does not synchronize wave crests to individual beats.
+  recognition has a short delay; signal measurements follow the audible position,
+  accelerating promptly on accents and easing back between them. This does not synchronize
+  wave crests to individual beats.
   Pausing freezes its current shape and phase, and resuming continues from that phase.
   Reduced motion also freezes the wave. The remaining segment and volume use thin straight tracks.
   On track replacement, retain the existing cover and theme while new artwork loads, then
