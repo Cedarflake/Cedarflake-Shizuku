@@ -72,13 +72,16 @@ components and verify the actual window against the reference at each affected d
   The second row places the seek slider across the available width,
   with elapsed time and duration at its ends. The seek handle's bottom inset matches the first-row
   controls' top inset. The played segment uses a thin wave that moves only during playback,
-  with a cycle of two detected beats, bounded to 600–1800 ms, independently of track
-  duration, window width and seek progress. Missing tempo uses the 750 ms cycle;
-  a new estimate changes the period without resetting the displayed phase.
+  responding primarily to the current audio's strength and rhythmic activity, with a
+  smaller tempo contribution. Denser or stronger passages can move faster at the same BPM.
+  The cycle stays within 600–1800 ms, independently of track duration, window width,
+  seek progress and output volume. Without signal measurements it uses two detected
+  beats per cycle; without either input it uses 750 ms. Changes preserve displayed phase.
   Tempo follows local segments throughout playback, refreshing every two seconds from
-  a 12-second window and filtering isolated estimates through a three-result median.
+  a centered 12-second window and filtering isolated estimates through a three-result median.
   Seeking re-evaluates the new position; pause and buffering suspend analysis. Tempo
-  recognition has a short delay and does not synchronize wave crests to individual beats.
+  recognition has a short delay; signal measurements follow the audible position and
+  smooth motion over 250 ms. This does not synchronize wave crests to individual beats.
   Pausing freezes its current shape and phase, and resuming continues from that phase.
   Reduced motion also freezes the wave. The remaining segment and volume use thin straight tracks.
   The progress handle advances smoothly between playback-clock updates. Pause and buffering stop

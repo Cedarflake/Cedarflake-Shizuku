@@ -14,8 +14,8 @@ R4 regular listening and its final desktop qualification are complete;
 [R4 acceptance](acceptance/r4-regular-listening.md) owns the qualification boundary.
 R5 through R9 remain planned.
 The [tempo-driven wave follow-up](plans/playback-tempo.md) extends the delivered per-track
-estimate to position-driven local tempo updates without reopening the completed R4 scope.
-Within-track updates are implemented and pass native continuous-playback checks;
+estimate to local tempo and current-audio strength/activity without reopening R4.
+These updates are implemented and pass native continuous-playback checks;
 the final desktop interaction review is deferred. The wider-range BASS FX
 integration, native packaging, lifecycle checks and real-track playback motion are qualified.
 The theme-control follow-up brings System/Light/Dark selection and preference persistence forward

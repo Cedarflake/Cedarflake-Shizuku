@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../domain/playback_state.dart';
+import '../domain/playback_dynamics.dart';
 import 'playback_seek_track.dart';
 
 String playbackTime(Duration value) {
@@ -15,12 +17,14 @@ class PlaybackProgress extends StatefulWidget {
     required this.state,
     required this.onSeek,
     this.bpm,
+    this.dynamics,
     super.key,
   });
 
   final PlaybackSnapshot state;
   final ValueChanged<Duration> onSeek;
   final double? bpm;
+  final ValueListenable<PlaybackDynamics?>? dynamics;
 
   @override
   State<PlaybackProgress> createState() => _PlaybackProgressState();
@@ -166,6 +170,7 @@ class _PlaybackProgressState extends State<PlaybackProgress>
             Expanded(
               child: PlaybackSeekTrack(
                 bpm: widget.bpm,
+                dynamics: widget.dynamics,
                 playing:
                     state.phase == PlaybackPhase.playing && !state.buffering,
                 child: Slider(

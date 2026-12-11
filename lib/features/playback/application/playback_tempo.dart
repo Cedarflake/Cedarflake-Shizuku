@@ -63,11 +63,15 @@ class PlaybackTempo extends ChangeNotifier {
         snapshot.pendingSeek == null;
     Duration? start;
     if (_track != null && active) {
-      final elapsed = snapshot.position - _window;
+      final elapsed = snapshot.position - _window ~/ 2;
+      final lastStart = snapshot.duration - _window;
+      final bounded = snapshot.duration > Duration.zero && elapsed > lastStart
+          ? lastStart
+          : elapsed;
       start = Duration(
-        microseconds: elapsed.isNegative
+        microseconds: bounded.isNegative
             ? 0
-            : elapsed.inMicroseconds ~/
+            : bounded.inMicroseconds ~/
                   _step.inMicroseconds *
                   _step.inMicroseconds,
       );

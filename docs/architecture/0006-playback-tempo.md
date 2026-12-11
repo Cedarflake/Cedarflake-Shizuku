@@ -4,15 +4,16 @@ Status: accepted
 
 ## Context and decision
 
-The seek wave uses an estimated track tempo. Analysis is an optional listening capability;
-the playback session remains the sole owner of audible output and transport.
+The seek wave combines estimated tempo with current audio strength and activity.
+Analysis is an optional listening capability; the playback session remains the sole
+owner of audible output and transport.
 
 Reuse the admitted mpv_audio_kit 0.8.1 public raw-property API for a separate silent
 decode. Its visualization PCM stream contains overlapping snapshots and cannot supply
 continuous analysis input. The native PCM output is untimed, fixed to mono float32 at
-22050 Hz, and configured without audio-device fallback. Analyze a trailing 12-second
-window at two-second playback-position intervals, using the opening window during
-initial warm-up. Each request supplies mpv's documented start and length options.
+22050 Hz, and configured without audio-device fallback. Analyze a centered 12-second
+window at two-second playback-position intervals, clamped to the file's boundaries.
+Each request supplies mpv's documented start and length options.
 It writes approximately 1.1 MB into a unique temporary directory. The decoder
 retires before the samples are read, and the directory is removed when the job finishes.
 
@@ -25,15 +26,47 @@ beat grid. Harmonic ambiguity is accepted: a detector may choose a slower or fas
 metrical level. Keep upstream DSP and peak selection unchanged; do not guess
 corrective multipliers or infer tempo from unfiltered beat intervals.
 
-Presentation maps two estimated beats to one wave cycle, bounded to 600–1800 ms.
-An unavailable estimate retains the 750 ms fallback. These limits keep detection
-errors from producing a nearly stationary or excessively fast animation. Publish the
+Without live measurements, presentation maps two estimated beats to one wave cycle,
+bounded to 600–1800 ms. An unavailable estimate retains the 750 ms fallback. These
+limits keep detection errors from producing a nearly stationary or excessively fast
+animation. Publish the
 median of the latest three usable segment estimates to suppress isolated outliers;
 the first estimate is available immediately, and two consecutive unavailable segments
 restore the fallback. Do not count a cached segment again after pause/resume.
 Seeking resets that short history and analyzes the new position. The window and median
 introduce recognition latency; this is not beat-phase synchronization. Resizing has no
 effect on analysis or wave speed.
+
+## Current-audio motion
+
+Reuse mpv_audio_kit's public pre-filter tap and BandProcessor. The audible backend adds
+an unconstrained AformatEffect as a dedicated, pass-through tap stage before output
+volume. Offline tempo players must not add this stage. The plugin's output PCM and
+waveform are process-global and cannot isolate these simultaneous players; the named
+filter tap avoids that interference. Initialize the player before obtaining its tap.
+
+MpvPlaybackDynamics owns a persistent isolate, its tap subscription and message ports.
+It retains one active frame and one latest pending frame. BandProcessor performs
+overlap handling, FFT and band smoothing on that worker, with 1024 samples, 32 bands
+and twofold overlap. The worker also measures RMS level and average positive band
+change per second. Activity expresses spectral change, not a beat count or BPM.
+Seek resets the generation and history; time discontinuities do the same. Superseded
+results are rejected, and closing joins the worker before the player is disposed.
+
+PlaybackController exposes a separate read-only signal notifier, gated by source
+generation, playback intent, buffering, seek state and proximity to the playback clock.
+Signal frames do not notify transport or rebuild the playback bar. Analysis failure
+ends that optional stream and falls back without changing playback state.
+
+The wave maps level and spectral activity to a bounded visual strength, smoothing
+over 250 ms. Strength supplies up to 700 ms of period change and BPM at most 150 ms;
+the resulting cycle is 600–1450 ms. This limits the visible impact of metrical aliases
+without presenting corrected BPM values. The existing Slider input, track geometry
+and paint-only invalidation remain in place. A single Ticker integrates elapsed frame
+time using the current period; frequent signal updates do not restart its clock.
+Frequency updates preserve phase. Pause, hidden views and reduced motion still freeze it.
+
+## Native packaging
 
 The local bass_bpm package uses the standard Dart native-assets build hook. Download
 official archives, verify pinned SHA256 digests and extract only the two Windows x64
@@ -118,3 +151,5 @@ usefulness on the music library.
 - [BASS FX BPM API](https://documentation.help/BASS_FX/BASS_FX_BPM_DecodeGet.htm)
 - [BASS continuous decode-stream example](https://www.un4seen.com/forum/?topic=13319.0)
 - [Mixxx beat analysis](https://github.com/mixxxdj/mixxx/blob/2.5.6/src/analyzer/analyzerbeats.cpp)
+- [mpv_audio_kit visualization APIs and examples](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Visualizer%20and%20analysis-topic.html)
+- [FFmpeg aformat](https://ffmpeg.org/ffmpeg-filters.html#aformat)

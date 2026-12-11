@@ -5,8 +5,10 @@ import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
 
 import '../application/playback_backend.dart';
 import '../domain/playback_state.dart';
+import '../domain/playback_dynamics.dart';
+import 'mpv_playback_dynamics.dart';
 
-class MpvPlaybackBackend implements PlaybackBackend {
+class MpvPlaybackBackend implements PlaybackBackend, PlaybackDynamicsSource {
   MpvPlaybackBackend._()
     : _player = mpv.Player(
         configuration: const mpv.PlayerConfiguration(
@@ -54,15 +56,29 @@ class MpvPlaybackBackend implements PlaybackBackend {
   static void registerLicenses() => mpv.registerLibmpvLicenses();
 
   static Future<PlaybackBackend> create() async {
+    MpvPlaybackBackend? backend;
     try {
       mpv.MpvAudioKit.ensureInitialized();
-      return MpvPlaybackBackend._();
+      backend = MpvPlaybackBackend._();
+      await backend._player.initialized;
+      backend._dynamics = MpvPlaybackDynamics(
+        backend._player.stream.tap(
+          mpv.AudioFilter.aformat,
+          side: mpv.TapSide.pre,
+        ),
+      );
+      return backend;
     } catch (_) {
+      await backend?.close();
       throw const PlaybackBackendException(PlaybackFailure.unavailable);
     }
   }
 
   final mpv.Player _player;
+  MpvPlaybackDynamics? _dynamics;
+  @override
+  Stream<PlaybackDynamics> get dynamics =>
+      _dynamics?.stream ?? const Stream.empty();
   final _updates = StreamController<PlaybackUpdate>.broadcast();
   final List<StreamSubscription<Object?>> _subscriptions = [];
   Completer<void>? _opened;
@@ -103,6 +119,10 @@ class MpvPlaybackBackend implements PlaybackBackend {
     _opened!.future.ignore();
     await _command(() async {
       await _player.initialized;
+      // A dedicated, unconstrained stage isolates this tap from offline players.
+      await _player.updateAudioEffects(
+        (effects) => [...effects, const mpv.AformatEffect()],
+      );
       await _player.setRawProperty('audio-fallback-to-null', 'no');
       await _player.open(
         mpv.Media(Uri.file(path, windows: Platform.isWindows).toString()),
@@ -147,6 +167,7 @@ class MpvPlaybackBackend implements PlaybackBackend {
       return;
     }
     final completion = Completer<void>();
+    _dynamics?.reset();
     final subscription = _player.stream.seekCompleted.listen((_) {
       if (!completion.isCompleted) completion.complete();
     });
@@ -154,6 +175,7 @@ class MpvPlaybackBackend implements PlaybackBackend {
       await _player.seek(position, exact: true);
       await completion.future.timeout(const Duration(seconds: 5));
     } finally {
+      _dynamics?.reset();
       await subscription.cancel();
     }
   });
@@ -171,6 +193,7 @@ class MpvPlaybackBackend implements PlaybackBackend {
         await subscription.cancel();
       }
       _subscriptions.clear();
+      await _dynamics?.close();
       if (!(_opened?.isCompleted ?? true)) {
         _opened!.completeError(
           const PlaybackBackendException(PlaybackFailure.unavailable),

@@ -1,7 +1,10 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../domain/playback_dynamics.dart';
 
 /// Supplies the missing wavy track while Slider owns input and accessibility.
 class PlaybackSeekTrack extends StatefulWidget {
@@ -9,6 +12,7 @@ class PlaybackSeekTrack extends StatefulWidget {
     required this.playing,
     required this.child,
     this.bpm,
+    this.dynamics,
     super.key,
   });
 
@@ -16,6 +20,7 @@ class PlaybackSeekTrack extends StatefulWidget {
   final bool playing;
   final Slider child;
   final double? bpm;
+  final ValueListenable<PlaybackDynamics?>? dynamics;
 
   @override
   State<PlaybackSeekTrack> createState() => _PlaybackSeekTrackState();
@@ -25,6 +30,14 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
     with SingleTickerProviderStateMixin {
   Duration get _period {
     final bpm = widget.bpm;
+    if (_strength case final strength?) {
+      final tempo = bpm == null || !bpm.isFinite
+          ? 0.5
+          : ((bpm - 60) / 240).clamp(0.0, 1.0);
+      return Duration(
+        microseconds: ((1450 - strength * 700 - tempo * 150) * 1000).round(),
+      );
+    }
     if (bpm == null || !bpm.isFinite || bpm <= 0) {
       return const Duration(milliseconds: 750);
     }
@@ -33,17 +46,57 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
     );
   }
 
-  late final _phase = AnimationController(
-    vsync: this,
-    animationBehavior: AnimationBehavior.preserve,
-  );
+  final _phase = ValueNotifier(0.0);
+  late final _ticker = createTicker(_advance);
+  Duration _lastTick = Duration.zero;
+
+  void _advance(Duration elapsed) {
+    final previous = _lastTick;
+    _lastTick = elapsed;
+    _phase.value =
+        (_phase.value +
+            (elapsed - previous).inMicroseconds / _period.inMicroseconds) %
+        1;
+  }
+
   late final _trackShape = _WaveTrackShape(phase: _phase);
   late final AppLifecycleListener _lifecycle;
   bool _visible = true;
+  double? _strength;
+  Duration? _signalPosition;
+
+  void _dynamicsChanged() {
+    final signal = widget.dynamics?.value;
+    if (signal == null ||
+        !signal.levelDb.isFinite ||
+        !signal.activity.isFinite) {
+      _strength = null;
+      _signalPosition = null;
+    } else {
+      final level = ((signal.levelDb + 30) / 24).clamp(0.0, 1.0);
+      final activity = (signal.activity * 4).clamp(0.0, 1.0);
+      final target = (level * 0.85 + activity * 0.15).clamp(0.0, 1.0);
+      final elapsed = _signalPosition == null
+          ? null
+          : signal.position - _signalPosition!;
+      if (_strength == null ||
+          elapsed == null ||
+          elapsed.isNegative ||
+          elapsed > const Duration(milliseconds: 500)) {
+        _strength = target;
+      } else {
+        final blend = 1 - math.exp(-elapsed.inMicroseconds / 250000);
+        _strength = _strength! + (target - _strength!) * blend;
+      }
+      _signalPosition = signal.position;
+    }
+    if (mounted) _syncMotion();
+  }
 
   @override
   void initState() {
     super.initState();
+    widget.dynamics?.addListener(_dynamicsChanged);
     _visible =
         WidgetsBinding.instance.lifecycleState == null ||
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed ||
@@ -61,12 +114,18 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (_signalPosition == null) _dynamicsChanged();
     _syncMotion();
   }
 
   @override
   void didUpdateWidget(PlaybackSeekTrack oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.dynamics != widget.dynamics) {
+      oldWidget.dynamics?.removeListener(_dynamicsChanged);
+      widget.dynamics?.addListener(_dynamicsChanged);
+      _dynamicsChanged();
+    }
     _syncMotion();
   }
 
@@ -77,12 +136,12 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
         TickerMode.valuesOf(context).enabled &&
         !MediaQuery.disableAnimationsOf(context) &&
         !MediaQuery.reduceMotionOf(context);
-    final periodChanged = _phase.duration != _period;
-    if (periodChanged) _phase.duration = _period;
-    if (animate && (!_phase.isAnimating || periodChanged)) {
-      _phase.repeat();
-    } else if (!animate && _phase.isAnimating) {
-      _phase.stop();
+    if (animate && !_ticker.isActive) {
+      _lastTick = Duration.zero;
+      _ticker.start();
+    } else if (!animate && _ticker.isActive) {
+      _ticker.stop();
+      _lastTick = Duration.zero;
     }
   }
 
@@ -107,7 +166,9 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
 
   @override
   void dispose() {
+    widget.dynamics?.removeListener(_dynamicsChanged);
     _lifecycle.dispose();
+    _ticker.dispose();
     _phase.dispose();
     super.dispose();
   }
@@ -118,7 +179,7 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
 class _WaveRepaint extends SingleChildRenderObjectWidget {
   const _WaveRepaint({required this.animation, required super.child});
 
-  final Animation<double> animation;
+  final ValueListenable<double> animation;
 
   @override
   _RenderWaveRepaint createRenderObject(BuildContext context) =>
@@ -136,9 +197,9 @@ class _WaveRepaint extends SingleChildRenderObjectWidget {
 class _RenderWaveRepaint extends RenderProxyBox {
   _RenderWaveRepaint(this._animation);
 
-  Animation<double> _animation;
+  ValueListenable<double> _animation;
 
-  set animation(Animation<double> value) {
+  set animation(ValueListenable<double> value) {
     if (identical(_animation, value)) return;
     if (attached) _animation.removeListener(markNeedsPaint);
     _animation = value;
@@ -162,7 +223,7 @@ class _RenderWaveRepaint extends RenderProxyBox {
 class _WaveTrackShape extends SliderTrackShape with BaseSliderTrackShape {
   const _WaveTrackShape({required this.phase});
 
-  final Animation<double> phase;
+  final ValueListenable<double> phase;
   static const _wavelength = 40.0;
   static const _amplitude = 3.0;
 

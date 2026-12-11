@@ -206,6 +206,7 @@ class _PlaybackBarState extends State<PlaybackBar> {
                   PlaybackProgress(
                     state: state,
                     bpm: widget.tempo?.bpm,
+                    dynamics: widget.session.playback.dynamics,
                     onSeek: widget.session.playback.seek,
                   ),
                   if (state.buffering && state.canControl)

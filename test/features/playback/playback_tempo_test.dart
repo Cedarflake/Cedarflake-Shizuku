@@ -18,7 +18,7 @@ void main() {
       const PlaybackTrack(path: 'slow.flac', title: 'Slow'),
     );
     final first = analyzer.jobs.single;
-    for (final second in [12, 14, 16, 18]) {
+    for (final second in [6, 8, 10, 12]) {
       backend.events.add(PlaybackUpdate(position: Duration(seconds: second)));
     }
     expect(analyzer.jobs, hasLength(1));
@@ -51,7 +51,7 @@ void main() {
     await playback.playTrack(track);
     analyzer.jobs.single.completion.complete(90);
     await Future<void>.delayed(Duration.zero);
-    for (final sample in [(14, 120.0), (16, 140.0), (18, 150.0)]) {
+    for (final sample in [(8, 120.0), (10, 140.0), (12, 150.0)]) {
       backends.single.events.add(
         PlaybackUpdate(position: Duration(seconds: sample.$1)),
       );
@@ -83,33 +83,33 @@ void main() {
       analyzer.jobs.single.completion.complete(90);
       await Future<void>.delayed(Duration.zero);
       expect(tempo.bpm, 90);
-      backend.events.add(const PlaybackUpdate(position: Duration(seconds: 10)));
+      backend.events.add(const PlaybackUpdate(position: Duration(seconds: 4)));
       expect(analyzer.jobs, hasLength(1));
-      backend.events.add(const PlaybackUpdate(position: Duration(seconds: 14)));
+      backend.events.add(const PlaybackUpdate(position: Duration(seconds: 8)));
       expect(analyzer.starts.last, const Duration(seconds: 2));
       analyzer.jobs.last.completion.complete(100);
       await Future<void>.delayed(Duration.zero);
       expect(tempo.bpm, 90);
-      backend.events.add(const PlaybackUpdate(position: Duration(seconds: 16)));
+      backend.events.add(const PlaybackUpdate(position: Duration(seconds: 10)));
       analyzer.jobs.last.completion.complete(300);
       await Future<void>.delayed(Duration.zero);
       expect(tempo.bpm, 100);
 
-      backend.events.add(const PlaybackUpdate(position: Duration(seconds: 18)));
+      backend.events.add(const PlaybackUpdate(position: Duration(seconds: 12)));
       final obsolete = analyzer.jobs.last;
       await playback.seek(const Duration(seconds: 80));
       expect(obsolete.cancelled, isTrue);
       expect(tempo.bpm, isNull);
       obsolete.completion.complete(200);
       await Future<void>.delayed(Duration.zero);
-      expect(analyzer.starts.last, const Duration(seconds: 68));
+      expect(analyzer.starts.last, const Duration(seconds: 74));
       expect(tempo.bpm, isNull);
       final seek = analyzer.jobs.last;
       await playback.seek(const Duration(seconds: 40));
       expect(seek.cancelled, isTrue);
       seek.completion.complete(180);
       await Future<void>.delayed(Duration.zero);
-      expect(analyzer.starts.last, const Duration(seconds: 28));
+      expect(analyzer.starts.last, const Duration(seconds: 34));
       analyzer.jobs.last.completion.complete(120);
       await Future<void>.delayed(Duration.zero);
       expect(tempo.bpm, 120);
@@ -125,7 +125,7 @@ void main() {
       backend.events.add(const PlaybackUpdate(position: Duration(seconds: 44)));
       expect(analyzer.jobs, hasLength(count));
       await playback.togglePlaying();
-      expect(analyzer.starts.last, const Duration(seconds: 32));
+      expect(analyzer.starts.last, const Duration(seconds: 38));
       analyzer.jobs.last.completion.complete(130);
       await Future<void>.delayed(Duration.zero);
       expect(tempo.bpm, 120);
@@ -141,6 +141,18 @@ void main() {
       analyzer.jobs.last.completion.complete(null);
       await Future<void>.delayed(Duration.zero);
       expect(tempo.bpm, isNull);
+      backend.events.add(
+        const PlaybackUpdate(position: Duration(seconds: 179)),
+      );
+      expect(analyzer.starts.last, const Duration(seconds: 168));
+      analyzer.jobs.last.completion.complete(140);
+      await Future<void>.delayed(Duration.zero);
+      final atEnd = analyzer.jobs.length;
+      backend.events.add(
+        const PlaybackUpdate(position: Duration(milliseconds: 179500)),
+      );
+      expect(analyzer.jobs, hasLength(atEnd));
+      expect(tempo.bpm, 140);
       await tempo.retire();
       tempo.dispose();
       await playback.retire();

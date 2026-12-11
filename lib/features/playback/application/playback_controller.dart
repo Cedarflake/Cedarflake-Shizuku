@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../domain/playback_state.dart';
+import '../domain/playback_dynamics.dart';
 import 'playback_backend.dart';
 import 'playback_volume.dart';
 
@@ -19,6 +20,9 @@ class PlaybackController extends ChangeNotifier {
   final Future<PlaybackBackend> Function() _create;
   PlaybackBackend? _backend;
   StreamSubscription<PlaybackUpdate>? _subscription;
+  StreamSubscription<PlaybackDynamics>? _dynamicsSubscription;
+  final _dynamics = ValueNotifier<PlaybackDynamics?>(null);
+  ValueListenable<PlaybackDynamics?> get dynamics => _dynamics;
   PlaybackTrack? _track;
   PlaybackPhase _phase = PlaybackPhase.idle;
   PlaybackFailure? _failure;
@@ -148,6 +152,32 @@ class PlaybackController extends ChangeNotifier {
                 generation,
               ),
             );
+            if (backend case final PlaybackDynamicsSource source) {
+              _dynamicsSubscription = source.dynamics.listen(
+                (value) {
+                  if (!_inactive &&
+                      generation == _generation &&
+                      _phase == PlaybackPhase.playing &&
+                      _wantPlaying &&
+                      !_buffering &&
+                      _seek == null &&
+                      (value.position - _position).abs() <
+                          const Duration(milliseconds: 500)) {
+                    _dynamics.value = value;
+                  }
+                },
+                onError: (Object _) {
+                  if (!_inactive && generation == _generation) {
+                    _dynamics.value = null;
+                  }
+                },
+                onDone: () {
+                  if (!_inactive && generation == _generation) {
+                    _dynamics.value = null;
+                  }
+                },
+              );
+            }
             final initialVolume = _volume;
             await backend.setVolume(initialVolume);
             if (_inactive || generation != _generation) continue;
@@ -276,6 +306,8 @@ class PlaybackController extends ChangeNotifier {
   }
 
   Future<void> _release() async {
+    await _dynamicsSubscription?.cancel();
+    _dynamicsSubscription = null;
     await _subscription?.cancel();
     _subscription = null;
     try {
@@ -311,13 +343,22 @@ class PlaybackController extends ChangeNotifier {
   }
 
   void _notify() {
-    if (!_disposed) notifyListeners();
+    if (!_disposed) {
+      if (_phase != PlaybackPhase.playing ||
+          !_wantPlaying ||
+          _seek != null ||
+          _buffering) {
+        _dynamics.value = null;
+      }
+      notifyListeners();
+    }
   }
 
   @override
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    _dynamics.dispose();
     unawaited(
       retire().catchError((Object error, StackTrace stack) {
         FlutterError.reportError(
