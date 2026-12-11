@@ -55,7 +55,7 @@ void main() {
       expect(brightness(), Brightness.light);
       await tester.tap(find.byKey(const ValueKey('library-destination')));
       await tester.pumpAndSettle();
-      expect(find.text(_sourcePath).hitTestable(), findsOneWidget);
+      expect(find.textContaining(_sourcePath).hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -107,7 +107,7 @@ void main() {
     expect(find.text('星の航路').hitTestable(), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('library-folders-tab')));
     await tester.pumpAndSettle();
-    expect(find.text(_sourcePath).hitTestable(), findsOneWidget);
+    expect(find.textContaining(_sourcePath).hitTestable(), findsOneWidget);
     expect(
       tester
           .widget<nav.NavigationRail>(find.byType(nav.NavigationRail))
@@ -118,7 +118,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('settings')));
     await tester.pumpAndSettle();
-    expect(find.text(_sourcePath), findsNothing);
+    expect(find.textContaining(_sourcePath), findsNothing);
     expect(find.byType(TabBar), findsNothing);
     expect(
       tester
@@ -154,7 +154,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('library-destination')));
     await tester.pumpAndSettle();
-    expect(find.text(_sourcePath).hitTestable(), findsOneWidget);
+    expect(find.textContaining(_sourcePath).hitTestable(), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('library-songs-tab')));
     await tester.pumpAndSettle();
     expect(find.text('星の航路').hitTestable(), findsOneWidget);
@@ -341,6 +341,78 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'songs load beyond the initial batch through ordinary scrolling',
+    (tester) async {
+      final gateway = _Gateway(
+        LibrarySnapshot(
+          total: 201,
+          tracks: List.generate(
+            201,
+            (index) => TrackSummary(
+              id: index,
+              sourceId: 1,
+              path: 'C:/Music/$index.flac',
+              title: 'Track $index',
+            ),
+          ),
+        ),
+      );
+      final controller = await _pumpLibrary(tester, gateway);
+      expect(controller.snapshot.tracks, hasLength(100));
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('track-200')),
+        1000,
+        scrollable: find.descendant(
+          of: find.byKey(const PageStorageKey('library-songs')),
+          matching: find.byType(Scrollable),
+        ),
+        maxScrolls: 30,
+      );
+      await tester.pumpAndSettle();
+      expect(controller.snapshot.tracks, hasLength(201));
+      expect(
+        find.byKey(const ValueKey('track-200')).hitTestable(),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('folder menu restores focus and removes the selected source', (
+    tester,
+  ) async {
+    final gateway = _Gateway(_library(SourceScanState.complete));
+    final controller = await _pumpLibrary(tester, gateway);
+    await tester.tap(find.byKey(const ValueKey('library-folders-tab')));
+    await tester.pumpAndSettle();
+    final menu = find.byKey(const ValueKey('source-menu-1'));
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('source-rescan-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('source-remove-1')), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('source-remove-1')), findsNothing);
+    final button = tester.widget<IconButton>(
+      find.descendant(of: menu, matching: find.byType(IconButton)),
+    );
+    expect(button.focusNode?.hasFocus, isTrue);
+    expect(gateway.removedSourceIds, isEmpty);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('source-remove-1')));
+    await tester.pumpAndSettle();
+    expect(gateway.removedSourceIds, [1]);
+    expect(gateway.importedPaths, isEmpty);
+    expect(controller.snapshot.sources, isEmpty);
+    expect(controller.snapshot.tracks, isEmpty);
+    expect(menu, findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('scan issues can expand, collapse and return to the library', (
     tester,
   ) async {
@@ -390,8 +462,8 @@ void main() {
       final stopCompletion = Completer<void>();
       gateway.stopCompletion = stopCompletion;
       final controller = await _pumpLibrary(tester, gateway, settle: false);
-      await tester.pump();
-      expect(find.byKey(const ValueKey('scan-progress')), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('library-scan-notice')), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('stop-scan')));
       await tester.pump();
@@ -403,23 +475,107 @@ void main() {
             .onPressed,
         isNull,
       );
-      expect(find.byKey(const ValueKey('scan-progress')), findsOneWidget);
+      expect(find.byKey(const ValueKey('library-scan-notice')), findsOneWidget);
 
       stopCompletion.complete();
       await tester.pumpAndSettle();
       expect(controller.stopping, isFalse);
       expect(controller.snapshot.scanning, isFalse);
-      expect(find.byKey(const ValueKey('scan-progress')), findsNothing);
+      expect(find.byKey(const ValueKey('library-scan-notice')), findsNothing);
+      expect(find.byKey(const ValueKey('library-scan-result')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('library-folders-tab')));
       await tester.pumpAndSettle();
-      final resume = find.descendant(
-        of: find.byType(Card),
-        matching: find.byType(TextButton),
-      );
-      await tester.ensureVisible(resume);
-      await tester.tap(resume);
+      final menu = find.byKey(const ValueKey('source-menu-1'));
+      await tester.ensureVisible(menu);
+      await tester.tap(menu);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('source-rescan-1')));
       await tester.pumpAndSettle();
       expect(gateway.importedPaths, [_sourcePath]);
+    },
+  );
+
+  testWidgets('scan notifications survive navigation and complete only once', (
+    tester,
+  ) async {
+    final gateway = _Gateway(_library(SourceScanState.complete));
+    final store = _ThemeStore()..canSave = false;
+    final theme = ThemeController(store);
+    addTearDown(theme.dispose);
+    final controller = await _pumpLibrary(tester, gateway, theme: theme);
+    expect(find.byType(SnackBar), findsNothing);
+    gateway.value = _library(SourceScanState.scanning);
+    await controller.refresh();
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('library-scan-notice')).hitTestable(),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('settings')));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsPage), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('stop-scan')).hitTestable(),
+      findsOneWidget,
+    );
+    final strings = AppLocalizations.of(
+      tester.element(find.byType(SettingsPage)),
+    );
+    await _chooseTheme(tester, strings.themeLight);
+    expect(
+      find.widgetWithText(SnackBarAction, strings.retry).hitTestable(),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('library-scan-notice')), findsNothing);
+    store.canSave = true;
+    await tester.tap(find.widgetWithText(SnackBarAction, strings.retry));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('stop-scan')).hitTestable(),
+      findsOneWidget,
+    );
+    tester.view.physicalSize = const Size(720, 560);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('stop-scan')).hitTestable(),
+      findsOneWidget,
+    );
+    gateway.value = _library(SourceScanState.complete);
+    await controller.refresh();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('library-scan-notice')), findsNothing);
+    expect(find.byKey(const ValueKey('library-scan-result')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await controller.refresh();
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'an immediately unavailable source does not announce scan completion',
+    (tester) async {
+      final gateway = _Gateway(_library(SourceScanState.complete));
+      gateway.onImport = () =>
+          gateway.value = _library(SourceScanState.unavailable);
+      final controller = await _pumpLibrary(tester, gateway);
+      await controller.importFolder(_sourcePath);
+      await tester.pumpAndSettle();
+      final notice = find.byKey(const ValueKey('library-scan-result'));
+      final strings = AppLocalizations.of(tester.element(notice));
+      expect(
+        find.descendant(
+          of: notice,
+          matching: find.text(strings.sourceUnavailable),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(strings.scanComplete), findsNothing);
+      expect(tester.takeException(), isNull);
     },
   );
 }
@@ -478,22 +634,48 @@ Future<LibraryController> _pumpLibrary(
 class _Gateway implements LibraryGateway {
   @override
   Future<List<TrackSummary>> playbackTracks() async =>
-      (await snapshot(0)).tracks;
+      (await snapshot()).tracks;
 
   _Gateway(this.value);
   LibrarySnapshot value;
   final _changes = StreamController<void>.broadcast();
   final importedPaths = <String>[];
+  final removedSourceIds = <int>[];
   Completer<void>? stopCompletion;
   int stopCalls = 0;
+  void Function()? onImport;
 
   @override
   Stream<void> get changes => _changes.stream;
   @override
-  Future<LibrarySnapshot> snapshot(int page) async => value;
+  Future<LibrarySnapshot> snapshot({int trackLimit = 100}) async =>
+      LibrarySnapshot(
+        sources: value.sources,
+        tracks: value.tracks.take(trackLimit).toList(),
+        issues: value.issues,
+        total: value.total,
+      );
   @override
   Future<void> importFolder(String path) async {
     importedPaths.add(path);
+    onImport?.call();
+  }
+
+  @override
+  Future<void> removeSource(int sourceId) async {
+    removedSourceIds.add(sourceId);
+    final tracks = value.tracks
+        .where((track) => track.sourceId != sourceId)
+        .toList();
+    value = LibrarySnapshot(
+      sources: value.sources.where((source) => source.id != sourceId).toList(),
+      tracks: tracks,
+      issues: value.issues
+          .where((issue) => issue.sourceId != sourceId)
+          .toList(),
+      total: tracks.length,
+    );
+    _changes.add(null);
   }
 
   @override

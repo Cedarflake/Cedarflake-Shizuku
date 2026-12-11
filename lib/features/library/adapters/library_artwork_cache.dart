@@ -26,6 +26,10 @@ class LibraryArtworkCache {
   var _initialized = false;
   var _initializationFailed = false;
 
+  Future<bool> contains(String path) async =>
+      p.equals(p.dirname(p.normalize(p.absolute(path))), _directory.path) &&
+      await _isRegularFile(path);
+
   Future<bool> initialize(bool Function() cancelled) async {
     if (_initialized) return !cancelled();
     _initializationFailed = false;
@@ -166,7 +170,10 @@ class LibraryArtworkCache {
   Future<void> _evict(String path) async {
     await _requireDirectory();
     final removable = await _isRegularFile(path);
-    _database.execute('UPDATE tracks SET artwork=NULL WHERE artwork=?', [path]);
+    _database.execute(
+      'UPDATE tracks SET artwork=NULL,artwork_revision=0 WHERE artwork=?',
+      [path],
+    );
     if (removable) await File(path).delete();
     _forget(path);
   }

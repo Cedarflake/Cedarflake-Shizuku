@@ -1,0 +1,177 @@
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:cedarflake_shizuku/features/playback/presentation/track_artwork.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+void main() {
+  testWidgets(
+    'keeps artwork through loading and transitions cached replacements',
+    (tester) async {
+      final image = await _fixture(tester);
+      final first = await _source(1);
+      final second = await _source(2, image: image);
+      await tester.pumpWidget(_view(bytes: first.bytes));
+      expect(find.byType(Icon), findsOneWidget);
+      first.completer.complete(image);
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(Icon), findsNothing);
+      expect(_displayed(tester), [first.provider]);
+
+      await tester.pumpWidget(_view(loading: true));
+      expect(_displayed(tester), [first.provider]);
+      await tester.pumpWidget(_view(bytes: second.bytes));
+      expect(
+        _displayed(tester),
+        containsAll([first.provider, second.provider]),
+      );
+      for (final raster in tester.widgetList<RawImage>(find.byType(RawImage))) {
+        expect(raster.image, isNotNull);
+      }
+      await tester.pumpAndSettle();
+      expect(_displayed(tester), [second.provider]);
+
+      await tester.pumpWidget(_view(loading: true));
+      expect(_displayed(tester), [second.provider]);
+      await tester.pumpWidget(_view());
+      await tester.pumpAndSettle();
+      expect(find.byType(Image), findsNothing);
+      expect(find.byType(Icon), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'ignores superseded frames and detaches pending images on disposal',
+    (tester) async {
+      final image = await _fixture(tester);
+      final first = await _source(1, image: image);
+      final superseded = await _source(2);
+      final latest = await _source(3);
+      final abandoned = await _source(4);
+      await tester.pumpWidget(_view(bytes: first.bytes));
+      await tester.pumpWidget(_view(bytes: superseded.bytes));
+      expect(_displayed(tester), [first.provider]);
+      await tester.pumpWidget(_view(loading: true));
+      superseded.completer.complete(image);
+      await tester.pump();
+      expect(_displayed(tester), [first.provider]);
+
+      await tester.pumpWidget(_view(bytes: latest.bytes));
+      latest.completer.complete(image);
+      await tester.pumpAndSettle();
+      expect(_displayed(tester), [latest.provider]);
+
+      final cacheListeners = abandoned.completer.listenerCount;
+      await tester.pumpWidget(_view(bytes: abandoned.bytes));
+      expect(abandoned.completer.listenerCount, cacheListeners + 1);
+      await tester.pumpWidget(const SizedBox());
+      expect(abandoned.completer.listenerCount, cacheListeners);
+      abandoned.completer.complete(image);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'uses local artwork after embedded failure and clears confirmed errors',
+    (tester) async {
+      final image = await _fixture(tester);
+      final first = await _source(1, image: image);
+      final broken = await _source(2);
+      const path = 'test/fixtures/audio_metadata/cover.png';
+      final local = await _source(
+        3,
+        image: image,
+        provider: FileImage(File(path)),
+      );
+      final missing = await _source(4);
+      await tester.pumpWidget(_view(bytes: first.bytes));
+      await tester.pumpWidget(_view(bytes: broken.bytes, path: path));
+      broken.completer.fail();
+      await tester.pumpAndSettle();
+      expect(_displayed(tester), [local.provider]);
+
+      await tester.pumpWidget(_view(bytes: missing.bytes));
+      expect(_displayed(tester), [local.provider]);
+      missing.completer.fail();
+      await tester.pumpAndSettle();
+      expect(find.byType(Image), findsNothing);
+      expect(find.byType(Icon), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+}
+
+Widget _view({Uint8List? bytes, String? path, bool loading = false}) =>
+    MaterialApp(
+      home: Center(
+        child: TrackArtwork(
+          path: path,
+          bytes: bytes,
+          loading: loading,
+          size: 128,
+        ),
+      ),
+    );
+
+List<ImageProvider> _displayed(WidgetTester tester) => tester
+    .widgetList<Image>(find.byType(Image))
+    .map((image) => image.image)
+    .toList();
+
+Future<ui.Image> _fixture(WidgetTester tester) async {
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetDevicePixelRatio);
+  final image = await tester.runAsync(() async {
+    final codec = await ui.instantiateImageCodec(
+      File('test/fixtures/audio_metadata/cover.png').readAsBytesSync(),
+    );
+    try {
+      return (await codec.getNextFrame()).image;
+    } finally {
+      codec.dispose();
+    }
+  });
+  if (image == null) throw StateError('Missing artwork fixture');
+  addTearDown(image.dispose);
+  return image;
+}
+
+Future<({Uint8List bytes, ImageProvider provider, _ImageCompleter completer})>
+_source(int id, {ui.Image? image, ImageProvider? provider}) async {
+  final bytes = Uint8List.fromList([id]);
+  final resized = ResizeImage.resizeIfNeeded(
+    128,
+    null,
+    provider ?? MemoryImage(bytes),
+  );
+  final key = await resized.obtainKey(ImageConfiguration.empty);
+  final completer = _ImageCompleter();
+  final cache = PaintingBinding.instance.imageCache;
+  cache.putIfAbsent(key, () => completer);
+  addTearDown(() => cache.evict(key));
+  if (image != null) completer.complete(image);
+  return (bytes: bytes, provider: resized, completer: completer);
+}
+
+class _ImageCompleter extends ImageStreamCompleter {
+  int listenerCount = 0;
+
+  void complete(ui.Image image) => setImage(ImageInfo(image: image.clone()));
+  void fail() => reportError(exception: StateError('Unreadable artwork'));
+
+  @override
+  void addListener(ImageStreamListener listener) {
+    listenerCount++;
+    super.addListener(listener);
+  }
+
+  @override
+  void removeListener(ImageStreamListener listener) {
+    listenerCount--;
+    super.removeListener(listener);
+  }
+}

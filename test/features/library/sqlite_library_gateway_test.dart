@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:cedarflake_shizuku/features/library/adapters/library_artwork_preview.dart';
 import 'package:cedarflake_shizuku/features/library/adapters/sqlite_library_gateway.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_gateway.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
@@ -36,7 +37,7 @@ void main() {
             ),
           ),
         );
-        expect((await first.snapshot(0)).total, 0);
+        expect((await first.snapshot()).total, 0);
       } finally {
         await first.close();
       }
@@ -53,7 +54,7 @@ void main() {
       final databasePath = p.join(catalog, 'library.sqlite');
       final newer = sqlite3.open(databasePath);
       newer.execute(
-        'PRAGMA user_version=3; CREATE TABLE future_data(value TEXT);',
+        'PRAGMA user_version=4; CREATE TABLE future_data(value TEXT);',
       );
       newer.execute("INSERT INTO future_data VALUES('retained')");
       newer.close();
@@ -71,7 +72,7 @@ void main() {
       }
       final untouched = sqlite3.open(databasePath);
       try {
-        expect(untouched.select('PRAGMA user_version').single.values.single, 3);
+        expect(untouched.select('PRAGMA user_version').single.values.single, 4);
         expect(
           untouched.select('SELECT value FROM future_data').single['value'],
           'retained',
@@ -125,7 +126,7 @@ void main() {
       for (var attempt = 0; attempt < 2; attempt++) {
         final library = await SqliteLibraryGateway.open(catalog);
         try {
-          final snapshot = await library.snapshot(0);
+          final snapshot = await library.snapshot();
           expect(snapshot.total, 1);
           expect(snapshot.tracks.single.id, 42);
           expect(snapshot.tracks.single.title, '元の曲名');
@@ -141,7 +142,13 @@ void main() {
       }
       final migrated = sqlite3.open(p.join(catalog, 'library.sqlite'));
       try {
-        expect(migrated.select('PRAGMA user_version').single.values.single, 2);
+        expect(migrated.select('PRAGMA user_version').single.values.single, 3);
+        expect(
+          migrated
+              .select('SELECT artwork_revision FROM tracks')
+              .single['artwork_revision'],
+          0,
+        );
         expect(
           migrated.select('SELECT COUNT(*) AS n FROM issues').single['n'],
           Platform.isWindows ? 251 : 252,
@@ -215,7 +222,7 @@ void main() {
       }
       final recovered = await SqliteLibraryGateway.open(catalog);
       try {
-        final snapshot = await recovered.snapshot(0);
+        final snapshot = await recovered.snapshot();
         expect(snapshot.sources.single.state, SourceScanState.interrupted);
         expect(snapshot.issues.single.path, validPath);
       } finally {
@@ -223,6 +230,90 @@ void main() {
       }
     },
   );
+
+  test('version two covers recover through rescan without re-reading known empty artwork', () async {
+    final song = await File('test/fixtures/audio_metadata/tagged.flac')
+        .copy(p.join(music.path, 'covered.flac'));
+    final plain = File(p.join(music.path, 'plain.wav'));
+    await plain.writeAsBytes(waveBytes());
+    final original = await song.readAsBytes();
+    final stat = await song.stat();
+    final legacy = await versionOneCatalog(catalog, music.path);
+    legacy.execute('''
+        DROP TABLE issues;
+        CREATE TABLE issues(source_id INTEGER NOT NULL REFERENCES sources(id), path TEXT NOT NULL, path_key TEXT NOT NULL, code TEXT NOT NULL, PRIMARY KEY(source_id,path_key));
+        PRAGMA user_version=2;
+      ''');
+    legacy.execute(
+      'INSERT INTO tracks(id,source_id,path,path_key,title,size,modified) VALUES(42,7,?,?,?,?,?)',
+      [
+        song.path,
+        Platform.isWindows ? song.path.toLowerCase() : song.path,
+        'Retained identity',
+        stat.size,
+        stat.modified.millisecondsSinceEpoch,
+      ],
+    );
+    legacy.close();
+    final library = await SqliteLibraryGateway.open(catalog);
+    final database = sqlite3.open(p.join(catalog, 'library.sqlite'));
+    try {
+      expect(database.select('PRAGMA user_version').single.values.single, 3);
+      expect(
+        database
+            .select('SELECT artwork_revision FROM tracks')
+            .single['artwork_revision'],
+        0,
+      );
+      await library.importFolder(music.path);
+      var snapshot = await finished(library);
+      var covered = snapshot.tracks.singleWhere(
+        (track) => track.path == song.path,
+      );
+      final noCover = snapshot.tracks.singleWhere(
+        (track) => track.path == plain.path,
+      );
+      expect(covered.id, 42);
+      expect(covered.artworkPath, isNotNull);
+      expect(noCover.artworkPath, isNull);
+      expect(snapshot.issues, isEmpty);
+      expect(
+        database
+            .select('SELECT artwork_revision FROM tracks')
+            .map((row) => row['artwork_revision']),
+        everyElement(libraryArtworkRevision),
+      );
+      database.execute('''
+          CREATE TRIGGER reject_unchanged_no_cover BEFORE UPDATE ON tracks
+          WHEN OLD.id=${noCover.id}
+          BEGIN SELECT RAISE(ABORT, 'Unchanged audio was inspected again'); END;
+        ''');
+      for (final missingPath in [false, true]) {
+        if (missingPath) {
+          await File(covered.artworkPath!).delete();
+        } else {
+          database.execute(
+            'UPDATE tracks SET artwork=NULL,artwork_revision=0 WHERE id=42',
+          );
+        }
+        await library.importFolder(music.path);
+        snapshot = await finished(library);
+        covered = snapshot.tracks.singleWhere((track) => track.id == 42);
+        expect(snapshot.sources.single.state, SourceScanState.complete);
+        expect(snapshot.total, 2);
+        expect(snapshot.issues, isEmpty);
+        expect(await File(covered.artworkPath!).exists(), isTrue);
+        expect(
+          await File(covered.artworkPath!).length(),
+          lessThanOrEqualTo(libraryArtworkPreviewMaxBytes),
+        );
+      }
+      expect(await song.readAsBytes(), original);
+    } finally {
+      database.close();
+      await library.close();
+    }
+  });
 
   test(
     'real import preserves originals, IDs, issues and reopened catalog',
@@ -247,7 +338,7 @@ void main() {
         expect(await song.readAsBytes(), bytes);
         await library.close();
         library = await SqliteLibraryGateway.open(catalog);
-        snapshot = await library.snapshot(0);
+        snapshot = await library.snapshot();
         expect(snapshot.tracks.single.id, id);
         await expectLater(
           library.importFolder(scratch.path),
@@ -265,7 +356,47 @@ void main() {
   );
 
   test(
-    'import stops, reopens, resumes and bounds full and partial pages',
+    'a corrupt artwork payload retains the playable catalog entry',
+    () async {
+      final bytes = await File('test/fixtures/audio_metadata/tagged.flac')
+          .readAsBytes();
+      final cover = await File('test/fixtures/audio_metadata/cover.png')
+          .readAsBytes();
+      var pictureOffset = -1;
+      for (var index = 0; index <= bytes.length - cover.length; index++) {
+        var matches = true;
+        for (var offset = 0; offset < 8; offset++) {
+          if (bytes[index + offset] != cover[offset]) {
+            matches = false;
+            break;
+          }
+        }
+        if (matches) {
+          pictureOffset = index;
+          break;
+        }
+      }
+      expect(pictureOffset, greaterThanOrEqualTo(0));
+      bytes.fillRange(pictureOffset + 33, pictureOffset + cover.length, 0);
+      final song = await File(p.join(music.path, 'broken-cover.flac'))
+          .writeAsBytes(bytes);
+      final library = await SqliteLibraryGateway.open(catalog);
+      try {
+        await library.importFolder(music.path);
+        final snapshot = await finished(library);
+        expect(snapshot.sources.single.state, SourceScanState.complete);
+        expect(snapshot.tracks.single.title, '星の航路');
+        expect(snapshot.tracks.single.artworkPath, isNull);
+        expect(snapshot.issues.single.kind, ScanIssueKind.metadata);
+        expect(await song.readAsBytes(), bytes);
+      } finally {
+        await library.close();
+      }
+    },
+  );
+
+  test(
+    'import resumes and continuous prefixes retain complete sorted results',
     () async {
       final bytes = waveBytes();
       for (var index = 0; index < 201; index++) {
@@ -275,7 +406,7 @@ void main() {
       try {
         await library.importFolder(music.path);
         await library.stop();
-        var snapshot = await library.snapshot(0);
+        var snapshot = await library.snapshot();
         expect(snapshot.scanning, isFalse);
         await library.close();
         library = await SqliteLibraryGateway.open(catalog);
@@ -283,16 +414,25 @@ void main() {
         snapshot = await finished(library);
         expect(snapshot.total, 201);
         expect(snapshot.tracks, hasLength(100));
-        final lastPage = await library.snapshot(2);
-        expect(lastPage.tracks, hasLength(1));
-        expect(lastPage.page, 2);
+        final expanded = await library.snapshot(trackLimit: 200);
+        expect(expanded.tracks, hasLength(200));
+        expect(
+          expanded.tracks.take(100).map((track) => track.id),
+          snapshot.tracks.map((track) => track.id),
+        );
+        final full = await library.snapshot(trackLimit: 300);
+        expect(full.tracks, hasLength(201));
+        expect(full.tracks.map((track) => track.id).toSet(), hasLength(201));
         final tracks = await library.playbackTracks();
         expect(tracks, hasLength(201));
         expect(
           tracks.take(100).map((track) => track.id),
           snapshot.tracks.map((track) => track.id),
         );
-        expect(tracks.last.id, lastPage.tracks.single.id);
+        expect(
+          tracks.map((track) => track.id),
+          full.tracks.map((track) => track.id),
+        );
         expect(snapshot.sources.single.state, SourceScanState.complete);
       } finally {
         await library.close();
@@ -366,6 +506,64 @@ void main() {
     );
   }
 
+  test(
+    'source removal is atomic and preserves media and other sources',
+    () async {
+      final bytes = waveBytes();
+      final sourceFile = await File(p.join(music.path, 'retained.wav'))
+          .writeAsBytes(bytes);
+      final other = await Directory(p.join(scratch.path, 'other')).create();
+      await File(p.join(other.path, 'other.wav')).writeAsBytes(bytes);
+      final library = await SqliteLibraryGateway.open(catalog);
+      final database = sqlite3.open(p.join(catalog, 'library.sqlite'));
+      try {
+        await library.importFolder(music.path);
+        final sourceId = (await finished(library)).sources.single.id;
+        await library.importFolder(other.path);
+        await finished(library);
+        database.execute('INSERT INTO work VALUES(?,?,?)', [
+          sourceId,
+          music.path,
+          'directory',
+        ]);
+        database.execute('INSERT INTO issues VALUES(?,?,?,?)', [
+          sourceId,
+          sourceFile.path,
+          sourceFile.path,
+          'inspection',
+        ]);
+        database.execute('''
+        CREATE TRIGGER reject_source_removal BEFORE DELETE ON sources
+        BEGIN SELECT RAISE(ABORT, 'Injected removal failure'); END;
+      ''');
+        await expectLater(
+          library.removeSource(sourceId),
+          throwsA(isA<LibraryFailure>()),
+        );
+        final retained = await library.snapshot();
+        expect(retained.total, 2);
+        expect(retained.sources, hasLength(2));
+        expect(retained.issues, hasLength(1));
+        expect(database.select('SELECT * FROM work'), hasLength(1));
+        database.execute('DROP TRIGGER reject_source_removal');
+        await library.removeSource(sourceId);
+        final removed = await library.snapshot();
+        expect(removed.sources.single.path, other.path);
+        expect(removed.total, 1);
+        expect(removed.tracks.single.path, p.join(other.path, 'other.wav'));
+        expect(removed.issues, isEmpty);
+        expect(database.select('SELECT * FROM work'), isEmpty);
+        expect(database.select('PRAGMA foreign_key_check'), isEmpty);
+        expect(await sourceFile.readAsBytes(), bytes);
+        await library.importFolder(music.path);
+        expect((await finished(library)).total, 2);
+      } finally {
+        database.close();
+        await library.close();
+      }
+    },
+  );
+
   test('database failure retains pending work until recovery', () async {
     final album = await Directory(p.join(music.path, 'album')).create();
     await File(p.join(album.path, 'song.wav')).writeAsBytes(waveBytes());
@@ -428,7 +626,7 @@ Future<Database> versionOneCatalog(String catalog, String sourcePath) async {
 Future<LibrarySnapshot> finished(SqliteLibraryGateway gateway) async {
   final deadline = DateTime.now().add(const Duration(seconds: 25));
   while (true) {
-    final snapshot = await gateway.snapshot(0);
+    final snapshot = await gateway.snapshot();
     if (!snapshot.scanning) return snapshot;
     if (DateTime.now().isAfter(deadline)) {
       throw StateError('Scan did not finish');

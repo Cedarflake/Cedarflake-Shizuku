@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../application/listening_controller.dart';
+import '../application/playback_tempo.dart';
 import '../application/playback_session.dart';
 import 'artwork_colors.dart';
 import 'now_playing_page.dart';
@@ -17,12 +18,14 @@ class PlaybackWorkspace extends StatefulWidget {
   const PlaybackWorkspace({
     required this.session,
     this.listening,
+    this.tempo,
     required this.browserBuilder,
     this.nativeRegions = true,
     super.key,
   });
   final PlaybackSession session;
   final ListeningController? listening;
+  final PlaybackTempo? tempo;
   final bool nativeRegions;
   final Widget Function(
     Widget? footer,
@@ -96,6 +99,7 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
       path: widget.session.playback.snapshot.track?.artworkPath,
       bytes: widget.listening?.details.artwork,
     ),
+    loading: widget.listening?.loading ?? false,
   );
 
   Future<void> _openNowPlaying() async {
@@ -425,6 +429,7 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
     key: nowPlaying ? _playerBarKey : _browserBarKey,
     session: widget.session,
     listening: widget.listening,
+    tempo: widget.tempo,
     queueFocus: nowPlaying ? _playerQueueFocus : _browserQueueFocus,
     queueOpen: _queueOpen.value,
     toggleQueue: () => _showQueue(!_queueOpen.value),

@@ -232,7 +232,7 @@ abstract class AppLocalizations {
   /// No description provided for @scanningFiles.
   ///
   /// In zh, this message translates to:
-  /// **'正在扫描，已检查 {count} 个文件和文件夹'**
+  /// **'正在扫描 · {count} 项'**
   String scanningFiles(int count);
 
   /// No description provided for @stopScan.
@@ -246,6 +246,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'重新扫描'**
   String get scanAgain;
+
+  /// No description provided for @sourceActions.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件夹操作'**
+  String get sourceActions;
+
+  /// No description provided for @removeSource.
+  ///
+  /// In zh, this message translates to:
+  /// **'移除'**
+  String get removeSource;
 
   /// No description provided for @resumeScan.
   ///
@@ -280,7 +292,7 @@ abstract class AppLocalizations {
   /// No description provided for @emptySources.
   ///
   /// In zh, this message translates to:
-  /// **'从左侧导入文件夹，在这里查看扫描状态'**
+  /// **'从左侧导入文件夹，在这里管理音乐来源'**
   String get emptySources;
 
   /// No description provided for @emptyLibrary.

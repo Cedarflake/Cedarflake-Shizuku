@@ -17,12 +17,22 @@ class ArtworkColors extends ChangeNotifier {
   final _cache = <ImageProvider, Color?>{};
   Color? get seed => _seed;
 
-  void select(ImageProvider? provider) {
-    if (_closed || provider == _provider) return;
+  void select(ImageProvider? provider, {bool loading = false}) {
+    if (_closed) return;
     _provider = provider;
-    _seed = _cache[provider];
+    if (provider == null) {
+      if (!loading) _publish(null);
+    } else if (_cache.containsKey(provider)) {
+      _publish(_cache[provider]);
+    } else {
+      _schedule();
+    }
+  }
+
+  void _publish(Color? seed) {
+    if (_seed == seed) return;
+    _seed = seed;
     notifyListeners();
-    if (provider != null && !_cache.containsKey(provider)) _schedule();
   }
 
   void _schedule() {
@@ -49,10 +59,7 @@ class ArtworkColors extends ChangeNotifier {
     if (_closed) return;
     if (_cache.length == 4) _cache.remove(_cache.keys.first);
     _cache[provider] = color;
-    if (provider == _provider) {
-      _seed = color;
-      notifyListeners();
-    }
+    if (provider == _provider) _publish(color);
   }
 
   @override
@@ -136,7 +143,7 @@ class ArtworkTheme extends StatelessWidget {
           : ColorScheme.fromSeed(
               seedColor: seed,
               brightness: inherited.brightness,
-              dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot,
+              dynamicSchemeVariant: DynamicSchemeVariant.content,
             );
       return AnimatedTheme(
         data: inherited.copyWith(

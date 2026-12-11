@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/presentation/app_notifications.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/playback_session.dart';
 import '../domain/playback_queue.dart';
@@ -32,8 +33,8 @@ class _PlaybackFeedbackState extends State<PlaybackFeedback>
   Object? _seen;
   int _revision = 0;
   Rect? _anchorRect;
-  ScaffoldMessengerState? _messenger;
-  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _visible;
+  AppNotificationsState? _notifications;
+  AppNotice? _visible;
 
   @override
   void initState() {
@@ -46,7 +47,7 @@ class _PlaybackFeedbackState extends State<PlaybackFeedback>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _messenger = ScaffoldMessenger.of(context);
+    _notifications = AppNotifications.of(context);
     _schedule();
   }
 
@@ -107,13 +108,13 @@ class _PlaybackFeedbackState extends State<PlaybackFeedback>
       }
     }
 
-    final messenger = _messenger;
-    if (messenger == null) return;
+    final notifications = _notifications;
+    if (notifications == null) return;
     if (identity == null) {
       _seen = null;
       if (_visible != null) {
         _revision++;
-        messenger.removeCurrentSnackBar();
+        _visible!.close();
         _visible = null;
       }
       return;
@@ -130,31 +131,33 @@ class _PlaybackFeedbackState extends State<PlaybackFeedback>
         anchor.localToGlobal(Offset.zero) - scaffold.localToGlobal(Offset.zero);
     final rect = offset & anchor.size;
     if (identity == _seen && (_visible == null || rect == _anchorRect)) return;
+    final changed = identity != _seen;
     _seen = identity;
     _anchorRect = rect;
-    final revision = ++_revision;
-    if (_visible != null) messenger.removeCurrentSnackBar();
     final width = math.min(480.0, rect.width);
-    final handle = messenger.showSnackBar(
-      SnackBar(
-        content: Text(text!, maxLines: 2, overflow: TextOverflow.ellipsis),
-        action: SnackBarAction(
-          label: retry ? strings.retry : strings.viewQueue,
-          onPressed: retry
-              ? () => unawaited(session.retry())
-              : widget.openQueue,
-        ),
-        behavior: SnackBarBehavior.floating,
-        persist: false,
-        duration: const Duration(seconds: 5),
-        margin: EdgeInsets.fromLTRB(
-          math.max(0, rect.left),
-          0,
-          math.max(0, scaffold.size.width - rect.left - width),
-          math.max(0, scaffold.size.height - rect.top + 12),
-        ),
+    final bar = SnackBar(
+      content: Text(text!, maxLines: 2, overflow: TextOverflow.ellipsis),
+      action: SnackBarAction(
+        label: retry ? strings.retry : strings.viewQueue,
+        onPressed: retry ? () => unawaited(session.retry()) : widget.openQueue,
+      ),
+      behavior: SnackBarBehavior.floating,
+      persist: false,
+      duration: const Duration(seconds: 5),
+      margin: EdgeInsets.fromLTRB(
+        math.max(0, rect.left),
+        0,
+        math.max(0, scaffold.size.width - rect.left - width),
+        math.max(0, scaffold.size.height - rect.top + 12),
       ),
     );
+    if (!changed && _visible != null) {
+      _visible!.update(bar);
+      return;
+    }
+    final revision = ++_revision;
+    _visible?.close();
+    final handle = notifications.show(bar);
     _visible = handle;
     unawaited(
       handle.closed.then((_) {
@@ -173,12 +176,8 @@ class _PlaybackFeedbackState extends State<PlaybackFeedback>
     widget.session.removeListener(_schedule);
     widget.session.playback.removeListener(_schedule);
     WidgetsBinding.instance.removeObserver(this);
-    final messenger = _messenger;
-    if (_visible != null) {
-      scheduleMicrotask(() {
-        if (messenger?.mounted ?? false) messenger!.removeCurrentSnackBar();
-      });
-    }
+    _revision++;
+    _visible?.close();
     super.dispose();
   }
 }

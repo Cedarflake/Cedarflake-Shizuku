@@ -11,10 +11,10 @@ import '../application/playback_controller.dart';
 import '../domain/playback_state.dart';
 import 'playback_lyrics.dart';
 import 'track_artwork.dart';
+import 'track_change_transition.dart';
 import 'now_playing_route.dart';
 
-class NowPlayingPage extends StatelessWidget {
-  static const _maximumArtworkSize = 520.0;
+class NowPlayingPage extends StatefulWidget {
   const NowPlayingPage({
     required this.controller,
     required this.onBack,
@@ -36,11 +36,48 @@ class NowPlayingPage extends StatelessWidget {
   final Object? artworkHeroTag;
 
   @override
+  State<NowPlayingPage> createState() => _NowPlayingPageState();
+}
+
+class _NowPlayingPageState extends State<NowPlayingPage> {
+  static const _maximumArtworkSize = 520.0;
+  PlaybackTrack? _track;
+
+  @override
+  void initState() {
+    super.initState();
+    _track = widget.controller.snapshot.track;
+    widget.controller.addListener(_updateTrack);
+  }
+
+  @override
+  void didUpdateWidget(NowPlayingPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_updateTrack);
+      _track = widget.controller.snapshot.track;
+      widget.controller.addListener(_updateTrack);
+    }
+  }
+
+  void _updateTrack() {
+    final track = widget.controller.snapshot.track;
+    if (!identical(track, _track)) setState(() => _track = track);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_updateTrack);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([controller, listening]),
+    listenable: Listenable.merge([widget.listening]),
     builder: (context, _) {
-      final state = controller.snapshot;
-      final track = state.track;
+      final controller = widget.controller;
+      final listening = widget.listening;
+      final track = _track;
       final details = listening?.details;
       final strings = AppLocalizations.of(context);
       final colors = Theme.of(context).colorScheme;
@@ -49,13 +86,14 @@ class NowPlayingPage extends StatelessWidget {
         final cover = TrackArtwork(
           path: track?.artworkPath,
           bytes: details?.artwork,
+          loading: listening?.loading ?? false,
           size: size,
           decodeSize: _maximumArtworkSize,
         );
-        return artworkHeroTag == null
+        return widget.artworkHeroTag == null
             ? cover
             : Hero(
-                tag: artworkHeroTag!,
+                tag: widget.artworkHeroTag!,
                 curve: nowPlayingMotionCurve,
                 reverseCurve: nowPlayingMotionCurve,
                 flightShuttleBuilder: TrackArtwork.buildHeroFlight,
@@ -74,6 +112,39 @@ class NowPlayingPage extends StatelessWidget {
       );
       final albumStyle = text.bodyMedium!.copyWith(
         color: colors.onSurfaceVariant,
+      );
+      final information = TrackChangeTransition(
+        identity: (title, artist, album),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SelectableText(
+              title,
+              minLines: 1,
+              maxLines: 2,
+              scrollPhysics: const NeverScrollableScrollPhysics(),
+              style: titleStyle,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              artist,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: artistStyle,
+            ),
+            if (album != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  album,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: albumStyle,
+                ),
+              ),
+          ],
+        ),
       );
       double textHeight(
         String value,
@@ -99,13 +170,10 @@ class NowPlayingPage extends StatelessWidget {
       ({Widget child, double coverHeight, double topInset}) record(
         double maximumCoverSize,
         BoxConstraints constraints,
+        double detailsHeight,
+        Widget information,
       ) {
         final width = math.min(maximumCoverSize, constraints.maxWidth);
-        final detailsHeight =
-            textHeight(title, titleStyle, width, 2) +
-            8 +
-            textHeight(artist, artistStyle, width, 1) +
-            (album == null ? 0 : 6 + textHeight(album, albumStyle, width, 1));
         final gap = constraints.maxHeight < 280 ? 12.0 : 24.0;
         final coverSize = math.min(
           math.min(maximumCoverSize, width),
@@ -132,30 +200,18 @@ class NowPlayingPage extends StatelessWidget {
                   children: [
                     artwork(coverSize),
                     SizedBox(height: gap),
-                    SelectableText(
-                      title,
-                      minLines: 1,
-                      maxLines: 2,
-                      scrollPhysics: const NeverScrollableScrollPhysics(),
-                      style: titleStyle,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      artist,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: artistStyle,
-                    ),
-                    if (album != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: Text(
-                          album,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: albumStyle,
+                    SizedBox(
+                      width: width,
+                      height: detailsHeight,
+                      child: ClipRect(
+                        child: OverflowBox(
+                          alignment: AlignmentDirectional.topStart,
+                          minHeight: 0,
+                          maxHeight: double.infinity,
+                          child: information,
                         ),
                       ),
+                    ),
                   ],
                 ),
               ),
@@ -164,25 +220,31 @@ class NowPlayingPage extends StatelessWidget {
         );
       }
 
-      Widget lyrics({double? lineAnchorY}) => PlaybackLyrics(
-        trackKey: track?.path ?? '',
-        text: details?.lyrics,
-        position: state.position,
-        playing: state.phase == PlaybackPhase.playing,
-        canSeek: state.canSeek,
-        pendingSeek: state.pendingSeek,
-        offset: listening?.offset ?? Duration.zero,
-        loading: listening?.loading ?? false,
-        unavailable: details?.lyricsUnavailable ?? false,
-        offsetSaveFailed: listening?.offsetSaveFailed ?? false,
-        lineAnchorY: lineAnchorY,
-        onSeek: controller.seek,
-        onOffsetChanged: (offset) {
-          if (controller.snapshot.track?.path == track?.path) {
-            listening?.setOffset(offset);
-          }
+      Widget lyrics({double? lineAnchorY}) => ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) {
+          final state = controller.snapshot;
+          return PlaybackLyrics(
+            trackKey: track?.path ?? '',
+            text: details?.lyrics,
+            position: state.position,
+            playing: state.phase == PlaybackPhase.playing,
+            canSeek: state.canSeek,
+            pendingSeek: state.pendingSeek,
+            offset: listening?.offset ?? Duration.zero,
+            loading: listening?.loading ?? false,
+            unavailable: details?.lyricsUnavailable ?? false,
+            offsetSaveFailed: listening?.offsetSaveFailed ?? false,
+            lineAnchorY: lineAnchorY,
+            onSeek: controller.seek,
+            onOffsetChanged: (offset) {
+              if (controller.snapshot.track?.path == track?.path) {
+                listening?.setOffset(offset);
+              }
+            },
+            onRetry: () => listening?.retry(),
+          );
         },
-        onRetry: () => listening?.retry(),
       );
       return Material(
         color: colors.surface,
@@ -200,14 +262,14 @@ class NowPlayingPage extends StatelessWidget {
           child: Column(
             children: [
               WindowAppBar(
-                nativeRegions: nativeRegions,
+                nativeRegions: widget.nativeRegions,
                 backgroundColor: Colors.transparent,
                 title: Text(strings.nowPlaying),
                 leading: IconButton(
                   key: const ValueKey('now-playing-back'),
-                  focusNode: backFocus,
+                  focusNode: widget.backFocus,
                   tooltip: strings.backToLibrary,
-                  onPressed: onBack,
+                  onPressed: widget.onBack,
                   icon: const Icon(Symbols.arrow_back_rounded),
                 ),
               ),
@@ -218,9 +280,9 @@ class NowPlayingPage extends StatelessWidget {
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 1600),
                       child: SupportingLayout(
-                        panel: supportingPanel,
+                        panel: widget.supportingPanel,
                         minimumContentWidth: 800,
-                        onDismissOverlay: onCloseQueue,
+                        onDismissOverlay: widget.onCloseQueue,
                         child: LayoutBuilder(
                           builder: (context, constraints) {
                             final textScale = MediaQuery.textScalerOf(context)
@@ -243,45 +305,89 @@ class NowPlayingPage extends StatelessWidget {
                                   final recordHeight = wide
                                       ? body.maxHeight
                                       : (body.maxHeight - gap) * .42;
-                                  final cover = record(
-                                    wide
-                                        ? math.min(
-                                            _maximumArtworkSize,
-                                            body.maxHeight * .6,
-                                          )
-                                        : 240,
-                                    BoxConstraints(
-                                      maxWidth: wide
-                                          ? (body.maxWidth - gap) / 2
-                                          : body.maxWidth,
-                                      maxHeight: recordHeight,
-                                    ),
+                                  final maximumCoverSize = wide
+                                      ? math.min(
+                                          _maximumArtworkSize,
+                                          body.maxHeight * .6,
+                                        )
+                                      : 240.0;
+                                  final recordConstraints = BoxConstraints(
+                                    maxWidth: wide
+                                        ? (body.maxWidth - gap) / 2
+                                        : body.maxWidth,
+                                    maxHeight: recordHeight,
                                   );
-                                  return Flex(
-                                    direction: wide
-                                        ? Axis.horizontal
-                                        : Axis.vertical,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      Expanded(
-                                        flex: wide ? 1 : 42,
-                                        child: cover.child,
-                                      ),
-                                      SizedBox(
-                                        width: wide ? gap : 0,
-                                        height: wide ? 0 : gap,
-                                      ),
-                                      Expanded(
-                                        flex: wide ? 1 : 58,
-                                        child: lyrics(
-                                          lineAnchorY: wide
-                                              ? cover.topInset +
-                                                    cover.coverHeight / 2
-                                              : null,
-                                        ),
-                                      ),
-                                    ],
+                                  final informationWidth = math.min(
+                                    maximumCoverSize,
+                                    recordConstraints.maxWidth,
+                                  );
+                                  final detailsHeight =
+                                      textHeight(
+                                        title,
+                                        titleStyle,
+                                        informationWidth,
+                                        2,
+                                      ) +
+                                      8 +
+                                      textHeight(
+                                        artist,
+                                        artistStyle,
+                                        informationWidth,
+                                        1,
+                                      ) +
+                                      (album == null
+                                          ? 0
+                                          : 6 +
+                                                textHeight(
+                                                  album,
+                                                  albumStyle,
+                                                  informationWidth,
+                                                  1,
+                                                ));
+                                  final reduceMotion =
+                                      MediaQuery.disableAnimationsOf(context) ||
+                                      MediaQuery.reduceMotionOf(context);
+                                  return TweenAnimationBuilder<double>(
+                                    tween: Tween(end: detailsHeight),
+                                    duration: reduceMotion
+                                        ? Duration.zero
+                                        : const Duration(milliseconds: 300),
+                                    curve: nowPlayingMotionCurve,
+                                    child: information,
+                                    builder: (context, height, child) {
+                                      final cover = record(
+                                        maximumCoverSize,
+                                        recordConstraints,
+                                        reduceMotion ? detailsHeight : height,
+                                        child!,
+                                      );
+                                      return Flex(
+                                        direction: wide
+                                            ? Axis.horizontal
+                                            : Axis.vertical,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          Expanded(
+                                            flex: wide ? 1 : 42,
+                                            child: cover.child,
+                                          ),
+                                          SizedBox(
+                                            width: wide ? gap : 0,
+                                            height: wide ? 0 : gap,
+                                          ),
+                                          Expanded(
+                                            flex: wide ? 1 : 58,
+                                            child: lyrics(
+                                              lineAnchorY: wide
+                                                  ? cover.topInset +
+                                                        cover.coverHeight / 2
+                                                  : null,
+                                            ),
+                                          ),
+                                        ],
+                                      );
+                                    },
                                   );
                                 },
                               ),

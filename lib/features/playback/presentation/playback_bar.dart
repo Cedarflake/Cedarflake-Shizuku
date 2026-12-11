@@ -4,16 +4,19 @@ import 'package:material_ui/material_ui.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/playback_session.dart';
 import '../application/listening_controller.dart';
+import '../application/playback_tempo.dart';
 import 'playback_transport.dart';
 import 'playback_progress.dart';
 import 'playback_volume_control.dart';
 import 'track_artwork.dart';
+import 'track_change_transition.dart';
 import 'now_playing_route.dart';
 
 class PlaybackBar extends StatefulWidget {
   const PlaybackBar({
     required this.session,
     this.listening,
+    this.tempo,
     required this.toggleQueue,
     required this.queueFocus,
     required this.queueOpen,
@@ -25,6 +28,7 @@ class PlaybackBar extends StatefulWidget {
   });
   final PlaybackSession session;
   final ListeningController? listening;
+  final PlaybackTempo? tempo;
   final VoidCallback toggleQueue;
   final FocusNode queueFocus;
   final bool queueOpen;
@@ -44,6 +48,7 @@ class _PlaybackBarState extends State<PlaybackBar> {
       widget.session,
       widget.session.playback,
       widget.listening,
+      widget.tempo,
     ]),
     builder: (context, _) {
       final state = widget.session.playback.snapshot;
@@ -81,6 +86,7 @@ class _PlaybackBarState extends State<PlaybackBar> {
                   final artwork = TrackArtwork(
                     path: track?.artworkPath,
                     bytes: details?.artwork,
+                    loading: widget.listening?.loading ?? false,
                     size: constraints.maxWidth.clamp(0.0, 48.0),
                     decodeSize: 48,
                   );
@@ -106,27 +112,34 @@ class _PlaybackBarState extends State<PlaybackBar> {
                         if (showDetails) ...[
                           const SizedBox(width: 12),
                           Flexible(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.titleSmall,
-                                ),
-                                if (track != null)
+                            child: TrackChangeTransition(
+                              identity: (title, artist, track == null),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
                                   Text(
-                                    artist,
+                                    title,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: Theme.of(context).textTheme.bodySmall
-                                        ?.copyWith(
-                                          color: colors.onSurfaceVariant,
-                                        ),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleSmall,
                                   ),
-                              ],
+                                  if (track != null)
+                                    Text(
+                                      artist,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: colors.onSurfaceVariant,
+                                          ),
+                                    ),
+                                ],
+                              ),
                             ),
                           ),
                         ],
@@ -201,6 +214,8 @@ class _PlaybackBarState extends State<PlaybackBar> {
                   ),
                   PlaybackProgress(
                     state: state,
+                    bpm: widget.tempo?.bpm,
+                    dynamics: widget.session.playback.dynamics,
                     onSeek: widget.session.playback.seek,
                   ),
                   if (state.buffering && state.canControl)

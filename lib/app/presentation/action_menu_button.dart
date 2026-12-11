@@ -24,12 +24,18 @@ class _ActionMenuButtonState extends State<ActionMenuButton> {
         !MediaQuery.disableAnimationsOf(context) &&
         !MediaQuery.reduceMotionOf(context),
     menuChildren: widget.children,
-    builder: (context, controller, _) => IconButton(
-      focusNode: _focus,
-      tooltip: widget.tooltip,
-      onPressed: () =>
-          controller.isOpen ? controller.close() : controller.open(),
-      icon: const Icon(Symbols.more_vert_rounded),
+    // Keep tooltip layout valid when a hovered row enters the keep-alive cache.
+    builder: (context, controller, _) => SizedBox.square(
+      dimension: 48,
+      child: Align(
+        child: IconButton(
+          focusNode: _focus,
+          tooltip: widget.tooltip,
+          onPressed: () =>
+              controller.isOpen ? controller.close() : controller.open(),
+          icon: const Icon(Symbols.more_vert_rounded),
+        ),
+      ),
     ),
   );
 

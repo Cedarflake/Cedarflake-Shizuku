@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:cedarflake_shizuku/app/presentation/shizuku_app.dart';
+import 'package:cedarflake_shizuku/app/presentation/action_menu_button.dart';
 import 'package:cedarflake_shizuku/app/window/window_controller.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_controller.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_gateway.dart';
@@ -16,7 +17,8 @@ import 'package:cedarflake_shizuku/features/playback/presentation/now_playing_pa
 import 'package:cedarflake_shizuku/features/playback/presentation/playback_activity_indicator.dart';
 import 'package:cedarflake_shizuku/features/playback/presentation/track_artwork.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
-import 'package:flutter/gestures.dart' show PointerDeviceKind, kPressTimeout;
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, PointerScrollEvent, kPressTimeout;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,6 +27,122 @@ import '../../support/fake_playback_backend.dart';
 import '../../support/fake_window_backend.dart';
 
 void main() {
+  testWidgets('list scrolling dismisses hover hints and preserves actions', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final playback = await pumpPlayer(tester, FakePlaybackBackend());
+    await tester.tap(find.byKey(const ValueKey('track-0')));
+    await finishPlayback(tester, playback);
+    await tester.tap(find.byKey(const ValueKey('open-queue')));
+    await finishTransitions(tester);
+    final strings = AppLocalizations.of(
+      tester.element(find.byType(ActionMenuButton).first),
+    );
+    final hint = find.text(strings.trackActions, findRichText: true);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+
+    for (final listKey in ['library-songs', 'queue-list']) {
+      final list = find.byKey(PageStorageKey(listKey));
+      Finder menu() => find
+          .descendant(of: list, matching: find.byType(ActionMenuButton))
+          .hitTestable()
+          .first;
+      await mouse.moveTo(tester.getCenter(menu()));
+      await tester.pump(const Duration(seconds: 1));
+      expect(hint, findsOneWidget);
+      final position = tester.getCenter(menu());
+      final scroll = tester
+          .state<ScrollableState>(
+            find.descendant(of: list, matching: find.byType(Scrollable)).first,
+          )
+          .position;
+      final origin = scroll.pixels;
+      final target = (origin + 800).clamp(
+        scroll.minScrollExtent,
+        scroll.maxScrollExtent,
+      );
+      await tester.sendEventToBinding(
+        PointerScrollEvent(
+          position: position,
+          scrollDelta: const Offset(0, 800),
+        ),
+      );
+      await tester.pump();
+      expect(scroll.pixels, origin, reason: listKey);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(scroll.pixels, greaterThan(origin), reason: listKey);
+      expect(scroll.pixels, lessThan(target), reason: listKey);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(scroll.pixels, closeTo(target, .01), reason: listKey);
+      expect(hint, findsNothing, reason: listKey);
+      expect(tester.takeException(), isNull);
+
+      await mouse.moveTo(Offset.zero);
+      await tester.pump();
+      await mouse.moveTo(tester.getCenter(menu()));
+      await tester.pump(const Duration(seconds: 1));
+      expect(hint, findsOneWidget);
+      await tester.tap(menu());
+      await finishTransitions(tester);
+      expect(find.byType(MenuItemButton).hitTestable(), findsWidgets);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await finishTransitions(tester);
+      await mouse.moveTo(Offset.zero);
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets(
+    'hovered list menus retire without blocking playback pointer input',
+    (tester) async {
+      tester.view.physicalSize = const Size(1400, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final playback = await pumpPlayer(tester, FakePlaybackBackend());
+      await tester.tap(find.byKey(const ValueKey('track-0')));
+      await finishPlayback(tester, playback);
+      await tester.tap(find.byKey(const ValueKey('open-queue')));
+      await finishTransitions(tester);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+
+      for (final listKey in ['library-songs', 'queue-list']) {
+        final list = find.byKey(PageStorageKey(listKey));
+        final scrollable = tester.state<ScrollableState>(
+          find.descendant(of: list, matching: find.byType(Scrollable)).first,
+        );
+        scrollable.position.jumpTo(700);
+        await tester.pump();
+        final menu = find
+            .descendant(of: list, matching: find.byType(ActionMenuButton))
+            .hitTestable()
+            .first;
+        await mouse.moveTo(tester.getCenter(menu));
+        scrollable.position.jumpTo(0);
+        await tester.pump();
+        await mouse.moveBy(const Offset(0, 5));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+
+        final playing = playback.snapshot.playWhenReady;
+        await mouse.down(
+          tester.getCenter(find.byKey(const ValueKey('play-pause'))),
+        );
+        await mouse.up();
+        await finishTransitions(tester);
+        expect(playback.snapshot.playWhenReady, !playing);
+      }
+    },
+  );
+
   testWidgets('lyric dialogs and mouse double taps preserve player controls', (
     tester,
   ) async {
@@ -148,8 +266,10 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('open-queue')));
       await finishTransitions(tester);
-      Finder currentRow() =>
-          find.byKey(ValueKey('queue-entry-${session.snapshot.currentId}'));
+      Finder currentRow() => find.descendant(
+        of: find.byKey(ValueKey('queue-entry-${session.snapshot.currentId}')),
+        matching: find.byType(ListTile),
+      );
       Text currentTitle() =>
           tester.widget<ListTile>(currentRow()).title! as Text;
       Text currentArtist() =>
@@ -620,6 +740,58 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'modal queue retains accessible actions and restores the player content',
+    (tester) async {
+      tester.view.physicalSize = const Size(720, 560);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final playback = await pumpPlayer(tester, FakePlaybackBackend());
+      await tester.tap(find.byKey(const ValueKey('track-0')));
+      await finishPlayback(tester, playback);
+      await tester.tap(find.byKey(const ValueKey('now-playing-entry')));
+      await finishTransitions(tester);
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(NowPlayingPage)),
+      );
+      final content = find.semantics.byLabel(
+        RegExp(RegExp.escape(strings.lyricsUnavailable)),
+      );
+      final panel = find.semantics.byLabel(
+        RegExp(RegExp.escape(strings.playbackQueue)),
+      );
+      final close = find.semantics.descendant(
+        of: panel,
+        matching: find.semantics.byPredicate(
+          (node) => node.tooltip == strings.closeQueue,
+        ),
+      );
+      expect(content, findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('open-queue')));
+      await finishTransitions(tester);
+      expect(content, findsNothing);
+      expect(panel, findsOneWidget);
+      expect(close, findsOneWidget);
+      expect(
+        find.semantics.descendant(
+          of: panel,
+          matching: find.semantics.byPredicate(
+            (node) => node.tooltip == strings.clearQueue,
+          ),
+        ),
+        findsOneWidget,
+      );
+      tester.semantics.tap(close);
+      await finishTransitions(tester);
+      expect(close, findsNothing);
+      expect(content, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
   testWidgets('queue motion reverses and preserves one panel across pages', (
     tester,
   ) async {
@@ -960,26 +1132,29 @@ Future<PlaybackController> pumpPlayer(
 class _Gateway implements LibraryGateway {
   @override
   Future<List<TrackSummary>> playbackTracks() async =>
-      (await snapshot(0)).tracks;
+      (await snapshot()).tracks;
 
   @override
   Stream<void> get changes => const Stream.empty();
   @override
-  Future<LibrarySnapshot> snapshot(int page) async => LibrarySnapshot(
-    total: 20,
-    tracks: List.generate(
-      20,
-      (id) => TrackSummary(
-        id: id,
-        sourceId: 1,
-        path: 'track-$id.flac',
-        title: '星の航路 — 長い原曲名が途中で切れても操作できる $id',
-        artist: 'Shizuku Fixture',
-      ),
-    ),
-  );
+  Future<LibrarySnapshot> snapshot({int trackLimit = 100}) async =>
+      LibrarySnapshot(
+        total: 20,
+        tracks: List.generate(
+          20,
+          (id) => TrackSummary(
+            id: id,
+            sourceId: 1,
+            path: 'track-$id.flac',
+            title: '星の航路 — 長い原曲名が途中で切れても操作できる $id',
+            artist: 'Shizuku Fixture',
+          ),
+        ),
+      );
   @override
   Future<void> importFolder(String path) async {}
+  @override
+  Future<void> removeSource(int sourceId) async {}
   @override
   Future<void> stop() async {}
   @override

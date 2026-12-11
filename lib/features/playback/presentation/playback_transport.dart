@@ -5,6 +5,7 @@ import '../../../l10n/app_localizations.dart';
 import '../application/playback_session.dart';
 import '../domain/playback_queue.dart';
 import '../domain/playback_state.dart';
+import 'track_change_transition.dart';
 
 class PlaybackTransport extends StatelessWidget {
   const PlaybackTransport({required this.session, super.key});
@@ -15,6 +16,7 @@ class PlaybackTransport extends StatelessWidget {
     final state = session.playback.snapshot;
     final queue = session.snapshot;
     final strings = AppLocalizations.of(context);
+    final colors = Theme.of(context).colorScheme;
     final busy =
         queue.loading ||
         state.phase == PlaybackPhase.loading ||
@@ -48,59 +50,74 @@ class PlaybackTransport extends StatelessWidget {
           SizedBox(
             width: 72,
             height: 56,
-            child: busy
-                ? Center(
-                    child: SizedBox.square(
-                      dimension: 24,
-                      child: CircularProgressIndicator(
-                        semanticsLabel: queue.loading
-                            ? strings.loadingQueue
-                            : state.phase == PlaybackPhase.closing
-                            ? strings.stoppingPlayback
-                            : strings.loadingTrack,
+            child: IconButton.filled(
+              key: const ValueKey('play-pause'),
+              iconSize: 28,
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+              tooltip: busy
+                  ? queue.loading
+                        ? strings.loadingQueue
+                        : state.phase == PlaybackPhase.closing
+                        ? strings.stoppingPlayback
+                        : strings.loadingTrack
+                  : failed
+                  ? strings.retry
+                  : state.playWhenReady
+                  ? strings.pause
+                  : state.phase == PlaybackPhase.completed
+                  ? strings.replay
+                  : strings.play,
+              style: ButtonStyle(
+                sizeVariant: ButtonSizeVariant.medium,
+                iconButtonWidth: IconButtonWidthVariant.wide,
+                shapeVariant: ButtonShapeVariant.round,
+                backgroundColor: busy
+                    ? WidgetStatePropertyAll(colors.primary)
+                    : null,
+                foregroundColor: busy
+                    ? WidgetStatePropertyAll(colors.onPrimary)
+                    : null,
+              ),
+              onPressed: session.isRetiring || busy
+                  ? null
+                  : failed
+                  ? session.retry
+                  : state.canControl
+                  ? session.playback.togglePlaying
+                  : queue.entries.isNotEmpty
+                  ? () => session.playEntry(queue.entries.first.id)
+                  : null,
+              icon: TrackChangeTransition(
+                identity: (
+                  busy,
+                  failed,
+                  state.playWhenReady,
+                  state.phase == PlaybackPhase.completed,
+                ),
+                child: busy
+                    ? SizedBox.square(
+                        dimension: 28,
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: colors.onPrimary,
+                          ),
+                        ),
+                      )
+                    : Icon(
+                        failed
+                            ? Symbols.replay_rounded
+                            : state.playWhenReady
+                            ? Symbols.pause_rounded
+                            : state.phase == PlaybackPhase.completed
+                            ? Symbols.replay_rounded
+                            : Symbols.play_arrow_rounded,
+                        fill: 1,
+                        weight: 400,
                       ),
-                    ),
-                  )
-                : IconButton.filled(
-                    key: const ValueKey('play-pause'),
-                    iconSize: 28,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 22,
-                      vertical: 14,
-                    ),
-                    tooltip: failed
-                        ? strings.retry
-                        : state.playWhenReady
-                        ? strings.pause
-                        : state.phase == PlaybackPhase.completed
-                        ? strings.replay
-                        : strings.play,
-                    style: const ButtonStyle(
-                      sizeVariant: ButtonSizeVariant.medium,
-                      iconButtonWidth: IconButtonWidthVariant.wide,
-                      shapeVariant: ButtonShapeVariant.round,
-                    ),
-                    onPressed: session.isRetiring
-                        ? null
-                        : failed
-                        ? session.retry
-                        : state.canControl
-                        ? session.playback.togglePlaying
-                        : queue.entries.isNotEmpty
-                        ? () => session.playEntry(queue.entries.first.id)
-                        : null,
-                    icon: Icon(
-                      failed
-                          ? Symbols.replay_rounded
-                          : state.playWhenReady
-                          ? Symbols.pause_rounded
-                          : state.phase == PlaybackPhase.completed
-                          ? Symbols.replay_rounded
-                          : Symbols.play_arrow_rounded,
-                      fill: 1,
-                      weight: 400,
-                    ),
-                  ),
+              ),
+            ),
           ),
           IconButton.filledTonal(
             key: const ValueKey('next-track'),

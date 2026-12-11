@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cedarflake_shizuku/features/playback/application/playback_backend.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
+import 'package:cedarflake_shizuku/features/playback/domain/playback_dynamics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fake_playback_backend.dart';
@@ -11,6 +12,45 @@ PlaybackTrack track(int id) =>
     PlaybackTrack(id: id, path: 'track-$id.flac', title: '曲目 $id');
 
 void main() {
+  test(
+    'signal frames stay separate from transport and reject stale positions',
+    () async {
+      final backend = _DynamicsBackend();
+      final controller = PlaybackController(() async => backend);
+      addTearDown(() async {
+        await controller.retire();
+        controller.dispose();
+      });
+      await controller.playTrack(track(1));
+      var notifications = 0;
+      controller.addListener(() => notifications++);
+      const signal = PlaybackDynamics(
+        levelDb: -12,
+        activity: 0.3,
+        position: Duration.zero,
+      );
+      backend.signals.add(signal);
+      expect(controller.dynamics.value, same(signal));
+      expect(notifications, 0);
+      await controller.seek(const Duration(seconds: 30));
+      expect(controller.dynamics.value, isNull);
+      backend.signals.add(signal);
+      expect(controller.dynamics.value, isNull);
+      backend.signals.add(
+        const PlaybackDynamics(
+          levelDb: -8,
+          activity: 0.5,
+          position: Duration(seconds: 30),
+        ),
+      );
+      expect(controller.dynamics.value?.levelDb, -8);
+      backend.autoReportPlaying = false;
+      await controller.togglePlaying();
+      expect(controller.dynamics.value, isNull);
+      backend.signals.add(signal);
+      expect(controller.dynamics.value, isNull);
+    },
+  );
   test(
     'command replies do not invent output state or repeat transport',
     () async {
@@ -512,4 +552,16 @@ void main() {
       controller.dispose();
     },
   );
+}
+
+class _DynamicsBackend extends FakePlaybackBackend
+    implements PlaybackDynamicsSource {
+  final signals = StreamController<PlaybackDynamics>.broadcast(sync: true);
+  @override
+  Stream<PlaybackDynamics> get dynamics => signals.stream;
+  @override
+  Future<void> close() async {
+    await signals.close();
+    await super.close();
+  }
 }

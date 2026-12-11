@@ -9,6 +9,7 @@ import '../application/library_gateway.dart';
 import '../domain/library_snapshot.dart';
 import 'dart_audio_metadata_reader.dart';
 import 'library_artwork_cache.dart';
+import 'library_artwork_preview.dart';
 import 'local_file_access.dart';
 
 class SqliteLibraryGateway implements LibraryGateway {
@@ -122,9 +123,10 @@ class SqliteLibraryGateway implements LibraryGateway {
   @override
   Stream<void> get changes => _changes.stream;
   @override
-  Future<LibrarySnapshot> snapshot(int page) async => LibrarySnapshot.fromMap(
-    (await _call('snapshot', page)) as Map<Object?, Object?>,
-  );
+  Future<LibrarySnapshot> snapshot({int trackLimit = 100}) async =>
+      LibrarySnapshot.fromMap(
+        (await _call('snapshot', trackLimit)) as Map<Object?, Object?>,
+      );
   @override
   Future<List<TrackSummary>> playbackTracks() async => List.unmodifiable(
     ((await _call('playbackTracks')) as List).map(
@@ -134,6 +136,11 @@ class SqliteLibraryGateway implements LibraryGateway {
   @override
   Future<void> importFolder(String path) async {
     await _call('import', path);
+  }
+
+  @override
+  Future<void> removeSource(int sourceId) async {
+    await _call('removeSource', sourceId);
   }
 
   @override
@@ -174,7 +181,7 @@ void _libraryWorker((SendPort, String) arguments) {
   final db = sqlite3.open(p.join(directory, 'library.sqlite'));
   final schemaVersion =
       db.select('PRAGMA user_version').first['user_version'] as int;
-  if (schemaVersion > 2) {
+  if (schemaVersion > 3) {
     db.close();
     reply.send({'startupError': 'schema'});
     return;
@@ -193,8 +200,13 @@ void _libraryWorker((SendPort, String) arguments) {
     CREATE INDEX IF NOT EXISTS tracks_artwork ON tracks(artwork);
   ''');
       _migrateIssues(db, schemaVersion, key);
+      if (schemaVersion < 3) {
+        db.execute(
+          'ALTER TABLE tracks ADD COLUMN artwork_revision INTEGER NOT NULL DEFAULT 0',
+        );
+      }
       db.execute('''
-        PRAGMA user_version=2;
+        PRAGMA user_version=3;
         UPDATE sources SET state='interrupted' WHERE state='scanning';
         COMMIT;
       ''');
@@ -275,10 +287,19 @@ void _libraryWorker((SendPort, String) arguments) {
               throw const LibraryFailure('unavailable');
             }
             final previous = db.select(
-              'SELECT id,size,modified FROM tracks WHERE path_key=?',
+              'SELECT id,size,modified,artwork,artwork_revision FROM tracks WHERE path_key=?',
               [key(path)],
             );
+            final previousArtwork = previous.isEmpty
+                ? null
+                : previous.first['artwork'] as String?;
+            final needsArtwork =
+                previous.isEmpty ||
+                previous.first['artwork_revision'] != libraryArtworkRevision ||
+                (previousArtwork != null &&
+                    !await artworkCache.contains(previousArtwork));
             if (previous.isEmpty ||
+                needsArtwork ||
                 previous.first['size'] != stat.size ||
                 previous.first['modified'] !=
                     stat.modified.millisecondsSinceEpoch ||
@@ -301,14 +322,25 @@ void _libraryWorker((SendPort, String) arguments) {
               String? art;
               var artworkFailed = false;
               if (audio.artworkData case final bytes?) {
-                final stored = await artworkCache.store(
-                  '$trackId-${stat.modified.millisecondsSinceEpoch}-${stat.size}.cover',
-                  bytes,
-                  () => stopping,
-                );
                 if (stopping) break;
-                art = stored.path;
-                artworkFailed = stored.failed;
+                final preview = createLibraryArtworkPreview(
+                  bytes,
+                  audio.artworkMimeType,
+                );
+                await Future<void>.delayed(Duration.zero);
+                if (stopping) break;
+                if (preview == null) {
+                  artworkFailed = true;
+                } else {
+                  final stored = await artworkCache.store(
+                    '$trackId-${stat.modified.millisecondsSinceEpoch}-${stat.size}.cover',
+                    preview,
+                    () => stopping,
+                  );
+                  if (stopping) break;
+                  art = stored.path;
+                  artworkFailed = stored.failed;
+                }
               }
               publish = () {
                 db.execute(
@@ -316,8 +348,8 @@ void _libraryWorker((SendPort, String) arguments) {
                   [source, key(path)],
                 );
                 db.execute(
-                  '''INSERT INTO tracks(id,source_id,path,path_key,title,artist,album,genre,duration_ms,size,modified,artwork) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
-                ON CONFLICT(path_key) DO UPDATE SET title=excluded.title,artist=excluded.artist,album=excluded.album,genre=excluded.genre,duration_ms=excluded.duration_ms,size=excluded.size,modified=excluded.modified,artwork=excluded.artwork''',
+                  '''INSERT INTO tracks(id,source_id,path,path_key,title,artist,album,genre,duration_ms,size,modified,artwork,artwork_revision) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
+                ON CONFLICT(path_key) DO UPDATE SET title=excluded.title,artist=excluded.artist,album=excluded.album,genre=excluded.genre,duration_ms=excluded.duration_ms,size=excluded.size,modified=excluded.modified,artwork=excluded.artwork,artwork_revision=excluded.artwork_revision''',
                   [
                     trackId,
                     source,
@@ -331,6 +363,9 @@ void _libraryWorker((SendPort, String) arguments) {
                     stat.size,
                     stat.modified.millisecondsSinceEpoch,
                     art,
+                    artworkFailed || audio.warnings.isNotEmpty
+                        ? 0
+                        : libraryArtworkRevision,
                   ],
                 );
                 if (audio.warnings.isNotEmpty || artworkFailed) {
@@ -394,10 +429,7 @@ void _libraryWorker((SendPort, String) arguments) {
         case 'snapshot':
           final total =
               db.select('SELECT COUNT(*) AS n FROM tracks').first['n'] as int;
-          final page = (request['argument'] as int).clamp(
-            0,
-            total == 0 ? 0 : (total - 1) ~/ 100,
-          );
+          final trackLimit = (request['argument'] as int).clamp(0, total);
           value = {
             'sources': db
                 .select('SELECT * FROM sources ORDER BY id')
@@ -405,8 +437,8 @@ void _libraryWorker((SendPort, String) arguments) {
                 .toList(),
             'tracks': db
                 .select(
-                  'SELECT * FROM tracks ORDER BY title COLLATE NOCASE,id LIMIT 100 OFFSET ?',
-                  [page * 100],
+                  'SELECT * FROM tracks ORDER BY title COLLATE NOCASE,id LIMIT ?',
+                  [trackLimit],
                 )
                 .map((r) => Map<String, Object?>.from(r))
                 .toList(),
@@ -415,7 +447,6 @@ void _libraryWorker((SendPort, String) arguments) {
                 .map((r) => Map<String, Object?>.from(r))
                 .toList(),
             'total': total,
-            'page': page,
           };
         case 'playbackTracks':
           final count =
@@ -470,6 +501,21 @@ void _libraryWorker((SendPort, String) arguments) {
           stopping = false;
           active = scan(source, root);
           changed(force: true);
+        case 'removeSource':
+          if (active != null || retiring) throw const LibraryFailure('busy');
+          final sourceId = request['argument'] as int;
+          db.execute('BEGIN IMMEDIATE');
+          try {
+            db.execute('DELETE FROM work WHERE source_id=?', [sourceId]);
+            db.execute('DELETE FROM issues WHERE source_id=?', [sourceId]);
+            db.execute('DELETE FROM tracks WHERE source_id=?', [sourceId]);
+            db.execute('DELETE FROM sources WHERE id=?', [sourceId]);
+            db.execute('COMMIT');
+          } catch (_) {
+            db.execute('ROLLBACK');
+            rethrow;
+          }
+          changed(force: true);
         case 'stop':
           stopping = true;
           await active;
@@ -504,7 +550,7 @@ void _migrateIssues(
   int schemaVersion,
   String Function(String) key,
 ) {
-  if (schemaVersion == 2) return;
+  if (schemaVersion >= 2) return;
   db.execute('''
     CREATE TABLE issues_v2(
       source_id INTEGER NOT NULL REFERENCES sources(id),

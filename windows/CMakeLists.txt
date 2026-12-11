@@ -93,6 +93,14 @@ install(DIRECTORY "${NATIVE_ASSETS_DIR}"
    DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
    COMPONENT Runtime)
 
+# Ship the detector's redistribution notices beside its native assets.
+set(TEMPO_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/bass_bpm")
+set(TEMPO_NOTICE_DIR "${INSTALL_BUNDLE_DATA_DIR}/licenses/bass_bpm")
+install(FILES "${TEMPO_SOURCE_DIR}/README.md" "${TEMPO_SOURCE_DIR}/UPSTREAM.md"
+  DESTINATION "${TEMPO_NOTICE_DIR}" COMPONENT Runtime)
+install(DIRECTORY "${TEMPO_SOURCE_DIR}/licenses/"
+  DESTINATION "${TEMPO_NOTICE_DIR}" COMPONENT Runtime)
+
 # Fully re-copy the assets directory on each build to avoid having stale files
 # from a previous install.
 set(FLUTTER_ASSET_DIR_NAME "flutter_assets")

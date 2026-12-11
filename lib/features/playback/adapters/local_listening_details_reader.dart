@@ -15,10 +15,8 @@ class LocalListeningDetailsReader implements ListeningDetailsReader {
   const LocalListeningDetailsReader();
 
   @override
-  Future<ListeningDetails> read(PlaybackTrack track) => Isolate.run(
-    () => _read(track.path, track.artworkPath == null),
-    debugName: 'listening-details',
-  );
+  Future<ListeningDetails> read(PlaybackTrack track) =>
+      Isolate.run(() => _read(track.path), debugName: 'listening-details');
 }
 
 const _maxLyricsBytes = 256 * 1024;
@@ -27,14 +25,12 @@ const _maxExpandedLyricsLines = 5000;
 const _maxLayoutCharacters = 256 * 1024;
 final _lrcTimeTag = RegExp(r'\[(\d{1,}):(\d{2})(?:[.:](\d{1,}))?\]');
 
-ListeningDetails _read(String path, bool readArtwork) {
+ListeningDetails _read(String path) {
   InspectedAudio? audio;
   var unavailable = false;
   try {
     if (isLocalReadableEntry(path)) {
-      audio = DartAudioMetadataReader(
-        maxArtworkBytes: readArtwork ? 8 * 1024 * 1024 : 0,
-      ).read(path);
+      audio = const DartAudioMetadataReader().read(path);
     } else {
       unavailable = true;
     }

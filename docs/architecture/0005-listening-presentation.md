@@ -25,19 +25,42 @@ a source identity is proven to move. Save failure retains the active offset and 
 ## Artwork color
 
 Use material_color_utilities 0.13.0 (Apache-2.0), the package already used by Material UI.
-QuantizerCelebi and Score select a seed; ColorScheme.fromSeed produces paired semantic
-roles in the currently selected brightness. No application palette algorithm is introduced.
+QuantizerCelebi and Score select a seed; ColorScheme.fromSeed uses the official `content`
+variant to produce paired semantic roles in the currently selected brightness. This retains
+the artwork seed's chroma instead of applying tonalSpot's fixed pastel palette, including
+for low-chroma artwork. Material still adjusts tones for role contrast. The installed
+material_ui 1.12.0 color-scheme example and
+[DynamicSchemeVariant API](https://api.flutter.dev/flutter/material/DynamicSchemeVariant.html)
+provide this supported configuration. No application palette algorithm is introduced.
 The installed material_ui 1.12.0 image-color implementation and example were inspected;
 its helper omits disposal of temporary Image/Picture handles. The adapter instead decodes
 at most 112 by 112 pixels, releases ImageInfo in finally and runs the official quantizer
 outside the UI isolate. One extraction and four retained results bound the presentation cache.
 Re-selecting the same in-flight provider can publish that valid result; other stale results
 cannot change the displayed color. Missing/invalid covers inherit the application scheme.
+While the next cover or its seed is loading, retain the displayed color. Publish the new seed
+directly when ready; only confirmed missing or invalid artwork restores the inherited scheme.
 
 Only the now-playing page and its playback bar receive artwork-derived color. Returning
 to the library or settings restores the Ame application scheme for the bar. Theme brightness
 remains independent. IconButton variants own their foreground/background role pairing;
 a page-wide IconTheme color must not override filled-button foreground colors.
+
+## Track replacement
+
+TrackArtwork retains its displayed provider while the next cover is unknown or decoding.
+One ImageStream subscription observes readiness and is detached on replacement or disposal;
+stale frames cannot replace the current selection. The existing bounded Image providers own
+decoding and rendering. Confirmed absence or decode errors transition to the generic artwork.
+
+Flutter AnimatedSwitcher composes cover and metadata changes over 300 ms. New artwork fades
+over the still-visible old cover, including cache hits. Outgoing content has no pointer, focus
+or semantic actions; the current content owns layout. Reduced motion applies the final content
+directly. AnimatedTheme continues to interpolate the listening page, bar and supporting colors.
+Transport retains its Material IconButton during loading and transitions only the inner content.
+Theme notifications do not reset playback-position prediction.
+Metadata-height interpolation drives both artwork bounds and the lyric anchor, so wrapping
+titles move the group continuously without reserving empty title lines.
 
 ## Lyrics and navigation
 
@@ -48,17 +71,26 @@ Shizuku adds keyboard selection/seek and selection semantics around that view, p
 existing playback timeline and combines disableAnimations with reduceMotion. Hidden views
 detach progress, and the component retires its scroll/ticker/timer resources. Untimed lyrics
 use normal scrollable text; missing lyrics never imply that a recording is instrumental.
+Playback position notifications rebuild the lyric region only. Artwork, metadata measurement
+and page layout observe track/details changes independently from the playback clock.
 
 The pinned lyric view owns its ScrollController and exposes no wheel-motion parameter.
 Its scrollAnimation setting controls follow/line navigation, while Flutter pointerScroll moves
 immediately. External controller-based wheel packages cannot attach through that public API.
-LyricsScrollBehavior therefore uses Flutter's public ScrollableDetails controller and
+The shared ShizukuScrollBehavior therefore uses Flutter's public ScrollableDetails controller and
 PointerSignalResolver to add a scoped wheel input adapter. A translucent sibling listener retains
 native pointer dispatch to the lyric view. DrivenScrollActivity owns the short easing animation;
 no lyric renderer, parser, drag physics or global binding is replaced. Repeated wheel input keeps
-its accumulated target, reversal uses the displayed position, and pointer input, layout changes,
-hidden views and retirement cancel the adapter's activity. Reduced motion uses native immediate
-wheel movement. Enabling mouse in dragDevices reuses Flutter's existing ballistic scrolling.
+its accumulated target, reversal uses the displayed position, and pointer input, invalidated targets,
+hidden views and retirement cancel the adapter's activity. Lazy extent estimates retain valid motion.
+Reduced motion uses native immediate wheel movement. Enabling mouse in dragDevices reuses
+Flutter's existing ballistic scrolling.
+
+MaterialApp applies that same adapter to vertical browsing, queue and settings views while
+retaining Material's scrollbar. LyricsScrollBehavior only opts out of scrollbars and enables
+mouse dragging. Existing ScrollController ownership, lazy lists and ReorderableListView remain
+unchanged. Controller-replacing wheel packages cannot also serve the lyric view's private controller;
+the shared adapter reuses the existing verified extension instead of adding another scrolling system.
 
 The accepted official mini-player example expands the complete playback container, moves the
 artwork independently, and fades text and controls between layouts. OpenContainer 3.0.0 scales

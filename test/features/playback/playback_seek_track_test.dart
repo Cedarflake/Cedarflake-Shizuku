@@ -1,20 +1,68 @@
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:cedarflake_shizuku/app/presentation/shizuku_theme.dart';
 import 'package:cedarflake_shizuku/features/playback/presentation/playback_seek_track.dart';
+import 'package:cedarflake_shizuku/features/playback/domain/playback_dynamics.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets('continuous audio updates preserve the running wave clock', (
+    tester,
+  ) async {
+    final dynamics = ValueNotifier<PlaybackDynamics?>(null);
+    addTearDown(dynamics.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: shizukuTheme(Brightness.light),
+        home: Material(
+          child: PlaybackSeekTrack(
+            playing: true,
+            bpm: 120,
+            dynamics: dynamics,
+            child: Slider(value: 0.7, onChanged: (_) {}),
+          ),
+        ),
+      ),
+    );
+    final theme = tester.widget<SliderTheme>(
+      find.descendant(
+        of: find.byType(PlaybackSeekTrack),
+        matching: find.byType(SliderTheme),
+      ),
+    );
+    final dynamic shape = theme.data.trackShape;
+    final phase = shape.phase as ValueListenable<double>;
+    var distance = 0.0;
+    for (var frame = 0; frame < 60; frame++) {
+      if (frame.isEven) {
+        dynamics.value = PlaybackDynamics(
+          levelDb: frame % 4 == 0 ? -12 : -11,
+          activity: 0.2,
+          position: Duration(milliseconds: frame * 16),
+        );
+      }
+      final previous = phase.value;
+      await tester.pump(const Duration(milliseconds: 16));
+      distance += (phase.value - previous) % 1;
+    }
+    // Continuous signal updates must not restart the clock and lose elapsed time.
+    expect(distance, greaterThan(0.63));
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(tester.binding.transientCallbackCount, 0);
+  });
   testWidgets('wave freezes in place, resumes and retires its ticker', (
     tester,
   ) async {
+    final dynamics = ValueNotifier<PlaybackDynamics?>(null);
+    addTearDown(dynamics.dispose);
     Widget scene({
       bool playing = false,
       bool reduced = false,
       bool ticking = true,
+      double? bpm,
     }) => MaterialApp(
       theme: shizukuTheme(Brightness.light),
       home: MediaQuery(
@@ -29,6 +77,8 @@ void main() {
                   key: const ValueKey('capture'),
                   child: PlaybackSeekTrack(
                     playing: playing,
+                    bpm: bpm,
+                    dynamics: dynamics,
                     child: Slider(value: 0.65, onChanged: (_) {}),
                   ),
                 ),
@@ -62,8 +112,32 @@ void main() {
     await tester.pump(const Duration(milliseconds: 125));
     expect(await pixels(), isNot(orderedEquals(initial)));
 
+    final beforeTempo = await pixels();
+    await tester.pumpWidget(scene(playing: true, bpm: 120));
+    expect(await pixels(), orderedEquals(beforeTempo));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(await pixels(), isNot(orderedEquals(beforeTempo)));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(await pixels(), orderedEquals(beforeTempo));
+
+    final beforeSignal = await pixels();
+    dynamics.value = const PlaybackDynamics(
+      levelDb: -10,
+      activity: 0.4,
+      position: Duration(seconds: 1),
+    );
+    await tester.pump();
+    expect(await pixels(), orderedEquals(beforeSignal));
+    await tester.pump(const Duration(milliseconds: 125));
+    expect(await pixels(), isNot(orderedEquals(beforeSignal)));
+
     await tester.pumpWidget(scene());
     final paused = await pixels();
+    dynamics.value = const PlaybackDynamics(
+      levelDb: -6,
+      activity: 0.6,
+      position: Duration(seconds: 2),
+    );
     await tester.pump(const Duration(seconds: 2));
     expect(await pixels(), orderedEquals(paused));
     expect(tester.binding.transientCallbackCount, 0);

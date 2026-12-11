@@ -28,8 +28,11 @@ dependencies:
   path: 1.9.1
   ffi: 2.2.0
   crypto: 3.0.8
+  image: 4.13.1
   mpv_audio_kit:
     path: third_party/mpv_audio_kit
+  bass_bpm:
+    path: third_party/bass_bpm
 
 dev_dependencies:
   flutter_test:

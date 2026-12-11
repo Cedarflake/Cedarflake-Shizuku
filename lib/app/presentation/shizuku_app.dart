@@ -5,6 +5,7 @@ import '../../l10n/app_localizations.dart';
 import '../../features/library/application/library_controller.dart';
 import '../../features/playback/application/playback_session.dart';
 import '../../features/playback/application/listening_controller.dart';
+import '../../features/playback/application/playback_tempo.dart';
 import '../../features/playback/domain/playback_queue.dart';
 import '../../features/library/application/library_gateway.dart';
 import '../../features/library/domain/library_snapshot.dart';
@@ -15,7 +16,9 @@ import '../../features/settings/domain/app_theme_mode.dart';
 import '../window/window_controller.dart';
 import '../window/window_frame.dart';
 import 'app_browser.dart';
+import 'app_notifications.dart';
 import 'input_focus_policy.dart';
+import 'shizuku_scroll_behavior.dart';
 import 'shizuku_theme.dart';
 
 class ShizukuApp extends StatelessWidget {
@@ -26,6 +29,7 @@ class ShizukuApp extends StatelessWidget {
     this.selectFolder,
     this.session,
     this.listening,
+    this.tempo,
     this.theme,
     this.accentColor,
     super.key,
@@ -37,6 +41,7 @@ class ShizukuApp extends StatelessWidget {
   final Future<String?> Function()? selectFolder;
   final PlaybackSession? session;
   final ListeningController? listening;
+  final PlaybackTempo? tempo;
   final ThemeController? theme;
   final ValueListenable<Color>? accentColor;
 
@@ -53,6 +58,7 @@ class ShizukuApp extends StatelessWidget {
 
   Widget _buildApp(ThemeMode mode) => MaterialApp(
     debugShowCheckedModeBanner: false,
+    scrollBehavior: const ShizukuScrollBehavior(),
     onGenerateTitle: (context) => AppLocalizations.of(context).appName,
     locale: const Locale('zh'),
     supportedLocales: AppLocalizations.supportedLocales,
@@ -71,6 +77,7 @@ class ShizukuApp extends StatelessWidget {
       selectFolder: selectFolder,
       session: session,
       listening: listening,
+      tempo: tempo,
       theme: theme,
     ),
   );
@@ -84,6 +91,7 @@ class _ApplicationShell extends StatelessWidget {
     this.selectFolder,
     this.session,
     this.listening,
+    this.tempo,
     this.theme,
   });
   final WindowController window;
@@ -92,36 +100,39 @@ class _ApplicationShell extends StatelessWidget {
   final Future<String?> Function()? selectFolder;
   final PlaybackSession? session;
   final ListeningController? listening;
+  final PlaybackTempo? tempo;
   final ThemeController? theme;
 
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
     return Scaffold(
-      body: WindowFrame(
-        controller: window,
-        nativeRegions: nativeRegions,
-        child: library != null && selectFolder != null
-            ? Column(
-                children: [
-                  Expanded(child: _libraryContent()),
-                  ListenableBuilder(
-                    listenable: window,
-                    builder: (context, _) => window.closeFailed
-                        ? Row(
-                            children: [
-                              Expanded(child: Text(strings.closeFailed)),
-                              TextButton(
-                                onPressed: window.requestClose,
-                                child: Text(strings.retry),
-                              ),
-                            ],
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                ],
-              )
-            : _foundationContent(context),
+      body: AppNotifications(
+        child: WindowFrame(
+          controller: window,
+          nativeRegions: nativeRegions,
+          child: library != null && selectFolder != null
+              ? Column(
+                  children: [
+                    Expanded(child: _libraryContent()),
+                    ListenableBuilder(
+                      listenable: window,
+                      builder: (context, _) => window.closeFailed
+                          ? Row(
+                              children: [
+                                Expanded(child: Text(strings.closeFailed)),
+                                TextButton(
+                                  onPressed: window.requestClose,
+                                  child: Text(strings.retry),
+                                ),
+                              ],
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                )
+              : _foundationContent(context),
+        ),
       ),
     );
   }
@@ -157,6 +168,7 @@ class _ApplicationShell extends StatelessWidget {
         : PlaybackWorkspace(
             session: session!,
             listening: listening,
+            tempo: tempo,
             browserBuilder: page,
             nativeRegions: nativeRegions,
           );

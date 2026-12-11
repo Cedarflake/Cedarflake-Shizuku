@@ -1,4 +1,9 @@
 import '../domain/playback_state.dart';
+import '../domain/playback_dynamics.dart';
+
+abstract interface class PlaybackDynamicsSource {
+  Stream<PlaybackDynamics> get dynamics;
+}
 
 class PlaybackUpdate {
   const PlaybackUpdate({

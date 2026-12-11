@@ -23,6 +23,14 @@ void main() {
     final embedded = await reader.read(track());
     expect(embedded.lyrics, '[00:00.00]First line\n[00:01.50]Second line');
     expect(embedded.artwork, isNotEmpty);
+    final withPreview = await reader.read(
+      PlaybackTrack(
+        path: audio.path,
+        title: 'Filename',
+        artworkPath: p.join(directory.path, 'preview.cover'),
+      ),
+    );
+    expect(withPreview.artwork, embedded.artwork);
     final lrc = File(p.setExtension(audio.path, '.lrc'));
     lrc.writeAsStringSync('[00:02.00]Local words', encoding: utf8);
     final local = await reader.read(track());

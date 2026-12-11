@@ -82,7 +82,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String scanningFiles(int count) {
-    return '正在扫描，已检查 $count 个文件和文件夹';
+    return '正在扫描 · $count 项';
   }
 
   @override
@@ -90,6 +90,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get scanAgain => '重新扫描';
+
+  @override
+  String get sourceActions => '文件夹操作';
+
+  @override
+  String get removeSource => '移除';
 
   @override
   String get resumeScan => '继续扫描';
@@ -107,7 +113,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get emptySourcesTitle => '从一个文件夹开始';
 
   @override
-  String get emptySources => '从左侧导入文件夹，在这里查看扫描状态';
+  String get emptySources => '从左侧导入文件夹，在这里管理音乐来源';
 
   @override
   String get emptyLibrary => '把喜欢的音乐放在这里';

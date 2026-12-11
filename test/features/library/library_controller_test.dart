@@ -7,40 +7,78 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test(
-    'scan refresh retains a pending page selection and rejects late results',
+    'load more shares requests and scan refresh rejects an older prefix',
     () async {
       final gateway = _Gateway();
+      gateway.onSnapshot = (limit) async => _prefix(limit);
       final controller = LibraryController(() async => gateway);
-      final pendingPage = Completer<LibrarySnapshot>();
+      final pending = Completer<LibrarySnapshot>();
       addTearDown(() async {
-        if (!pendingPage.isCompleted) {
-          pendingPage.complete(const LibrarySnapshot(page: 1));
-        }
+        if (!pending.isCompleted) pending.complete(_prefix(200));
         await controller.retire();
         controller.dispose();
       });
       await controller.initialize();
-      final requestedPages = <int>[];
-      gateway.onSnapshot = (page) {
-        requestedPages.add(page);
-        if (requestedPages.length == 1) return pendingPage.future;
-        return Future.value(LibrarySnapshot(page: page, total: 301));
+      expect(controller.snapshot.tracks, hasLength(100));
+
+      final requestedLimits = <int>[];
+      gateway.onSnapshot = (limit) {
+        requestedLimits.add(limit);
+        if (requestedLimits.length == 1) return pending.future;
+        return Future.value(_prefix(limit, firstId: 1000));
       };
       final settled = Completer<void>();
       controller.addListener(() {
-        if (controller.snapshot.total == 301 && !settled.isCompleted) {
+        if (controller.snapshot.tracks.first.id == 1000 &&
+            !settled.isCompleted) {
           settled.complete();
         }
       });
-      final selection = controller.refresh(page: 1);
+      final more = controller.loadMore();
+      expect(identical(more, controller.loadMore()), isTrue);
+      expect(requestedLimits, [200]);
       gateway.events.add(null);
       await settled.future;
-      expect(requestedPages, [1, 1]);
-      expect(controller.snapshot.page, 1);
-      pendingPage.complete(const LibrarySnapshot(page: 1, total: 201));
-      await selection;
-      expect(controller.snapshot.page, 1);
-      expect(controller.snapshot.total, 301);
+      expect(requestedLimits, [200, 200]);
+      expect(controller.snapshot.tracks, hasLength(200));
+
+      pending.complete(_prefix(200));
+      await more;
+      expect(controller.snapshot.tracks.first.id, 1000);
+      expect(
+        controller.snapshot.tracks.map((track) => track.id).toSet(),
+        hasLength(200),
+      );
+      await controller.loadMore();
+      expect(requestedLimits, [200, 200, 300]);
+      expect(controller.snapshot.tracks, hasLength(300));
+      await controller.loadMore();
+      expect(controller.snapshot.tracks, hasLength(301));
+      final calls = gateway.snapshotCalls;
+      await controller.loadMore();
+      expect(gateway.snapshotCalls, calls);
+    },
+  );
+
+  test(
+    'failed loading preserves visible tracks and retries the requested limit',
+    () async {
+      final gateway = _Gateway();
+      gateway.onSnapshot = (limit) async => _prefix(limit);
+      final controller = LibraryController(() async => gateway);
+      addTearDown(() async {
+        await controller.retire();
+        controller.dispose();
+      });
+      await controller.initialize();
+      gateway.snapshotFailure = StateError('Read failed');
+      await controller.loadMore();
+      expect(controller.failure, 'storage');
+      expect(controller.snapshot.tracks, hasLength(100));
+      gateway.snapshotFailure = null;
+      await controller.retry();
+      expect(controller.failure, isNull);
+      expect(controller.snapshot.tracks, hasLength(200));
     },
   );
 
@@ -168,10 +206,23 @@ void main() {
   });
 }
 
+LibrarySnapshot _prefix(int limit, {int firstId = 0}) => LibrarySnapshot(
+  total: 301,
+  tracks: List.generate(
+    limit.clamp(0, 301),
+    (index) => TrackSummary(
+      id: firstId + index,
+      sourceId: 1,
+      path: 'C:/Music/${firstId + index}.flac',
+      title: '${firstId + index}',
+    ),
+  ),
+);
+
 class _Gateway implements LibraryGateway {
   @override
   Future<List<TrackSummary>> playbackTracks() async =>
-      (await snapshot(0)).tracks;
+      (await snapshot()).tracks;
 
   _Gateway({this.onClose});
 
@@ -186,14 +237,17 @@ class _Gateway implements LibraryGateway {
   Stream<void> get changes => events.stream;
 
   @override
-  Future<LibrarySnapshot> snapshot(int page) async {
+  Future<LibrarySnapshot> snapshot({int trackLimit = 100}) async {
     snapshotCalls++;
     if (snapshotFailure case final error?) throw error;
-    return await onSnapshot?.call(page) ?? const LibrarySnapshot();
+    return await onSnapshot?.call(trackLimit) ?? const LibrarySnapshot();
   }
 
   @override
   Future<void> importFolder(String path) async {}
+
+  @override
+  Future<void> removeSource(int sourceId) async {}
 
   @override
   Future<void> stop() async {}

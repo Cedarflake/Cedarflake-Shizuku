@@ -22,9 +22,16 @@ components and verify the actual window against the reference at each affected d
   button with a tooltip at the bottom of the navigation rail. Songs, Albums, Artists, Genres and
   Folders are Library subviews. Registered music sources and their scan/recovery actions belong
   to the Folders tab inside Library; Settings does not contain source management. Folder entries
-  show their name, original path and actual scan state. Import remains the rail action.
+  show their name and original path. Rescan and Remove live in the trailing overflow menu
+  with Material icons, without a separate action row. Scan progress, Stop and the terminal
+  result appear in an application notification above the playback bar, independent of the active tab.
+  Remove unregisters the source and its catalog entries; files on disk are preserved.
+  Import remains the rail action.
   Place the song count beside the Library heading. Library subviews have no separate descriptive
   subtitle row between the heading and tabs.
+  Song and folder rows use the settings card surface with joined groups: rounded outer corners
+  on the first and last rows, square corners between rows. Songs scroll continuously and load
+  additional metadata on demand, without pagination controls.
 - The rail has a menu control and a prominent folder-import action below it, followed by a 24dp
   gap before primary destinations. A collapsed rail displays labels below icons; expanded
   navigation uses a selection pill fitted to its icon and label. The menu and import icon
@@ -48,6 +55,10 @@ components and verify the actual window against the reference at each affected d
   keyboard focus cues remain active.
 - Pointer clicks retain logical focus for return paths without keeping a keyboard focus highlight.
   Keyboard input restores visible focus cues; hovering does not change the input mode.
+- Vertical browsing, queue and settings views share the lyric view's short mouse-wheel easing.
+  Repeated wheel input preserves its distance; reversing or pressing a control interrupts the
+  previous motion. Retain native touchpad input, scrollbar dragging and queue reordering.
+  Reduced motion uses immediate wheel movement.
 - Search belongs to the browsing header. The rail import action invokes source registration.
 - The bottom playback bar persists across browsing and the full now-playing presentation. The
   application session owns playback independently of navigation and widget lifetime.
@@ -61,9 +72,22 @@ components and verify the actual window against the reference at each affected d
   The second row places the seek slider across the available width,
   with elapsed time and duration at its ends. The seek handle's bottom inset matches the first-row
   controls' top inset. The played segment uses a thin wave that moves only during playback,
-  with a 750 ms cycle independently of track duration, window width and seek progress;
-  pausing freezes its current shape and phase, and resuming continues from that phase.
+  responding primarily to the current audio's strength and rhythmic activity, with a
+  smaller tempo contribution. Denser or stronger passages can move faster at the same BPM.
+  The cycle stays within 500–1800 ms, independently of track duration, window width,
+  seek progress and output volume. Without signal measurements it uses two detected
+  beats per cycle; without either input it uses 750 ms. Changes preserve displayed phase.
+  Tempo follows local segments throughout playback, refreshing every two seconds from
+  a centered 12-second window and filtering isolated estimates through a three-result median.
+  Seeking re-evaluates the new position; pause and buffering suspend analysis. Tempo
+  recognition has a short delay; signal measurements follow the audible position and
+  smooth motion over 250 ms. This does not synchronize wave crests to individual beats.
+  Pausing freezes its current shape and phase, and resuming continues from that phase.
   Reduced motion also freezes the wave. The remaining segment and volume use thin straight tracks.
+  On track replacement, retain the existing cover and theme while new artwork loads, then
+  transition directly to the new image and colors. Track text cross-fades; transport keeps its
+  button surface during loading. Confirmed missing artwork uses the generic cover and application
+  scheme. Rapid selections cannot restore a superseded track's artwork or color.
   The progress handle advances smoothly between playback-clock updates. Pause and buffering stop
   prediction; dragging, seeking and track changes take priority immediately. Predictions are bounded
   when the clock stops updating, and reduced motion uses reported positions directly.

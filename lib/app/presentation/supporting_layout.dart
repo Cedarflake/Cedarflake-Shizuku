@@ -205,32 +205,37 @@ class _SupportingLayoutState extends State<SupportingLayout>
                 final scrim =
                     _effects.value.clamp(0.0, 1.0) *
                     (1 - _layoutEffects.value).clamp(0.0, 1.0);
-                return Stack(
-                  children: [
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        ignoring: !modal,
-                        child: ExcludeSemantics(
-                          excluding: !modal,
-                          child: ModalBarrier(
-                            color: Theme.of(context).colorScheme.scrim
-                                .withValues(alpha: .32 * scrim),
-                            dismissible: modal,
-                            onDismiss: widget.onDismissOverlay,
-                            semanticsLabel: MaterialLocalizations.of(context)
-                                .modalBarrierDismissLabel,
+                // The portal anchor is painted earlier; its barrier must not
+                // remove that anchor and consequently its own semantic subtree.
+                return Semantics(
+                  container: true,
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          ignoring: !modal,
+                          child: ExcludeSemantics(
+                            excluding: !modal,
+                            child: ModalBarrier(
+                              color: Theme.of(context).colorScheme.scrim
+                                  .withValues(alpha: .32 * scrim),
+                              dismissible: modal,
+                              onDismiss: widget.onDismissOverlay,
+                              semanticsLabel: MaterialLocalizations.of(context)
+                                  .modalBarrierDismissLabel,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    Positioned(
-                      top: bounds.top,
-                      left: bounds.right - panelWidth + offset,
-                      width: panelWidth,
-                      height: bounds.height,
-                      child: _panelView(),
-                    ),
-                  ],
+                      Positioned(
+                        top: bounds.top,
+                        left: bounds.right - panelWidth + offset,
+                        width: panelWidth,
+                        height: bounds.height,
+                        child: _panelView(),
+                      ),
+                    ],
+                  ),
                 );
               },
             );

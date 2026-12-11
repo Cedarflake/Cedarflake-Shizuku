@@ -2,19 +2,23 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../app/presentation/action_menu_button.dart';
 import '../../../l10n/app_localizations.dart';
 import '../domain/library_snapshot.dart';
 import 'library_empty_state.dart';
+import 'library_item_shape.dart';
 
 class LibrarySourcesView extends StatelessWidget {
   const LibrarySourcesView({
     required this.snapshot,
     required this.onRescan,
+    this.onRemove,
     super.key,
   });
 
   final LibrarySnapshot snapshot;
   final ValueChanged<String>? onRescan;
+  final ValueChanged<int>? onRemove;
 
   @override
   Widget build(BuildContext context) {
@@ -28,51 +32,56 @@ class LibrarySourcesView extends StatelessWidget {
     return ListView(
       key: const PageStorageKey('library-folders'),
       children: [
-        for (final source in snapshot.sources)
+        for (final (index, source) in snapshot.sources.indexed)
           Card.filled(
             key: ValueKey('source-${source.id}'),
+            margin: EdgeInsets.zero,
+            elevation: 0,
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
+            shape: libraryItemShape(index, snapshot.sources.length),
+            clipBehavior: Clip.antiAlias,
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(Symbols.folder_rounded),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              p.windows.basename(source.path),
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              source.path,
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ],
+                  const Icon(Symbols.folder_rounded),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          p.windows.basename(source.path),
+                          style: Theme.of(context).textTheme.titleMedium,
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 4),
+                        Text(
+                          source.path,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 8),
-                  Row(
+                  const SizedBox(width: 12),
+                  ActionMenuButton(
+                    key: ValueKey('source-menu-${source.id}'),
+                    tooltip: strings.sourceActions,
                     children: [
-                      Expanded(child: Text(_state(strings, source.state))),
-                      const SizedBox(width: 12),
-                      TextButton(
+                      MenuItemButton(
+                        key: ValueKey('source-rescan-${source.id}'),
                         onPressed: onRescan == null
                             ? null
                             : () => onRescan!(source.path),
-                        child: Text(
-                          source.state == SourceScanState.complete
-                              ? strings.scanAgain
-                              : strings.resumeScan,
-                        ),
+                        leadingIcon: const Icon(Symbols.refresh_rounded),
+                        child: Text(strings.scanAgain),
+                      ),
+                      MenuItemButton(
+                        key: ValueKey('source-remove-${source.id}'),
+                        onPressed: onRemove == null
+                            ? null
+                            : () => onRemove!(source.id),
+                        leadingIcon: const Icon(Symbols.remove_circle_rounded),
+                        child: Text(strings.removeSource),
                       ),
                     ],
                   ),
@@ -99,12 +108,4 @@ class LibrarySourcesView extends StatelessWidget {
       ],
     );
   }
-
-  String _state(AppLocalizations s, SourceScanState state) => switch (state) {
-    SourceScanState.scanning => s.scanRunning,
-    SourceScanState.complete => s.scanComplete,
-    SourceScanState.stopped => s.scanStopped,
-    SourceScanState.unavailable => s.sourceUnavailable,
-    SourceScanState.interrupted || SourceScanState.failed => s.scanInterrupted,
-  };
 }

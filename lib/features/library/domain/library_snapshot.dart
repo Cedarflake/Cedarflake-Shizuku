@@ -90,7 +90,6 @@ class LibrarySnapshot {
     this.tracks = const [],
     this.issues = const [],
     this.total = 0,
-    this.page = 0,
   });
 
   factory LibrarySnapshot.fromMap(Map<Object?, Object?> map) => LibrarySnapshot(
@@ -110,14 +109,12 @@ class LibrarySnapshot {
       ),
     ),
     total: map['total'] as int,
-    page: map['page'] as int,
   );
 
   final List<SourceSummary> sources;
   final List<TrackSummary> tracks;
   final List<ScanIssue> issues;
   final int total;
-  final int page;
 
   bool get scanning =>
       sources.any((source) => source.state == SourceScanState.scanning);
