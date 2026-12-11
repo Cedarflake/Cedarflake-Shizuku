@@ -26,5 +26,5 @@ jobs:
       - run: flutter gen-l10n
       - run: dart format --output=none --set-exit-if-changed lib test integration_test
       - run: flutter analyze
-      - run: flutter test test third_party/mpv_audio_kit/test/player_disposal_test.dart
+      - run: flutter test test third_party/mpv_audio_kit/test
       - run: flutter build windows --release

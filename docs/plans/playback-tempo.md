@@ -2,6 +2,10 @@
 
 Status: implemented and qualified
 
+The subsequent [adaptive wave integration](../architecture/0006-playback-tempo.md) replaces the
+level-to-period presentation mapping with the accepted mixed-motion experiment.
+Tempo detection, caching and lifecycle behavior remain as specified here.
+
 ## Outcome
 
 Estimate the current local track's BPM with a maintained detector and combine it with

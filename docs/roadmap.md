@@ -18,6 +18,10 @@ estimate to local tempo and current-audio strength/activity without reopening R4
 These updates pass native continuous-playback and desktop interaction checks. The wider-range
 BASS FX integration, native packaging, lifecycle, real-track playback motion, track-change
 transitions and library-list interactions are qualified.
+The [adaptive wave integration](architecture/0006-playback-tempo.md) is delivered:
+live audio blends impulsive, elastic and sustained movement within each track using
+the admitted FFT worker and existing Slider. Real-music comparisons and production
+desktop seek, pause/resume, track replacement and narrow/wide interaction checks pass.
 The theme-control follow-up brings System/Light/Dark selection and preference persistence forward
 from R7; R4 integrates artwork-derived color and lyrics within its accepted scope.
 Volume and mute preferences also persist through restart; full-session restoration remains R6.

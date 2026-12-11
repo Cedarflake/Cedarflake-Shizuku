@@ -88,6 +88,15 @@ qualified by this snapshot.
 
 ## Regression coverage and replacement
 
+`BandProcessor.process` additionally accepts an optional `onSpectrum` callback.
+The public snapshot API discards intermediate FFTs within a tap update, which loses
+the short onset intervals needed by adaptive playback motion. The callback exposes
+the existing FFT results with sample-relative end timestamps after the same overlap
+deduplication. No FFT, windowing or default snapshot behavior is replaced; callers
+without a callback retain their allocation behavior. `test/band_processor_test.dart`
+checks per-hop timing, overlap deduplication and compatibility with the snapshot API.
+Recheck or remove this extension when upstream exposes equivalent per-hop spectra.
+
 `test/player_disposal_test.dart` covers concurrent joins, confirmed event-worker
 exit, hook-worker waits, client-close failure, destroy failure and retry,
 initialization interrupted by disposal, failed initialization, and propagation
@@ -96,7 +105,7 @@ of an actual off-main library-load error. It does not load a decoder or play aud
 Run from the Shizuku root after resolving the path dependency:
 
 ```powershell
-flutter test third_party/mpv_audio_kit/test/player_disposal_test.dart
+flutter test third_party/mpv_audio_kit/test
 ```
 
 The application acceptance record owns execution results. These tests alone do

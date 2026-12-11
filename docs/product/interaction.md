@@ -72,16 +72,18 @@ components and verify the actual window against the reference at each affected d
   The second row places the seek slider across the available width,
   with elapsed time and duration at its ends. The seek handle's bottom inset matches the first-row
   controls' top inset. The played segment uses a thin wave that moves only during playback,
-  responding primarily to the current audio's strength and rhythmic activity, with a
-  smaller tempo contribution. Denser or stronger passages can move faster at the same BPM.
-  The cycle stays within 500–1800 ms, independently of track duration, window width,
-  seek progress and output volume. Without signal measurements it uses two detected
-  beats per cycle; without either input it uses 750 ms. Changes preserve displayed phase.
+  continuously mixing short impulses, elastic movement and sustained flow from the
+  current audio. Rhythmic attacks, sustained sound and repeating patterns change the
+  mixture within a song; no fixed genre preset is selected. Wavelength, shape and
+  amplitude ease between mixtures while clear accents briefly push and hold the wave.
+  Timing is independent of track duration, window width, seek progress and output volume.
+  Without signal measurements it uses two detected beats per cycle, bounded to
+  500–1800 ms; without either input it uses 750 ms. Changes preserve displayed phase.
   Tempo follows local segments throughout playback, refreshing every two seconds from
   a centered 12-second window and filtering isolated estimates through a three-result median.
   Seeking re-evaluates the new position; pause and buffering suspend analysis. Tempo
   recognition has a short delay; signal measurements follow the audible position,
-  accelerating promptly on accents and easing back between them. This does not synchronize
+  responding promptly on accents and easing back between them. This does not synchronize
   wave crests to individual beats.
   Pausing freezes its current shape and phase, and resuming continues from that phase.
   Reduced motion also freezes the wave. The remaining segment and volume use thin straight tracks.
