@@ -15,9 +15,9 @@ R4 regular listening and its final desktop qualification are complete;
 R5 through R9 remain planned.
 The [tempo-driven wave follow-up](plans/playback-tempo.md) extends the delivered per-track
 estimate to local tempo and current-audio strength/activity without reopening R4.
-These updates are implemented and pass native continuous-playback checks;
-the final desktop interaction review is deferred. The wider-range BASS FX
-integration, native packaging, lifecycle checks and real-track playback motion are qualified.
+These updates pass native continuous-playback and desktop interaction checks. The wider-range
+BASS FX integration, native packaging, lifecycle, real-track playback motion, track-change
+transitions and library-list interactions are qualified.
 The theme-control follow-up brings System/Light/Dark selection and preference persistence forward
 from R7; R4 integrates artwork-derived color and lyrics within its accepted scope.
 Volume and mute preferences also persist through restart; full-session restoration remains R6.

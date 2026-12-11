@@ -1,6 +1,6 @@
 # Tempo-driven playback motion
 
-Status: implemented; desktop interaction review deferred
+Status: implemented and qualified
 
 ## Outcome
 
@@ -65,5 +65,5 @@ slow-job coalescing and wave phase checks pass. Centered sampling published the 
 confirm signal changes through the playback controller, independent of output mute and
 the offline tempo decoder; seek and retirement release their resources. Complex music
 still produces metrical aliases, so the signal mapping does not claim corrected BPM.
-The existing desktop window is retained; loading and visually reviewing this revision
-remain deferred at the user's request.
+The updated Profile application passes real-track desktop checks for artwork and color
+transitions, seek, pause, wave continuity and library-list presentation.
