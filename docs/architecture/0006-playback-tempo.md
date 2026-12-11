@@ -94,12 +94,15 @@ weight so numerous harmonic note attacks do not automatically become forceful ki
 The mixture changes wavelength, amplitude and shape; a new accent briefly pushes,
 holds and rebounds the same wave. A shared distance clock translates existing waves
 in logical pixels rather than cycles; dense mixtures move faster than sustained ones
-without multiplying speed by their wavelength. An inlet phase field deposits new
-wavelengths into a fixed-size ring at four-pixel intervals. Local Hermite interpolation
-preserves phase and slope; changing density propagates along the track instead of
-stretching every visible wave around its left edge. The ring retains approximately
-16,000 logical pixels and extrapolates its oldest spacing beyond that extent.
-Mixtures ease over 450 ms, base style over 650 ms and inlet wavelength over 850 ms.
+without multiplying speed by their wavelength. The whole visible track shares one
+wavelength. Its phase anchor follows the visible midpoint with explicit phase
+compensation, so resizing or seeking does not shift the pattern. Uniform wavelength
+changes stretch about this midpoint; their extra crest displacement at either end
+is limited to 20% of the frame's actual forward travel, including during accent
+holds. This keeps density changes from overwhelming translation or reversing crests.
+Mixtures ease over 450 ms and base style over 650 ms. Wavelength uses an 850 ms
+target response subject to that displacement limit; wider visible tracks morph more
+gradually while their translation speed stays independent of window size.
 Accents add a positive, critically damped displacement to the shared distance clock;
 the displacement returns to zero, so repeated accents do not accumulate braking.
 The return cannot consume more than 65% of a frame's baseline travel. Pause retains

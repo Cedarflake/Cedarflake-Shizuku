@@ -33,6 +33,7 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
   final _wave = ValueNotifier(const PlaybackWaveState());
   late final _ticker = createTicker(_advance);
   Duration _lastTick = Duration.zero;
+  double _visibleWaveWidth = 0;
 
   void _advance(Duration elapsed) {
     final previous = _lastTick;
@@ -41,6 +42,7 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
     _signalAge += seconds;
     _wave.value = _motion.advance(
       seconds: seconds,
+      visibleWidth: _visibleWaveWidth,
       features: _signalAge <= 0.5 ? _features : null,
       accent: _signalAge <= 0.5 ? _pendingAccent : null,
       bpm: widget.bpm,
@@ -48,7 +50,10 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
     if (seconds > 0) _pendingAccent = null;
   }
 
-  late final _trackShape = _WaveTrackShape(wave: _wave);
+  late final _trackShape = _WaveTrackShape(
+    wave: _wave,
+    onVisibleWidth: (width) => _visibleWaveWidth = width,
+  );
   late final AppLifecycleListener _lifecycle;
   bool _visible = true;
   PlaybackMotionFeatures? _features;
@@ -218,9 +223,10 @@ class _RenderWaveRepaint extends RenderProxyBox {
 }
 
 class _WaveTrackShape extends SliderTrackShape with BaseSliderTrackShape {
-  const _WaveTrackShape({required this.wave});
+  const _WaveTrackShape({required this.wave, required this.onVisibleWidth});
 
   final ValueListenable<PlaybackWaveState> wave;
+  final ValueChanged<double> onVisibleWidth;
 
   @override
   Rect getPreferredRect({
@@ -270,6 +276,7 @@ class _WaveTrackShape extends SliderTrackShape with BaseSliderTrackShape {
     final inset = strokeWidth / 2;
     final gap = (sliderTheme.trackGap ?? 6) + inset;
     final activeEnd = progress - gap;
+    onVisibleWidth(math.max(0, activeEnd));
     final inactiveStart = progress + gap;
     final canvas = context.canvas;
     final paint = Paint()
@@ -302,9 +309,9 @@ class _WaveTrackShape extends SliderTrackShape with BaseSliderTrackShape {
       final state = wave.value;
       var x = inset;
       path.moveTo(x, state.height(x));
-      // Resolve the shortest deposited waves even while the inlet grows longer.
+      // Eighth-wave cubics also resolve the blended accent's second harmonic.
       while (x < activeEnd) {
-        final next = math.min(x + 4, activeEnd);
+        final next = math.min(x + state.wavelength / 8, activeEnd);
         final third = (next - x) / 3;
         path.cubicTo(
           x + third,

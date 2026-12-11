@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import '../domain/playback_dynamics.dart';
-import 'playback_wave_field.dart';
 
 typedef _Mix = ({double pulse, double elastic, double flow});
 
@@ -10,7 +9,7 @@ class PlaybackWaveState {
     this.phase = 0,
     this.speed = 160 / 3,
     this.distance = 0,
-    this.field,
+    this.anchor = 0,
     this.amplitude = 3,
     this.wavelength = 40,
     this.sharpness = 0,
@@ -20,13 +19,13 @@ class PlaybackWaveState {
     this.flow = 1,
   });
 
-  /// Radians at x = 0, independent of viewport width and playback progress.
+  /// Radians at [anchor], compensated when the visible midpoint changes.
   final double phase;
 
-  /// Shared translation in logical pixels per second, independent of wavelength.
+  /// Translation in logical pixels per second, independent of wavelength.
   final double speed;
   final double distance;
-  final PlaybackWaveField? field;
+  final double anchor;
   final double amplitude;
   final double wavelength;
   final double sharpness;
@@ -35,9 +34,7 @@ class PlaybackWaveState {
   final double elastic;
   final double flow;
 
-  double phaseAt(double x) => field == null
-      ? x / wavelength * _tau - phase
-      : -field!.sample(distance - x).phase;
+  double phaseAt(double x) => (x - anchor) / wavelength * _tau - phase;
 
   double height(double x) {
     final angle = phaseAt(x);
@@ -52,9 +49,8 @@ class PlaybackWaveState {
   }
 
   double slope(double x) {
-    final sample = field?.sample(distance - x);
-    final angle = sample == null ? phaseAt(x) : -sample.phase;
-    final waveNumber = sample?.waveNumber ?? _tau / wavelength;
+    final angle = phaseAt(x);
+    final waveNumber = _tau / wavelength;
     final cosine = math.cos(angle);
     final edge = _tanh(math.sin(angle) * 2.2);
     final bounce = elastic * impact * 0.16;
@@ -70,7 +66,6 @@ class PlaybackWaveState {
 /// One continuously integrated gesture, blending audio evidence rather than genres.
 class PlaybackWaveMotion {
   PlaybackWaveState _state = const PlaybackWaveState();
-  final _field = PlaybackWaveField();
   double _time = 0;
   double _lastAccent = double.negativeInfinity;
   double _accentStrength = 0;
@@ -103,6 +98,7 @@ class PlaybackWaveMotion {
 
   PlaybackWaveState advance({
     required double seconds,
+    double visibleWidth = 0,
     PlaybackMotionFeatures? features,
     PlaybackAccent? accent,
     double? bpm,
@@ -196,7 +192,7 @@ class PlaybackWaveMotion {
       );
     }
     // A critically damped forward displacement returns to zero. Dense accents
-    // can interrupt it without accumulating the old envelope's braking debt.
+    // can interrupt it without accumulating deceleration.
     const stiffness = 25.0;
     final velocity = _kickVelocity + stiffness * _kickOffset;
     final decay = math.exp(-stiffness * dt);
@@ -209,17 +205,32 @@ class PlaybackWaveMotion {
     _kickOffset = math.max(nextOffset, minimumOffset);
     final distance = _travelDistance + _kickOffset;
     final speed = (distance - _state.distance) / dt;
-    final wavelength = _approach(
+    final desiredWavelength = _approach(
       _state.wavelength,
       _baseWavelength + mix.flow * _sustain * 8 - _activity * 2,
       dt,
       0.85,
     );
+    final anchor = visibleWidth.isFinite
+        ? math.max(0.0, visibleWidth) / 2
+        : _state.anchor;
+    final shift = distance - _state.distance;
+    // Uniform spacing must stretch as it changes. Limit the extra crest travel
+    // at both visible ends to 20% of translation, including during accent holds.
+    final maximumChange = _state.wavelength * shift * 0.2 / math.max(1, anchor);
+    final wavelength = desiredWavelength.clamp(
+      _state.wavelength - maximumChange,
+      _state.wavelength + maximumChange,
+    );
+    final phase =
+        _state.phase +
+        (_state.anchor - anchor) * _tau / _state.wavelength +
+        shift * _tau / wavelength;
     _state = PlaybackWaveState(
-      phase: _field.advance(distance, wavelength),
+      phase: phase % _tau,
       speed: speed,
       distance: distance,
-      field: _field,
+      anchor: anchor,
       amplitude: _approach(
         _state.amplitude,
         (_baseAmplitude +

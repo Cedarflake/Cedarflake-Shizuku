@@ -59,44 +59,74 @@ void main() {
     expect(clock.advance(seconds: 0), same(previous));
   });
 
-  test('wavelength changes carry every existing wave at the same speed', () {
-    final clock = PlaybackWaveMotion();
-    const positions = [8.0, 100.0, 600.0, 1600.0, 8000.0];
-    // Continue through ring wrap as well as dense-to-calm transitions.
-    for (var frame = 0; frame < 19000; frame++) {
-      final before = clock.state;
-      final phases = positions.map(before.phaseAt).toList();
-      final state = clock.advance(
-        seconds: 1 / 60,
-        features: frame % 600 < 300 ? _percussive : _sustained,
-      );
-      final shift = state.distance - before.distance;
-      expect(shift, greaterThan(0));
-      for (var i = 0; i < positions.length; i++) {
-        final difference = state.phaseAt(positions[i] + shift) - phases[i];
-        expect(
-          math.atan2(math.sin(difference), math.cos(difference)),
-          closeTo(0, 1e-8),
+  test(
+    'uniform spacing changes without overtaking translation at either end',
+    () {
+      final clock = PlaybackWaveMotion();
+      for (var frame = 0; frame < 1800; frame++) {
+        final width = [240.0, 900.0, 1800.0, 8000.0][frame ~/ 150 % 4];
+        final positions = [0.0, width / 4, width / 2, width];
+        final before = clock.state;
+        final phases = positions.map(before.phaseAt).toList();
+        final state = clock.advance(
+          seconds: 1 / 60,
+          visibleWidth: width,
+          features: frame % 600 < 300 ? _percussive : _sustained,
+          accent: frame % 8 == 0
+              ? const PlaybackAccent(strength: 1, low: 1, confidence: 1)
+              : null,
         );
-      }
-      if (frame % 300 == 0) {
-        for (final x in positions) {
-          const h = 0.001;
-          final numericalSlope =
-              (state.height(x + h) - state.height(x - h)) / (2 * h);
-          expect(state.slope(x), closeTo(numericalSlope, 1e-5));
+        final shift = state.distance - before.distance;
+        expect(shift, greaterThan(0));
+        for (var i = 0; i < positions.length; i++) {
+          final x = positions[i];
+          final translated =
+              state.anchor +
+              (x - state.anchor) * state.wavelength / before.wavelength +
+              shift;
+          expect(
+            translated - x,
+            inInclusiveRange(shift * 0.8 - 1e-9, shift * 1.2 + 1e-9),
+          );
+          final difference = state.phaseAt(translated) - phases[i];
+          expect(
+            math.atan2(math.sin(difference), math.cos(difference)),
+            closeTo(0, 1e-8),
+          );
+          expect(
+            state.phaseAt(x + state.wavelength) - state.phaseAt(x),
+            closeTo(2 * math.pi, 1e-9),
+          );
+          expect(
+            state.height(x + state.wavelength),
+            closeTo(state.height(x), 1e-9),
+          );
+        }
+        if (frame % 300 == 0) {
+          for (final x in positions) {
+            const h = 0.001;
+            final numericalSlope =
+                (state.height(x + h) - state.height(x - h)) / (2 * h);
+            expect(state.slope(x), closeTo(numericalSlope, 1e-5));
+          }
         }
       }
-    }
-    final before = clock.state;
-    final phase = before.phaseAt(600);
-    clock.clearTransient();
-    final after = clock.advance(seconds: 1 / 60, features: _sustained);
-    expect(
-      after.phaseAt(600 + after.distance - before.distance),
-      closeTo(phase, 1e-8),
-    );
-  });
+      final before = clock.state;
+      final phase = before.phaseAt(600);
+      clock.clearTransient();
+      final after = clock.advance(seconds: 1 / 60, features: _sustained);
+      final translated =
+          after.anchor +
+          (600 - after.anchor) * after.wavelength / before.wavelength +
+          after.distance -
+          before.distance;
+      final difference = after.phaseAt(translated) - phase;
+      expect(
+        math.atan2(math.sin(difference), math.cos(difference)),
+        closeTo(0, 1e-8),
+      );
+    },
+  );
 
   test('dense accents cannot accumulate braking or reverse the wave', () {
     for (final interval in [30, 15, 8, 5]) {
