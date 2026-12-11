@@ -10,8 +10,10 @@ the playback session remains the sole owner of audible output and transport.
 Reuse the admitted mpv_audio_kit 0.8.1 public raw-property API for a separate silent
 decode. Its visualization PCM stream contains overlapping snapshots and cannot supply
 continuous analysis input. The native PCM output is untimed, fixed to mono float32 at
-22050 Hz, limited to 60 seconds and configured without audio-device fallback.
-It writes at most approximately 5.3 MB into a unique temporary directory. The decoder
+22050 Hz, and configured without audio-device fallback. Analyze a trailing 12-second
+window at two-second playback-position intervals, using the opening window during
+initial warm-up. Each request supplies mpv's documented start and length options.
+It writes approximately 1.1 MB into a unique temporary directory. The decoder
 retires before the samples are read, and the directory is removed when the job finishes.
 
 BASS 2.4.18.3 and BASS FX 2.4.12.6 supply an approximate tempo through the public
@@ -25,8 +27,13 @@ corrective multipliers or infer tempo from unfiltered beat intervals.
 
 Presentation maps two estimated beats to one wave cycle, bounded to 600–1800 ms.
 An unavailable estimate retains the 750 ms fallback. These limits keep detection
-errors from producing a nearly stationary or excessively fast animation. Only track
-replacement changes the estimate; seeking and window resizing do not restart analysis.
+errors from producing a nearly stationary or excessively fast animation. Publish the
+median of the latest three usable segment estimates to suppress isolated outliers;
+the first estimate is available immediately, and two consecutive unavailable segments
+restore the fallback. Do not count a cached segment again after pause/resume.
+Seeking resets that short history and analyzes the new position. The window and median
+introduce recognition latency; this is not beat-phase synchronization. Resizing has no
+effect on analysis or wave speed.
 
 The local bass_bpm package uses the standard Dart native-assets build hook. Download
 official archives, verify pinned SHA256 digests and extract only the two Windows x64
@@ -41,12 +48,17 @@ notices under data/licenses; Flutter's license registry exposes both BASS and BA
 
 ## Ownership and bounds
 
-PlaybackTempo observes track replacement, requests cancellation of obsolete work and
-waits for its completion before starting the latest selection. Stale results cannot
-update the displayed tempo. Shutdown detaches observations and joins active work.
+PlaybackTempo observes track, position and transport state. Normal forward progress
+coalesces into one latest pending segment without repeatedly cancelling a slower job.
+Track replacement, reopening and seeking invalidate obsolete results. Pause,
+buffering, completion and retirement stop new analysis and cancel the current request.
+Resume schedules the current segment. Cancelled work retires before the next request;
+stale results cannot update the displayed tempo.
+Shutdown detaches observations and joins active work.
 
 MpvTempoAnalyzer owns file inspection, the offline decoder, temporary PCM and a
-32-entry memory cache keyed by normalized path, file size and modification time.
+32-entry memory cache keyed by normalized path, file size, modification time and
+segment start/length.
 Inspection rejects reparse points and cloud placeholders before reading media.
 Only the selected track is analyzed; the library is not rescanned and source tags
 are never written. The source fingerprint is checked again before caching a result.
@@ -70,8 +82,13 @@ layout/semantics work. Slider continues to own all pointer and keyboard input.
 ## Alternatives and validation
 
 Using the current playback PCM snapshots would duplicate samples. Source-file decoding
-remains with libmpv; BASS consumes only its bounded float PCM. Reimplementing tempo
-detection would add DSP maintenance without a demonstrated need.
+remains with libmpv; BASS consumes only its bounded float PCM. BASS's CallbackSet can
+process a decode-only push stream, but requires a reliable continuous PCM transport
+that the admitted visualization interface does not provide. Native callback comparisons
+on real music retained the same metrical ambiguity; longer independent windows did not
+consistently improve it. Local-window decoding reuses the existing adapter and preserves
+seek isolation without a second PCM bridge. Reimplementing tempo detection would add
+DSP maintenance without a demonstrated need.
 
 SoundTouch's fixed valid range ends at 190 BPM and produced third-time aliases on
 some fast tracks. BASS FX's configurable range improved those real-track examples
@@ -82,8 +99,10 @@ predominant-tempo selection; that GPL implementation is not integrated. The sele
 backend remains an approximate input for decorative motion.
 
 Qualify known-tempo and silent PCM through the packaged decoder and detector, source
-preservation, cache invalidation, cancellation and stale-result rejection. Verify wave
-phase continuity and the actual playback/pause/track-change flow before admission.
+preservation, segment-aware cache invalidation, cancellation and stale-result rejection.
+Include two different tempos in one file, advancing playback position, forward/backward
+seek, pause/resume and isolated outliers. Verify wave phase continuity and the actual
+playback/pause/track-change flow before admission.
 Known-tempo checks establish representative detection and cache invalidation, not
 an accuracy guarantee across genres. Complex accents, weak beats and variable-tempo
 tracks can select a different metrical level. Both known-tempo signals and real music
@@ -97,4 +116,5 @@ usefulness on the music library.
 - [Native PCM driver](https://github.com/mpv-player/mpv/blob/v0.42.0/audio/out/ao_pcm.c)
 - [BASS distribution and licensing](https://www.un4seen.com/bass.html)
 - [BASS FX BPM API](https://documentation.help/BASS_FX/BASS_FX_BPM_DecodeGet.htm)
+- [BASS continuous decode-stream example](https://www.un4seen.com/forum/?topic=13319.0)
 - [Mixxx beat analysis](https://github.com/mixxxdj/mixxx/blob/2.5.6/src/analyzer/analyzerbeats.cpp)

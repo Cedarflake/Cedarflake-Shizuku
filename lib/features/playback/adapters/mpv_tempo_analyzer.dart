@@ -12,29 +12,47 @@ import '../../library/adapters/local_file_access.dart';
 import '../application/playback_tempo.dart';
 
 typedef _FileKey = ({String path, int length, int modified});
+typedef _SegmentKey = ({_FileKey file, Duration start, Duration length});
 
 class MpvTempoAnalyzer implements TempoAnalyzer {
   MpvTempoAnalyzer({Directory? temporaryDirectory})
     : _temporaryDirectory = temporaryDirectory ?? Directory.systemTemp;
 
   final Directory _temporaryDirectory;
-  final _cache = <_FileKey, double?>{};
+  final _cache = <_SegmentKey, double?>{};
 
   @override
-  TempoAnalysis analyze(String path) =>
-      _MpvTempoAnalysis(path, _cache, _temporaryDirectory);
+  TempoAnalysis analyze(
+    String path, {
+    required Duration start,
+    required Duration length,
+  }) {
+    if (start.isNegative ||
+        length <= Duration.zero ||
+        length > const Duration(seconds: bassBpmMaxSeconds)) {
+      throw ArgumentError('Invalid tempo analysis window.');
+    }
+    return _MpvTempoAnalysis(path, start, length, _cache, _temporaryDirectory);
+  }
 }
 
 class _MpvTempoAnalysis implements TempoAnalysis {
-  _MpvTempoAnalysis(this._path, this._cache, this._temporaryDirectory) {
+  _MpvTempoAnalysis(
+    this._path,
+    this._start,
+    this._length,
+    this._cache,
+    this._temporaryDirectory,
+  ) {
     result = _run();
   }
 
-  static const _sampleSeconds = 60;
   static const _sampleRate = 22050;
-  static const _maxBytes = _sampleSeconds * _sampleRate * 4;
+  static const _maxBytes = bassBpmMaxSeconds * _sampleRate * 4;
   final String _path;
-  final Map<_FileKey, double?> _cache;
+  final Duration _start;
+  final Duration _length;
+  final Map<_SegmentKey, double?> _cache;
   final Directory _temporaryDirectory;
   final _cancelled = Completer<void>();
   mpv.Player? _player;
@@ -59,8 +77,9 @@ class _MpvTempoAnalysis implements TempoAnalysis {
     final deadline = Timer(const Duration(seconds: 15), _requestCancel);
     try {
       final path = _path;
-      final key = await Isolate.run(() => _inspect(path));
-      if (key == null || _cancelled.isCompleted) return null;
+      final file = await Isolate.run(() => _inspect(path));
+      if (file == null || _cancelled.isCompleted) return null;
+      final key = (file: file, start: _start, length: _length);
       if (_cache.containsKey(key)) {
         final cached = _cache.remove(key);
         _cache[key] = cached;
@@ -73,7 +92,7 @@ class _MpvTempoAnalysis implements TempoAnalysis {
       final estimate = await _detectOffThread(pcmPath);
       if (_cancelled.isCompleted) return null;
       // File replacement during analysis must not poison the cache.
-      if (await Isolate.run(() => _inspect(path)) != key) return null;
+      if (await Isolate.run(() => _inspect(path)) != file) return null;
       if (_cancelled.isCompleted) return null;
       _cache[key] = estimate;
       while (_cache.length > 32) {
@@ -124,7 +143,8 @@ class _MpvTempoAnalysis implements TempoAnalysis {
         'audio-format': 'float',
         'audio-channels': 'mono',
         'audio-samplerate': '$_sampleRate',
-        'length': '$_sampleSeconds',
+        'start': '${_start.inMicroseconds / Duration.microsecondsPerSecond}',
+        'length': '${_length.inMicroseconds / Duration.microsecondsPerSecond}',
         'cache': 'no',
         'demuxer-max-bytes': '4MiB',
         'demuxer-max-back-bytes': '0',

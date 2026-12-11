@@ -75,6 +75,10 @@ components and verify the actual window against the reference at each affected d
   with a cycle of two detected beats, bounded to 600–1800 ms, independently of track
   duration, window width and seek progress. Missing tempo uses the 750 ms cycle;
   a new estimate changes the period without resetting the displayed phase.
+  Tempo follows local segments throughout playback, refreshing every two seconds from
+  a 12-second window and filtering isolated estimates through a three-result median.
+  Seeking re-evaluates the new position; pause and buffering suspend analysis. Tempo
+  recognition has a short delay and does not synchronize wave crests to individual beats.
   Pausing freezes its current shape and phase, and resuming continues from that phase.
   Reduced motion also freezes the wave. The remaining segment and volume use thin straight tracks.
   The progress handle advances smoothly between playback-clock updates. Pause and buffering stop

@@ -18,17 +18,26 @@ void main() {
       final source = File('${root.path}/pulse.wav');
       final analyzer = MpvTempoAnalyzer(temporaryDirectory: scratch);
       try {
-        await source.writeAsBytes(_wave(90));
+        await source.writeAsBytes(_wave(90, secondBpm: 140));
         final original = sha256.convert(await source.readAsBytes());
-        final first = await analyzer.analyze(source.path).result;
+        final first = await _analyze(analyzer, source.path);
         expect(first, closeTo(90, 2));
-        expect(await analyzer.analyze(source.path).result, first);
+        expect(await _analyze(analyzer, source.path), first);
+        expect(
+          await _analyze(
+            analyzer,
+            source.path,
+            start: const Duration(seconds: 24),
+          ),
+          closeTo(140, 3),
+        );
+        expect(await _analyze(analyzer, source.path), first);
         expect(sha256.convert(await source.readAsBytes()), original);
         await source.writeAsBytes(_wave(120));
         await source.setLastModified(
           DateTime.now().add(const Duration(seconds: 1)),
         );
-        expect(await analyzer.analyze(source.path).result, closeTo(120, 3));
+        expect(await _analyze(analyzer, source.path), closeTo(120, 3));
         expect(await scratch.list().toList(), isEmpty);
       } finally {
         await root.delete(recursive: true);
@@ -43,14 +52,18 @@ void main() {
     final analyzer = MpvTempoAnalyzer(temporaryDirectory: scratch);
     try {
       await source.writeAsBytes(_wave(null));
-      final cancelled = analyzer.analyze(source.path);
+      final cancelled = analyzer.analyze(
+        source.path,
+        start: Duration.zero,
+        length: const Duration(seconds: 12),
+      );
       cancelled.cancel();
       expect(await cancelled.result, isNull);
-      expect(await analyzer.analyze(source.path).result, isNull);
-      expect(await analyzer.analyze('${root.path}/missing.wav').result, isNull);
+      expect(await _analyze(analyzer, source.path), isNull);
+      expect(await _analyze(analyzer, '${root.path}/missing.wav'), isNull);
       final invalid = await File('${root.path}/invalid.flac')
           .writeAsString('invalid');
-      expect(await analyzer.analyze(invalid.path).result, isNull);
+      expect(await _analyze(analyzer, invalid.path), isNull);
       expect(await scratch.list().toList(), isEmpty);
 
       expect(
@@ -65,9 +78,17 @@ void main() {
   });
 }
 
-Uint8List _wave(double? bpm) {
+Future<double?> _analyze(
+  MpvTempoAnalyzer analyzer,
+  String path, {
+  Duration start = Duration.zero,
+}) => analyzer
+    .analyze(path, start: start, length: const Duration(seconds: 12))
+    .result;
+
+Uint8List _wave(double? bpm, {double? secondBpm}) {
   const rate = 22050;
-  const frames = rate * 20;
+  final frames = rate * (secondBpm == null ? 20 : 40);
   final bytes = ByteData(44 + frames * 2);
   void text(int offset, String value) {
     for (var i = 0; i < value.length; i++) {
@@ -89,7 +110,9 @@ Uint8List _wave(double? bpm) {
   bytes.setUint32(40, frames * 2, Endian.little);
   if (bpm != null) {
     for (var i = 0; i < frames; i++) {
-      final beat = (i / rate) % (60 / bpm);
+      final seconds = i / rate;
+      final tempo = seconds >= 20 ? secondBpm ?? bpm : bpm;
+      final beat = (seconds % 20) % (60 / tempo);
       final sample = math.sin(2 * math.pi * 160 * beat) * math.exp(-beat * 45);
       bytes.setInt16(44 + i * 2, (sample * 24000).round(), Endian.little);
     }

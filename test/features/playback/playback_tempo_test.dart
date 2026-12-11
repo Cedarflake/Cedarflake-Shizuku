@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
+import 'package:cedarflake_shizuku/features/playback/application/playback_backend.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_tempo.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +9,145 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/fake_playback_backend.dart';
 
 void main() {
+  test('slow analysis coalesces normal progress without starvation', () async {
+    final backend = FakePlaybackBackend();
+    final playback = PlaybackController(() async => backend);
+    final analyzer = _Analyzer();
+    final tempo = PlaybackTempo(playback, analyzer);
+    await playback.playTrack(
+      const PlaybackTrack(path: 'slow.flac', title: 'Slow'),
+    );
+    final first = analyzer.jobs.single;
+    for (final second in [12, 14, 16, 18]) {
+      backend.events.add(PlaybackUpdate(position: Duration(seconds: second)));
+    }
+    expect(analyzer.jobs, hasLength(1));
+    expect(first.cancelled, isFalse);
+    first.completion.complete(90);
+    await Future<void>.delayed(Duration.zero);
+    expect(tempo.bpm, 90);
+    expect(analyzer.jobs, hasLength(2));
+    expect(analyzer.starts.last, const Duration(seconds: 6));
+    final retirement = tempo.retire();
+    expect(analyzer.jobs.last.cancelled, isTrue);
+    analyzer.jobs.last.completion.complete(140);
+    await retirement;
+    expect(tempo.bpm, 90);
+    tempo.dispose();
+    await playback.retire();
+    playback.dispose();
+  });
+
+  test('reopening the same track starts a fresh estimate history', () async {
+    final backends = <FakePlaybackBackend>[];
+    final playback = PlaybackController(() async {
+      final backend = FakePlaybackBackend();
+      backends.add(backend);
+      return backend;
+    });
+    final analyzer = _Analyzer();
+    final tempo = PlaybackTempo(playback, analyzer);
+    const track = PlaybackTrack(path: 'repeat.wav', title: 'Repeat');
+    await playback.playTrack(track);
+    analyzer.jobs.single.completion.complete(90);
+    await Future<void>.delayed(Duration.zero);
+    for (final sample in [(14, 120.0), (16, 140.0), (18, 150.0)]) {
+      backends.single.events.add(
+        PlaybackUpdate(position: Duration(seconds: sample.$1)),
+      );
+      analyzer.jobs.last.completion.complete(sample.$2);
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(tempo.bpm, 140);
+    await playback.playTrack(track);
+    expect(tempo.bpm, isNull);
+    analyzer.jobs.last.completion.complete(90);
+    await Future<void>.delayed(Duration.zero);
+    expect(tempo.bpm, 90);
+    await tempo.retire();
+    tempo.dispose();
+    await playback.retire();
+    playback.dispose();
+  });
+
+  test(
+    'refreshes the current segment and supersedes seeks and paused work',
+    () async {
+      final backend = FakePlaybackBackend();
+      final playback = PlaybackController(() async => backend);
+      final analyzer = _Analyzer();
+      final tempo = PlaybackTempo(playback, analyzer);
+      await playback.playTrack(
+        const PlaybackTrack(path: 'variable.wav', title: 'Variable'),
+      );
+      analyzer.jobs.single.completion.complete(90);
+      await Future<void>.delayed(Duration.zero);
+      expect(tempo.bpm, 90);
+      backend.events.add(const PlaybackUpdate(position: Duration(seconds: 10)));
+      expect(analyzer.jobs, hasLength(1));
+      backend.events.add(const PlaybackUpdate(position: Duration(seconds: 14)));
+      expect(analyzer.starts.last, const Duration(seconds: 2));
+      analyzer.jobs.last.completion.complete(100);
+      await Future<void>.delayed(Duration.zero);
+      expect(tempo.bpm, 90);
+      backend.events.add(const PlaybackUpdate(position: Duration(seconds: 16)));
+      analyzer.jobs.last.completion.complete(300);
+      await Future<void>.delayed(Duration.zero);
+      expect(tempo.bpm, 100);
+
+      backend.events.add(const PlaybackUpdate(position: Duration(seconds: 18)));
+      final obsolete = analyzer.jobs.last;
+      await playback.seek(const Duration(seconds: 80));
+      expect(obsolete.cancelled, isTrue);
+      expect(tempo.bpm, isNull);
+      obsolete.completion.complete(200);
+      await Future<void>.delayed(Duration.zero);
+      expect(analyzer.starts.last, const Duration(seconds: 68));
+      expect(tempo.bpm, isNull);
+      final seek = analyzer.jobs.last;
+      await playback.seek(const Duration(seconds: 40));
+      expect(seek.cancelled, isTrue);
+      seek.completion.complete(180);
+      await Future<void>.delayed(Duration.zero);
+      expect(analyzer.starts.last, const Duration(seconds: 28));
+      analyzer.jobs.last.completion.complete(120);
+      await Future<void>.delayed(Duration.zero);
+      expect(tempo.bpm, 120);
+
+      backend.events.add(const PlaybackUpdate(position: Duration(seconds: 42)));
+      final paused = analyzer.jobs.last;
+      await playback.togglePlaying();
+      expect(paused.cancelled, isTrue);
+      paused.completion.complete(170);
+      await Future<void>.delayed(Duration.zero);
+      expect(tempo.bpm, 120);
+      final count = analyzer.jobs.length;
+      backend.events.add(const PlaybackUpdate(position: Duration(seconds: 44)));
+      expect(analyzer.jobs, hasLength(count));
+      await playback.togglePlaying();
+      expect(analyzer.starts.last, const Duration(seconds: 32));
+      analyzer.jobs.last.completion.complete(130);
+      await Future<void>.delayed(Duration.zero);
+      expect(tempo.bpm, 120);
+      backend.events.add(const PlaybackUpdate(position: Duration(seconds: 46)));
+      analyzer.jobs.last.completion.complete(140);
+      await Future<void>.delayed(Duration.zero);
+      expect(tempo.bpm, 130);
+      backend.events.add(const PlaybackUpdate(position: Duration(seconds: 48)));
+      analyzer.jobs.last.completion.complete(null);
+      await Future<void>.delayed(Duration.zero);
+      expect(tempo.bpm, 130);
+      backend.events.add(const PlaybackUpdate(position: Duration(seconds: 50)));
+      analyzer.jobs.last.completion.complete(null);
+      await Future<void>.delayed(Duration.zero);
+      expect(tempo.bpm, isNull);
+      await tempo.retire();
+      tempo.dispose();
+      await playback.retire();
+      playback.dispose();
+    },
+  );
+
   test('joins superseded analysis before starting the latest track', () async {
     final playback = PlaybackController(() async => FakePlaybackBackend());
     final analyzer = _Analyzer();
@@ -74,11 +214,17 @@ void main() {
 
 class _Analyzer implements TempoAnalyzer {
   final paths = <String>[];
+  final starts = <Duration>[];
   final jobs = <_Analysis>[];
 
   @override
-  TempoAnalysis analyze(String path) {
+  TempoAnalysis analyze(
+    String path, {
+    required Duration start,
+    required Duration length,
+  }) {
     paths.add(path);
+    starts.add(start);
     final job = _Analysis();
     jobs.add(job);
     return job;
