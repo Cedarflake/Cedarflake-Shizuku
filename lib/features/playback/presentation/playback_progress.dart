@@ -55,6 +55,7 @@ class _PlaybackProgressState extends State<PlaybackProgress>
         _sync(reset: true);
       },
     );
+    _sync(reset: true);
   }
 
   bool _isVisible(AppLifecycleState state) =>
@@ -63,11 +64,14 @@ class _PlaybackProgressState extends State<PlaybackProgress>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _motionEnabled =
+    final enabled =
         TickerMode.valuesOf(context).enabled &&
         !MediaQuery.disableAnimationsOf(context) &&
         !MediaQuery.reduceMotionOf(context);
-    _sync(reset: true);
+    if (enabled != _motionEnabled) {
+      _motionEnabled = enabled;
+      _sync(reset: true);
+    }
   }
 
   @override

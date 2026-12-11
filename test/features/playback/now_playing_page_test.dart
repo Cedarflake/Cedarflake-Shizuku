@@ -60,10 +60,13 @@ void main() {
           ),
         ),
       );
-      final image = find.descendant(of: artwork, matching: find.byType(Image));
       await precacheImage(
-        tester.widget<Image>(image).image,
-        tester.element(image),
+        ResizeImage.resizeIfNeeded(
+          520,
+          null,
+          trackArtworkProvider(path: 'test/fixtures/audio_metadata/cover.png')!,
+        ),
+        tester.element(artwork),
       );
     });
     await tester.pump();
@@ -137,6 +140,30 @@ void main() {
       tester.widget<PlaybackLyrics>(find.byType(PlaybackLyrics)).trackKey,
       'other.flac',
     );
+    for (final title in [
+      'A much longer song title that wraps across two lines in the cover column',
+      'Short title',
+    ]) {
+      final before = tester.getRect(artwork);
+      await tester.runAsync(
+        () => playback.playTrack(
+          PlaybackTrack(path: '$title.flac', title: title),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      final middle = tester.getRect(artwork);
+      final lyrics = find.byType(PlaybackLyrics);
+      expect(
+        tester.widget<PlaybackLyrics>(lyrics).lineAnchorY,
+        closeTo(middle.center.dy - tester.getRect(lyrics).top, 0.01),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      final after = tester.getRect(artwork);
+      expect(middle.top, isNot(before.top));
+      expect(middle.top, isNot(after.top));
+      expect(tester.takeException(), isNull);
+    }
     expect(tester.takeException(), isNull);
   });
 }

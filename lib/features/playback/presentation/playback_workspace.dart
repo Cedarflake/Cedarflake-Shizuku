@@ -99,6 +99,7 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
       path: widget.session.playback.snapshot.track?.artworkPath,
       bytes: widget.listening?.details.artwork,
     ),
+    loading: widget.listening?.loading ?? false,
   );
 
   Future<void> _openNowPlaying() async {

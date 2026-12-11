@@ -31,9 +31,10 @@ Widget _scene(
   ValueNotifier<PlaybackSnapshot> state, {
   bool reduced = false,
   bool ticking = true,
+  Brightness brightness = Brightness.light,
   ValueChanged<Duration>? onSeek,
 }) => MaterialApp(
-  theme: shizukuTheme(Brightness.light),
+  theme: shizukuTheme(brightness),
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   home: MediaQuery(
@@ -82,6 +83,14 @@ void main() {
       expect(_value(tester), closeTo(previous, 0.1));
       await tester.pump(const Duration(milliseconds: 16));
       expect(_value(tester), greaterThan(previous));
+      previous = _value(tester);
+      await tester.pumpWidget(_scene(state, brightness: Brightness.dark));
+      expect(_value(tester), closeTo(previous, 0.1));
+      for (var frame = 0; frame < 12; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(_value(tester), greaterThan(previous));
+        previous = _value(tester);
+      }
       await tester.pump(const Duration(seconds: 2));
       final stalled = _value(tester);
       expect(stalled, lessThanOrEqualTo(1600));

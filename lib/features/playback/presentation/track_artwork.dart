@@ -4,19 +4,23 @@ import 'dart:typed_data';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
-class TrackArtwork extends StatelessWidget {
+import 'track_change_transition.dart';
+
+class TrackArtwork extends StatefulWidget {
   const TrackArtwork({
     required this.path,
     required this.size,
     this.bytes,
     this.cornerRadius,
     this.decodeSize,
+    this.loading = false,
     super.key,
   });
   final String? path;
   final double size;
   final Uint8List? bytes;
   final double? cornerRadius;
+  final bool loading;
 
   /// Logical decode size, independent of an animated display size.
   final double? decodeSize;
@@ -54,6 +58,7 @@ class TrackArtwork extends StatelessWidget {
           bytes: larger.bytes,
           size: larger.size,
           decodeSize: larger.decodeSize,
+          loading: larger.loading,
           cornerRadius: 0,
         ),
       ),
@@ -65,37 +70,153 @@ class TrackArtwork extends StatelessWidget {
   }
 
   @override
+  State<TrackArtwork> createState() => _TrackArtworkState();
+}
+
+class _TrackArtworkState extends State<TrackArtwork> {
+  ImageProvider? _requested;
+  String? _requestedPath;
+  ImageProvider? _displayed;
+  ImageStream? _pendingStream;
+  ImageStreamListener? _pendingListener;
+  int _pixels = 0;
+  int _revision = 0;
+  bool _hasPresented = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _select();
+  }
+
+  @override
+  void didUpdateWidget(TrackArtwork oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _select();
+  }
+
+  void _select() {
+    final provider = trackArtworkProvider(
+      path: widget.path,
+      bytes: widget.bytes,
+    );
+    final pixels =
+        ((widget.decodeSize ?? widget.size) *
+                MediaQuery.devicePixelRatioOf(context))
+            .ceil()
+            .clamp(64, 1024);
+    if (provider == _requested &&
+        widget.path == _requestedPath &&
+        pixels == _pixels) {
+      if (provider == null && !widget.loading) _present(null);
+      return;
+    }
+    _revision++;
+    _stopListening();
+    _requested = provider;
+    _requestedPath = widget.path;
+    _pixels = pixels;
+    if (provider == null) {
+      if (!widget.loading) _present(null);
+      return;
+    }
+    _resolve(
+      provider,
+      fallback: widget.bytes != null && widget.path != null
+          ? FileImage(File(widget.path!))
+          : null,
+    );
+  }
+
+  void _resolve(ImageProvider provider, {ImageProvider? fallback}) {
+    final revision = _revision;
+    final image = ResizeImage.resizeIfNeeded(_pixels, null, provider);
+    final stream = image.resolve(createLocalImageConfiguration(context));
+    var ready = false;
+    final listener = ImageStreamListener(
+      (info, _) {
+        info.dispose();
+        if (!mounted || revision != _revision || ready) return;
+        ready = true;
+        _present(image);
+        // Keep the decoded frame live until Image subscribes during the build.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (identical(_pendingStream, stream)) _stopListening();
+        });
+      },
+      onError: (Object error, StackTrace? stack) {
+        if (!mounted || revision != _revision || ready) return;
+        _stopListening();
+        if (fallback != null) {
+          _resolve(fallback);
+        } else {
+          _present(null);
+        }
+      },
+    );
+    _pendingStream = stream;
+    _pendingListener = listener;
+    stream.addListener(listener);
+  }
+
+  void _present(ImageProvider? image) {
+    if (_displayed == image && _hasPresented) return;
+    setState(() {
+      _hasPresented = true;
+      _displayed = image;
+    });
+  }
+
+  void _stopListening() {
+    final stream = _pendingStream;
+    final listener = _pendingListener;
+    _pendingStream = null;
+    _pendingListener = null;
+    if (stream != null && listener != null) stream.removeListener(listener);
+  }
+
+  @override
+  void dispose() {
+    _revision++;
+    _stopListening();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final provider = trackArtworkProvider(path: path, bytes: bytes);
+    final displayed = _displayed;
     final colors = Theme.of(context).colorScheme;
     final fallback = ColoredBox(
       color: colors.surfaceContainerHighest,
       child: Center(
         child: Icon(
           Symbols.music_note_rounded,
-          size: size * 0.45,
+          size: widget.size * 0.45,
           color: colors.onSurfaceVariant,
         ),
       ),
     );
-    final pixels =
-        ((decodeSize ?? size) * MediaQuery.devicePixelRatioOf(context))
-            .ceil()
-            .clamp(64, 1024);
-    Widget picture(ImageProvider image, {bool original = false}) => Image(
-      image: ResizeImage.resizeIfNeeded(pixels, null, image),
-      fit: BoxFit.cover,
-      errorBuilder: (_, _, _) =>
-          original && path != null ? picture(FileImage(File(path!))) : fallback,
-    );
     return ExcludeSemantics(
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(_cornerRadius),
+        borderRadius: BorderRadius.circular(widget._cornerRadius),
         child: SizedBox.square(
-          dimension: size,
-          child: provider == null
-              ? fallback
-              : picture(provider, original: bytes != null),
+          dimension: widget.size,
+          child: TrackChangeTransition(
+            // Initial decoding does not add a fade over the route's Hero flight.
+            key: ValueKey(_hasPresented),
+            identity: _displayed,
+            overlay: true,
+            child: SizedBox.expand(
+              child: displayed == null
+                  ? fallback
+                  : Image(
+                      image: displayed,
+                      fit: BoxFit.cover,
+                      gaplessPlayback: true,
+                      errorBuilder: (_, _, _) => fallback,
+                    ),
+            ),
+          ),
         ),
       ),
     );

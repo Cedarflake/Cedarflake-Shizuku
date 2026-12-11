@@ -35,14 +35,14 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
           ? 0.5
           : ((bpm - 60) / 240).clamp(0.0, 1.0);
       return Duration(
-        microseconds: ((1450 - strength * 700 - tempo * 150) * 1000).round(),
+        microseconds: ((1600 - strength * 950 - tempo * 150) * 1000).round(),
       );
     }
     if (bpm == null || !bpm.isFinite || bpm <= 0) {
       return const Duration(milliseconds: 750);
     }
     return Duration(
-      microseconds: (120000000 / bpm).clamp(600000, 1800000).round(),
+      microseconds: (120000000 / bpm).clamp(500000, 1800000).round(),
     );
   }
 

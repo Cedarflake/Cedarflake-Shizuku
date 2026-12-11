@@ -38,11 +38,29 @@ at most 112 by 112 pixels, releases ImageInfo in finally and runs the official q
 outside the UI isolate. One extraction and four retained results bound the presentation cache.
 Re-selecting the same in-flight provider can publish that valid result; other stale results
 cannot change the displayed color. Missing/invalid covers inherit the application scheme.
+While the next cover or its seed is loading, retain the displayed color. Publish the new seed
+directly when ready; only confirmed missing or invalid artwork restores the inherited scheme.
 
 Only the now-playing page and its playback bar receive artwork-derived color. Returning
 to the library or settings restores the Ame application scheme for the bar. Theme brightness
 remains independent. IconButton variants own their foreground/background role pairing;
 a page-wide IconTheme color must not override filled-button foreground colors.
+
+## Track replacement
+
+TrackArtwork retains its displayed provider while the next cover is unknown or decoding.
+One ImageStream subscription observes readiness and is detached on replacement or disposal;
+stale frames cannot replace the current selection. The existing bounded Image providers own
+decoding and rendering. Confirmed absence or decode errors transition to the generic artwork.
+
+Flutter AnimatedSwitcher composes cover and metadata changes over 300 ms. New artwork fades
+over the still-visible old cover, including cache hits. Outgoing content has no pointer, focus
+or semantic actions; the current content owns layout. Reduced motion applies the final content
+directly. AnimatedTheme continues to interpolate the listening page, bar and supporting colors.
+Transport retains its Material IconButton during loading and transitions only the inner content.
+Theme notifications do not reset playback-position prediction.
+Metadata-height interpolation drives both artwork bounds and the lyric anchor, so wrapping
+titles move the group continuously without reserving empty title lines.
 
 ## Lyrics and navigation
 

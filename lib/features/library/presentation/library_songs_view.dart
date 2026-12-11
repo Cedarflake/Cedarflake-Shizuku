@@ -70,72 +70,87 @@ class LibrarySongsView extends StatelessWidget {
                             snapshot.tracks.length,
                           ),
                           clipBehavior: Clip.antiAlias,
-                          child: ListTile(
-                            key: ValueKey('track-${track.id}'),
-                            onTap: playTrack == null || controller.isRetiring
-                                ? null
-                                : () => playTrack!(track),
-                            leading: ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
-                              child: SizedBox.square(
-                                dimension: 52,
-                                child: art == null
-                                    ? fallback
-                                    : Image.file(
-                                        File(art),
-                                        cacheWidth: 104,
-                                        fit: BoxFit.cover,
-                                        errorBuilder: (_, error, stack) =>
-                                            fallback,
-                                      ),
-                              ),
-                            ),
-                            title: Text(
-                              track.title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            subtitle: Text(
-                              [
-                                track.artist ?? strings.unknownArtist,
-                                track.album,
-                              ].whereType<String>().join(' · '),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(_duration(track.durationMs)),
-                                if (playNext != null && addToQueue != null) ...[
-                                  const SizedBox(width: 12),
-                                  ActionMenuButton(
-                                    key: ValueKey('track-menu-${track.id}'),
-                                    tooltip: strings.trackActions,
-                                    children: [
-                                      MenuItemButton(
-                                        onPressed: controller.isRetiring
-                                            ? null
-                                            : () => playNext!(track),
-                                        leadingIcon: const Icon(
-                                          Symbols.playlist_play_rounded,
-                                        ),
-                                        child: Text(strings.playNext),
-                                      ),
-                                      MenuItemButton(
-                                        onPressed: controller.isRetiring
-                                            ? null
-                                            : () => addToQueue!(track),
-                                        leadingIcon: const Icon(
-                                          Symbols.playlist_add_rounded,
-                                        ),
-                                        child: Text(strings.addToQueue),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              ListTile(
+                                key: ValueKey('track-${track.id}'),
+                                contentPadding: EdgeInsetsDirectional.fromSTEB(
+                                  16,
+                                  index == 0 ? 8 : 0,
+                                  24,
+                                  index == snapshot.tracks.length - 1 ? 8 : 0,
+                                ),
+                                onTap:
+                                    playTrack == null || controller.isRetiring
+                                    ? null
+                                    : () => playTrack!(track),
+                                leading: ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: SizedBox.square(
+                                    dimension: 52,
+                                    child: art == null
+                                        ? fallback
+                                        : Image.file(
+                                            File(art),
+                                            cacheWidth: 104,
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, error, stack) =>
+                                                fallback,
+                                          ),
+                                  ),
+                                ),
+                                title: Text(
+                                  track.title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                subtitle: Text(
+                                  [
+                                    track.artist ?? strings.unknownArtist,
+                                    track.album,
+                                  ].whereType<String>().join(' · '),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(_duration(track.durationMs)),
+                                    if (playNext != null &&
+                                        addToQueue != null) ...[
+                                      const SizedBox(width: 12),
+                                      ActionMenuButton(
+                                        key: ValueKey('track-menu-${track.id}'),
+                                        tooltip: strings.trackActions,
+                                        children: [
+                                          MenuItemButton(
+                                            onPressed: controller.isRetiring
+                                                ? null
+                                                : () => playNext!(track),
+                                            leadingIcon: const Icon(
+                                              Symbols.playlist_play_rounded,
+                                            ),
+                                            child: Text(strings.playNext),
+                                          ),
+                                          MenuItemButton(
+                                            onPressed: controller.isRetiring
+                                                ? null
+                                                : () => addToQueue!(track),
+                                            leadingIcon: const Icon(
+                                              Symbols.playlist_add_rounded,
+                                            ),
+                                            child: Text(strings.addToQueue),
+                                          ),
+                                        ],
                                       ),
                                     ],
-                                  ),
-                                ],
-                              ],
-                            ),
+                                  ],
+                                ),
+                              ),
+                              if (index < snapshot.tracks.length - 1)
+                                const Divider(height: 1),
+                            ],
                           ),
                         );
                       },

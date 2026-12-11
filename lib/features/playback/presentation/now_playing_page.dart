@@ -11,6 +11,7 @@ import '../application/playback_controller.dart';
 import '../domain/playback_state.dart';
 import 'playback_lyrics.dart';
 import 'track_artwork.dart';
+import 'track_change_transition.dart';
 import 'now_playing_route.dart';
 
 class NowPlayingPage extends StatefulWidget {
@@ -85,6 +86,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
         final cover = TrackArtwork(
           path: track?.artworkPath,
           bytes: details?.artwork,
+          loading: listening?.loading ?? false,
           size: size,
           decodeSize: _maximumArtworkSize,
         );
@@ -111,6 +113,39 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
       final albumStyle = text.bodyMedium!.copyWith(
         color: colors.onSurfaceVariant,
       );
+      final information = TrackChangeTransition(
+        identity: (title, artist, album),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SelectableText(
+              title,
+              minLines: 1,
+              maxLines: 2,
+              scrollPhysics: const NeverScrollableScrollPhysics(),
+              style: titleStyle,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              artist,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: artistStyle,
+            ),
+            if (album != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  album,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: albumStyle,
+                ),
+              ),
+          ],
+        ),
+      );
       double textHeight(
         String value,
         TextStyle style,
@@ -135,13 +170,10 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
       ({Widget child, double coverHeight, double topInset}) record(
         double maximumCoverSize,
         BoxConstraints constraints,
+        double detailsHeight,
+        Widget information,
       ) {
         final width = math.min(maximumCoverSize, constraints.maxWidth);
-        final detailsHeight =
-            textHeight(title, titleStyle, width, 2) +
-            8 +
-            textHeight(artist, artistStyle, width, 1) +
-            (album == null ? 0 : 6 + textHeight(album, albumStyle, width, 1));
         final gap = constraints.maxHeight < 280 ? 12.0 : 24.0;
         final coverSize = math.min(
           math.min(maximumCoverSize, width),
@@ -168,30 +200,18 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                   children: [
                     artwork(coverSize),
                     SizedBox(height: gap),
-                    SelectableText(
-                      title,
-                      minLines: 1,
-                      maxLines: 2,
-                      scrollPhysics: const NeverScrollableScrollPhysics(),
-                      style: titleStyle,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      artist,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: artistStyle,
-                    ),
-                    if (album != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: Text(
-                          album,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: albumStyle,
+                    SizedBox(
+                      width: width,
+                      height: detailsHeight,
+                      child: ClipRect(
+                        child: OverflowBox(
+                          alignment: AlignmentDirectional.topStart,
+                          minHeight: 0,
+                          maxHeight: double.infinity,
+                          child: information,
                         ),
                       ),
+                    ),
                   ],
                 ),
               ),
@@ -285,45 +305,89 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                                   final recordHeight = wide
                                       ? body.maxHeight
                                       : (body.maxHeight - gap) * .42;
-                                  final cover = record(
-                                    wide
-                                        ? math.min(
-                                            _maximumArtworkSize,
-                                            body.maxHeight * .6,
-                                          )
-                                        : 240,
-                                    BoxConstraints(
-                                      maxWidth: wide
-                                          ? (body.maxWidth - gap) / 2
-                                          : body.maxWidth,
-                                      maxHeight: recordHeight,
-                                    ),
+                                  final maximumCoverSize = wide
+                                      ? math.min(
+                                          _maximumArtworkSize,
+                                          body.maxHeight * .6,
+                                        )
+                                      : 240.0;
+                                  final recordConstraints = BoxConstraints(
+                                    maxWidth: wide
+                                        ? (body.maxWidth - gap) / 2
+                                        : body.maxWidth,
+                                    maxHeight: recordHeight,
                                   );
-                                  return Flex(
-                                    direction: wide
-                                        ? Axis.horizontal
-                                        : Axis.vertical,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      Expanded(
-                                        flex: wide ? 1 : 42,
-                                        child: cover.child,
-                                      ),
-                                      SizedBox(
-                                        width: wide ? gap : 0,
-                                        height: wide ? 0 : gap,
-                                      ),
-                                      Expanded(
-                                        flex: wide ? 1 : 58,
-                                        child: lyrics(
-                                          lineAnchorY: wide
-                                              ? cover.topInset +
-                                                    cover.coverHeight / 2
-                                              : null,
-                                        ),
-                                      ),
-                                    ],
+                                  final informationWidth = math.min(
+                                    maximumCoverSize,
+                                    recordConstraints.maxWidth,
+                                  );
+                                  final detailsHeight =
+                                      textHeight(
+                                        title,
+                                        titleStyle,
+                                        informationWidth,
+                                        2,
+                                      ) +
+                                      8 +
+                                      textHeight(
+                                        artist,
+                                        artistStyle,
+                                        informationWidth,
+                                        1,
+                                      ) +
+                                      (album == null
+                                          ? 0
+                                          : 6 +
+                                                textHeight(
+                                                  album,
+                                                  albumStyle,
+                                                  informationWidth,
+                                                  1,
+                                                ));
+                                  final reduceMotion =
+                                      MediaQuery.disableAnimationsOf(context) ||
+                                      MediaQuery.reduceMotionOf(context);
+                                  return TweenAnimationBuilder<double>(
+                                    tween: Tween(end: detailsHeight),
+                                    duration: reduceMotion
+                                        ? Duration.zero
+                                        : const Duration(milliseconds: 300),
+                                    curve: nowPlayingMotionCurve,
+                                    child: information,
+                                    builder: (context, height, child) {
+                                      final cover = record(
+                                        maximumCoverSize,
+                                        recordConstraints,
+                                        reduceMotion ? detailsHeight : height,
+                                        child!,
+                                      );
+                                      return Flex(
+                                        direction: wide
+                                            ? Axis.horizontal
+                                            : Axis.vertical,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          Expanded(
+                                            flex: wide ? 1 : 42,
+                                            child: cover.child,
+                                          ),
+                                          SizedBox(
+                                            width: wide ? gap : 0,
+                                            height: wide ? 0 : gap,
+                                          ),
+                                          Expanded(
+                                            flex: wide ? 1 : 58,
+                                            child: lyrics(
+                                              lineAnchorY: wide
+                                                  ? cover.topInset +
+                                                        cover.coverHeight / 2
+                                                  : null,
+                                            ),
+                                          ),
+                                        ],
+                                      );
+                                    },
                                   );
                                 },
                               ),

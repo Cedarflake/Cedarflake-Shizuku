@@ -9,6 +9,7 @@ import 'playback_transport.dart';
 import 'playback_progress.dart';
 import 'playback_volume_control.dart';
 import 'track_artwork.dart';
+import 'track_change_transition.dart';
 import 'now_playing_route.dart';
 
 class PlaybackBar extends StatefulWidget {
@@ -85,6 +86,7 @@ class _PlaybackBarState extends State<PlaybackBar> {
                   final artwork = TrackArtwork(
                     path: track?.artworkPath,
                     bytes: details?.artwork,
+                    loading: widget.listening?.loading ?? false,
                     size: constraints.maxWidth.clamp(0.0, 48.0),
                     decodeSize: 48,
                   );
@@ -110,27 +112,34 @@ class _PlaybackBarState extends State<PlaybackBar> {
                         if (showDetails) ...[
                           const SizedBox(width: 12),
                           Flexible(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.titleSmall,
-                                ),
-                                if (track != null)
+                            child: TrackChangeTransition(
+                              identity: (title, artist, track == null),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
                                   Text(
-                                    artist,
+                                    title,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: Theme.of(context).textTheme.bodySmall
-                                        ?.copyWith(
-                                          color: colors.onSurfaceVariant,
-                                        ),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleSmall,
                                   ),
-                              ],
+                                  if (track != null)
+                                    Text(
+                                      artist,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: colors.onSurfaceVariant,
+                                          ),
+                                    ),
+                                ],
+                              ),
                             ),
                           ),
                         ],

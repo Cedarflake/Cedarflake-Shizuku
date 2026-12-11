@@ -74,7 +74,7 @@ components and verify the actual window against the reference at each affected d
   controls' top inset. The played segment uses a thin wave that moves only during playback,
   responding primarily to the current audio's strength and rhythmic activity, with a
   smaller tempo contribution. Denser or stronger passages can move faster at the same BPM.
-  The cycle stays within 600–1800 ms, independently of track duration, window width,
+  The cycle stays within 500–1800 ms, independently of track duration, window width,
   seek progress and output volume. Without signal measurements it uses two detected
   beats per cycle; without either input it uses 750 ms. Changes preserve displayed phase.
   Tempo follows local segments throughout playback, refreshing every two seconds from
@@ -84,6 +84,10 @@ components and verify the actual window against the reference at each affected d
   smooth motion over 250 ms. This does not synchronize wave crests to individual beats.
   Pausing freezes its current shape and phase, and resuming continues from that phase.
   Reduced motion also freezes the wave. The remaining segment and volume use thin straight tracks.
+  On track replacement, retain the existing cover and theme while new artwork loads, then
+  transition directly to the new image and colors. Track text cross-fades; transport keeps its
+  button surface during loading. Confirmed missing artwork uses the generic cover and application
+  scheme. Rapid selections cannot restore a superseded track's artwork or color.
   The progress handle advances smoothly between playback-clock updates. Pause and buffering stop
   prediction; dragging, seeking and track changes take priority immediately. Predictions are bounded
   when the clock stops updating, and reduced motion uses reported positions directly.

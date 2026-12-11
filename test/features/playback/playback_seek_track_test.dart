@@ -48,7 +48,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
       distance += (phase.value - previous) % 1;
     }
-    // Even the slowest signal-driven period must advance this far in 960 ms.
+    // Continuous signal updates must not restart the clock and lose elapsed time.
     expect(distance, greaterThan(0.63));
     await tester.pumpWidget(const SizedBox.shrink());
     expect(tester.binding.transientCallbackCount, 0);
