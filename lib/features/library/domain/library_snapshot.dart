@@ -99,9 +99,10 @@ class LibrarySnapshot {
   const LibrarySnapshot({
     this.sources = const [],
     this.tracks = const [],
-    this.needsReview = false,
+    this.pendingReviews = 0,
   });
-  final bool needsReview;
+  final int pendingReviews;
+  bool get needsReview => pendingReviews > 0;
 
   final List<SourceSummary> sources;
   final List<TrackSummary> tracks;

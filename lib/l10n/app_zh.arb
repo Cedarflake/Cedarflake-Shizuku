@@ -64,7 +64,14 @@
       }
     }
   },
-  "reviewingIssues": "正在复查扫描问题",
+  "reviewingIssues": "正在复查，还剩 {count} 项",
+  "@reviewingIssues": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "reviewDone": "扫描问题已复查",
   "reviewRecovered": "已补入 {count} 首歌曲",
   "@reviewRecovered": {

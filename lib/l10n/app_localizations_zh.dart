@@ -161,7 +161,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get reviewingIssues => '正在复查扫描问题';
+  String reviewingIssues(int count) {
+    return '正在复查，还剩 $count 项';
+  }
 
   @override
   String get reviewDone => '扫描问题已复查';

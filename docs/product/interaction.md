@@ -146,7 +146,8 @@ Use a silent decode check during import. A playable file with unreadable tags re
 the library. When decoding is confirmed unavailable, keep a new file in scan issues only.
 Keep an existing song dimmed with a Retry action and exclude it from new playback queues
 until a successful retry or rescan. On upgrade, recheck pending inspection issues in the
-background and report the result once. Do not scan the source folders on startup.
+background. Show the remaining count, make recovered songs available during the review,
+and report the result once. Do not scan the source folders on startup.
 If the catalog cannot open, show recovery in place of the empty-library prompt.
 
 Display original tag text and user-entered names. Fall back to the original filename when a title

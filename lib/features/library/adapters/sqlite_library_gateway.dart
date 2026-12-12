@@ -140,7 +140,7 @@ class SqliteLibraryGateway implements LibraryGateway {
     return LibrarySnapshot(
       sources: result.sources,
       tracks: _tracks,
-      needsReview: result.needsReview,
+      pendingReviews: result.pendingReviews,
     );
   }
 
@@ -197,7 +197,7 @@ class SqliteLibraryGateway implements LibraryGateway {
 
 typedef _CatalogUpdate = ({
   int revision,
-  bool needsReview,
+  int pendingReviews,
   List<SourceSummary> sources,
   List<TrackSummary>? tracks,
 });
@@ -259,7 +259,9 @@ void _libraryWorker((SendPort, String) arguments) {
             PRIMARY KEY(source_id,path_key),
             FOREIGN KEY(source_id,path_key) REFERENCES issues(source_id,path_key) ON DELETE CASCADE
           );
-          INSERT INTO issue_review SELECT source_id,path_key FROM issues WHERE code='inspection';
+          INSERT INTO issue_review
+            SELECT source_id,path_key FROM issues WHERE code='inspection'
+            ORDER BY CASE WHEN substr(path_key,-4) IN ('.mp3','.wav') THEN 0 ELSE 1 END, rowid;
           ALTER TABLE tracks ADD COLUMN duration_measured INTEGER;
         ''');
       }
@@ -406,7 +408,8 @@ void _libraryWorker((SendPort, String) arguments) {
     try {
       await Future<void>.delayed(Duration.zero);
       await artworkCache.initialize(() => stopping);
-      var cursor = 0, added = 0;
+      var cursor = 0, added = 0, published = 0;
+      final progress = Stopwatch()..start();
       while (!stopping) {
         final rows = trackId == null
             ? db.select(
@@ -468,6 +471,16 @@ void _libraryWorker((SendPort, String) arguments) {
             db.execute('ROLLBACK');
             rethrow;
           }
+          if (trackId == null && progress.elapsedMilliseconds >= 1000) {
+            // Let newly recovered songs play while slower files are still
+            // being checked. Count-only updates reuse the sorted track list.
+            if (published != added) {
+              trackRevision++;
+              published = added;
+            }
+            changed(force: true);
+            progress.reset();
+          }
         }
         if (trackId != null) break;
       }
@@ -494,9 +507,9 @@ void _libraryWorker((SendPort, String) arguments) {
           ''');
           value = (
             revision: trackRevision,
-            needsReview: db
-                .select('SELECT 1 FROM issue_review LIMIT 1')
-                .isNotEmpty,
+            pendingReviews:
+                db.select('SELECT count(*) AS n FROM issue_review').single['n']
+                    as int,
             sources: List<SourceSummary>.unmodifiable(
               sources.map(SourceSummary.fromMap),
             ),

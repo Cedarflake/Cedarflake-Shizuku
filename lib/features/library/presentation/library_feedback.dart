@@ -293,7 +293,7 @@ class _ScanProgress extends StatelessWidget {
               controller.stopping
                   ? strings.stoppingScan
                   : controller.reviewing
-                  ? strings.reviewingIssues
+                  ? strings.reviewingIssues(controller.snapshot.pendingReviews)
                   : strings.scanningFiles(count),
             ),
           ),

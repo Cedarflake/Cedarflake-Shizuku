@@ -471,8 +471,10 @@ void main() {
     }
     final library = await SqliteLibraryGateway.open(catalog);
     try {
+      expect((await library.snapshot()).pendingReviews, 4);
       expect(await library.reviewIssues(), 1);
       final result = await library.snapshot();
+      expect(result.pendingReviews, isZero);
       expect(result.total, 2);
       expect(
         result.tracks.singleWhere((t) => t.id == original.id).unplayable,

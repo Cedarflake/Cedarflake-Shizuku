@@ -376,8 +376,8 @@ abstract class AppLocalizations {
   /// No description provided for @reviewingIssues.
   ///
   /// In zh, this message translates to:
-  /// **'正在复查扫描问题'**
-  String get reviewingIssues;
+  /// **'正在复查，还剩 {count} 项'**
+  String reviewingIssues(int count);
 
   /// No description provided for @reviewDone.
   ///
