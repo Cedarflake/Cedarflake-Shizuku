@@ -36,7 +36,9 @@ retaining transactions, unique constraints and an explicit repository boundary.
   worker. A second instance cannot reset scan state or publish competing IDs. Closing joins the
   worker before releasing the lock; failed startup also releases it. Newer schemas are refused
   with a distinct startup failure and are not rewritten.
-- One import runs at a time. Durable work is held in SQLite. Track results load in batches of 100.
+- One import runs at a time. Durable work is held in SQLite. Publish the complete ordered
+  track metadata snapshot on catalog changes and reuse it for playback. Rows and artwork load
+  on demand. Progress-only updates reuse the previous track list.
   Each of the up to 128 sources reports whether it has issues. Fetch up to 100 details on demand
   for the selected source. Progress publication is throttled.
 - Publication writes track metadata and retires the work item in one transaction. Artwork I/O
@@ -65,7 +67,18 @@ retaining transactions, unique constraints and an explicit repository boundary.
   collapses duplicate path identities deterministically. Version 3 adds an artwork revision:
   old entries are re-inspected on their next scan, including previously evicted images. An inspected
   file without artwork keeps the current revision and does not require repeated metadata reads.
-  A missing preview is also repaired on rescan. Newer schemas are refused without mutation.
+  A missing preview is also repaired on rescan. Version 4 queues prior inspection issues by
+  source and normalized path. Each completed check retires its pending entry in the same
+  transaction. Inaccessible files keep the issue for a manual rescan. Interrupted checks resume
+  on the next open. A null duration marker schedules older MP3 and WAV files for inspection on
+  their next manual rescan. Newer schemas are refused without mutation.
+- The worker probes local audio with the bundled decoder and a silent output. Windows ACM
+  handles IMA ADPCM WAV. On MP3 metadata errors, a bounded ID3v1 recovery reads the last
+  128 bytes and uses strict UTF-8 or Windows code pages with filename corroboration or a
+  unique interpretation. Uncertain fields use display fallbacks.
+- For MP3 files under ten minutes, conflicting durations or filler blocks can trigger a second
+  silent decode with a three-second timeout. A measured end takes precedence over an inaccurate
+  stream duration in the playback bar. Both clients close when the operation ends.
 
 The maintained [image package](https://pub.dev/packages/image/versions/4.13.1) supplies preview
 decoding, resizing and encoding through its public APIs; no image codec is implemented locally.

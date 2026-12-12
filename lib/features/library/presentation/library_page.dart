@@ -37,6 +37,11 @@ class LibraryPage extends StatelessWidget {
           listenable: controller,
           builder: (context, _) {
             final snapshot = controller.snapshot;
+            final blocked =
+                controller.failure == 'storage' ||
+                controller.failure == 'inUse' ||
+                controller.failure == 'schema';
+            final empty = snapshot.tracks.isEmpty && snapshot.sources.isEmpty;
             final busy =
                 selectingFolder ||
                 !controller.isReady ||
@@ -74,7 +79,10 @@ class LibraryPage extends StatelessWidget {
                                           .textTheme
                                           .headlineMedium,
                                     ),
-                                    if (songsSelected) ...[
+                                    if (songsSelected &&
+                                        !(empty &&
+                                            (blocked ||
+                                                controller.loading))) ...[
                                       const SizedBox(width: 16),
                                       Flexible(
                                         child: Text(
@@ -97,42 +105,6 @@ class LibraryPage extends StatelessWidget {
                       );
                     },
                   ),
-                  if (controller.loading)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 24),
-                      child: LinearProgressIndicator(),
-                    ),
-                  if (controller.failure != null)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 12,
-                      ),
-                      child: Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 12,
-                        children: [
-                          Text(_failure(strings, controller.failure!)),
-                          if (controller.failure != 'busy' &&
-                              controller.failure != 'schema')
-                            TextButton(
-                              onPressed:
-                                  controller.loading ||
-                                      controller.isRetiring ||
-                                      selectingFolder
-                                  ? null
-                                  : _needsFolderSelection(controller.failure!)
-                                  ? onImport
-                                  : controller.retry,
-                              child: Text(
-                                _needsFolderSelection(controller.failure!)
-                                    ? strings.importFolder
-                                    : strings.retry,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
                   TabBar(
                     padding: const EdgeInsetsDirectional.only(
                       start: 8,
@@ -155,28 +127,62 @@ class LibraryPage extends StatelessWidget {
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: ScrollTooltipDismissal(
-                        child: TabBarView(
-                          children: [
-                            LibrarySongsView(
-                              controller: controller,
-                              snapshot: snapshot,
-                              playTrack: playTrack,
-                              playNext: playNext,
-                              addToQueue: addToQueue,
+                      child: empty && controller.loading
+                          ? const Center(child: CircularProgressIndicator())
+                          : empty && blocked
+                          ? Center(
+                              child: SingleChildScrollView(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      _failure(strings, controller.failure!),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium,
+                                      textAlign: TextAlign.center,
+                                    ),
+                                    if (controller.failure != 'schema') ...[
+                                      const SizedBox(height: 12),
+                                      TextButton(
+                                        onPressed: controller.isRetiring
+                                            ? null
+                                            : controller.retry,
+                                        child: Text(strings.retry),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            )
+                          : ScrollTooltipDismissal(
+                              child: TabBarView(
+                                children: [
+                                  LibrarySongsView(
+                                    controller: controller,
+                                    snapshot: snapshot,
+                                    playTrack: playTrack,
+                                    playNext: playNext,
+                                    addToQueue: addToQueue,
+                                  ),
+                                  LibrarySourcesView(
+                                    snapshot: snapshot,
+                                    onViewIssues: (source) => showScanIssues(
+                                      context,
+                                      controller,
+                                      source,
+                                    ),
+                                    onRescan: busy
+                                        ? null
+                                        : (path) =>
+                                              controller.importFolder(path),
+                                    onRemove: busy
+                                        ? null
+                                        : controller.removeSource,
+                                  ),
+                                ],
+                              ),
                             ),
-                            LibrarySourcesView(
-                              snapshot: snapshot,
-                              onViewIssues: (source) =>
-                                  showScanIssues(context, controller, source),
-                              onRescan: busy
-                                  ? null
-                                  : (path) => controller.importFolder(path),
-                              onRemove: busy ? null : controller.removeSource,
-                            ),
-                          ],
-                        ),
-                      ),
                     ),
                   ),
                 ],
@@ -188,14 +194,7 @@ class LibraryPage extends StatelessWidget {
     );
   }
 
-  bool _needsFolderSelection(String code) =>
-      code == 'overlap' || code == 'selection' || code == 'sourceLimit';
-
   String _failure(AppLocalizations s, String code) => switch (code) {
-    'overlap' => s.overlappingSource,
-    'selection' => s.folderSelectionFailed,
-    'busy' => s.scanBusy,
-    'sourceLimit' => s.sourceLimit,
     'inUse' => s.libraryInUse,
     'schema' => s.newerLibrarySchema,
     _ => s.libraryUnavailable,

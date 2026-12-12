@@ -95,6 +95,32 @@ void main() {
     },
   );
 
+  test(
+    'muted preview requires explicit opt-in and never changes the song volume',
+    () async {
+      initialize();
+      addTearDown(shutdown);
+      await playback.setVolume(0.22);
+      await playback.setVolume(0);
+      final session = sync.begin()!..followBeat();
+      await Future<void>.delayed(Duration.zero);
+      expect(ports.previewLevel, isNull);
+      expect(session.tapping, isFalse);
+      session.previewWhenMuted();
+      await Future<void>.delayed(Duration.zero);
+      expect(ports.previewLevel, 0.22);
+      expect(session.tapping, isTrue);
+      expect(playback.snapshot.volume, 0);
+      await sync.end(session);
+      session.dispose();
+      expect(playback.snapshot.volume, 0);
+      final next = sync.begin()!..togglePreview();
+      await Future<void>.delayed(Duration.zero);
+      expect(next.playing, isFalse);
+      await sync.end(next);
+      next.dispose();
+    },
+  );
   testWidgets(
     'settings accepts keyboard and pointer beats together, saves and restores the track',
     (tester) async {
@@ -190,8 +216,12 @@ class _Ports implements WaveDelayStore, WaveOutputSource, CalibrationAudio {
 
   @override
   Stream<Duration> get positions => frames.stream;
+  double? previewLevel;
   @override
-  Future<void> start(double volume) async {}
+  Future<void> start(double volume) async {
+    previewLevel = volume;
+  }
+
   @override
   void cancelStart() {}
   @override

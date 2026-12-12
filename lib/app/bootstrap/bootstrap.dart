@@ -12,6 +12,7 @@ import '../../features/library/application/library_controller.dart';
 import '../../features/library/adapters/sqlite_library_gateway.dart';
 import '../../features/playback/adapters/mpv_playback_backend.dart';
 import '../../features/playback/application/playback_controller.dart';
+import '../../features/playback/domain/playback_state.dart';
 import '../../features/playback/application/listening_controller.dart';
 import '../../features/playback/application/playback_tempo.dart';
 import '../../features/playback/adapters/mpv_tempo_analyzer.dart';
@@ -71,6 +72,26 @@ class _ApplicationHostState extends State<_ApplicationHost> {
   late final ActivationController _activation;
   late final NativeActivationSource _activationSource;
 
+  PlaybackTrack? _lastFailure;
+
+  void _checkFailedTrack() {
+    final state = _playback.snapshot;
+    if (state.failure != PlaybackFailure.invalidMedia) {
+      _lastFailure = null;
+      return;
+    }
+    final track = state.track;
+    if (track == null || track.id == null || identical(track, _lastFailure)) {
+      return;
+    }
+    _lastFailure = track;
+    if (_library.snapshot.tracks.any(
+      (t) => t.id == track.id && t.path == track.path && !t.unplayable,
+    )) {
+      unawaited(_library.retryTrack(track.id!));
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -91,6 +112,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
       MpvPlaybackBackend.create,
       volumeStore: const NativeVolumePreferenceStore(),
     );
+    _playback.addListener(_checkFailedTrack);
     _session = PlaybackSession(_playback);
     _tempo = PlaybackTempo(_playback, MpvTempoAnalyzer());
     _waveSync = WaveSyncController(
@@ -162,6 +184,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     _tempo.dispose();
     _listening.dispose();
     _session.dispose();
+    _playback.removeListener(_checkFailedTrack);
     _playback.dispose();
     _library.dispose();
     _theme.dispose();

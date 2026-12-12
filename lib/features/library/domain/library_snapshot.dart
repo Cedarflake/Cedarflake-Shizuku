@@ -7,7 +7,7 @@ enum SourceScanState {
   failed,
 }
 
-enum ScanIssueKind { skipped, metadata, inspection }
+enum ScanIssueKind { skipped, metadata, inspection, unplayable }
 
 class SourceSummary {
   const SourceSummary({
@@ -43,7 +43,9 @@ class TrackSummary {
     this.album,
     this.genre,
     this.durationMs,
+    this.durationMeasured = false,
     this.artworkPath,
+    this.unplayable = false,
   });
 
   factory TrackSummary.fromMap(Map<Object?, Object?> map) => TrackSummary(
@@ -55,7 +57,9 @@ class TrackSummary {
     album: map['album'] as String?,
     genre: map['genre'] as String?,
     durationMs: map['duration_ms'] as int?,
+    durationMeasured: map['duration_measured'] == 1,
     artworkPath: map['artwork'] as String?,
+    unplayable: map['unplayable'] == 1,
   );
 
   final int id;
@@ -66,7 +70,9 @@ class TrackSummary {
   final String? album;
   final String? genre;
   final int? durationMs;
+  final bool durationMeasured;
   final String? artworkPath;
+  final bool unplayable;
 }
 
 class ScanIssue {
@@ -90,7 +96,12 @@ class ScanIssue {
 }
 
 class LibrarySnapshot {
-  const LibrarySnapshot({this.sources = const [], this.tracks = const []});
+  const LibrarySnapshot({
+    this.sources = const [],
+    this.tracks = const [],
+    this.needsReview = false,
+  });
+  final bool needsReview;
 
   final List<SourceSummary> sources;
   final List<TrackSummary> tracks;

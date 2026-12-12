@@ -12,6 +12,7 @@ import 'scan_issues_dialog.dart';
 class LibraryFeedback extends StatefulWidget {
   const LibraryFeedback({
     required this.controller,
+    required this.onImport,
     required this.anchorKey,
     required this.contentKey,
     required this.child,
@@ -19,6 +20,7 @@ class LibraryFeedback extends StatefulWidget {
   });
 
   final LibraryController controller;
+  final VoidCallback onImport;
   final GlobalKey anchorKey;
   final GlobalKey contentKey;
   final Widget child;
@@ -32,7 +34,9 @@ class _LibraryFeedbackState extends State<LibraryFeedback> {
   AppNotice? _result;
   EdgeInsets? _noticeMargin;
   int? _scanningSourceId;
+  String? _reported;
   bool _active = false;
+  bool _reviewing = false;
   bool _scheduled = false;
   SourceSummary? _completed;
 
@@ -66,10 +70,12 @@ class _LibraryFeedbackState extends State<LibraryFeedback> {
 
   void _observe() {
     final controller = widget.controller;
+    if (controller.failure == null) _reported = null;
     final sources = controller.snapshot.sources;
     final active =
         !controller.isRetiring &&
-        (controller.importing ||
+        (controller.reviewing ||
+            controller.importing ||
             controller.stopping ||
             controller.snapshot.scanning);
     if (active && !_active) {
@@ -86,7 +92,8 @@ class _LibraryFeedbackState extends State<LibraryFeedback> {
           .firstOrNull
           ?.id;
     }
-    if (_active &&
+    if (!_reviewing &&
+        _active &&
         !active &&
         !controller.isRetiring &&
         controller.failure == null) {
@@ -100,6 +107,7 @@ class _LibraryFeedbackState extends State<LibraryFeedback> {
           )
           .firstOrNull;
     }
+    _reviewing = controller.reviewing;
     _active = active;
     if (_scheduled) return;
     _scheduled = true;
@@ -133,8 +141,9 @@ class _LibraryFeedbackState extends State<LibraryFeedback> {
 
   void _updateNotice() {
     final notifications = AppNotifications.of(context);
+    notifications.feedbackMargin = _margin();
     if (_active) {
-      final margin = _margin();
+      final margin = notifications.feedbackMargin;
       if (_progress != null && margin == _noticeMargin) return;
       _noticeMargin = margin;
       final bar = SnackBar(
@@ -155,6 +164,66 @@ class _LibraryFeedbackState extends State<LibraryFeedback> {
     }
     _progress?.close();
     _progress = null;
+    final controller = widget.controller;
+    final error = controller.failure;
+    if (controller.isRetiring) return;
+    if (error != null && _reported != error) {
+      _reported = error;
+      final s = AppLocalizations.of(context);
+      final message = switch (error) {
+        'overlap' => s.overlappingSource,
+        'selection' => s.folderSelectionFailed,
+        'busy' => s.scanBusy,
+        'sourceLimit' => s.sourceLimit,
+        'storage'
+            when controller.snapshot.sources.isNotEmpty ||
+                controller.snapshot.tracks.isNotEmpty =>
+          s.libraryUnavailable,
+        _ => null,
+      };
+      if (message != null) {
+        _result = notifications.show(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            margin: _margin(),
+            persist: false,
+            hitTestBehavior: HitTestBehavior.deferToChild,
+            content: Text(message),
+            action: switch (error) {
+              'selection' || 'overlap' => SnackBarAction(
+                label: s.chooseAgain,
+                onPressed: () {
+                  if (mounted) widget.onImport();
+                },
+              ),
+              'storage' => SnackBarAction(
+                label: s.retry,
+                onPressed: controller.retry,
+              ),
+              _ => null,
+            },
+          ),
+        );
+      }
+      return;
+    }
+    final recovered = widget.controller.takeRecoveredCount();
+    if (recovered != null && !widget.controller.isRetiring) {
+      final strings = AppLocalizations.of(context);
+      _result = notifications.show(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          margin: _margin(),
+          hitTestBehavior: HitTestBehavior.deferToChild,
+          content: Text(
+            recovered == 0
+                ? strings.reviewDone
+                : strings.reviewRecovered(recovered),
+          ),
+        ),
+      );
+      return;
+    }
     final completed = _completed;
     _completed = null;
     if (completed == null) return;
@@ -223,6 +292,8 @@ class _ScanProgress extends StatelessWidget {
             child: Text(
               controller.stopping
                   ? strings.stoppingScan
+                  : controller.reviewing
+                  ? strings.reviewingIssues
                   : strings.scanningFiles(count),
             ),
           ),

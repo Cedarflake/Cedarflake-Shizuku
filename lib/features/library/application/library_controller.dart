@@ -16,6 +16,16 @@ class LibraryController extends ChangeNotifier {
   bool stopping = false;
   bool importing = false;
   bool removing = false;
+  bool reviewing = false;
+  int? retryingId;
+  int? _recovered;
+
+  int? takeRecoveredCount() {
+    final n = _recovered;
+    _recovered = null;
+    return n;
+  }
+
   bool _disposed = false;
   bool _retiring = false;
   bool get isRetiring => _retiring;
@@ -23,6 +33,8 @@ class LibraryController extends ChangeNotifier {
       _gateway != null &&
       !loading &&
       !removing &&
+      !reviewing &&
+      retryingId == null &&
       !_retiring &&
       failure != 'storage';
   String? _lastImport;
@@ -49,11 +61,53 @@ class LibraryController extends ChangeNotifier {
       _gateway = gateway;
       _subscription = gateway.changes.listen((_) => unawaited(refresh()));
       await refresh();
+      if (!_retiring && !_disposed && failure == null && snapshot.needsReview) {
+        unawaited(_reviewIssues(gateway));
+      }
     } catch (error) {
       failure = error is LibraryFailure ? error.code : 'storage';
     } finally {
       loading = false;
       _initializing = null;
+      _notify();
+    }
+  }
+
+  Future<void> _reviewIssues(LibraryGateway gateway) async {
+    reviewing = true;
+    _notify();
+    try {
+      final recovered = await gateway.reviewIssues();
+      if (!_retiring && !_disposed && gateway == _gateway) {
+        if (recovered != null) _recovered = recovered;
+        await refresh();
+      }
+    } catch (_) {
+      if (!_retiring && !_disposed) failure = 'storage';
+    } finally {
+      reviewing = false;
+      _notify();
+    }
+  }
+
+  Future<TrackSummary?> retryTrack(int id) async {
+    if (!isReady || importing || snapshot.scanning || _disposed) return null;
+    retryingId = id;
+    _notify();
+    try {
+      await _gateway!.retryTrack(id);
+      await refresh();
+      if (_disposed || _retiring || failure != null) return null;
+      return snapshot.tracks
+          .where((t) => t.id == id && !t.unplayable)
+          .firstOrNull;
+    } catch (error) {
+      if (!_disposed && !_retiring) {
+        failure = error is LibraryFailure ? error.code : 'storage';
+      }
+      return null;
+    } finally {
+      retryingId = null;
       _notify();
     }
   }
@@ -90,6 +144,8 @@ class LibraryController extends ChangeNotifier {
     if (_gateway == null ||
         importing ||
         removing ||
+        reviewing ||
+        retryingId != null ||
         snapshot.scanning ||
         _retiring ||
         _disposed) {

@@ -82,7 +82,12 @@ class _PlaybackBarState extends State<PlaybackBar> {
               padding: const EdgeInsets.all(4),
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final showDetails = constraints.maxWidth > 60;
+                  final showDetails = track == null
+                      ? constraints.maxWidth >=
+                            60 +
+                                MediaQuery.textScalerOf(context).scale(14) *
+                                    title.runes.length
+                      : constraints.maxWidth > 60;
                   final artwork = TrackArtwork(
                     path: track?.artworkPath,
                     bytes: details?.artwork,

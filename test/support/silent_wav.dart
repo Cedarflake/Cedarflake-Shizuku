@@ -22,3 +22,26 @@ Uint8List silentWav({int seconds = 12}) {
   header.setUint32(40, size, Endian.little);
   return bytes;
 }
+
+/// 64 stereo blocks of 2,041 samples at 32 kHz, with a recorder's rounded
+/// byte rate. A zero predictor and zero indices encode silence.
+Uint8List silentImaWave() {
+  const size = 2048 * 64;
+  final bytes = Uint8List(48 + size);
+  final header = ByteData.sublistView(bytes);
+  bytes.setRange(0, 4, 'RIFF'.codeUnits);
+  header.setUint32(4, size + 40, Endian.little);
+  bytes.setRange(8, 16, 'WAVEfmt '.codeUnits);
+  header.setUint32(16, 20, Endian.little);
+  header.setUint16(20, 17, Endian.little);
+  header.setUint16(22, 2, Endian.little);
+  header.setUint32(24, 32000, Endian.little);
+  header.setUint32(28, 32000, Endian.little);
+  header.setUint16(32, 2048, Endian.little);
+  header.setUint16(34, 4, Endian.little);
+  header.setUint16(36, 2, Endian.little);
+  header.setUint16(38, 2041, Endian.little);
+  bytes.setRange(40, 44, 'data'.codeUnits);
+  header.setUint32(44, size, Endian.little);
+  return bytes;
+}

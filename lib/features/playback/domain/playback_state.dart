@@ -24,6 +24,7 @@ class PlaybackTrack {
     this.artist,
     this.album,
     this.artworkPath,
+    this.measuredDuration,
   });
 
   final int? id;
@@ -32,6 +33,7 @@ class PlaybackTrack {
   final String? artist;
   final String? album;
   final String? artworkPath;
+  final Duration? measuredDuration;
 }
 
 class PlaybackSnapshot {

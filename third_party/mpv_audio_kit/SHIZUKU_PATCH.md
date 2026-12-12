@@ -33,6 +33,28 @@ the notices and source requirements. A distributable still needs the correspondi
 native release notices and source availability; the wrapper license does not
 replace those requirements.
 
+## Seekable IMA ADPCM WAV
+
+The r27 audio build lacks the IMA WAV decoder. For those files the Windows
+plugin exposes a read-only `mak-ima` stream via
+[libmpv's stream callbacks](https://github.com/mpv-player/mpv/blob/v0.42.0/include/mpv/stream_cb.h).
+[Windows ACM](https://learn.microsoft.com/windows/win32/api/msacm/nf-msacm-acmstreamconvert)
+decodes one independent IMA block at a time. The stream maps byte seeks to
+compressed blocks and presents a PCM WAVE header with the actual sample count.
+The scan probe verifies the first block with that same decoder. Input is bounded
+to ordinary local RIFF files, mono or stereo, with complete 4-bit IMA blocks
+and a PCM representation that fits a 32-bit RIFF length. The callback owns its
+read-only file, ACM stream and block buffers until libmpv closes the stream.
+No temporary audio, second audio device or additional redistributable is used.
+
+## Library inspection
+
+The library worker uses `lib/library_probe.dart` to inspect absolute local paths with the same
+bundled libmpv. The probe disables video, secondary files and external references, uses
+untimed null output and reads end-file events. It checks the first 80 ms by default.
+A separate, time-limited mode measures a suspect file's end position. Inconclusive probes
+remain distinct from confirmed unsupported audio. The scan owner disposes both handles.
+
 ## Disposal patch
 
 The upstream implementation can finish `Player.dispose()` while a detached retry

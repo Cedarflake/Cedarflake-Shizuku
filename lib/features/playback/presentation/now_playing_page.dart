@@ -41,6 +41,8 @@ class NowPlayingPage extends StatefulWidget {
 
 class _NowPlayingPageState extends State<NowPlayingPage> {
   static const _maximumArtworkSize = 520.0;
+  // Keep the offset dialog and scroll state when the cover layout changes.
+  final _lyricsKey = GlobalKey();
   PlaybackTrack? _track;
 
   @override
@@ -221,6 +223,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
       }
 
       Widget lyrics({double? lineAnchorY}) => ListenableBuilder(
+        key: _lyricsKey,
         listenable: controller,
         builder: (context, _) {
           final state = controller.snapshot;
@@ -246,6 +249,53 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           );
         },
       );
+      Widget compactLayout(double recordHeight, double gap) {
+        final size = math.min(116.0, recordHeight);
+        return Column(
+          children: [
+            SizedBox(
+              height: size,
+              child: Row(
+                children: [
+                  artwork(size),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: TrackChangeTransition(
+                      identity: (title, artist, album),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              title,
+                              style: text.titleLarge,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Flexible(
+                            child: Text(
+                              [artist, ?album].join(' · '),
+                              style: albumStyle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(height: gap),
+            Expanded(child: lyrics()),
+          ],
+        );
+      }
+
       return Material(
         color: colors.surface,
         child: DecoratedBox(
@@ -344,6 +394,10 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                                                   informationWidth,
                                                   1,
                                                 ));
+                                  if (!wide &&
+                                      recordHeight < detailsHeight + 120) {
+                                    return compactLayout(recordHeight, gap);
+                                  }
                                   final reduceMotion =
                                       MediaQuery.disableAnimationsOf(context) ||
                                       MediaQuery.reduceMotionOf(context);

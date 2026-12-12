@@ -152,9 +152,13 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
         _playerRoute = null;
         _playerVisible.value = false;
         _nowPlaying.value = false;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && !_nowPlaying.value) _entryFocus.requestFocus();
-        });
+        // Route disposal can finish after the last frame while paused.
+        // Request a frame if the browser has already gone idle.
+        unawaited(
+          WidgetsBinding.instance.endOfFrame.then((_) {
+            if (mounted && !_nowPlaying.value) _entryFocus.requestFocus();
+          }),
+        );
       }),
     );
   }

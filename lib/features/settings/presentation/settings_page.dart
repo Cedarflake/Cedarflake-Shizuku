@@ -114,6 +114,9 @@ class _ThemeSetting extends StatelessWidget {
       if (!notifications.mounted || controller.selectMode(selection)) return;
       notifications.show(
         SnackBar(
+          behavior: SnackBarBehavior.floating,
+          margin: notifications.feedbackMargin,
+          hitTestBehavior: HitTestBehavior.deferToChild,
           content: Text(strings.themeSaveFailed),
           persist: false,
           action: SnackBarAction(

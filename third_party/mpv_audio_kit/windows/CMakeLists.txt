@@ -14,6 +14,7 @@ set(PLUGIN_NAME "mpv_audio_kit_plugin")
 
 # The plugin sources.
 list(APPEND PLUGIN_SOURCES
+  "ima_wave.cpp"
   "mpv_audio_kit_plugin.cpp"
   "mpv_audio_kit_plugin.h"
   "media_session_smtc.cpp"
@@ -54,7 +55,7 @@ target_include_directories(${PLUGIN_NAME}
 target_include_directories(${PLUGIN_NAME} PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/../native_common"
 )
-target_link_libraries(${PLUGIN_NAME} PRIVATE flutter flutter_wrapper_plugin)
+target_link_libraries(${PLUGIN_NAME} PRIVATE flutter flutter_wrapper_plugin msacm32)
 
 # C++/WinRT consumes SystemMediaTransportControls; link the WinRT umbrella
 # import library for RoActivateInstance / WindowsCreateString etc. The

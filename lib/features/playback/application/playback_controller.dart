@@ -37,6 +37,7 @@ class PlaybackController extends ChangeNotifier {
   bool _appliedPlaying = false;
   bool _completed = false;
   final PlaybackVolume _volumeSettings;
+  double get previewVolume => _volumeSettings.unmutedLevel;
   double get _volume => _volumeSettings.level;
   double? _appliedVolume;
   int _generation = 0;
@@ -267,7 +268,9 @@ class PlaybackController extends ChangeNotifier {
       unawaited(_schedule());
       return;
     }
-    if (update.duration case final duration?) _duration = duration;
+    if (update.duration case final duration?) {
+      _duration = _track?.measuredDuration ?? duration;
+    }
     if (update.position case final position?) {
       if (_seek == null) _position = position;
     }

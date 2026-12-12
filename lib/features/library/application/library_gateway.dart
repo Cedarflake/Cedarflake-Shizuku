@@ -4,6 +4,8 @@ abstract interface class LibraryGateway {
   Stream<void> get changes;
   Future<LibrarySnapshot> snapshot();
   Future<List<ScanIssue>> scanIssues(int sourceId);
+  Future<int?> reviewIssues();
+  Future<void> retryTrack(int id);
   Future<void> importFolder(String path);
   Future<void> removeSource(int sourceId);
   Future<void> stop();

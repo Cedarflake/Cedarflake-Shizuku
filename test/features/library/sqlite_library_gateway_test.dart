@@ -54,7 +54,7 @@ void main() {
       final databasePath = p.join(catalog, 'library.sqlite');
       final newer = sqlite3.open(databasePath);
       newer.execute(
-        'PRAGMA user_version=4; CREATE TABLE future_data(value TEXT);',
+        'PRAGMA user_version=5; CREATE TABLE future_data(value TEXT);',
       );
       newer.execute("INSERT INTO future_data VALUES('retained')");
       newer.close();
@@ -72,7 +72,7 @@ void main() {
       }
       final untouched = sqlite3.open(databasePath);
       try {
-        expect(untouched.select('PRAGMA user_version').single.values.single, 4);
+        expect(untouched.select('PRAGMA user_version').single.values.single, 5);
         expect(
           untouched.select('SELECT value FROM future_data').single['value'],
           'retained',
@@ -143,7 +143,7 @@ void main() {
       }
       final migrated = sqlite3.open(p.join(catalog, 'library.sqlite'));
       try {
-        expect(migrated.select('PRAGMA user_version').single.values.single, 3);
+        expect(migrated.select('PRAGMA user_version').single.values.single, 4);
         expect(
           migrated
               .select('SELECT artwork_revision FROM tracks')
@@ -259,7 +259,7 @@ void main() {
     final library = await SqliteLibraryGateway.open(catalog);
     final database = sqlite3.open(p.join(catalog, 'library.sqlite'));
     try {
-      expect(database.select('PRAGMA user_version').single.values.single, 3);
+      expect(database.select('PRAGMA user_version').single.values.single, 4);
       expect(
         database
             .select('SELECT artwork_revision FROM tracks')
@@ -433,6 +433,93 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 45)),
   );
+
+  test('upgrade reviews only flagged files once and keeps broken track IDs for retry', () async {
+    final old = File(p.join(music.path, 'old.wav'));
+    await old.writeAsBytes(waveBytes());
+    final gateway = await SqliteLibraryGateway.open(catalog);
+    await gateway.importFolder(music.path);
+    final before = await finished(gateway);
+    await gateway.close();
+    final original = before.tracks.single;
+    await old.writeAsBytes([1, 2, 3]);
+    final missed = File(p.join(music.path, '录音.wav'));
+    await missed.writeAsBytes(waveBytes());
+    final broken = File(p.join(music.path, 'invalid.wav'));
+    await broken.writeAsBytes([0, 1, 2, 3]);
+    await File(p.join(music.path, 'unlisted.wav')).writeAsBytes(waveBytes());
+    final db = sqlite3.open(p.join(catalog, 'library.sqlite'));
+    try {
+      db.execute(
+        'DROP TABLE issue_review; ALTER TABLE tracks DROP COLUMN duration_measured; PRAGMA user_version=3',
+      );
+      for (final file in [
+        old,
+        missed,
+        broken,
+        File(p.join(music.path, 'offline.mp3')),
+      ]) {
+        db.execute('INSERT INTO issues VALUES(?,?,?,?)', [
+          original.sourceId,
+          file.path,
+          Platform.isWindows ? file.path.toLowerCase() : file.path,
+          'inspection',
+        ]);
+      }
+    } finally {
+      db.close();
+    }
+    final library = await SqliteLibraryGateway.open(catalog);
+    try {
+      expect(await library.reviewIssues(), 1);
+      final result = await library.snapshot();
+      expect(result.total, 2);
+      expect(
+        result.tracks.singleWhere((t) => t.id == original.id).unplayable,
+        isTrue,
+      );
+      expect(result.tracks.any((t) => t.path == missed.path), isTrue);
+      expect(await library.reviewIssues(), isNull);
+      await old.writeAsBytes(waveBytes());
+      await library.retryTrack(original.id);
+      final restored = (await library.snapshot()).tracks.singleWhere(
+        (t) => t.id == original.id,
+      );
+      expect(restored.unplayable, isFalse);
+      expect(
+        (await library.scanIssues(original.sourceId))
+            .map((issue) => issue.path),
+        unorderedEquals([broken.path, p.join(music.path, 'offline.mp3')]),
+      );
+    } finally {
+      await library.close();
+    }
+  });
+
+  test('a damaged MP3 tag does not exclude otherwise playable audio', () async {
+    final bytes = await File('test/fixtures/audio_metadata/tagged.mp3')
+        .readAsBytes();
+    final headerSize = bytes
+        .skip(6)
+        .take(4)
+        .fold<int>(0, (n, b) => n * 128 + b);
+    final tag = Uint8List(128)
+      ..setAll(0, 'TAG'.codeUnits)
+      ..setAll(3, [206, 247, 202, 169, 211, 189])
+      ..setAll(33, [205, 245, 206, 172]);
+    final mp3 = File(p.join(music.path, '007西施咏.mp3'));
+    await mp3.writeAsBytes([...bytes.skip(10 + headerSize), ...tag]);
+    final library = await SqliteLibraryGateway.open(catalog);
+    try {
+      await library.importFolder(music.path);
+      final track = (await finished(library)).tracks.single;
+      expect(track.title, '西施咏');
+      expect(track.artist, '王维');
+      expect(track.durationMs, greaterThan(0));
+    } finally {
+      await library.close();
+    }
+  }, skip: !Platform.isWindows);
 
   test('close during scan retains a resumable catalog', () async {
     for (var index = 0; index < 80; index++) {

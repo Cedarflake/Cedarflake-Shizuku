@@ -89,7 +89,19 @@ class _WaveSyncDialogState extends State<WaveSyncDialog> {
               ),
             ),
             const SizedBox(height: 20),
-            if (issue != null)
+            if (!_saveFailed && session.issue == CalibrationIssue.muted)
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                children: [
+                  Semantics(liveRegion: true, child: Text(s.waveMuted)),
+                  TextButton(
+                    onPressed: session.busy ? null : session.previewWhenMuted,
+                    child: Text(s.previewOnly),
+                  ),
+                ],
+              )
+            else if (issue != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Semantics(

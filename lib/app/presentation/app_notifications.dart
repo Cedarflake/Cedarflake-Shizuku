@@ -48,6 +48,8 @@ class AppNotificationsState extends State<AppNotifications> {
   bool _scheduled = false;
   bool _retired = false;
 
+  EdgeInsets feedbackMargin = const EdgeInsets.fromLTRB(16, 0, 16, 144);
+
   AppNotice show(SnackBar bar, {bool ongoing = false}) {
     final notice = AppNotice._(this, bar);
     if (_retired) {

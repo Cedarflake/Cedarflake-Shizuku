@@ -68,6 +68,15 @@ class WaveCalibrationSession extends ChangeNotifier {
     if (_audio != null && state.playWhenReady) unawaited(finish(resume: false));
   }
 
+  bool _previewOnly = false;
+  bool _followAfterMute = false;
+  void previewWhenMuted() {
+    if (closed || busy || _issue != CalibrationIssue.muted) return;
+    _previewOnly = true;
+    _tapping = _followAfterMute;
+    _run(_start);
+  }
+
   void togglePreview() {
     if (busy || closed) return;
     _run(playing ? _stop : _start);
@@ -128,8 +137,10 @@ class WaveCalibrationSession extends ChangeNotifier {
   Future<void> _start() async {
     _issue = null;
     final state = _playback.snapshot;
-    if (state.volume == 0 || state.phase == PlaybackPhase.loading) {
-      _issue = state.volume == 0
+    if ((state.volume == 0 && !_previewOnly) ||
+        state.phase == PlaybackPhase.loading) {
+      _followAfterMute = _tapping;
+      _issue = state.volume == 0 && !_previewOnly
           ? CalibrationIssue.muted
           : CalibrationIssue.unavailable;
       _tapping = false;
@@ -162,7 +173,9 @@ class WaveCalibrationSession extends ChangeNotifier {
           if (!busy) _run(_fail);
         },
       );
-      await audio.start(state.volume).timeout(const Duration(seconds: 8));
+      await audio
+          .start(state.volume == 0 ? _playback.previewVolume : state.volume)
+          .timeout(const Duration(seconds: 8));
       if (_failed) await _fail();
     } catch (_) {
       await _fail();

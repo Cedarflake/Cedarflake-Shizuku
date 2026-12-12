@@ -84,6 +84,7 @@ class _AppBrowserState extends State<AppBrowser> {
           library.isRetiring ||
           library.snapshot.scanning;
       return LibraryFeedback(
+        onImport: _import,
         controller: library,
         anchorKey: _footerKey,
         contentKey: _contentKey,

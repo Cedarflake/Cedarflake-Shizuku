@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
 
+import '../../../audio/ima_wave.dart';
 import '../application/playback_backend.dart';
 import '../domain/playback_state.dart';
 import '../domain/playback_dynamics.dart';
@@ -124,10 +125,11 @@ class MpvPlaybackBackend implements PlaybackBackend, PlaybackDynamicsSource {
         (effects) => [...effects, const mpv.AformatEffect()],
       );
       await _player.setRawProperty('audio-fallback-to-null', 'no');
-      await _player.open(
-        mpv.Media(Uri.file(path, windows: Platform.isWindows).toString()),
-        play: false,
-      );
+      final uri = await localPlaybackUri(path);
+      if (_closing) {
+        throw const PlaybackBackendException(PlaybackFailure.unavailable);
+      }
+      await _player.open(mpv.Media(uri), play: false);
       _checkReady();
       await _opened!.future;
       _emit(

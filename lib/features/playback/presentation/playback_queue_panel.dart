@@ -102,6 +102,10 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                       ),
                       IconButton(
                         key: const ValueKey('clear-queue'),
+                        style: IconButton.styleFrom(
+                          minimumSize: const Size.square(40),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
                         tooltip: strings.clearQueue,
                         onPressed: queue.entries.isEmpty || session.isRetiring
                             ? null

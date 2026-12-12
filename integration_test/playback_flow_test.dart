@@ -48,6 +48,9 @@ void main() {
     final wave = File(p.join(music.path, 'Silent.wav'));
     final silence = silentWav();
     await wave.writeAsBytes(silence);
+    final ima = File(p.join(music.path, 'Stereo IMA.wav'));
+    final compressed = silentImaWave();
+    await ima.writeAsBytes(compressed);
     addTearDown(() async {
       await scratch.delete(recursive: true);
     });
@@ -165,8 +168,12 @@ void main() {
       () =>
           !library.importing &&
           !library.snapshot.scanning &&
-          library.snapshot.total == 7,
+          library.snapshot.total == 8,
     );
+    final recording = library.snapshot.tracks.firstWhere(
+      (track) => track.path == ima.path,
+    );
+    expect(recording.durationMs, 4082);
     final selected = library.snapshot.tracks.firstWhere(
       (track) => track.path == wave.path,
     );
@@ -179,7 +186,7 @@ void main() {
       tester,
       () => playback.snapshot.position > const Duration(milliseconds: 200),
     );
-    expect(session.snapshot.entries, hasLength(7));
+    expect(session.snapshot.entries, hasLength(8));
     await tester.tap(find.byKey(const ValueKey('next-track')));
     await pumpUntil(
       tester,
@@ -319,6 +326,7 @@ void main() {
         expect(await File(entry.key).readAsBytes(), entry.value);
       }
       expect(await wave.readAsBytes(), silence);
+      expect(await ima.readAsBytes(), compressed);
     });
     expect(tester.takeException(), isNull);
   });

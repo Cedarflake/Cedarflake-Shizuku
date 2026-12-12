@@ -53,6 +53,8 @@ components and verify the actual window against the reference at each affected d
   hides the wave while collecting eight taps. A consistent result returns to fine tuning
   for audible comparison. Only Save persists the draft. Cancel and Escape discard it.
   A change of output closes calibration. Switching back recalls that output's saved value.
+  When muted, offer sound for the calibration preview inside the dialog. Only the
+  calibration beat uses the last nonzero volume. The player remains muted throughout.
   Preview temporarily pauses the current song. Leaving resumes it only if playback has
   not been superseded. The correction affects wave motion alone, leaving the seek handle,
   lyrics, track audio and queue on the original clock.
@@ -140,6 +142,13 @@ the notification expires. Show the affected names, reasons and original paths on
 Keep the folder list free of inline issue summaries. A single unreadable file does not fail
 the rest of the scan.
 
+Use a silent decode check during import. A playable file with unreadable tags remains in
+the library. When decoding is confirmed unavailable, keep a new file in scan issues only.
+Keep an existing song dimmed with a Retry action and exclude it from new playback queues
+until a successful retry or rescan. On upgrade, recheck pending inspection issues in the
+background and report the result once. Do not scan the source folders on startup.
+If the catalog cannot open, show recovery in place of the empty-library prompt.
+
 Display original tag text and user-entered names. Fall back to the original filename when a title
 is absent. Artwork comes from admitted embedded or local sources; placeholder artwork is visibly
 generic. Source registration does not move, rename or duplicate the original collection.
@@ -156,7 +165,7 @@ controls in a delivered stage.
 
 ## Playback queue and feedback
 
-Selecting a song in Library creates a queue from the complete displayed collection in its current
+Selecting a song in Library creates a queue from all playable songs in the displayed collection in its current
 order and starts at the selected song. A failed collection read preserves the
 existing queue and audio and provides retry. A newer selection supersedes an unfinished read.
 
@@ -261,7 +270,8 @@ Reduced motion keeps the same navigation and focus result without the transition
 - Follow the active timestamp during playback, seeking and track changes, applying the saved
   per-track offset. Highlight the current line while adjacent lines remain readable.
 - The offset action opens a compact Material dialog with the current value, 0.1-second earlier/later
-  actions, Reset and Done. Changes apply immediately. Track replacement closes the dialog, and
+  actions, Reset and Done. Changes apply immediately. Show save errors and Retry inside the
+  open dialog. Track replacement closes the dialog, and
   stale actions cannot change the new track. Keep the lyric toolbar aligned with the artwork top;
   the artwork and track-information area stays fixed and has no scroll container. Its cover fits
   the available height, including short windows.

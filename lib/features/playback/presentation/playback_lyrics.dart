@@ -60,6 +60,7 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
   bool _enabled = true;
   int? _selectedIndex;
   DialogRoute<void>? _offsetDialog;
+  StateSetter? _rebuildOffset;
 
   bool get _reducedMotion =>
       MediaQuery.disableAnimationsOf(context) ||
@@ -85,6 +86,17 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
   void didUpdateWidget(PlaybackLyrics oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.trackKey != widget.trackKey) _dismissOffsetDialog();
+    if (oldWidget.offsetSaveFailed != widget.offsetSaveFailed &&
+        _offsetDialog != null) {
+      final current = _offsetDialog;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            identical(current, _offsetDialog) &&
+            current?.isActive == true) {
+          _rebuildOffset?.call(() {});
+        }
+      });
+    }
     _updateProgress();
     if (oldWidget.trackKey != widget.trackKey ||
         oldWidget.text != widget.text) {
@@ -246,13 +258,6 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
               ),
           ],
         ),
-        if (widget.offsetSaveFailed)
-          Row(
-            children: [
-              Expanded(child: Text(strings.lyricsOffsetSaveFailed)),
-              TextButton(onPressed: widget.onRetry, child: Text(strings.retry)),
-            ],
-          ),
         Expanded(
           child: Focus(
             canRequestFocus: false,
@@ -467,6 +472,7 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
       animationStyle: _reducedMotion ? AnimationStyle.noAnimation : null,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) {
+          _rebuildOffset = setDialogState;
           final strings = AppLocalizations.of(context);
           void updateOffset(Duration value) {
             if (!mounted ||
@@ -489,55 +495,78 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
           return AlertDialog(
             constraints: const BoxConstraints(minWidth: 360, maxWidth: 560),
             title: Text(strings.lyricsOffset),
-            content: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Row(
-                children: [
-                  IconButton.filledTonal(
-                    tooltip: strings.lyricsLater,
-                    onPressed: offset <= -_offsetLimit
-                        ? null
-                        : () => updateOffset(
-                            offset - const Duration(milliseconds: 100),
-                          ),
-                    icon: const Icon(Symbols.remove_rounded),
-                  ),
-                  Expanded(
-                    child: Semantics(
-                      label: _offsetLabel(strings, offset),
-                      excludeSemantics: true,
-                      child: Text.rich(
-                        TextSpan(
-                          text: _offsetSeconds(offset),
-                          children: [
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    children: [
+                      IconButton.filledTonal(
+                        tooltip: strings.lyricsLater,
+                        onPressed: offset <= -_offsetLimit
+                            ? null
+                            : () => updateOffset(
+                                offset - const Duration(milliseconds: 100),
+                              ),
+                        icon: const Icon(Symbols.remove_rounded),
+                      ),
+                      Expanded(
+                        child: Semantics(
+                          label: _offsetLabel(strings, offset),
+                          excludeSemantics: true,
+                          child: Text.rich(
                             TextSpan(
-                              text: ' ${strings.secondsUnit}',
-                              style: Theme.of(context).textTheme.bodyLarge,
-                            ),
-                          ],
-                        ),
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.headlineLarge
-                            ?.copyWith(
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
+                              text: _offsetSeconds(offset),
+                              children: [
+                                TextSpan(
+                                  text: ' ${strings.secondsUnit}',
+                                  style: Theme.of(context).textTheme.bodyLarge,
+                                ),
                               ],
                             ),
-                      ),
-                    ),
-                  ),
-                  IconButton.filledTonal(
-                    key: const ValueKey('lyrics-earlier'),
-                    tooltip: strings.lyricsEarlier,
-                    onPressed: offset >= _offsetLimit
-                        ? null
-                        : () => updateOffset(
-                            offset + const Duration(milliseconds: 100),
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.headlineLarge
+                                ?.copyWith(
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
                           ),
-                    icon: const Icon(Symbols.add_rounded),
+                        ),
+                      ),
+                      IconButton.filledTonal(
+                        key: const ValueKey('lyrics-earlier'),
+                        tooltip: strings.lyricsEarlier,
+                        onPressed: offset >= _offsetLimit
+                            ? null
+                            : () => updateOffset(
+                                offset + const Duration(milliseconds: 100),
+                              ),
+                        icon: const Icon(Symbols.add_rounded),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                if (widget.offsetSaveFailed)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            strings.lyricsOffsetSaveFailed,
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: widget.onRetry,
+                        child: Text(strings.retry),
+                      ),
+                    ],
+                  ),
+              ],
             ),
             actions: [
               TextButton(
@@ -559,7 +588,10 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
     unawaited(navigator.push<void>(route));
     unawaited(
       route.completed.then((_) {
-        if (identical(_offsetDialog, route)) _offsetDialog = null;
+        if (identical(_offsetDialog, route)) {
+          _offsetDialog = null;
+          _rebuildOffset = null;
+        }
         if (mounted && widget.trackKey == trackKey && _offsetDialog == null) {
           _offsetFocus.requestFocus();
         }
@@ -570,6 +602,7 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
   void _dismissOffsetDialog() {
     final route = _offsetDialog;
     _offsetDialog = null;
+    _rebuildOffset = null;
     if (route == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final navigator = route.navigator;

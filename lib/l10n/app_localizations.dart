@@ -322,7 +322,7 @@ abstract class AppLocalizations {
   /// No description provided for @waveMuted.
   ///
   /// In zh, this message translates to:
-  /// **'请先取消静音'**
+  /// **'播放器已静音'**
   String get waveMuted;
 
   /// No description provided for @waveUnavailable.
@@ -372,6 +372,36 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'正在扫描 · {count} 项'**
   String scanningFiles(int count);
+
+  /// No description provided for @reviewingIssues.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在复查扫描问题'**
+  String get reviewingIssues;
+
+  /// No description provided for @reviewDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫描问题已复查'**
+  String get reviewDone;
+
+  /// No description provided for @reviewRecovered.
+  ///
+  /// In zh, this message translates to:
+  /// **'已补入 {count} 首歌曲'**
+  String reviewRecovered(int count);
+
+  /// No description provided for @previewOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅试听时发声'**
+  String get previewOnly;
+
+  /// No description provided for @chooseAgain.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新选择'**
+  String get chooseAgain;
 
   /// No description provided for @stopScan.
   ///
@@ -496,7 +526,7 @@ abstract class AppLocalizations {
   /// No description provided for @overlappingSource.
   ///
   /// In zh, this message translates to:
-  /// **'这个文件夹与已添加的音乐来源重叠，请选择其他文件夹'**
+  /// **'文件夹与已有音乐来源重叠'**
   String get overlappingSource;
 
   /// No description provided for @folderSelectionFailed.
@@ -504,6 +534,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'无法选择文件夹，请重新导入'**
   String get folderSelectionFailed;
+
+  /// No description provided for @folderUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法访问文件夹'**
+  String get folderUnavailable;
+
+  /// No description provided for @scanIncomplete.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫描未完成'**
+  String get scanIncomplete;
 
   /// No description provided for @scanBusy.
   ///

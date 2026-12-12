@@ -185,6 +185,11 @@ LibrarySnapshot _collection(int count, {int firstId = 0}) => LibrarySnapshot(
 
 class _Gateway implements LibraryGateway {
   @override
+  Future<int?> reviewIssues() async => null;
+  @override
+  Future<void> retryTrack(int id) async {}
+
+  @override
   Future<List<ScanIssue>> scanIssues(int sourceId) async => const [];
 
   _Gateway({this.onClose});

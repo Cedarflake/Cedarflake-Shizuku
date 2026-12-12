@@ -4,6 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/action_menu_button.dart';
+import '../../../app/presentation/app_notifications.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/library_controller.dart';
 import '../domain/library_snapshot.dart';
@@ -77,6 +78,24 @@ class LibrarySongsView extends StatelessWidget {
     final strings = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
     final track = snapshot.tracks[index];
+    final canRetry =
+        controller.isReady && !controller.importing && !snapshot.scanning;
+    Future<void> retry() async {
+      final recovered = await controller.retryTrack(track.id);
+      if (!context.mounted || controller.isRetiring) return;
+      if (recovered != null) {
+        playTrack?.call(recovered);
+      } else if (controller.failure == null) {
+        AppNotifications.of(context).show(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            margin: AppNotifications.of(context).feedbackMargin,
+            content: Text(strings.audioPlaybackFailed),
+          ),
+        );
+      }
+    }
+
     final art = track.artworkPath;
     final fallback = ColoredBox(
       color: colors.surfaceContainerHighest,
@@ -100,7 +119,10 @@ class LibrarySongsView extends StatelessWidget {
                 24,
                 index == snapshot.tracks.length - 1 ? 8 : 0,
               ),
-              onTap: playTrack == null || controller.isRetiring
+              textColor: track.unplayable ? colors.onSurfaceVariant : null,
+              onTap: track.unplayable
+                  ? (canRetry ? retry : null)
+                  : playTrack == null || controller.isRetiring
                   ? null
                   : () => playTrack!(track),
               leading: ClipRRect(
@@ -124,43 +146,51 @@ class LibrarySongsView extends StatelessWidget {
               ),
               subtitle: Text(
                 [
+                  if (track.unplayable) strings.audioPlaybackFailed,
                   track.artist ?? strings.unknownArtist,
                   track.album,
                 ].whereType<String>().join(' · '),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(_duration(track.durationMs)),
-                  if (playNext != null && addToQueue != null) ...[
-                    const SizedBox(width: 12),
-                    ActionMenuButton(
-                      key: ValueKey('track-menu-${track.id}'),
-                      tooltip: strings.trackActions,
+              trailing: track.unplayable
+                  ? TextButton(
+                      onPressed: canRetry ? retry : null,
+                      child: Text(strings.retry),
+                    )
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        MenuItemButton(
-                          onPressed: controller.isRetiring
-                              ? null
-                              : () => playNext!(track),
-                          leadingIcon: const Icon(
-                            Symbols.playlist_play_rounded,
+                        Text(_duration(track.durationMs)),
+                        if (playNext != null && addToQueue != null) ...[
+                          const SizedBox(width: 12),
+                          ActionMenuButton(
+                            key: ValueKey('track-menu-${track.id}'),
+                            tooltip: strings.trackActions,
+                            children: [
+                              MenuItemButton(
+                                onPressed: controller.isRetiring
+                                    ? null
+                                    : () => playNext!(track),
+                                leadingIcon: const Icon(
+                                  Symbols.playlist_play_rounded,
+                                ),
+                                child: Text(strings.playNext),
+                              ),
+                              MenuItemButton(
+                                onPressed: controller.isRetiring
+                                    ? null
+                                    : () => addToQueue!(track),
+                                leadingIcon: const Icon(
+                                  Symbols.playlist_add_rounded,
+                                ),
+                                child: Text(strings.addToQueue),
+                              ),
+                            ],
                           ),
-                          child: Text(strings.playNext),
-                        ),
-                        MenuItemButton(
-                          onPressed: controller.isRetiring
-                              ? null
-                              : () => addToQueue!(track),
-                          leadingIcon: const Icon(Symbols.playlist_add_rounded),
-                          child: Text(strings.addToQueue),
-                        ),
+                        ],
                       ],
                     ),
-                  ],
-                ],
-              ),
             ),
           ),
           if (index < snapshot.tracks.length - 1) const Divider(height: 1),

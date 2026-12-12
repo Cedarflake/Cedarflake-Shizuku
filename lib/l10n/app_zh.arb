@@ -41,7 +41,7 @@
   "waveCancel": "取消",
   "waveSave": "保存",
   "waveSaveError": "无法保存，请重试",
-  "waveMuted": "请先取消静音",
+  "waveMuted": "播放器已静音",
   "waveUnavailable": "无法试听，请重试",
   "waveInconsistent": "节拍不稳定，请再跟拍一次",
   "musicSources": "音乐来源",
@@ -64,6 +64,18 @@
       }
     }
   },
+  "reviewingIssues": "正在复查扫描问题",
+  "reviewDone": "扫描问题已复查",
+  "reviewRecovered": "已补入 {count} 首歌曲",
+  "@reviewRecovered": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "previewOnly": "仅试听时发声",
+  "chooseAgain": "重新选择",
   "stopScan": "停止",
   "scanAgain": "重新扫描",
   "sourceActions": "文件夹操作",
@@ -91,8 +103,10 @@
   "unknownArtist": "未知艺人",
   "previousPage": "上一页",
   "nextPage": "下一页",
-  "overlappingSource": "这个文件夹与已添加的音乐来源重叠，请选择其他文件夹",
+  "overlappingSource": "文件夹与已有音乐来源重叠",
   "folderSelectionFailed": "无法选择文件夹，请重新导入",
+  "folderUnavailable": "无法访问文件夹",
+  "scanIncomplete": "扫描未完成",
   "scanBusy": "正在扫描其他文件夹",
   "sourceLimit": "音乐来源已达到 128 个",
   "libraryUnavailable": "暂时无法打开音乐库，请重试",

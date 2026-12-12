@@ -25,3 +25,15 @@ bool isLocalReadableEntry(String path) {
     calloc.free(nativePath);
   }
 }
+
+bool isLocalReadablePath(String file) {
+  final path = File(file);
+  if (!isLocalReadableEntry(file)) return false;
+  var parent = path.parent;
+  while (true) {
+    if (!isLocalReadableEntry(parent.path)) return false;
+    final next = parent.parent;
+    if (next.path == parent.path) return true;
+    parent = next;
+  }
+}

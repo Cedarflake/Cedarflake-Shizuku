@@ -18,6 +18,9 @@ Future<void> showScanIssues(
     if (context.mounted && !controller.isRetiring) {
       AppNotifications.of(context).show(
         SnackBar(
+          behavior: SnackBarBehavior.floating,
+          margin: AppNotifications.of(context).feedbackMargin,
+          hitTestBehavior: HitTestBehavior.deferToChild,
           content: Text(AppLocalizations.of(context).scanIssuesUnavailable),
         ),
       );
@@ -70,6 +73,7 @@ class _ScanIssuesDialog extends StatelessWidget {
               ScanIssueKind.skipped => strings.skippedFile,
               ScanIssueKind.metadata => strings.unreadableMetadata,
               ScanIssueKind.inspection => strings.unreadableEntry,
+              ScanIssueKind.unplayable => strings.audioPlaybackFailed,
             };
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,

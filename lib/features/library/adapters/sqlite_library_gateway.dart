@@ -2,15 +2,21 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:mpv_audio_kit/library_probe.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
+import '../../../audio/ima_wave.dart';
+import '../domain/inspected_audio.dart';
 import '../application/library_gateway.dart';
 import '../domain/library_snapshot.dart';
 import 'dart_audio_metadata_reader.dart';
 import 'library_artwork_cache.dart';
 import 'library_artwork_preview.dart';
+import 'legacy_id3.dart';
 import 'local_file_access.dart';
+
+part 'track_inspector.dart';
 
 class SqliteLibraryGateway implements LibraryGateway {
   SqliteLibraryGateway._(this._lease);
@@ -131,7 +137,11 @@ class SqliteLibraryGateway implements LibraryGateway {
       _tracks = tracks;
       _trackRevision = result.revision;
     }
-    return LibrarySnapshot(sources: result.sources, tracks: _tracks);
+    return LibrarySnapshot(
+      sources: result.sources,
+      tracks: _tracks,
+      needsReview: result.needsReview,
+    );
   }
 
   @override
@@ -140,6 +150,13 @@ class SqliteLibraryGateway implements LibraryGateway {
       (row) => ScanIssue.fromMap(Map<Object?, Object?>.from(row as Map)),
     ),
   );
+  @override
+  Future<int?> reviewIssues() async => await _call('review') as int?;
+  @override
+  Future<void> retryTrack(int id) async {
+    await _call('retryTrack', id);
+  }
+
   @override
   Future<void> importFolder(String path) async {
     await _call('import', path);
@@ -180,13 +197,15 @@ class SqliteLibraryGateway implements LibraryGateway {
 
 typedef _CatalogUpdate = ({
   int revision,
+  bool needsReview,
   List<SourceSummary> sources,
   List<TrackSummary>? tracks,
 });
 
 List<TrackSummary> _readTracks(Database db) {
   final statement = db.prepare(
-    'SELECT id,source_id,path,title,artist,album,genre,duration_ms,artwork '
+    'SELECT id,source_id,path,title,artist,album,genre,duration_ms,duration_measured,artwork, '
+    "EXISTS(SELECT 1 FROM issues i WHERE i.source_id=tracks.source_id AND i.path_key=tracks.path_key AND i.code='unplayable') AS unplayable "
     'FROM tracks ORDER BY title COLLATE NOCASE,id',
   );
   try {
@@ -209,7 +228,7 @@ void _libraryWorker((SendPort, String) arguments) {
   final db = sqlite3.open(p.join(directory, 'library.sqlite'));
   final schemaVersion =
       db.select('PRAGMA user_version').first['user_version'] as int;
-  if (schemaVersion > 3) {
+  if (schemaVersion > 4) {
     db.close();
     reply.send({'startupError': 'schema'});
     return;
@@ -233,8 +252,19 @@ void _libraryWorker((SendPort, String) arguments) {
           'ALTER TABLE tracks ADD COLUMN artwork_revision INTEGER NOT NULL DEFAULT 0',
         );
       }
+      if (schemaVersion < 4) {
+        db.execute('''
+          CREATE TABLE issue_review(
+            source_id INTEGER NOT NULL, path_key TEXT NOT NULL,
+            PRIMARY KEY(source_id,path_key),
+            FOREIGN KEY(source_id,path_key) REFERENCES issues(source_id,path_key) ON DELETE CASCADE
+          );
+          INSERT INTO issue_review SELECT source_id,path_key FROM issues WHERE code='inspection';
+          ALTER TABLE tracks ADD COLUMN duration_measured INTEGER;
+        ''');
+      }
       db.execute('''
-        PRAGMA user_version=3;
+        PRAGMA user_version=4;
         UPDATE sources SET state='interrupted' WHERE state='scanning';
         COMMIT;
       ''');
@@ -248,7 +278,7 @@ void _libraryWorker((SendPort, String) arguments) {
     return;
   }
   final commands = ReceivePort();
-  final reader = const DartAudioMetadataReader();
+
   final artworkCache = LibraryArtworkCache(db, cache);
   // Progress events update the sources only. Publish a new sorted list when
   // the scan settles, including any rows committed before a stop or failure.
@@ -270,6 +300,14 @@ void _libraryWorker((SendPort, String) arguments) {
     [source, path, key(path), code],
   );
   const extensions = {'.mp3', '.flac', '.wav', '.aac', '.m4a', '.opus', '.ogg'};
+
+  final inspector = _TrackInspector(
+    db,
+    artworkCache,
+    key,
+    issue,
+    () => stopping,
+  );
 
   Future<void> scan(int source, String root) async {
     try {
@@ -313,97 +351,8 @@ void _libraryWorker((SendPort, String) arguments) {
               [source, key(path)],
             );
           } else {
-            final stat = await File(path).stat();
-            if (stat.type != FileSystemEntityType.file) {
-              throw const LibraryFailure('unavailable');
-            }
-            final previous = db.select(
-              'SELECT id,size,modified,artwork,artwork_revision FROM tracks WHERE path_key=?',
-              [key(path)],
-            );
-            final previousArtwork = previous.isEmpty
-                ? null
-                : previous.first['artwork'] as String?;
-            final needsArtwork =
-                previous.isEmpty ||
-                previous.first['artwork_revision'] != libraryArtworkRevision ||
-                (previousArtwork != null &&
-                    !await artworkCache.contains(previousArtwork));
-            if (previous.isEmpty ||
-                needsArtwork ||
-                previous.first['size'] != stat.size ||
-                previous.first['modified'] !=
-                    stat.modified.millisecondsSinceEpoch ||
-                db.select(
-                  'SELECT 1 FROM issues WHERE source_id=? AND path_key=? LIMIT 1',
-                  [source, key(path)],
-                ).isNotEmpty) {
-              final audio = reader.read(path);
-              final after = await File(path).stat();
-              if (after.size != stat.size || after.modified != stat.modified) {
-                throw const LibraryFailure('changed');
-              }
-              final trackId = previous.isEmpty
-                  ? db
-                        .select(
-                          'SELECT COALESCE(MAX(id),0)+1 AS id FROM tracks',
-                        )
-                        .first['id']
-                  : previous.first['id'];
-              String? art;
-              var artworkFailed = false;
-              if (audio.artworkData case final bytes?) {
-                if (stopping) break;
-                final preview = createLibraryArtworkPreview(
-                  bytes,
-                  audio.artworkMimeType,
-                );
-                await Future<void>.delayed(Duration.zero);
-                if (stopping) break;
-                if (preview == null) {
-                  artworkFailed = true;
-                } else {
-                  final stored = await artworkCache.store(
-                    '$trackId-${stat.modified.millisecondsSinceEpoch}-${stat.size}.cover',
-                    preview,
-                    () => stopping,
-                  );
-                  if (stopping) break;
-                  art = stored.path;
-                  artworkFailed = stored.failed;
-                }
-              }
-              publish = () {
-                db.execute(
-                  'DELETE FROM issues WHERE source_id=? AND path_key=?',
-                  [source, key(path)],
-                );
-                db.execute(
-                  '''INSERT INTO tracks(id,source_id,path,path_key,title,artist,album,genre,duration_ms,size,modified,artwork,artwork_revision) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
-                ON CONFLICT(path_key) DO UPDATE SET title=excluded.title,artist=excluded.artist,album=excluded.album,genre=excluded.genre,duration_ms=excluded.duration_ms,size=excluded.size,modified=excluded.modified,artwork=excluded.artwork,artwork_revision=excluded.artwork_revision''',
-                  [
-                    trackId,
-                    source,
-                    path,
-                    key(path),
-                    audio.title,
-                    audio.artist,
-                    audio.album,
-                    audio.genre,
-                    audio.durationMs,
-                    stat.size,
-                    stat.modified.millisecondsSinceEpoch,
-                    art,
-                    artworkFailed || audio.warnings.isNotEmpty
-                        ? 0
-                        : libraryArtworkRevision,
-                  ],
-                );
-                if (audio.warnings.isNotEmpty || artworkFailed) {
-                  issue(source, path, 'metadata');
-                }
-              };
-            }
+            publish = await inspector.prepare(source, path);
+            if (stopping) break;
           }
         } on SqliteException {
           rethrow;
@@ -446,9 +395,87 @@ void _libraryWorker((SendPort, String) arguments) {
         source,
       ]);
     } finally {
+      inspector.close();
       active = null;
       trackRevision++;
       changed(force: true);
+    }
+  }
+
+  Future<void> review(int? trackId, void Function(int count) report) async {
+    try {
+      await Future<void>.delayed(Duration.zero);
+      await artworkCache.initialize(() => stopping);
+      var cursor = 0, added = 0;
+      while (!stopping) {
+        final rows = trackId == null
+            ? db.select(
+                '''
+          SELECT r.rowid AS cursor, r.source_id,i.path,s.path AS root,
+            EXISTS(SELECT 1 FROM tracks t WHERE t.path_key=r.path_key) AS present
+          FROM issue_review r JOIN issues i USING(source_id,path_key)
+          JOIN sources s ON s.id=r.source_id
+          WHERE r.rowid>? ORDER BY r.rowid LIMIT 16
+        ''',
+                [cursor],
+              )
+            : db.select(
+                '''
+          SELECT 0 AS cursor,t.source_id,t.path,s.path AS root,1 AS present
+          FROM tracks t JOIN sources s ON s.id=t.source_id WHERE t.id=?
+        ''',
+                [trackId],
+              );
+        if (rows.isEmpty) break;
+        for (final row in rows) {
+          if (stopping) break;
+          cursor = row['cursor'] as int;
+          final source = row['source_id'] as int;
+          final path = row['path'] as String;
+          final root = row['root'] as String;
+          await Future<void>.delayed(Duration.zero);
+          if (stopping) break;
+          void Function()? publish;
+          try {
+            if (extensions.contains(p.extension(path).toLowerCase()) &&
+                p.isWithin(root, path) &&
+                isLocalReadablePath(path) &&
+                await File(path).exists()) {
+              publish = await inspector.prepare(source, path, force: true);
+            }
+          } on SqliteException {
+            rethrow;
+          } on FileSystemException {
+            // Keep the issue available for a manual rescan.
+          } on LibraryFailure {
+            // An inconclusive probe must not mark a track as unplayable.
+          }
+          if (stopping) break;
+          db.execute('BEGIN');
+          try {
+            publish?.call();
+            if (trackId == null) {
+              db.execute('DELETE FROM issue_review WHERE rowid=?', [cursor]);
+              if (row['present'] == 0 &&
+                  db.select('SELECT 1 FROM tracks WHERE path_key=?', [
+                    key(path),
+                  ]).isNotEmpty) {
+                added++;
+              }
+            }
+            db.execute('COMMIT');
+          } catch (_) {
+            db.execute('ROLLBACK');
+            rethrow;
+          }
+        }
+        if (trackId != null) break;
+      }
+      if (!stopping) report(added);
+    } finally {
+      inspector.close();
+      active = null;
+      trackRevision++;
     }
   }
 
@@ -467,6 +494,9 @@ void _libraryWorker((SendPort, String) arguments) {
           ''');
           value = (
             revision: trackRevision,
+            needsReview: db
+                .select('SELECT 1 FROM issue_review LIMIT 1')
+                .isNotEmpty,
             sources: List<SourceSummary>.unmodifiable(
               sources.map(SourceSummary.fromMap),
             ),
@@ -483,6 +513,17 @@ void _libraryWorker((SendPort, String) arguments) {
               )
               .map((row) => Map<String, Object?>.from(row))
               .toList();
+        case 'review':
+        case 'retryTrack':
+          if (active != null || retiring) throw const LibraryFailure('busy');
+          final id = request['argument'] as int?;
+          if (id == null &&
+              db.select('SELECT 1 FROM issue_review LIMIT 1').isEmpty) {
+            break;
+          }
+          stopping = false;
+          active = review(id, (added) => value = added);
+          await active;
         case 'import':
           if (active != null || retiring) throw const LibraryFailure('busy');
           final root = p.normalize(p.absolute(request['argument'] as String));

@@ -111,32 +111,13 @@ class _ApplicationShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final strings = AppLocalizations.of(context);
     return Scaffold(
       body: AppNotifications(
         child: WindowFrame(
           controller: window,
           nativeRegions: nativeRegions,
           child: library != null && selectFolder != null
-              ? Column(
-                  children: [
-                    Expanded(child: _libraryContent()),
-                    ListenableBuilder(
-                      listenable: window,
-                      builder: (context, _) => window.closeFailed
-                          ? Row(
-                              children: [
-                                Expanded(child: Text(strings.closeFailed)),
-                                TextButton(
-                                  onPressed: window.requestClose,
-                                  child: Text(strings.retry),
-                                ),
-                              ],
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                  ],
-                )
+              ? _CloseFeedback(window: window, child: _libraryContent())
               : _foundationContent(context),
         ),
       ),
@@ -239,6 +220,9 @@ PlaybackTrack _playbackTrack(TrackSummary track) => PlaybackTrack(
   artist: track.artist,
   album: track.album,
   artworkPath: track.artworkPath,
+  measuredDuration: track.durationMeasured && track.durationMs != null
+      ? Duration(milliseconds: track.durationMs!)
+      : null,
 );
 
 Future<List<PlaybackTrack>> _readPlaybackTracks(
@@ -247,7 +231,69 @@ Future<List<PlaybackTrack>> _readPlaybackTracks(
   if (library.isRetiring || library.failure == 'storage') {
     throw QueueFailure.load;
   }
-  final tracks = library.snapshot.tracks;
+  final tracks = library.snapshot.tracks.where((t) => !t.unplayable);
   if (tracks.length > QueueSnapshot.maxEntries) throw QueueFailure.limit;
   return tracks.map(_playbackTrack).toList(growable: false);
+}
+
+class _CloseFeedback extends StatefulWidget {
+  const _CloseFeedback({required this.window, required this.child});
+  final WindowController window;
+  final Widget child;
+  @override
+  State<_CloseFeedback> createState() => _CloseFeedbackState();
+}
+
+class _CloseFeedbackState extends State<_CloseFeedback> {
+  AppNotice? _notice;
+  @override
+  void initState() {
+    super.initState();
+    widget.window.addListener(_changed);
+  }
+
+  @override
+  void didUpdateWidget(_CloseFeedback oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.window != widget.window) {
+      oldWidget.window.removeListener(_changed);
+      widget.window.addListener(_changed);
+      _changed();
+    }
+  }
+
+  void _changed() {
+    if (!widget.window.closeFailed) {
+      _notice?.close();
+      _notice = null;
+      return;
+    }
+    if (_notice != null) return;
+    final notifications = AppNotifications.of(context);
+    final s = AppLocalizations.of(context);
+    _notice = notifications.show(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        margin: notifications.feedbackMargin,
+        persist: true,
+        dismissDirection: DismissDirection.none,
+        hitTestBehavior: HitTestBehavior.deferToChild,
+        content: Text(s.closeFailed),
+        action: SnackBarAction(
+          label: s.retry,
+          onPressed: widget.window.requestClose,
+        ),
+      ),
+      ongoing: true,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+  @override
+  void dispose() {
+    widget.window.removeListener(_changed);
+    _notice?.close();
+    super.dispose();
+  }
 }

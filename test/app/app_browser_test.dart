@@ -646,6 +646,11 @@ Future<LibraryController> _pumpLibrary(
 }
 
 class _Gateway implements LibraryGateway {
+  @override
+  Future<int?> reviewIssues() async => null;
+  @override
+  Future<void> retryTrack(int id) async {}
+
   _Gateway(this.value);
   LibrarySnapshot value;
   int reads = 0;

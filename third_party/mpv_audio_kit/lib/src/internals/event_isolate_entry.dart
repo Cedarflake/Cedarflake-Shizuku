@@ -26,6 +26,36 @@ part of 'event_isolate.dart';
 /// stay finite in release: an infinite timeout reintroduces the quit hang.
 const double _kWaitEventTimeoutSeconds = kHotRestartPossible ? 0.1 : 1.0;
 
+@Native<
+  Int32 Function(
+    Pointer<mpv.MpvHandle>,
+    Pointer<Utf8>,
+    Pointer<Void>,
+    Pointer<Void>,
+  )
+>(assetId: 'package:mpv_audio_kit/libmpv', symbol: 'mpv_stream_cb_add_ro')
+external int _registerStream(
+  Pointer<mpv.MpvHandle> handle,
+  Pointer<Utf8> protocol,
+  Pointer<Void> context,
+  Pointer<Void> open,
+);
+
+void _enableImaWave(Pointer<mpv.MpvHandle> handle, _Refusals refused) {
+  const symbol = 'MpvAudioKitOpenImaWave';
+  final process = DynamicLibrary.process();
+  if (!process.providesSymbol(symbol)) return;
+  using((arena) {
+    final result = _registerStream(
+      handle,
+      'mak-ima'.toNativeUtf8(allocator: arena),
+      nullptr,
+      process.lookup<Void>(symbol),
+    );
+    if (result < 0) refused.refused.add('IMA WAV stream: rc=$result');
+  });
+}
+
 // ── Isolate entry point ───────────────────────────────────────────────────────
 
 /// The calls of the bring-up that mpv refused, as `what: rc=code`. The
@@ -161,6 +191,7 @@ void _isolateEntry(SendPort initialReplyPort) {
           fromMain.close();
           return;
         }
+        if (message.libraryPath == null) _enableImaWave(h, refused);
         _applyPropertyStrings(lib!, h, message.postInitOptions, refused);
         _applyObserves(lib!, h, message.observes, refused);
         // Not registered with the logic: `pause` and `keep-open-parked`

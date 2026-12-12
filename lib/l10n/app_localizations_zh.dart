@@ -130,7 +130,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get waveSaveError => '无法保存，请重试';
 
   @override
-  String get waveMuted => '请先取消静音';
+  String get waveMuted => '播放器已静音';
 
   @override
   String get waveUnavailable => '无法试听，请重试';
@@ -159,6 +159,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String scanningFiles(int count) {
     return '正在扫描 · $count 项';
   }
+
+  @override
+  String get reviewingIssues => '正在复查扫描问题';
+
+  @override
+  String get reviewDone => '扫描问题已复查';
+
+  @override
+  String reviewRecovered(int count) {
+    return '已补入 $count 首歌曲';
+  }
+
+  @override
+  String get previewOnly => '仅试听时发声';
+
+  @override
+  String get chooseAgain => '重新选择';
 
   @override
   String get stopScan => '停止';
@@ -223,10 +240,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get nextPage => '下一页';
 
   @override
-  String get overlappingSource => '这个文件夹与已添加的音乐来源重叠，请选择其他文件夹';
+  String get overlappingSource => '文件夹与已有音乐来源重叠';
 
   @override
   String get folderSelectionFailed => '无法选择文件夹，请重新导入';
+
+  @override
+  String get folderUnavailable => '无法访问文件夹';
+
+  @override
+  String get scanIncomplete => '扫描未完成';
 
   @override
   String get scanBusy => '正在扫描其他文件夹';

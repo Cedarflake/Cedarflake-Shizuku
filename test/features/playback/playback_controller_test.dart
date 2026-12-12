@@ -13,6 +13,30 @@ PlaybackTrack track(int id) =>
 
 void main() {
   test(
+    'a measured end bounds seeking even when the stream header is longer',
+    () async {
+      final backend = FakePlaybackBackend();
+      final controller = PlaybackController(() async => backend);
+      addTearDown(() async {
+        await controller.retire();
+        controller.dispose();
+      });
+      const measured = Duration(seconds: 74);
+      await controller.playTrack(
+        const PlaybackTrack(
+          path: 'short.mp3',
+          title: 'Short',
+          measuredDuration: measured,
+        ),
+      );
+      backend.events.add(const PlaybackUpdate(duration: Duration(minutes: 4)));
+      expect(controller.snapshot.duration, measured);
+      await controller.seek(const Duration(minutes: 2));
+      expect(backend.seeks.last, measured);
+    },
+  );
+
+  test(
     'signal frames stay separate from transport and reject stale positions',
     () async {
       final backend = _DynamicsBackend();

@@ -55,11 +55,15 @@ class LibrarySourcesView extends StatelessWidget {
                       children: [
                         Text(
                           p.windows.basename(source.path),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: 4),
                         Text(
                           source.path,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -74,13 +78,31 @@ class LibrarySourcesView extends StatelessWidget {
                       0,
                     ),
                     children: [
+                      if (source.state == SourceScanState.unavailable ||
+                          source.state == SourceScanState.failed ||
+                          source.state == SourceScanState.interrupted ||
+                          source.state == SourceScanState.stopped)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                          child: Text(
+                            source.state == SourceScanState.unavailable
+                                ? strings.folderUnavailable
+                                : strings.scanIncomplete,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
                       MenuItemButton(
                         key: ValueKey('source-rescan-${source.id}'),
                         onPressed: onRescan == null
                             ? null
                             : () => onRescan!(source.path),
                         leadingIcon: const Icon(Symbols.refresh_rounded),
-                        child: Text(strings.scanAgain),
+                        child: Text(
+                          source.state == SourceScanState.stopped ||
+                                  source.state == SourceScanState.interrupted
+                              ? strings.resumeScan
+                              : strings.scanAgain,
+                        ),
                       ),
                       if (source.hasIssues &&
                           source.state != SourceScanState.scanning)

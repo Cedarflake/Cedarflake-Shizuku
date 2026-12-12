@@ -8,6 +8,7 @@ import 'package:bass_bpm/bass_bpm.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
 import 'package:path/path.dart' as p;
 
+import '../../../audio/ima_wave.dart';
 import '../../library/adapters/local_file_access.dart';
 import '../application/playback_tempo.dart';
 import 'kick_detector.dart';
@@ -155,7 +156,9 @@ class _MpvTempoAnalysis implements TempoAnalysis {
         await player.setRawProperty(option.key, option.value);
       }
       if (_cancelled.isCompleted) return false;
-      await player.open(mpv.Media(_path));
+      final uri = await localPlaybackUri(_path);
+      if (_cancelled.isCompleted) return false;
+      await player.open(mpv.Media(uri));
       if (_cancelled.isCompleted) return false;
       await player.play();
       return await Future.any([
