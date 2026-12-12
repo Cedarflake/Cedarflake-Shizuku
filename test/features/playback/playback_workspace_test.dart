@@ -1134,26 +1134,20 @@ class _Gateway implements LibraryGateway {
   Future<List<ScanIssue>> scanIssues(int sourceId) async => const [];
 
   @override
-  Future<List<TrackSummary>> playbackTracks() async =>
-      (await snapshot()).tracks;
-
-  @override
   Stream<void> get changes => const Stream.empty();
   @override
-  Future<LibrarySnapshot> snapshot({int trackLimit = 100}) async =>
-      LibrarySnapshot(
-        total: 20,
-        tracks: List.generate(
-          20,
-          (id) => TrackSummary(
-            id: id,
-            sourceId: 1,
-            path: 'track-$id.flac',
-            title: '星の航路 — 長い原曲名が途中で切れても操作できる $id',
-            artist: 'Shizuku Fixture',
-          ),
-        ),
-      );
+  Future<LibrarySnapshot> snapshot() async => LibrarySnapshot(
+    tracks: List.generate(
+      20,
+      (id) => TrackSummary(
+        id: id,
+        sourceId: 1,
+        path: 'track-$id.flac',
+        title: '星の航路 — 長い原曲名が途中で切れても操作できる $id',
+        artist: 'Shizuku Fixture',
+      ),
+    ),
+  );
   @override
   Future<void> importFolder(String path) async {}
   @override

@@ -9,7 +9,6 @@ import '../../features/playback/application/playback_tempo.dart';
 import '../../features/playback/application/wave_sync_controller.dart';
 import '../../features/playback/presentation/wave_sync_scope.dart';
 import '../../features/playback/domain/playback_queue.dart';
-import '../../features/library/application/library_gateway.dart';
 import '../../features/library/domain/library_snapshot.dart';
 import '../../features/playback/domain/playback_state.dart';
 import '../../features/playback/presentation/playback_workspace.dart';
@@ -245,9 +244,10 @@ PlaybackTrack _playbackTrack(TrackSummary track) => PlaybackTrack(
 Future<List<PlaybackTrack>> _readPlaybackTracks(
   LibraryController library,
 ) async {
-  try {
-    return (await library.playbackTracks()).map(_playbackTrack).toList();
-  } on LibraryFailure catch (error) {
-    throw error.code == 'queueLimit' ? QueueFailure.limit : QueueFailure.load;
+  if (library.isRetiring || library.failure == 'storage') {
+    throw QueueFailure.load;
   }
+  final tracks = library.snapshot.tracks;
+  if (tracks.length > QueueSnapshot.maxEntries) throw QueueFailure.limit;
+  return tracks.map(_playbackTrack).toList(growable: false);
 }

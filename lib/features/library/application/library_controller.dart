@@ -28,9 +28,6 @@ class LibraryController extends ChangeNotifier {
   String? _lastImport;
   String? get importPath => _lastImport;
   int _revision = 0;
-  int _requestedTracks = 100;
-  bool _refreshing = false;
-  Future<void>? _loadingMore;
   Future<void>? _initializing;
   Future<void>? _retirement;
 
@@ -64,9 +61,8 @@ class LibraryController extends ChangeNotifier {
   Future<void> refresh() async {
     if (_disposed || _retiring) return;
     final revision = ++_revision;
-    _refreshing = true;
     try {
-      final value = await _gateway?.snapshot(trackLimit: _requestedTracks);
+      final value = await _gateway?.snapshot();
       if (!_disposed && !_retiring && revision == _revision && value != null) {
         snapshot = value;
         failure = null;
@@ -76,22 +72,8 @@ class LibraryController extends ChangeNotifier {
         failure = 'storage';
       }
     } finally {
-      if (revision == _revision) _refreshing = false;
       _notify();
     }
-  }
-
-  Future<void> loadMore() {
-    if (_loadingMore case final pending?) return pending;
-    if (!isReady ||
-        _disposed ||
-        _refreshing ||
-        failure != null ||
-        snapshot.tracks.length >= snapshot.total) {
-      return Future<void>.value();
-    }
-    _requestedTracks = (_requestedTracks + 100).clamp(0, snapshot.total);
-    return _loadingMore = refresh().whenComplete(() => _loadingMore = null);
   }
 
   Future<List<ScanIssue>> scanIssues(SourceSummary source) async {
@@ -102,13 +84,6 @@ class LibraryController extends ChangeNotifier {
       return const [];
     }
     return _gateway!.scanIssues(source.id);
-  }
-
-  Future<List<TrackSummary>> playbackTracks() async {
-    if (_disposed || _retiring || _gateway == null) {
-      throw const LibraryFailure('storage');
-    }
-    return _gateway!.playbackTracks();
   }
 
   Future<void> importFolder(String path) async {

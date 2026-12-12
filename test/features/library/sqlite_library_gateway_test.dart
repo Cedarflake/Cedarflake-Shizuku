@@ -401,7 +401,7 @@ void main() {
   );
 
   test(
-    'import resumes and continuous prefixes retain complete sorted results',
+    'resuming an import publishes the complete ordered collection',
     () async {
       final bytes = waveBytes();
       for (var index = 0; index < 201; index++) {
@@ -418,26 +418,14 @@ void main() {
         await library.importFolder(music.path);
         snapshot = await finished(library);
         expect(snapshot.total, 201);
-        expect(snapshot.tracks, hasLength(100));
-        final expanded = await library.snapshot(trackLimit: 200);
-        expect(expanded.tracks, hasLength(200));
+        expect(snapshot.tracks, hasLength(201));
         expect(
-          expanded.tracks.take(100).map((track) => track.id),
-          snapshot.tracks.map((track) => track.id),
+          snapshot.tracks.map((track) => track.id).toSet(),
+          hasLength(201),
         );
-        final full = await library.snapshot(trackLimit: 300);
-        expect(full.tracks, hasLength(201));
-        expect(full.tracks.map((track) => track.id).toSet(), hasLength(201));
-        final tracks = await library.playbackTracks();
-        expect(tracks, hasLength(201));
-        expect(
-          tracks.take(100).map((track) => track.id),
-          snapshot.tracks.map((track) => track.id),
-        );
-        expect(
-          tracks.map((track) => track.id),
-          full.tracks.map((track) => track.id),
-        );
+        final titles = snapshot.tracks.map((track) => track.title).toList();
+        expect(titles, [...titles]..sort());
+        expect((await library.snapshot()).tracks, same(snapshot.tracks));
         expect(snapshot.sources.single.state, SourceScanState.complete);
       } finally {
         await library.close();

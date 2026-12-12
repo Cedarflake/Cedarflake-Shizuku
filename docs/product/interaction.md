@@ -30,8 +30,9 @@ components and verify the actual window against the reference at each affected d
   Place the song count beside the Library heading. Library subviews have no separate descriptive
   subtitle row between the heading and tabs.
   Song and folder rows use the settings card surface with joined groups: rounded outer corners
-  on the first and last rows, square corners between rows. Songs scroll continuously and load
-  additional metadata on demand, without pagination controls.
+  on the first and last rows, square corners between rows. The complete ordered song list is available
+  before scrolling. Build rows and load artwork on demand. During a scan, keep the previous
+  list usable and refresh it when the scan completes, stops or fails.
 - The rail has a menu control and a prominent folder-import action below it, followed by a 24dp
   gap before primary destinations. A collapsed rail displays labels below icons; expanded
   navigation uses a selection pill fitted to its icon and label. The menu and import icon
@@ -155,8 +156,8 @@ controls in a delivered stage.
 
 ## Playback queue and feedback
 
-Selecting a song in Library creates a queue from the complete current list, including songs beyond
-its loaded browser page, and starts at the selected song. A failed collection read preserves the
+Selecting a song in Library creates a queue from the complete displayed collection in its current
+order and starts at the selected song. A failed collection read preserves the
 existing queue and audio and provides retry. A newer selection supersedes an unfinished read.
 
 The queue supports play-next, append, reorder, remove and clear. Duplicate songs remain separate

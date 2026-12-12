@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:material_symbols_icons/symbols.dart';
@@ -28,137 +27,145 @@ class LibrarySongsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final count = snapshot.tracks.length;
+    if (count == 0) {
+      final strings = AppLocalizations.of(context);
+      return LibraryEmptyState(
+        icon: Symbols.library_music_rounded,
+        title: strings.emptyLibrary,
+        description: strings.emptyLibraryHint,
+      );
+    }
+    // The two outside rows have extra vertical padding. Measure the uniform
+    // middle once at the current text scale so scrollbar jumps can skip rows.
+    return FocusTraversalGroup(
+      child: CustomScrollView(
+        key: const PageStorageKey('library-songs'),
+        semanticChildCount: count,
+        slivers: [
+          SliverToBoxAdapter(
+            child: IndexedSemantics(index: 0, child: _song(context, 0)),
+          ),
+          if (count > 2)
+            SliverPrototypeExtentList(
+              prototypeItem: const Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ListTile(title: Text(' '), subtitle: Text(' ')),
+                  Divider(height: 1),
+                ],
+              ),
+              delegate: SliverChildBuilderDelegate(
+                (context, index) => _song(context, index + 1),
+                childCount: count - 2,
+                semanticIndexOffset: 1,
+              ),
+            ),
+          if (count > 1)
+            SliverToBoxAdapter(
+              child: IndexedSemantics(
+                index: count - 1,
+                child: _song(context, count - 1),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _song(BuildContext context, int index) {
     final strings = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
-    return Column(
-      children: [
-        Expanded(
-          child: snapshot.total == 0
-              ? LibraryEmptyState(
-                  icon: Symbols.library_music_rounded,
-                  title: strings.emptyLibrary,
-                  description: strings.emptyLibraryHint,
-                )
-              : FocusTraversalGroup(
-                  child: NotificationListener<ScrollNotification>(
-                    onNotification: (notification) {
-                      if (notification.depth == 0 &&
-                          notification.metrics.axis == Axis.vertical &&
-                          notification.metrics.extentAfter < 600) {
-                        unawaited(controller.loadMore());
-                      }
-                      return false;
-                    },
-                    child: ListView.builder(
-                      key: const PageStorageKey('library-songs'),
-                      itemCount: snapshot.tracks.length,
-                      itemBuilder: (context, index) {
-                        final track = snapshot.tracks[index];
-                        final art = track.artworkPath;
-                        final fallback = ColoredBox(
-                          color: colors.surfaceContainerHighest,
-                          child: const Center(
-                            child: Icon(Symbols.music_note_rounded),
-                          ),
-                        );
-                        return Card.filled(
-                          margin: EdgeInsets.zero,
-                          elevation: 0,
-                          color: colors.surfaceContainerLow,
-                          shape: libraryItemShape(
-                            index,
-                            snapshot.tracks.length,
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              ListTile(
-                                key: ValueKey('track-${track.id}'),
-                                contentPadding: EdgeInsetsDirectional.fromSTEB(
-                                  16,
-                                  index == 0 ? 8 : 0,
-                                  24,
-                                  index == snapshot.tracks.length - 1 ? 8 : 0,
-                                ),
-                                onTap:
-                                    playTrack == null || controller.isRetiring
-                                    ? null
-                                    : () => playTrack!(track),
-                                leading: ClipRRect(
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: SizedBox.square(
-                                    dimension: 52,
-                                    child: art == null
-                                        ? fallback
-                                        : Image.file(
-                                            File(art),
-                                            cacheWidth: 104,
-                                            fit: BoxFit.cover,
-                                            errorBuilder: (_, error, stack) =>
-                                                fallback,
-                                          ),
-                                  ),
-                                ),
-                                title: Text(
-                                  track.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                subtitle: Text(
-                                  [
-                                    track.artist ?? strings.unknownArtist,
-                                    track.album,
-                                  ].whereType<String>().join(' · '),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(_duration(track.durationMs)),
-                                    if (playNext != null &&
-                                        addToQueue != null) ...[
-                                      const SizedBox(width: 12),
-                                      ActionMenuButton(
-                                        key: ValueKey('track-menu-${track.id}'),
-                                        tooltip: strings.trackActions,
-                                        children: [
-                                          MenuItemButton(
-                                            onPressed: controller.isRetiring
-                                                ? null
-                                                : () => playNext!(track),
-                                            leadingIcon: const Icon(
-                                              Symbols.playlist_play_rounded,
-                                            ),
-                                            child: Text(strings.playNext),
-                                          ),
-                                          MenuItemButton(
-                                            onPressed: controller.isRetiring
-                                                ? null
-                                                : () => addToQueue!(track),
-                                            leadingIcon: const Icon(
-                                              Symbols.playlist_add_rounded,
-                                            ),
-                                            child: Text(strings.addToQueue),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                              if (index < snapshot.tracks.length - 1)
-                                const Divider(height: 1),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                  ),
+    final track = snapshot.tracks[index];
+    final art = track.artworkPath;
+    final fallback = ColoredBox(
+      color: colors.surfaceContainerHighest,
+      child: const Center(child: Icon(Symbols.music_note_rounded)),
+    );
+    return Card.filled(
+      margin: EdgeInsets.zero,
+      elevation: 0,
+      color: colors.surfaceContainerLow,
+      shape: libraryItemShape(index, snapshot.tracks.length),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: ListTile(
+              key: ValueKey('track-${track.id}'),
+              contentPadding: EdgeInsetsDirectional.fromSTEB(
+                16,
+                index == 0 ? 8 : 0,
+                24,
+                index == snapshot.tracks.length - 1 ? 8 : 0,
+              ),
+              onTap: playTrack == null || controller.isRetiring
+                  ? null
+                  : () => playTrack!(track),
+              leading: ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: SizedBox.square(
+                  dimension: 52,
+                  child: art == null
+                      ? fallback
+                      : Image.file(
+                          File(art),
+                          cacheWidth: 104,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, error, stack) => fallback,
+                        ),
                 ),
-        ),
-      ],
+              ),
+              title: Text(
+                track.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Text(
+                [
+                  track.artist ?? strings.unknownArtist,
+                  track.album,
+                ].whereType<String>().join(' · '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(_duration(track.durationMs)),
+                  if (playNext != null && addToQueue != null) ...[
+                    const SizedBox(width: 12),
+                    ActionMenuButton(
+                      key: ValueKey('track-menu-${track.id}'),
+                      tooltip: strings.trackActions,
+                      children: [
+                        MenuItemButton(
+                          onPressed: controller.isRetiring
+                              ? null
+                              : () => playNext!(track),
+                          leadingIcon: const Icon(
+                            Symbols.playlist_play_rounded,
+                          ),
+                          child: Text(strings.playNext),
+                        ),
+                        MenuItemButton(
+                          onPressed: controller.isRetiring
+                              ? null
+                              : () => addToQueue!(track),
+                          leadingIcon: const Icon(Symbols.playlist_add_rounded),
+                          child: Text(strings.addToQueue),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          if (index < snapshot.tracks.length - 1) const Divider(height: 1),
+        ],
+      ),
     );
   }
 

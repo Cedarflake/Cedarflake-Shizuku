@@ -24,6 +24,8 @@ class SqliteLibraryGateway implements LibraryGateway {
   final _exited = Completer<void>();
   late SendPort _commands;
   var _nextId = 0;
+  int _trackRevision = -1;
+  List<TrackSummary> _tracks = const [];
   bool _closing = false;
   bool _dead = false;
   bool _closed = false;
@@ -123,20 +125,19 @@ class SqliteLibraryGateway implements LibraryGateway {
   @override
   Stream<void> get changes => _changes.stream;
   @override
-  Future<LibrarySnapshot> snapshot({int trackLimit = 100}) async =>
-      LibrarySnapshot.fromMap(
-        (await _call('snapshot', trackLimit)) as Map<Object?, Object?>,
-      );
+  Future<LibrarySnapshot> snapshot() async {
+    final result = await _call('snapshot', _trackRevision) as _CatalogUpdate;
+    if (result.tracks case final tracks?) {
+      _tracks = tracks;
+      _trackRevision = result.revision;
+    }
+    return LibrarySnapshot(sources: result.sources, tracks: _tracks);
+  }
+
   @override
   Future<List<ScanIssue>> scanIssues(int sourceId) async => List.unmodifiable(
     ((await _call('scanIssues', sourceId)) as List).map(
       (row) => ScanIssue.fromMap(Map<Object?, Object?>.from(row as Map)),
-    ),
-  );
-  @override
-  Future<List<TrackSummary>> playbackTracks() async => List.unmodifiable(
-    ((await _call('playbackTracks')) as List).map(
-      (row) => TrackSummary.fromMap(Map<Object?, Object?>.from(row as Map)),
     ),
   );
   @override
@@ -174,6 +175,27 @@ class SqliteLibraryGateway implements LibraryGateway {
         _closed = true;
       }
     }
+  }
+}
+
+typedef _CatalogUpdate = ({
+  int revision,
+  List<SourceSummary> sources,
+  List<TrackSummary>? tracks,
+});
+
+List<TrackSummary> _readTracks(Database db) {
+  final statement = db.prepare(
+    'SELECT id,source_id,path,title,artist,album,genre,duration_ms,artwork '
+    'FROM tracks ORDER BY title COLLATE NOCASE,id',
+  );
+  try {
+    final rows = statement.selectCursor();
+    return List<TrackSummary>.unmodifiable([
+      for (; rows.moveNext();) TrackSummary.fromMap(rows.current),
+    ]);
+  } finally {
+    statement.close();
   }
 }
 
@@ -228,6 +250,9 @@ void _libraryWorker((SendPort, String) arguments) {
   final commands = ReceivePort();
   final reader = const DartAudioMetadataReader();
   final artworkCache = LibraryArtworkCache(db, cache);
+  // Progress events update the sources only. Publish a new sorted list when
+  // the scan settles, including any rows committed before a stop or failure.
+  var trackRevision = 0;
   Future<void>? active;
   var stopping = false;
   var retiring = false;
@@ -422,6 +447,7 @@ void _libraryWorker((SendPort, String) arguments) {
       ]);
     } finally {
       active = null;
+      trackRevision++;
       changed(force: true);
     }
   }
@@ -433,45 +459,27 @@ void _libraryWorker((SendPort, String) arguments) {
       Object? value;
       switch (request['action']) {
         case 'snapshot':
-          final total =
-              db.select('SELECT COUNT(*) AS n FROM tracks').first['n'] as int;
-          final trackLimit = (request['argument'] as int).clamp(0, total);
-          value = {
-            'sources': db
-                .select('''
-                  SELECT sources.*, EXISTS(
-                    SELECT 1 FROM issues WHERE source_id = sources.id
-                  ) AS has_issues
-                  FROM sources ORDER BY id
-                ''')
-                .map((r) => Map<String, Object?>.from(r))
-                .toList(),
-            'tracks': db
-                .select(
-                  'SELECT * FROM tracks ORDER BY title COLLATE NOCASE,id LIMIT ?',
-                  [trackLimit],
-                )
-                .map((r) => Map<String, Object?>.from(r))
-                .toList(),
-            'total': total,
-          };
+          final sources = db.select('''
+            SELECT sources.*, EXISTS(
+              SELECT 1 FROM issues WHERE source_id = sources.id
+            ) AS has_issues
+            FROM sources ORDER BY id
+          ''');
+          value = (
+            revision: trackRevision,
+            sources: List<SourceSummary>.unmodifiable(
+              sources.map(SourceSummary.fromMap),
+            ),
+            tracks: request['argument'] == trackRevision
+                ? null
+                : _readTracks(db),
+          );
         case 'scanIssues':
           value = db
               .select(
                 'SELECT source_id,path,code FROM issues '
                 'WHERE source_id=? ORDER BY path_key LIMIT ?',
                 [request['argument'] as int, ScanIssue.displayLimit],
-              )
-              .map((row) => Map<String, Object?>.from(row))
-              .toList();
-        case 'playbackTracks':
-          final count =
-              db.select('SELECT COUNT(*) AS n FROM tracks').first['n'] as int;
-          if (count > 100000) throw const LibraryFailure('queueLimit');
-          value = db
-              .select(
-                'SELECT id,source_id,path,title,artist,album,artwork FROM tracks '
-                'ORDER BY title COLLATE NOCASE,id LIMIT 100000',
               )
               .map((row) => Map<String, Object?>.from(row))
               .toList();
@@ -531,6 +539,7 @@ void _libraryWorker((SendPort, String) arguments) {
             db.execute('ROLLBACK');
             rethrow;
           }
+          trackRevision++;
           changed(force: true);
         case 'stop':
           stopping = true;

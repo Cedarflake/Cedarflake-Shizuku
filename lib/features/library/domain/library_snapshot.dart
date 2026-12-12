@@ -90,29 +90,11 @@ class ScanIssue {
 }
 
 class LibrarySnapshot {
-  const LibrarySnapshot({
-    this.sources = const [],
-    this.tracks = const [],
-    this.total = 0,
-  });
-
-  factory LibrarySnapshot.fromMap(Map<Object?, Object?> map) => LibrarySnapshot(
-    sources: List.unmodifiable(
-      (map['sources'] as List).map(
-        (row) => SourceSummary.fromMap(Map<Object?, Object?>.from(row as Map)),
-      ),
-    ),
-    tracks: List.unmodifiable(
-      (map['tracks'] as List).map(
-        (row) => TrackSummary.fromMap(Map<Object?, Object?>.from(row as Map)),
-      ),
-    ),
-    total: map['total'] as int,
-  );
+  const LibrarySnapshot({this.sources = const [], this.tracks = const []});
 
   final List<SourceSummary> sources;
   final List<TrackSummary> tracks;
-  final int total;
+  int get total => tracks.length;
 
   bool get scanning =>
       sources.any((source) => source.state == SourceScanState.scanning);

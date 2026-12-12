@@ -342,11 +342,10 @@ void main() {
   });
 
   testWidgets(
-    'songs load beyond the initial batch through ordinary scrolling',
+    'the complete collection is scrollable immediately without reloading',
     (tester) async {
       final gateway = _Gateway(
         LibrarySnapshot(
-          total: 201,
           tracks: List.generate(
             201,
             (index) => TrackSummary(
@@ -359,18 +358,16 @@ void main() {
         ),
       );
       final controller = await _pumpLibrary(tester, gateway);
-      expect(controller.snapshot.tracks, hasLength(100));
-      await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('track-200')),
-        1000,
-        scrollable: find.descendant(
-          of: find.byKey(const PageStorageKey('library-songs')),
-          matching: find.byType(Scrollable),
-        ),
-        maxScrolls: 30,
-      );
-      await tester.pumpAndSettle();
       expect(controller.snapshot.tracks, hasLength(201));
+      final reads = gateway.reads;
+      final list = find.descendant(
+        of: find.byKey(const PageStorageKey('library-songs')),
+        matching: find.byType(Scrollable),
+      );
+      final position = tester.state<ScrollableState>(list).position;
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(gateway.reads, reads);
       expect(
         find.byKey(const ValueKey('track-200')).hitTestable(),
         findsOneWidget,
@@ -617,7 +614,6 @@ LibrarySnapshot _library(SourceScanState state, {bool hasIssues = false}) =>
           durationMs: 125000,
         ),
       ],
-      total: 1,
     );
 
 Future<LibraryController> _pumpLibrary(
@@ -650,12 +646,9 @@ Future<LibraryController> _pumpLibrary(
 }
 
 class _Gateway implements LibraryGateway {
-  @override
-  Future<List<TrackSummary>> playbackTracks() async =>
-      (await snapshot()).tracks;
-
   _Gateway(this.value);
   LibrarySnapshot value;
+  int reads = 0;
   List<ScanIssue> issues = const [];
   @override
   Future<List<ScanIssue>> scanIssues(int sourceId) async =>
@@ -671,12 +664,11 @@ class _Gateway implements LibraryGateway {
   @override
   Stream<void> get changes => _changes.stream;
   @override
-  Future<LibrarySnapshot> snapshot({int trackLimit = 100}) async =>
-      LibrarySnapshot(
-        sources: value.sources,
-        tracks: value.tracks.take(trackLimit).toList(),
-        total: value.total,
-      );
+  Future<LibrarySnapshot> snapshot() async {
+    reads++;
+    return value;
+  }
+
   @override
   Future<void> importFolder(String path) async {
     importedPaths.add(path);
@@ -692,7 +684,6 @@ class _Gateway implements LibraryGateway {
     value = LibrarySnapshot(
       sources: value.sources.where((source) => source.id != sourceId).toList(),
       tracks: tracks,
-      total: tracks.length,
     );
     _changes.add(null);
   }
