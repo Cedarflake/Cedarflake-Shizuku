@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -13,13 +12,11 @@ import 'playback_failure_text.dart';
 class PlaybackFeedback extends StatefulWidget {
   const PlaybackFeedback({
     required this.session,
-    required this.anchorKey,
     required this.openQueue,
     required this.child,
     super.key,
   });
   final PlaybackSession session;
-  final GlobalKey anchorKey;
   final VoidCallback openQueue;
   final Widget child;
 
@@ -27,19 +24,16 @@ class PlaybackFeedback extends StatefulWidget {
   State<PlaybackFeedback> createState() => _PlaybackFeedbackState();
 }
 
-class _PlaybackFeedbackState extends State<PlaybackFeedback>
-    with WidgetsBindingObserver {
+class _PlaybackFeedbackState extends State<PlaybackFeedback> {
   bool _scheduled = false;
   Object? _seen;
   int _revision = 0;
-  Rect? _anchorRect;
   AppNotificationsState? _notifications;
   AppNotice? _visible;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     widget.session.addListener(_schedule);
     widget.session.playback.addListener(_schedule);
   }
@@ -63,9 +57,6 @@ class _PlaybackFeedbackState extends State<PlaybackFeedback>
     }
     _schedule();
   }
-
-  @override
-  void didChangeMetrics() => _schedule();
 
   void _schedule() {
     if (widget.session.snapshot.loading ||
@@ -119,22 +110,8 @@ class _PlaybackFeedbackState extends State<PlaybackFeedback>
       }
       return;
     }
-    final anchor = widget.anchorKey.currentContext?.findRenderObject();
-    final scaffold = Scaffold.of(context).context.findRenderObject();
-    if (anchor is! RenderBox ||
-        !anchor.hasSize ||
-        scaffold is! RenderBox ||
-        !scaffold.hasSize) {
-      return;
-    }
-    final offset =
-        anchor.localToGlobal(Offset.zero) - scaffold.localToGlobal(Offset.zero);
-    final rect = offset & anchor.size;
-    if (identity == _seen && (_visible == null || rect == _anchorRect)) return;
-    final changed = identity != _seen;
+    if (identity == _seen) return;
     _seen = identity;
-    _anchorRect = rect;
-    final width = math.min(480.0, rect.width);
     final bar = SnackBar(
       content: Text(text!, maxLines: 2, overflow: TextOverflow.ellipsis),
       action: SnackBarAction(
@@ -144,17 +121,7 @@ class _PlaybackFeedbackState extends State<PlaybackFeedback>
       behavior: SnackBarBehavior.floating,
       persist: false,
       duration: const Duration(seconds: 5),
-      margin: EdgeInsets.fromLTRB(
-        math.max(0, rect.left),
-        0,
-        math.max(0, scaffold.size.width - rect.left - width),
-        math.max(0, scaffold.size.height - rect.top + 12),
-      ),
     );
-    if (!changed && _visible != null) {
-      _visible!.update(bar);
-      return;
-    }
     final revision = ++_revision;
     _visible?.close();
     final handle = notifications.show(bar);
@@ -175,7 +142,6 @@ class _PlaybackFeedbackState extends State<PlaybackFeedback>
   void dispose() {
     widget.session.removeListener(_schedule);
     widget.session.playback.removeListener(_schedule);
-    WidgetsBinding.instance.removeObserver(this);
     _revision++;
     _visible?.close();
     super.dispose();

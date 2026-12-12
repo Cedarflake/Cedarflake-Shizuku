@@ -8,6 +8,7 @@ import '../../features/settings/application/theme_controller.dart';
 import '../../features/settings/presentation/settings_page.dart';
 import '../window/window_app_bar.dart';
 import 'app_navigation.dart';
+import 'app_notifications.dart';
 import 'shizuku_layout.dart';
 import 'supporting_layout.dart';
 
@@ -46,8 +47,6 @@ class _AppBrowserState extends State<AppBrowser> {
   bool _picking = false;
   final _importFocus = FocusNode();
   final _menuFocus = FocusNode();
-  final _footerKey = GlobalKey();
-  final _contentKey = GlobalKey();
 
   Future<void> _import() async {
     if (_picking) return;
@@ -86,8 +85,6 @@ class _AppBrowserState extends State<AppBrowser> {
       return LibraryFeedback(
         onImport: _import,
         controller: library,
-        anchorKey: _footerKey,
-        contentKey: _contentKey,
         child: LayoutBuilder(
           builder: (context, constraints) => Row(
             children: [
@@ -122,31 +119,36 @@ class _AppBrowserState extends State<AppBrowser> {
                           ),
                           panel: widget.supportingPanel,
                           onDismissOverlay: widget.onCloseSupportingPanel,
-                          child: Card.filled(
-                            key: _contentKey,
-                            margin: EdgeInsets.zero,
-                            color: Theme.of(context).colorScheme.surfaceBright,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(28),
-                            ),
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                Visibility(
-                                  visible: !_settings,
-                                  maintainState: true,
-                                  child: LibraryPage(
-                                    controller: library,
-                                    onImport: _import,
-                                    selectingFolder: _picking,
-                                    playTrack: widget.playTrack,
-                                    playNext: widget.playNext,
-                                    addToQueue: widget.addToQueue,
+                          child: AppNotificationAnchor(
+                            active: widget.footer == null,
+                            above: false,
+                            child: Card.filled(
+                              margin: EdgeInsets.zero,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .surfaceBright,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(28),
+                              ),
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  Visibility(
+                                    visible: !_settings,
+                                    maintainState: true,
+                                    child: LibraryPage(
+                                      controller: library,
+                                      onImport: _import,
+                                      selectingFolder: _picking,
+                                      playTrack: widget.playTrack,
+                                      playNext: widget.playNext,
+                                      addToQueue: widget.addToQueue,
+                                    ),
                                   ),
-                                ),
-                                if (_settings)
-                                  SettingsPage(theme: widget.theme),
-                              ],
+                                  if (_settings)
+                                    SettingsPage(theme: widget.theme),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -155,9 +157,7 @@ class _AppBrowserState extends State<AppBrowser> {
                     if (widget.footer case final footer?)
                       Padding(
                         padding: const EdgeInsets.only(right: 16, bottom: 16),
-                        child: SizeChangedLayoutNotifier(
-                          child: KeyedSubtree(key: _footerKey, child: footer),
-                        ),
+                        child: footer,
                       ),
                   ],
                 ),

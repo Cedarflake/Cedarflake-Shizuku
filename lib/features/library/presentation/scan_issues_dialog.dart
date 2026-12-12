@@ -19,7 +19,6 @@ Future<void> showScanIssues(
       AppNotifications.of(context).show(
         SnackBar(
           behavior: SnackBarBehavior.floating,
-          margin: AppNotifications.of(context).feedbackMargin,
           hitTestBehavior: HitTestBehavior.deferToChild,
           content: Text(AppLocalizations.of(context).scanIssuesUnavailable),
         ),

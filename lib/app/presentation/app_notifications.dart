@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -18,18 +19,12 @@ class AppNotice {
   AppNotice._(this._owner, this._bar);
 
   AppNotificationsState? _owner;
-  SnackBar _bar;
+  final SnackBar _bar;
   final _completion = Completer<SnackBarClosedReason>();
 
   Future<SnackBarClosedReason> get closed => _completion.future;
 
   void close() => _owner?._finish(this, SnackBarClosedReason.hide);
-
-  void update(SnackBar bar) {
-    if (_owner == null) return;
-    _bar = bar;
-    _owner!._schedule();
-  }
 
   void _complete(SnackBarClosedReason reason) {
     _owner = null;
@@ -42,13 +37,24 @@ class AppNotificationsState extends State<AppNotifications> {
   AppNotice? _ongoing;
   AppNotice? _transient;
   AppNotice? _rendered;
-  SnackBar? _renderedBar;
   VoidCallback? _removeShown;
   int _generation = 0;
   bool _scheduled = false;
   bool _retired = false;
 
-  EdgeInsets feedbackMargin = const EdgeInsets.fromLTRB(16, 0, 16, 144);
+  EdgeInsets _insets = const EdgeInsets.fromLTRB(16, 0, 16, 16);
+
+  void _alignTo(RenderBox anchor, {required bool above}) {
+    final host = context.findRenderObject()! as RenderBox;
+    final offset = anchor.localToGlobal(Offset.zero, ancestor: host);
+    final insets = EdgeInsets.fromLTRB(
+      math.max(0, offset.dx),
+      0,
+      math.max(0, host.size.width - offset.dx - anchor.size.width),
+      above ? math.max(0, host.size.height - offset.dy + 12) : 16,
+    );
+    if (insets != _insets) setState(() => _insets = insets);
+  }
 
   AppNotice show(SnackBar bar, {bool ongoing = false}) {
     final notice = AppNotice._(this, bar);
@@ -80,7 +86,7 @@ class AppNotificationsState extends State<AppNotifications> {
     final messenger = ScaffoldMessenger.of(context);
     if (!identical(_messenger, messenger)) {
       _messenger = messenger;
-      _renderedBar = null;
+      _rendered = null;
       _schedule();
     }
   }
@@ -97,18 +103,14 @@ class AppNotificationsState extends State<AppNotifications> {
 
   void _render() {
     final notice = _transient ?? _ongoing;
-    if (identical(notice, _rendered) && identical(notice?._bar, _renderedBar)) {
-      return;
-    }
+    if (identical(notice, _rendered)) return;
     final generation = ++_generation;
     _removeShown?.call();
     _removeShown = null;
     _rendered = null;
-    _renderedBar = null;
     final messenger = _messenger;
     if (notice == null || messenger == null || !messenger.mounted) return;
     _rendered = notice;
-    _renderedBar = notice._bar;
     final handle = messenger.showSnackBar(notice._bar);
     var removed = false;
     _removeShown = () {
@@ -122,15 +124,25 @@ class AppNotificationsState extends State<AppNotifications> {
         if (!mounted || _retired || generation != _generation) return;
         _removeShown = null;
         _rendered = null;
-        _renderedBar = null;
         _finish(notice, reason);
       }),
     );
   }
 
   @override
-  Widget build(BuildContext context) =>
-      _NotificationScope(owner: this, child: widget.child);
+  Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width - _insets.horizontal;
+    final padding =
+        _insets +
+        EdgeInsets.symmetric(horizontal: math.max(0, (width - 480) / 2));
+    return _NotificationScope(
+      owner: this,
+      child: SnackBarTheme(
+        data: SnackBarTheme.of(context).copyWith(insetPadding: padding),
+        child: widget.child,
+      ),
+    );
+  }
 
   @override
   void dispose() {
@@ -142,6 +154,52 @@ class AppNotificationsState extends State<AppNotifications> {
     WidgetsBinding.instance.addPostFrameCallback((_) => removeShown?.call());
     WidgetsBinding.instance.ensureVisualUpdate();
     super.dispose();
+  }
+}
+
+/// The active playback bar determines placement even for a notice already on screen.
+class AppNotificationAnchor extends StatefulWidget {
+  const AppNotificationAnchor({
+    required this.active,
+    required this.child,
+    this.above = true,
+    super.key,
+  });
+
+  final bool active;
+  final bool above;
+  final Widget child;
+
+  @override
+  State<AppNotificationAnchor> createState() => _AppNotificationAnchorState();
+}
+
+class _AppNotificationAnchorState extends State<AppNotificationAnchor> {
+  bool _scheduled = false;
+
+  void _schedule() {
+    if (!widget.active || _scheduled) return;
+    _scheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scheduled = false;
+      if (!mounted || !widget.active) return;
+      final anchor = context.findRenderObject();
+      if (anchor is RenderBox && anchor.attached && anchor.hasSize) {
+        AppNotifications.of(context)._alignTo(anchor, above: widget.above);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _schedule();
+    return NotificationListener<SizeChangedLayoutNotification>(
+      onNotification: (_) {
+        _schedule();
+        return false;
+      },
+      child: SizeChangedLayoutNotifier(child: widget.child),
+    );
   }
 }
 

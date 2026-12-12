@@ -115,7 +115,6 @@ class _ThemeSetting extends StatelessWidget {
       notifications.show(
         SnackBar(
           behavior: SnackBarBehavior.floating,
-          margin: notifications.feedbackMargin,
           hitTestBehavior: HitTestBehavior.deferToChild,
           content: Text(strings.themeSaveFailed),
           persist: false,

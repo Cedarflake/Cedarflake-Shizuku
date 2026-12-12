@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/presentation/app_notifications.dart';
 import '../application/listening_controller.dart';
 import '../application/playback_tempo.dart';
 import '../application/playback_session.dart';
@@ -42,7 +43,6 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
   final _heroController = HeroController();
   final _artworkHeroTag = Object();
   final _browserBarKey = GlobalKey();
-  final _playerBarKey = GlobalKey();
   final _queuePanelKey = GlobalKey();
   final _entryFocus = FocusNode();
   final _playerEntryFocus = FocusNode();
@@ -274,7 +274,6 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
     listenable: _viewChanges,
     builder: (context, _) => PlaybackFeedback(
       session: widget.session,
-      anchorKey: _nowPlaying.value ? _playerBarKey : _browserBarKey,
       openQueue: () => _showQueue(true),
       child: Focus(
         autofocus: true,
@@ -429,18 +428,21 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
     },
   );
 
-  Widget _playbackBar({required bool nowPlaying}) => PlaybackBar(
-    key: nowPlaying ? _playerBarKey : _browserBarKey,
-    session: widget.session,
-    listening: widget.listening,
-    tempo: widget.tempo,
-    queueFocus: nowPlaying ? _playerQueueFocus : _browserQueueFocus,
-    queueOpen: _queueOpen.value,
-    toggleQueue: () => _showQueue(!_queueOpen.value),
-    entryFocus: nowPlaying ? _playerEntryFocus : _entryFocus,
-    nowPlaying: nowPlaying,
-    toggleNowPlaying: nowPlaying ? _closeNowPlaying : _openNowPlaying,
-    artworkHeroTag: nowPlaying ? null : _artworkHeroTag,
+  Widget _playbackBar({required bool nowPlaying}) => AppNotificationAnchor(
+    active: nowPlaying == _playerVisible.value,
+    child: PlaybackBar(
+      key: nowPlaying ? null : _browserBarKey,
+      session: widget.session,
+      listening: widget.listening,
+      tempo: widget.tempo,
+      queueFocus: nowPlaying ? _playerQueueFocus : _browserQueueFocus,
+      queueOpen: _queueOpen.value,
+      toggleQueue: () => _showQueue(!_queueOpen.value),
+      entryFocus: nowPlaying ? _playerEntryFocus : _entryFocus,
+      nowPlaying: nowPlaying,
+      toggleNowPlaying: nowPlaying ? _closeNowPlaying : _openNowPlaying,
+      artworkHeroTag: nowPlaying ? null : _artworkHeroTag,
+    ),
   );
 
   @override

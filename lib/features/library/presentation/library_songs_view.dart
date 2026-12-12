@@ -89,7 +89,6 @@ class LibrarySongsView extends StatelessWidget {
         AppNotifications.of(context).show(
           SnackBar(
             behavior: SnackBarBehavior.floating,
-            margin: AppNotifications.of(context).feedbackMargin,
             content: Text(strings.audioPlaybackFailed),
           ),
         );

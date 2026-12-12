@@ -24,7 +24,7 @@ components and verify the actual window against the reference at each affected d
   to the Folders tab inside Library; Settings does not contain source management. Folder entries
   show their name and original path. Rescan and Remove live in the trailing overflow menu
   with Material icons, without a separate action row. Scan progress, Stop and the terminal
-  result appear in an application notification above the playback bar, independent of the active tab.
+  result appear in an application notification centered above the playback bar, independent of the active tab.
   Remove unregisters the source and its catalog entries; files on disk are preserved.
   Import remains the rail action.
   Place the song count beside the Library heading. Library subviews have no separate descriptive
@@ -216,8 +216,8 @@ text color; apply the status color only to the failure text.
 | Audio output | 无法输出 | Red, `error` |
 | Playback backend startup | 无法启动 | Red, `error` |
 
-Use one floating Material SnackBar above the playback bar, aligned with its content-side left
-edge. Coalesce consecutive skips into the same notice instead of stacking notifications. A current
+Center the floating Material SnackBar above the visible playback bar, sharing the scan notification
+position. Coalesce consecutive skips into the same notice instead of stacking notifications. A current
 failure that stops playback takes precedence over earlier skip feedback. The notice offers
 View queue or Retry as appropriate; a new failed retry produces feedback again. Queue rows retain
 failure details and retry after the transient notice closes. Keep aggregate error banners out of

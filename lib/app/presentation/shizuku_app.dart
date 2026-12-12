@@ -111,9 +111,9 @@ class _ApplicationShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: AppNotifications(
-        child: WindowFrame(
+    return AppNotifications(
+      child: Scaffold(
+        body: WindowFrame(
           controller: window,
           nativeRegions: nativeRegions,
           child: library != null && selectFolder != null
@@ -274,7 +274,6 @@ class _CloseFeedbackState extends State<_CloseFeedback> {
     _notice = notifications.show(
       SnackBar(
         behavior: SnackBarBehavior.floating,
-        margin: notifications.feedbackMargin,
         persist: true,
         dismissDirection: DismissDirection.none,
         hitTestBehavior: HitTestBehavior.deferToChild,

@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
@@ -13,16 +11,12 @@ class LibraryFeedback extends StatefulWidget {
   const LibraryFeedback({
     required this.controller,
     required this.onImport,
-    required this.anchorKey,
-    required this.contentKey,
     required this.child,
     super.key,
   });
 
   final LibraryController controller;
   final VoidCallback onImport;
-  final GlobalKey anchorKey;
-  final GlobalKey contentKey;
   final Widget child;
 
   @override
@@ -32,7 +26,6 @@ class LibraryFeedback extends StatefulWidget {
 class _LibraryFeedbackState extends State<LibraryFeedback> {
   AppNotice? _progress;
   AppNotice? _result;
-  EdgeInsets? _noticeMargin;
   int? _scanningSourceId;
   String? _reported;
   bool _active = false;
@@ -117,49 +110,20 @@ class _LibraryFeedbackState extends State<LibraryFeedback> {
     });
   }
 
-  EdgeInsets _margin() {
-    final footer = widget.anchorKey.currentContext?.findRenderObject();
-    final anchor =
-        footer ?? widget.contentKey.currentContext?.findRenderObject();
-    final scaffold = Scaffold.of(context).context.findRenderObject();
-    if (anchor is! RenderBox ||
-        !anchor.hasSize ||
-        scaffold is! RenderBox ||
-        !scaffold.hasSize) {
-      return const EdgeInsets.all(16);
-    }
-    final offset =
-        anchor.localToGlobal(Offset.zero) - scaffold.localToGlobal(Offset.zero);
-    final width = math.min(480.0, anchor.size.width);
-    return EdgeInsets.fromLTRB(
-      math.max(0, offset.dx),
-      0,
-      math.max(0, scaffold.size.width - offset.dx - width),
-      footer == null ? 16 : math.max(0, scaffold.size.height - offset.dy + 12),
-    );
-  }
-
   void _updateNotice() {
     final notifications = AppNotifications.of(context);
-    notifications.feedbackMargin = _margin();
     if (_active) {
-      final margin = notifications.feedbackMargin;
-      if (_progress != null && margin == _noticeMargin) return;
-      _noticeMargin = margin;
-      final bar = SnackBar(
-        key: const ValueKey('library-scan-notice'),
-        behavior: SnackBarBehavior.floating,
-        margin: margin,
-        hitTestBehavior: HitTestBehavior.deferToChild,
-        dismissDirection: DismissDirection.none,
-        persist: true,
-        content: _ScanProgress(controller: widget.controller),
+      _progress ??= notifications.show(
+        SnackBar(
+          key: const ValueKey('library-scan-notice'),
+          behavior: SnackBarBehavior.floating,
+          hitTestBehavior: HitTestBehavior.deferToChild,
+          dismissDirection: DismissDirection.none,
+          persist: true,
+          content: _ScanProgress(controller: widget.controller),
+        ),
+        ongoing: true,
       );
-      if (_progress case final notice?) {
-        notice.update(bar);
-      } else {
-        _progress = notifications.show(bar, ongoing: true);
-      }
       return;
     }
     _progress?.close();
@@ -185,7 +149,6 @@ class _LibraryFeedbackState extends State<LibraryFeedback> {
         _result = notifications.show(
           SnackBar(
             behavior: SnackBarBehavior.floating,
-            margin: _margin(),
             persist: false,
             hitTestBehavior: HitTestBehavior.deferToChild,
             content: Text(message),
@@ -213,7 +176,6 @@ class _LibraryFeedbackState extends State<LibraryFeedback> {
       _result = notifications.show(
         SnackBar(
           behavior: SnackBarBehavior.floating,
-          margin: _margin(),
           hitTestBehavior: HitTestBehavior.deferToChild,
           content: Text(
             recovered == 0
@@ -248,7 +210,6 @@ class _LibraryFeedbackState extends State<LibraryFeedback> {
               )
             : null,
         behavior: SnackBarBehavior.floating,
-        margin: _margin(),
         hitTestBehavior: HitTestBehavior.deferToChild,
         persist: false,
       ),
@@ -256,14 +217,7 @@ class _LibraryFeedbackState extends State<LibraryFeedback> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      NotificationListener<SizeChangedLayoutNotification>(
-        onNotification: (_) {
-          _observe();
-          return false;
-        },
-        child: SizeChangedLayoutNotifier(child: widget.child),
-      );
+  Widget build(BuildContext context) => widget.child;
 
   @override
   void dispose() {
