@@ -80,57 +80,39 @@ void main() {
     expect(find.text('星の航路'), findsWidgets);
     expect(tester.takeException(), isNull);
     final ids = library.snapshot.tracks.map((t) => t.id).toSet();
-    final menu = find.byKey(const ValueKey('navigation-menu'));
-    await tester.ensureVisible(menu);
+    final source = library.snapshot.sources.single;
+    expect(source.hasIssues, isTrue);
+    final issue = (await library.scanIssues(source)).first;
+    final issueName = find.text(p.basename(issue.path));
+    await tester.tap(find.byType(SnackBarAction).hitTestable());
+    await tester.pumpAndSettle();
+    expect(issueName.hitTestable(), findsOneWidget);
+    final close = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextButton),
+    );
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('library-folders-tab')));
+    await tester.pumpAndSettle();
+    expect(find.text(music.path), findsOneWidget);
+    expect(issueName, findsNothing);
+    final menu = find.byKey(ValueKey('source-menu-${source.id}'));
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('source-issues-${source.id}')));
+    await tester.pumpAndSettle();
+    expect(issueName.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(close);
     await tester.pumpAndSettle();
     await tester.tap(menu);
     await tester.pumpAndSettle();
-    final sources = find.byKey(const ValueKey('settings'));
-    await tester.ensureVisible(sources);
-    await tester.pumpAndSettle();
-    expect(sources.hitTestable(), findsOneWidget);
-    await tester.tap(sources);
-    await tester.pumpAndSettle();
-    expect(tester.widget<IconButton>(menu).focusNode?.hasFocus, isTrue);
-    expect(find.text(music.path), findsOneWidget);
-    expect(library.snapshot.issues, isNotEmpty);
-    final issuePath = library.snapshot.issues.first.path;
-    final issueDetails = find.text(issuePath);
-    final issueToggle = find
-        .descendant(
-          of: find.byType(ExpansionTile),
-          matching: find.byType(ListTile),
-        )
-        .first;
-    await tester.ensureVisible(issueToggle);
-    await tester.pumpAndSettle();
-    expect(issueToggle.hitTestable(), findsOneWidget);
-    expect(issueDetails, findsNothing);
-    await tester.tap(issueToggle);
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(issueDetails);
-    await tester.pumpAndSettle();
-    expect(issueDetails.hitTestable(), findsOneWidget);
-    expect(tester.takeException(), isNull);
-    await tester.ensureVisible(issueToggle);
-    await tester.pumpAndSettle();
-    await tester.tap(issueToggle);
-    await tester.pumpAndSettle();
-    expect(issueDetails, findsNothing);
-    final rescan = find.text('重新扫描');
-    await tester.ensureVisible(rescan);
-    await tester.pumpAndSettle();
-    expect(rescan.hitTestable(), findsOneWidget);
+    final rescan = find.byKey(ValueKey('source-rescan-${source.id}'));
     await tester.tap(rescan);
     await settledScan(tester, library);
     expect(library.snapshot.tracks.map((t) => t.id).toSet(), ids);
-    final libraryDestination = find.byKey(
-      const ValueKey('library-destination'),
-    );
-    await tester.ensureVisible(libraryDestination);
-    await tester.pumpAndSettle();
-    expect(libraryDestination.hitTestable(), findsOneWidget);
-    await tester.tap(libraryDestination);
+    await tester.tap(find.byKey(const ValueKey('library-songs-tab')));
     await tester.pumpAndSettle();
     expect(find.text('星の航路'), findsWidgets);
     expect(tester.takeException(), isNull);

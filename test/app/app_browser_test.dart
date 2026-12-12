@@ -390,6 +390,7 @@ void main() {
     await tester.tap(menu);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('source-rescan-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('source-issues-1')), findsNothing);
     expect(find.byKey(const ValueKey('source-remove-1')), findsOneWidget);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -413,42 +414,54 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('scan issues can expand, collapse and return to the library', (
+  testWidgets('scan result and folder menu open the same source issues', (
     tester,
   ) async {
     const issuePath = r'C:\Music\原版专辑\unreadable.flac';
-    final gateway = _Gateway(
-      _library(
-        SourceScanState.complete,
-        issues: const [
-          ScanIssue(
-            sourceId: 1,
-            path: issuePath,
-            kind: ScanIssueKind.inspection,
-          ),
-        ],
-      ),
-    );
-    await _pumpLibrary(tester, gateway);
+    final gateway = _Gateway(_library(SourceScanState.scanning))
+      ..issues = const [
+        ScanIssue(sourceId: 1, path: issuePath, kind: ScanIssueKind.inspection),
+        ScanIssue(
+          sourceId: 2,
+          path: r'C:\Other\other.mp3',
+          kind: ScanIssueKind.metadata,
+        ),
+      ];
+    final controller = await _pumpLibrary(tester, gateway, settle: false);
+    await tester.pumpAndSettle();
+    gateway.value = _library(SourceScanState.complete, hasIssues: true);
+    await controller.refresh();
+    await tester.pumpAndSettle();
+    final details = find.text('unreadable.flac');
+    expect(details, findsNothing);
+    await tester.tap(find.byType(SnackBarAction));
+    await tester.pumpAndSettle();
+    expect(details, findsOneWidget);
+    expect(find.text('other.mp3'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('library-folders-tab')));
     await tester.pumpAndSettle();
-    final issues = find.byType(ExpansionTile);
-    final issueToggle = find
-        .descendant(of: issues, matching: find.byType(ListTile))
-        .first;
-    await tester.ensureVisible(issues);
-    expect(find.text(issuePath), findsNothing);
-    expect(tester.takeException(), isNull);
-
-    await tester.tap(issueToggle);
+    expect(details, findsNothing);
+    await tester.tap(find.byKey(const ValueKey('source-menu-1')));
     await tester.pumpAndSettle();
-    expect(find.text(issuePath), findsOneWidget);
-    expect(tester.takeException(), isNull);
-
-    await tester.tap(issueToggle);
+    await tester.tap(find.byKey(const ValueKey('source-issues-1')));
     await tester.pumpAndSettle();
-    expect(find.text(issuePath), findsNothing);
+    expect(details, findsOneWidget);
+    expect(
+      tester.widget<SelectableText>(find.byType(SelectableText)).data,
+      issuePath,
+    );
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextButton),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(details, findsNothing);
     await tester.tap(find.byKey(const ValueKey('library-songs-tab')));
     await tester.pumpAndSettle();
     expect(find.text('星の航路'), findsOneWidget);
@@ -582,25 +595,30 @@ void main() {
 
 const _sourcePath = r'C:\Music\原版专辑';
 
-LibrarySnapshot _library(
-  SourceScanState state, {
-  List<ScanIssue> issues = const [],
-}) => LibrarySnapshot(
-  sources: [SourceSummary(id: 1, path: _sourcePath, state: state, visited: 12)],
-  tracks: const [
-    TrackSummary(
-      id: 2,
-      sourceId: 1,
-      path: r'C:\Music\原版专辑\星の航路.flac',
-      title: '星の航路',
-      artist: 'Original Artist',
-      album: 'Original Album',
-      durationMs: 125000,
-    ),
-  ],
-  issues: issues,
-  total: 1,
-);
+LibrarySnapshot _library(SourceScanState state, {bool hasIssues = false}) =>
+    LibrarySnapshot(
+      sources: [
+        SourceSummary(
+          id: 1,
+          path: _sourcePath,
+          state: state,
+          visited: 12,
+          hasIssues: hasIssues,
+        ),
+      ],
+      tracks: const [
+        TrackSummary(
+          id: 2,
+          sourceId: 1,
+          path: r'C:\Music\原版专辑\星の航路.flac',
+          title: '星の航路',
+          artist: 'Original Artist',
+          album: 'Original Album',
+          durationMs: 125000,
+        ),
+      ],
+      total: 1,
+    );
 
 Future<LibraryController> _pumpLibrary(
   WidgetTester tester,
@@ -638,6 +656,11 @@ class _Gateway implements LibraryGateway {
 
   _Gateway(this.value);
   LibrarySnapshot value;
+  List<ScanIssue> issues = const [];
+  @override
+  Future<List<ScanIssue>> scanIssues(int sourceId) async =>
+      issues.where((issue) => issue.sourceId == sourceId).toList();
+
   final _changes = StreamController<void>.broadcast();
   final importedPaths = <String>[];
   final removedSourceIds = <int>[];
@@ -652,7 +675,6 @@ class _Gateway implements LibraryGateway {
       LibrarySnapshot(
         sources: value.sources,
         tracks: value.tracks.take(trackLimit).toList(),
-        issues: value.issues,
         total: value.total,
       );
   @override
@@ -670,9 +692,6 @@ class _Gateway implements LibraryGateway {
     value = LibrarySnapshot(
       sources: value.sources.where((source) => source.id != sourceId).toList(),
       tracks: tracks,
-      issues: value.issues
-          .where((issue) => issue.sourceId != sourceId)
-          .toList(),
       total: tracks.length,
     );
     _changes.add(null);

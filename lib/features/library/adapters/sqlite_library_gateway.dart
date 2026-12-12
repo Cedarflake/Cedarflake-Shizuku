@@ -128,6 +128,12 @@ class SqliteLibraryGateway implements LibraryGateway {
         (await _call('snapshot', trackLimit)) as Map<Object?, Object?>,
       );
   @override
+  Future<List<ScanIssue>> scanIssues(int sourceId) async => List.unmodifiable(
+    ((await _call('scanIssues', sourceId)) as List).map(
+      (row) => ScanIssue.fromMap(Map<Object?, Object?>.from(row as Map)),
+    ),
+  );
+  @override
   Future<List<TrackSummary>> playbackTracks() async => List.unmodifiable(
     ((await _call('playbackTracks')) as List).map(
       (row) => TrackSummary.fromMap(Map<Object?, Object?>.from(row as Map)),
@@ -432,7 +438,12 @@ void _libraryWorker((SendPort, String) arguments) {
           final trackLimit = (request['argument'] as int).clamp(0, total);
           value = {
             'sources': db
-                .select('SELECT * FROM sources ORDER BY id')
+                .select('''
+                  SELECT sources.*, EXISTS(
+                    SELECT 1 FROM issues WHERE source_id = sources.id
+                  ) AS has_issues
+                  FROM sources ORDER BY id
+                ''')
                 .map((r) => Map<String, Object?>.from(r))
                 .toList(),
             'tracks': db
@@ -442,12 +453,17 @@ void _libraryWorker((SendPort, String) arguments) {
                 )
                 .map((r) => Map<String, Object?>.from(r))
                 .toList(),
-            'issues': db
-                .select('SELECT * FROM issues LIMIT 100')
-                .map((r) => Map<String, Object?>.from(r))
-                .toList(),
             'total': total,
           };
+        case 'scanIssues':
+          value = db
+              .select(
+                'SELECT source_id,path,code FROM issues '
+                'WHERE source_id=? ORDER BY path_key LIMIT ?',
+                [request['argument'] as int, ScanIssue.displayLimit],
+              )
+              .map((row) => Map<String, Object?>.from(row))
+              .toList();
         case 'playbackTracks':
           final count =
               db.select('SELECT COUNT(*) AS n FROM tracks').first['n'] as int;

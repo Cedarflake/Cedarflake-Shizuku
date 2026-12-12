@@ -1,11 +1,13 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 
 import '../../../app/presentation/app_notifications.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/library_controller.dart';
 import '../domain/library_snapshot.dart';
+import 'scan_issues_dialog.dart';
 
 class LibraryFeedback extends StatefulWidget {
   const LibraryFeedback({
@@ -27,11 +29,12 @@ class LibraryFeedback extends StatefulWidget {
 
 class _LibraryFeedbackState extends State<LibraryFeedback> {
   AppNotice? _progress;
+  AppNotice? _result;
   EdgeInsets? _noticeMargin;
-  final _scanningSources = <int>{};
+  int? _scanningSourceId;
   bool _active = false;
   bool _scheduled = false;
-  SourceScanState? _completed;
+  SourceSummary? _completed;
 
   @override
   void initState() {
@@ -53,7 +56,10 @@ class _LibraryFeedbackState extends State<LibraryFeedback> {
       widget.controller.addListener(_observe);
       _active = false;
       _completed = null;
-      _scanningSources.clear();
+      _scanningSourceId = null;
+      _result?.close();
+      _progress?.close();
+      _progress = null;
     }
     _observe();
   }
@@ -66,34 +72,33 @@ class _LibraryFeedbackState extends State<LibraryFeedback> {
         (controller.importing ||
             controller.stopping ||
             controller.snapshot.scanning);
-    _scanningSources.addAll(
-      sources
+    if (active && !_active) {
+      _completed = null;
+      _scanningSourceId = null;
+    }
+    if (active || controller.removing || controller.isRetiring) {
+      _result?.close();
+      _result = null;
+    }
+    if (active) {
+      _scanningSourceId ??= sources
           .where((s) => s.state == SourceScanState.scanning)
-          .map((s) => s.id),
-    );
+          .firstOrNull
+          ?.id;
+    }
     if (_active &&
         !active &&
         !controller.isRetiring &&
         controller.failure == null) {
-      final states = sources
+      // A short scan may finish before its first progress snapshot arrives.
+      final path = controller.importPath;
+      _completed = sources
           .where(
-            (s) =>
-                _scanningSources.contains(s.id) ||
-                s.path == controller.importPath,
+            (s) => _scanningSourceId != null
+                ? s.id == _scanningSourceId
+                : path != null && p.windows.equals(s.path, path),
           )
-          .map((s) => s.state);
-      _completed = states.contains(SourceScanState.unavailable)
-          ? SourceScanState.unavailable
-          : states.contains(SourceScanState.failed)
-          ? SourceScanState.failed
-          : states.contains(SourceScanState.stopped)
-          ? SourceScanState.stopped
-          : states.contains(SourceScanState.complete)
-          ? SourceScanState.complete
-          : null;
-    }
-    if (active && !_active) {
-      _completed = null;
+          .firstOrNull;
     }
     _active = active;
     if (_scheduled) return;
@@ -150,21 +155,29 @@ class _LibraryFeedbackState extends State<LibraryFeedback> {
     }
     _progress?.close();
     _progress = null;
-    _scanningSources.clear();
     final completed = _completed;
     _completed = null;
     if (completed == null) return;
     final strings = AppLocalizations.of(context);
-    final text = switch (completed) {
+    final text = switch (completed.state) {
+      SourceScanState.complete when completed.hasIssues =>
+        strings.scanCompleteWithIssues,
       SourceScanState.complete => strings.scanComplete,
       SourceScanState.stopped => strings.scanStopped,
       SourceScanState.unavailable => strings.sourceUnavailable,
       _ => strings.scanInterrupted,
     };
-    notifications.show(
+    _result = notifications.show(
       SnackBar(
         key: const ValueKey('library-scan-result'),
         content: Text(text),
+        action: completed.hasIssues
+            ? SnackBarAction(
+                label: strings.viewScanIssues,
+                onPressed: () =>
+                    showScanIssues(context, widget.controller, completed),
+              )
+            : null,
         behavior: SnackBarBehavior.floating,
         margin: _margin(),
         hitTestBehavior: HitTestBehavior.deferToChild,
@@ -187,6 +200,7 @@ class _LibraryFeedbackState extends State<LibraryFeedback> {
   void dispose() {
     widget.controller.removeListener(_observe);
     _progress?.close();
+    _result?.close();
     super.dispose();
   }
 }

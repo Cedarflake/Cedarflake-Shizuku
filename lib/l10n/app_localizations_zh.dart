@@ -176,10 +176,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get resumeScan => '继续扫描';
 
   @override
-  String get scanIssues => '扫描中遇到的问题（最多显示 100 项）';
+  String get scanIssues => '扫描问题';
+
+  @override
+  String get scanCompleteWithIssues => '扫描完成，部分文件需检查';
+
+  @override
+  String get viewScanIssues => '查看';
+
+  @override
+  String get scanIssuesUnavailable => '暂时无法查看扫描问题';
+
+  @override
+  String scanIssueLimit(int count) {
+    return '最多显示 $count 项';
+  }
 
   @override
   String get skippedFile => '已跳过链接或尚未下载的文件';
+
+  @override
+  String get unreadableEntry => '无法读取文件或文件夹';
 
   @override
   String get unreadableMetadata => '无法完整读取歌曲信息';

@@ -94,6 +94,16 @@ class LibraryController extends ChangeNotifier {
     return _loadingMore = refresh().whenComplete(() => _loadingMore = null);
   }
 
+  Future<List<ScanIssue>> scanIssues(SourceSummary source) async {
+    if (_disposed || !isReady) throw const LibraryFailure('storage');
+    if (!snapshot.sources.any(
+      (s) => s.id == source.id && s.path == source.path,
+    )) {
+      return const [];
+    }
+    return _gateway!.scanIssues(source.id);
+  }
+
   Future<List<TrackSummary>> playbackTracks() async {
     if (_disposed || _retiring || _gateway == null) {
       throw const LibraryFailure('storage');

@@ -5,6 +5,7 @@ import '../../../l10n/app_localizations.dart';
 import '../application/library_controller.dart';
 import '../domain/library_snapshot.dart';
 import 'library_sources_view.dart';
+import 'scan_issues_dialog.dart';
 import 'library_songs_view.dart';
 
 class LibraryPage extends StatelessWidget {
@@ -166,6 +167,8 @@ class LibraryPage extends StatelessWidget {
                             ),
                             LibrarySourcesView(
                               snapshot: snapshot,
+                              onViewIssues: (source) =>
+                                  showScanIssues(context, controller, source),
                               onRescan: busy
                                   ? null
                                   : (path) => controller.importFolder(path),

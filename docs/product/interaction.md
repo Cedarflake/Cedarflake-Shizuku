@@ -133,8 +133,11 @@ development startup does not change Windows defaults.
 
 Folder selection cancellation leaves the library unchanged. Accepted imports immediately show an
 operation state with progress, a working cancel action and accessible completion/failure feedback.
-The library stays usable during scanning. File-level inspection failures remain visible in an
-operation summary; a single unreadable file does not fail all other files.
+The library stays usable during scanning. If a folder has unresolved file issues, the scan
+result offers View. The folder's overflow menu in Library → Folders opens the same details after
+the notification expires. Show the affected names, reasons and original paths on request.
+Keep the folder list free of inline issue summaries. A single unreadable file does not fail
+the rest of the scan.
 
 Display original tag text and user-entered names. Fall back to the original filename when a title
 is absent. Artwork comes from admitted embedded or local sources; placeholder artwork is visibly

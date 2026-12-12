@@ -15,6 +15,7 @@ class SourceSummary {
     required this.path,
     required this.state,
     this.visited = 0,
+    this.hasIssues = false,
   });
 
   factory SourceSummary.fromMap(Map<Object?, Object?> map) => SourceSummary(
@@ -22,12 +23,14 @@ class SourceSummary {
     path: map['path'] as String,
     state: SourceScanState.values.byName(map['state'] as String),
     visited: map['visited'] as int,
+    hasIssues: map['has_issues'] == 1,
   );
 
   final int id;
   final String path;
   final SourceScanState state;
   final int visited;
+  final bool hasIssues;
 }
 
 class TrackSummary {
@@ -67,6 +70,8 @@ class TrackSummary {
 }
 
 class ScanIssue {
+  static const displayLimit = 100;
+
   const ScanIssue({
     required this.sourceId,
     required this.path,
@@ -88,7 +93,6 @@ class LibrarySnapshot {
   const LibrarySnapshot({
     this.sources = const [],
     this.tracks = const [],
-    this.issues = const [],
     this.total = 0,
   });
 
@@ -103,17 +107,11 @@ class LibrarySnapshot {
         (row) => TrackSummary.fromMap(Map<Object?, Object?>.from(row as Map)),
       ),
     ),
-    issues: List.unmodifiable(
-      (map['issues'] as List).map(
-        (row) => ScanIssue.fromMap(Map<Object?, Object?>.from(row as Map)),
-      ),
-    ),
     total: map['total'] as int,
   );
 
   final List<SourceSummary> sources;
   final List<TrackSummary> tracks;
-  final List<ScanIssue> issues;
   final int total;
 
   bool get scanning =>

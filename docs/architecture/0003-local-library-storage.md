@@ -36,8 +36,9 @@ retaining transactions, unique constraints and an explicit repository boundary.
   worker. A second instance cannot reset scan state or publish competing IDs. Closing joins the
   worker before releasing the lock; failed startup also releases it. Newer schemas are refused
   with a distinct startup failure and are not rewritten.
-- One import runs at a time. Durable work is held in SQLite; result pages contain at most 100 tracks
-  and 100 issues, and source registration is limited to 128 roots. Progress publication is throttled.
+- One import runs at a time. Durable work is held in SQLite. Track results load in batches of 100.
+  Each of the up to 128 sources reports whether it has issues. Fetch up to 100 details on demand
+  for the selected source. Progress publication is throttled.
 - Publication writes track metadata and retires the work item in one transaction. Artwork I/O
   completes before that transaction. Re-import preserves track IDs and skips unchanged files
   without known inspection issues. A successful retry replaces the previous issue atomically.

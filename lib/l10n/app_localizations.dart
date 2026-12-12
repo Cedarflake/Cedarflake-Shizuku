@@ -406,14 +406,44 @@ abstract class AppLocalizations {
   /// No description provided for @scanIssues.
   ///
   /// In zh, this message translates to:
-  /// **'扫描中遇到的问题（最多显示 100 项）'**
+  /// **'扫描问题'**
   String get scanIssues;
+
+  /// No description provided for @scanCompleteWithIssues.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫描完成，部分文件需检查'**
+  String get scanCompleteWithIssues;
+
+  /// No description provided for @viewScanIssues.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看'**
+  String get viewScanIssues;
+
+  /// No description provided for @scanIssuesUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂时无法查看扫描问题'**
+  String get scanIssuesUnavailable;
+
+  /// No description provided for @scanIssueLimit.
+  ///
+  /// In zh, this message translates to:
+  /// **'最多显示 {count} 项'**
+  String scanIssueLimit(int count);
 
   /// No description provided for @skippedFile.
   ///
   /// In zh, this message translates to:
   /// **'已跳过链接或尚未下载的文件'**
   String get skippedFile;
+
+  /// No description provided for @unreadableEntry.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法读取文件或文件夹'**
+  String get unreadableEntry;
 
   /// No description provided for @unreadableMetadata.
   ///

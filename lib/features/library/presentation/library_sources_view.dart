@@ -11,24 +11,27 @@ import 'library_item_shape.dart';
 class LibrarySourcesView extends StatelessWidget {
   const LibrarySourcesView({
     required this.snapshot,
+    required this.onViewIssues,
     required this.onRescan,
     this.onRemove,
     super.key,
   });
 
   final LibrarySnapshot snapshot;
+  final ValueChanged<SourceSummary> onViewIssues;
   final ValueChanged<String>? onRescan;
   final ValueChanged<int>? onRemove;
 
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
-    final emptyState = LibraryEmptyState(
-      icon: Symbols.folder_rounded,
-      title: strings.emptySourcesTitle,
-      description: strings.emptySources,
-    );
-    if (snapshot.sources.isEmpty && snapshot.issues.isEmpty) return emptyState;
+    if (snapshot.sources.isEmpty) {
+      return LibraryEmptyState(
+        icon: Symbols.folder_rounded,
+        title: strings.emptySourcesTitle,
+        description: strings.emptySources,
+      );
+    }
     return ListView(
       key: const PageStorageKey('library-folders'),
       children: [
@@ -66,6 +69,10 @@ class LibrarySourcesView extends StatelessWidget {
                   ActionMenuButton(
                     key: ValueKey('source-menu-${source.id}'),
                     tooltip: strings.sourceActions,
+                    alignmentOffset: Offset(
+                      -MediaQuery.textScalerOf(context).scale(64),
+                      0,
+                    ),
                     children: [
                       MenuItemButton(
                         key: ValueKey('source-rescan-${source.id}'),
@@ -75,6 +82,14 @@ class LibrarySourcesView extends StatelessWidget {
                         leadingIcon: const Icon(Symbols.refresh_rounded),
                         child: Text(strings.scanAgain),
                       ),
+                      if (source.hasIssues &&
+                          source.state != SourceScanState.scanning)
+                        MenuItemButton(
+                          key: ValueKey('source-issues-${source.id}'),
+                          onPressed: () => onViewIssues(source),
+                          leadingIcon: const Icon(Symbols.info_rounded),
+                          child: Text(strings.scanIssues),
+                        ),
                       MenuItemButton(
                         key: ValueKey('source-remove-${source.id}'),
                         onPressed: onRemove == null
@@ -89,22 +104,6 @@ class LibrarySourcesView extends StatelessWidget {
               ),
             ),
           ),
-        if (snapshot.issues.isNotEmpty)
-          ExpansionTile(
-            title: Text(strings.scanIssues),
-            children: [
-              for (final issue in snapshot.issues)
-                ListTile(
-                  title: Text(issue.path),
-                  subtitle: Text(
-                    issue.kind == ScanIssueKind.skipped
-                        ? strings.skippedFile
-                        : strings.unreadableMetadata,
-                  ),
-                ),
-            ],
-          ),
-        if (snapshot.sources.isEmpty) emptyState,
       ],
     );
   }

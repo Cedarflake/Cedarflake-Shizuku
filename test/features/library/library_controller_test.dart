@@ -221,6 +221,9 @@ LibrarySnapshot _prefix(int limit, {int firstId = 0}) => LibrarySnapshot(
 
 class _Gateway implements LibraryGateway {
   @override
+  Future<List<ScanIssue>> scanIssues(int sourceId) async => const [];
+
+  @override
   Future<List<TrackSummary>> playbackTracks() async =>
       (await snapshot()).tracks;
 
