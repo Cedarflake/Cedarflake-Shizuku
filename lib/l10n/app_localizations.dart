@@ -199,6 +199,144 @@ abstract class AppLocalizations {
   /// **'无法保存主题'**
   String get themeSaveFailed;
 
+  /// No description provided for @waveSync.
+  ///
+  /// In zh, this message translates to:
+  /// **'波浪同步'**
+  String get waveSync;
+
+  /// No description provided for @waveNoOutput.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无输出设备'**
+  String get waveNoOutput;
+
+  /// No description provided for @waveNoDelay.
+  ///
+  /// In zh, this message translates to:
+  /// **'无延迟补偿'**
+  String get waveNoDelay;
+
+  /// No description provided for @waveDelay.
+  ///
+  /// In zh, this message translates to:
+  /// **'延后 {ms} ms'**
+  String waveDelay(int ms);
+
+  /// No description provided for @waveDelayLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'波浪延后'**
+  String get waveDelayLabel;
+
+  /// No description provided for @waveMilliseconds.
+  ///
+  /// In zh, this message translates to:
+  /// **'{ms} ms'**
+  String waveMilliseconds(int ms);
+
+  /// No description provided for @waveEarlier.
+  ///
+  /// In zh, this message translates to:
+  /// **'提前 5 毫秒'**
+  String get waveEarlier;
+
+  /// No description provided for @waveLater.
+  ///
+  /// In zh, this message translates to:
+  /// **'延后 5 毫秒'**
+  String get waveLater;
+
+  /// No description provided for @wavePreview.
+  ///
+  /// In zh, this message translates to:
+  /// **'试听节拍'**
+  String get wavePreview;
+
+  /// No description provided for @wavePausePreview.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂停试听'**
+  String get wavePausePreview;
+
+  /// No description provided for @waveFollow.
+  ///
+  /// In zh, this message translates to:
+  /// **'跟拍校准'**
+  String get waveFollow;
+
+  /// No description provided for @waveTap.
+  ///
+  /// In zh, this message translates to:
+  /// **'跟拍'**
+  String get waveTap;
+
+  /// No description provided for @waveTapHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'听到鼓点时点击，或按空格键'**
+  String get waveTapHint;
+
+  /// No description provided for @waveProgress.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} / {total}'**
+  String waveProgress(int count, int total);
+
+  /// No description provided for @waveRestart.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新开始'**
+  String get waveRestart;
+
+  /// No description provided for @waveBack.
+  ///
+  /// In zh, this message translates to:
+  /// **'返回微调'**
+  String get waveBack;
+
+  /// No description provided for @waveReset.
+  ///
+  /// In zh, this message translates to:
+  /// **'重置'**
+  String get waveReset;
+
+  /// No description provided for @waveCancel.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消'**
+  String get waveCancel;
+
+  /// No description provided for @waveSave.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存'**
+  String get waveSave;
+
+  /// No description provided for @waveSaveError.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法保存，请重试'**
+  String get waveSaveError;
+
+  /// No description provided for @waveMuted.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先取消静音'**
+  String get waveMuted;
+
+  /// No description provided for @waveUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法试听，请重试'**
+  String get waveUnavailable;
+
+  /// No description provided for @waveInconsistent.
+  ///
+  /// In zh, this message translates to:
+  /// **'节拍不稳定，请再跟拍一次'**
+  String get waveInconsistent;
+
   /// No description provided for @musicSources.
   ///
   /// In zh, this message translates to:

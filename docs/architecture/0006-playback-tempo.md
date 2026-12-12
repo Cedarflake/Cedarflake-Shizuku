@@ -4,7 +4,8 @@ Status: accepted
 
 ## Context and decision
 
-The seek wave combines estimated tempo with current audio strength and activity.
+The seek wave continuously blends impulsive, elastic and sustained movement from
+current audio evidence. Estimated tempo remains a fallback when live evidence is unavailable.
 Analysis is an optional listening capability; the playback session remains the sole
 owner of audible output and transport.
 
@@ -47,9 +48,16 @@ filter tap avoids that interference. Initialize the player before obtaining its 
 
 MpvPlaybackDynamics owns a persistent isolate, its tap subscription and message ports.
 It retains one active frame and one latest pending frame. BandProcessor performs
-overlap handling, FFT and band smoothing on that worker, with 1024 samples, 32 bands
-and twofold overlap. The worker also measures RMS level and average positive band
-change per second. Activity expresses spectral change, not a beat count or BPM.
+overlap handling and FFT on that worker. Select 1024, 2048 or 4096 samples according
+to sample rate, retaining approximately the experiment's spectral resolution, with
+fourfold overlap. Its public bins contain normalized dB values, so the feature
+adapter restores magnitude before harmonic/percussive separation.
+Activity expresses spectral change, not a beat count or BPM.
+The local dependency adds an optional per-hop callback to its existing processor:
+the snapshot-only API otherwise discards short onsets between tap updates. The
+callback follows the same sample deduplication and FFT, supplies sample-relative
+timestamps and leaves the default snapshot behavior unchanged. Its scope and
+compatibility check are owned by `third_party/mpv_audio_kit/SHIZUKU_PATCH.md`.
 Seek resets the generation and history; time discontinuities do the same. Superseded
 results are rejected, and closing joins the worker before the player is disposed.
 
@@ -58,14 +66,94 @@ generation, playback intent, buffering, seek state and proximity to the playback
 Signal frames do not notify transport or rebuild the playback bar. Analysis failure
 ends that optional stream and falls back without changing playback state.
 
-The wave maps level and spectral activity to a bounded visual strength with exponential
-smoothing: an 80 ms attack time constant follows accents, and a 180 ms release avoids
-abrupt deceleration between them. Strength supplies up to 950 ms of period change and
-BPM at most 150 ms; the resulting cycle is 500–1600 ms. This limits the visible impact of metrical aliases
-without presenting corrected BPM values. The existing Slider input, track geometry
-and paint-only invalidation remain in place. A single Ticker integrates elapsed frame
-time using the current period; frequent signal updates do not restart its clock.
-Frequency updates preserve phase. Pause, hidden views and reduced motion still freeze it.
+The admitted processor provides spectra, not onset or harmonic/percussive evidence.
+The adapter extends these spectra using the methods exercised in the native experiment:
+positive mel-power spectral flux in low/mid/high bands, time/frequency median separation,
+and bounded autocorrelation of the onset envelope. These follow the documented
+[onset strength](https://librosa.org/doc/1.0.1/api/generated/librosa.onset.onset_strength_multi.html),
+[median HPSS](https://librosa.org/doc/1.0.1/api/generated/librosa.decompose.hpss.html) and
+[tempogram](https://librosa.org/doc/1.0.1/api/generated/librosa.feature.tempogram.html)
+methods. The experiment used librosa offline; production reuses the admitted Dart
+FFT and implements only causal feature reduction. It does not bundle Python or
+perform genre classification. Live tap updates are approximately 33 ms apart;
+each update can carry several approximately 10–12 ms FFT hops. Causal history and
+adaptive normalization differ from whole-song, centered analysis.
+Onsets retain their original strength while a bounded 40 ms lookahead confirms the
+peak. The slower H/P measurement uses the middle of a 300 ms history window, adding
+approximately 150 ms of timbre latency without delaying the onset path. A fixed-size
+cumulative percentile histogram normalizes each band's flux; short rolling windows
+would promote a quiet passage's small attacks into strong accents. Seeking and source
+replacement reset this evidence; a fresh position initially has less normalization history.
+The native tap retains at most 4096 samples per channel. At sample rates above
+approximately 124 kHz, a 33 ms interval can omit samples; its decorative evidence
+remains approximate and does not promise sample-continuous onset accuracy.
+
+Presentation combines weighted onset density, sustained energy and rhythmic regularity
+using the accepted experiment's continuous mixture. Percussive evidence gates impulse
+weight so numerous harmonic note attacks do not automatically become forceful kicks.
+The mixture changes wavelength, amplitude and shape; a new accent briefly pushes,
+holds and rebounds the same wave. A shared distance clock translates existing waves
+in logical pixels rather than cycles; dense mixtures move faster than sustained ones
+without multiplying speed by their wavelength. The whole visible track shares one
+wavelength. Its phase anchor follows the visible midpoint with explicit phase
+compensation, so resizing or seeking does not shift the pattern. Uniform wavelength
+changes stretch about this midpoint; their extra crest displacement at either end
+is limited to 20% of the frame's actual forward travel, including during accent
+holds. This keeps density changes from overwhelming translation or reversing crests.
+Mixtures ease over 450 ms and base style over 650 ms. Wavelength uses an 850 ms
+target response subject to that displacement limit; wider visible tracks morph more
+gradually while their translation speed stays independent of window size.
+Accents add a positive, critically damped displacement to the shared distance clock;
+the displacement returns to zero, so repeated accents do not accumulate braking.
+The return cannot consume more than 65% of a frame's baseline travel. Pause retains
+the displacement; seek/source replacement rebases the clock at its displayed distance.
+Amplitude remains bounded to 2–6 logical pixels. No song names, metadata genres or
+hand-authored timestamps influence the mixture.
+
+The existing Material Slider input and paint-only invalidation remain in place.
+Frequent signal updates do not restart its clock, rebuild SliderTheme or request
+layout. The public track-shape extension paints bounded cubic segments proportional
+to visible width. Pause, hidden views and reduced motion freeze the displayed wave.
+Seek and source replacement clear transient evidence while retaining its displayed
+phase and shape. Missing or stale live evidence smoothly returns to the tempo fallback.
+
+## Repeated kick motion
+
+The existing tempo worker also reads the same 22,050 Hz mono buffer for scheduled
+attacks. The analysis uses up to 12 seconds of samples. The detector separates
+35–155, 155–800 and 800–4800 Hz bands. It uses the already packaged fftea 1.5.0+1
+(Apache-2.0) directly for autocorrelation in overlapping 3.2-second windows.
+Local period and phase narrow the search to actual attack edges. Evidence includes
+the bass tail, persistence of midrange harmonics, high-frequency repetition and
+at least two neighbouring attacks. The detector never fills gaps with synthetic beats.
+
+PlaybackTempo maps window-relative times onto the source clock. The cached result
+shares the decoder's fingerprint and cancellation lifetime. Refreshing a window
+cannot retrigger a stroke in progress. The presentation clock interpolates source
+positions for up to 500 ms and schedules a small compression before the attack,
+followed by an accelerated stroke and a short catch. Its displacement returns to
+zero within the beat. The same attack attenuates the live impulse in proportion
+to its weight. Wavelength limits use the resulting net travel, including the catch.
+The existing live mixture continues between hits and whenever analysis is unavailable.
+
+## Output-specific wave timing
+
+While mpv uses automatic WASAPI routing, the Windows runner watches the multimedia render
+endpoint through Core Audio notifications. A worker resolves its identifier and display name.
+The platform thread delivers changes to a single composition-owned subscription. A future
+explicit output selection must report the selected endpoint instead. Preferences key the
+delay by a digest of the endpoint identifier. A missing endpoint disables calibration.
+
+The seek track subtracts the saved delay from the clock used for scheduled strokes.
+Short bounded queues defer live features, accents and tempo changes. A discontinuity
+clears old evidence. Neither audio nor the progress and lyric clocks are rescheduled.
+
+A calibration session owns a separate mpv stream playing a synthesized, temporary mono
+loop through the same automatic output. Both tap sampling and the preview follow reported
+playback positions. Count each beat once. At least five of eight taps must fall within
+90 ms of the median. Round their mean to 5 ms for the initial suggestion. This estimates
+the listener's preferred alignment, including tapping bias. Shutdown joins calibration
+before retiring the listening session.
 
 ## Native packaging
 

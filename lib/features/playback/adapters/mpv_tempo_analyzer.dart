@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 
 import '../../library/adapters/local_file_access.dart';
 import '../application/playback_tempo.dart';
+import 'kick_detector.dart';
 
 typedef _FileKey = ({String path, int length, int modified});
 typedef _SegmentKey = ({_FileKey file, Duration start, Duration length});
@@ -19,7 +20,7 @@ class MpvTempoAnalyzer implements TempoAnalyzer {
     : _temporaryDirectory = temporaryDirectory ?? Directory.systemTemp;
 
   final Directory _temporaryDirectory;
-  final _cache = <_SegmentKey, double?>{};
+  final _cache = <_SegmentKey, TempoEstimate?>{};
 
   @override
   TempoAnalysis analyze(
@@ -47,18 +48,18 @@ class _MpvTempoAnalysis implements TempoAnalysis {
     result = _run();
   }
 
-  static const _sampleRate = 22050;
+  static const _sampleRate = bassBpmSampleRate;
   static const _maxBytes = bassBpmMaxSeconds * _sampleRate * 4;
   final String _path;
   final Duration _start;
   final Duration _length;
-  final Map<_SegmentKey, double?> _cache;
+  final Map<_SegmentKey, TempoEstimate?> _cache;
   final Directory _temporaryDirectory;
   final _cancelled = Completer<void>();
   mpv.Player? _player;
   SendPort? _detectorCancel;
   @override
-  late final Future<double?> result;
+  late final Future<TempoEstimate?> result;
 
   void _requestCancel() {
     if (_cancelled.isCompleted) return;
@@ -72,7 +73,7 @@ class _MpvTempoAnalysis implements TempoAnalysis {
   @override
   void cancel() => _requestCancel();
 
-  Future<double?> _run() async {
+  Future<TempoEstimate?> _run() async {
     Directory? temporary;
     final deadline = Timer(const Duration(seconds: 15), _requestCancel);
     try {
@@ -180,7 +181,7 @@ class _MpvTempoAnalysis implements TempoAnalysis {
     );
   }
 
-  Future<double?> _detectOffThread(String path) async {
+  Future<TempoEstimate?> _detectOffThread(String path) async {
     final ready = ReceivePort();
     final port = ready.sendPort;
     final subscription = ready.listen((message) {
@@ -197,10 +198,10 @@ class _MpvTempoAnalysis implements TempoAnalysis {
   }
 
   // Keep the computation closure outside the instance/listener capture context.
-  static Future<double?> _startDetection(String path, SendPort port) =>
+  static Future<TempoEstimate?> _startDetection(String path, SendPort port) =>
       Isolate.run(() => _detect(path, port));
 
-  static Future<double?> _detect(String path, SendPort ready) async {
+  static Future<TempoEstimate?> _detect(String path, SendPort ready) async {
     var cancelled = false;
     final cancellation = ReceivePort();
     final subscription = cancellation.listen((_) => cancelled = true);
@@ -209,7 +210,7 @@ class _MpvTempoAnalysis implements TempoAnalysis {
     try {
       file = await File(path).open();
       final length = await file.length();
-      if (length < _sampleRate * 4 * 10 ||
+      if (length < _sampleRate * 4 * 4 ||
           length > _maxBytes ||
           length % 4 != 0 ||
           cancelled) {
@@ -217,13 +218,17 @@ class _MpvTempoAnalysis implements TempoAnalysis {
       }
       final bytes = await file.read(length);
       if (cancelled || bytes.length != length) return null;
-      final estimate = analyzeMono(
-        Float32List.sublistView(bytes),
-        sampleRate: _sampleRate,
-      );
+      final pcm = Float32List.sublistView(bytes);
+      final bpm = pcm.length >= _sampleRate * 10 ? analyzeMono(pcm) : null;
       // Native analysis is bounded and synchronous; cancellation joins its return.
       await Future<void>.delayed(Duration.zero);
-      return cancelled ? null : estimate;
+      if (cancelled) return null;
+      final kicks = detectKicks(
+        pcm.length > 12 * _sampleRate
+            ? Float32List.sublistView(pcm, 0, 12 * _sampleRate)
+            : pcm,
+      );
+      return TempoEstimate(bpm, kicks: kicks);
     } finally {
       await file?.close();
       await subscription.cancel();

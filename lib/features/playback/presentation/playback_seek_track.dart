@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/playback_dynamics.dart';
+import 'playback_wave_motion.dart';
 
 /// Supplies the missing wavy track while Slider owns input and accessibility.
 class PlaybackSeekTrack extends StatefulWidget {
@@ -12,6 +14,9 @@ class PlaybackSeekTrack extends StatefulWidget {
     required this.playing,
     required this.child,
     this.bpm,
+    this.position = Duration.zero,
+    this.delay = Duration.zero,
+    this.kicks = const [],
     this.dynamics,
     super.key,
   });
@@ -20,6 +25,9 @@ class PlaybackSeekTrack extends StatefulWidget {
   final bool playing;
   final Slider child;
   final double? bpm;
+  final Duration position;
+  final Duration delay;
+  final List<PlaybackKick> kicks;
   final ValueListenable<PlaybackDynamics?>? dynamics;
 
   @override
@@ -28,70 +36,97 @@ class PlaybackSeekTrack extends StatefulWidget {
 
 class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
     with SingleTickerProviderStateMixin {
-  Duration get _period {
-    final bpm = widget.bpm;
-    if (_strength case final strength?) {
-      final tempo = bpm == null || !bpm.isFinite
-          ? 0.5
-          : ((bpm - 60) / 240).clamp(0.0, 1.0);
-      return Duration(
-        microseconds: ((1600 - strength * 950 - tempo * 150) * 1000).round(),
-      );
-    }
-    if (bpm == null || !bpm.isFinite || bpm <= 0) {
-      return const Duration(milliseconds: 750);
-    }
-    return Duration(
-      microseconds: (120000000 / bpm).clamp(500000, 1800000).round(),
-    );
-  }
-
-  final _phase = ValueNotifier(0.0);
+  final _motion = PlaybackWaveMotion();
+  final _wave = ValueNotifier(const PlaybackWaveState());
   late final _ticker = createTicker(_advance);
   Duration _lastTick = Duration.zero;
+  double _visibleWaveWidth = 0;
+  final _signals = Queue<({Duration due, PlaybackDynamics value})>();
+  final _tempos = Queue<({Duration due, double? bpm})>();
+  double? _bpm;
 
   void _advance(Duration elapsed) {
     final previous = _lastTick;
     _lastTick = elapsed;
-    _phase.value =
-        (_phase.value +
-            (elapsed - previous).inMicroseconds / _period.inMicroseconds) %
-        1;
+    final seconds = (elapsed - previous).inMicroseconds / 1000000;
+    _signalAge += seconds;
+    while (_signals.isNotEmpty && _signals.first.due <= elapsed) {
+      _applySignal(_signals.removeFirst().value);
+    }
+    while (_tempos.isNotEmpty && _tempos.first.due <= elapsed) {
+      _bpm = _tempos.removeFirst().bpm;
+    }
+    _wave.value = _motion.advance(
+      seconds: seconds,
+      visibleWidth: _visibleWaveWidth,
+      features: _signalAge <= 0.5 ? _features : null,
+      accent: _signalAge <= 0.5 ? _pendingAccent : null,
+      bpm: _bpm,
+      position: widget.position - widget.delay,
+      kicks: widget.kicks,
+    );
+    if (seconds > 0) _pendingAccent = null;
   }
 
-  late final _trackShape = _WaveTrackShape(phase: _phase);
+  late final _trackShape = _WaveTrackShape(
+    wave: _wave,
+    onVisibleWidth: (width) => _visibleWaveWidth = width,
+  );
   late final AppLifecycleListener _lifecycle;
   bool _visible = true;
-  double? _strength;
+  PlaybackMotionFeatures? _features;
+  PlaybackAccent? _pendingAccent;
   Duration? _signalPosition;
+  int? _signalGeneration;
+  double _signalAge = double.infinity;
 
   void _dynamicsChanged() {
     final signal = widget.dynamics?.value;
-    if (signal == null ||
-        !signal.levelDb.isFinite ||
-        !signal.activity.isFinite) {
-      _strength = null;
-      _signalPosition = null;
-    } else {
-      final level = ((signal.levelDb + 30) / 24).clamp(0.0, 1.0);
-      final activity = (signal.activity * 4).clamp(0.0, 1.0);
-      final target = (level * 0.85 + activity * 0.15).clamp(0.0, 1.0);
-      final elapsed = _signalPosition == null
-          ? null
-          : signal.position - _signalPosition!;
-      if (_strength == null ||
-          elapsed == null ||
-          elapsed.isNegative ||
-          elapsed > const Duration(milliseconds: 500)) {
-        _strength = target;
-      } else {
-        final smoothingUs = target > _strength! ? 80000 : 180000;
-        final blend = 1 - math.exp(-elapsed.inMicroseconds / smoothingUs);
-        _strength = _strength! + (target - _strength!) * blend;
-      }
-      _signalPosition = signal.position;
+    if (signal == null) {
+      _resetEvidence();
+      return;
     }
-    if (mounted) _syncMotion();
+    final elapsed = _signalPosition == null
+        ? null
+        : signal.position - _signalPosition!;
+    if (_signalGeneration != signal.generation ||
+        elapsed == null ||
+        elapsed.isNegative ||
+        elapsed > const Duration(milliseconds: 500)) {
+      _resetEvidence();
+    }
+    _signalPosition = signal.position;
+    _signalGeneration = signal.generation;
+    if (widget.delay == Duration.zero) {
+      _applySignal(signal);
+    } else if (widget.playing) {
+      // At 30 Hz, half a second holds at most 16 ordinary PCM observations.
+      if (_signals.length >= 32) _signals.removeFirst();
+      _signals.add((due: _lastTick + widget.delay, value: signal));
+    }
+  }
+
+  void _resetEvidence() {
+    _signals.clear();
+    _tempos.clear();
+    _bpm = widget.bpm;
+    _features = null;
+    _pendingAccent = null;
+    _signalPosition = null;
+    _signalGeneration = null;
+    _motion.clearTransient();
+  }
+
+  void _applySignal(PlaybackDynamics signal) {
+    _features = signal.features;
+    if (signal.accent case final accent?) {
+      if (_ticker.isActive &&
+          (_pendingAccent == null ||
+              accentScore(accent) > accentScore(_pendingAccent!))) {
+        _pendingAccent = accent;
+      }
+    }
+    _signalAge = 0;
   }
 
   @override
@@ -122,6 +157,19 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
   @override
   void didUpdateWidget(PlaybackSeekTrack oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.delay != widget.delay ||
+        widget.position < oldWidget.position ||
+        widget.position - oldWidget.position >
+            const Duration(milliseconds: 500)) {
+      _resetEvidence();
+    } else if (oldWidget.bpm != widget.bpm) {
+      if (widget.delay == Duration.zero || !widget.playing) {
+        _bpm = widget.bpm;
+      } else {
+        if (_tempos.length >= 4) _tempos.removeFirst();
+        _tempos.add((due: _lastTick + widget.delay, bpm: widget.bpm));
+      }
+    }
     if (oldWidget.dynamics != widget.dynamics) {
       oldWidget.dynamics?.removeListener(_dynamicsChanged);
       widget.dynamics?.addListener(_dynamicsChanged);
@@ -143,6 +191,7 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
     } else if (!animate && _ticker.isActive) {
       _ticker.stop();
       _lastTick = Duration.zero;
+      _resetEvidence();
     }
   }
 
@@ -151,7 +200,7 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
     child: SizedBox(
       height: 40,
       child: _WaveRepaint(
-        animation: _phase,
+        animation: _wave,
         child: SliderTheme(
           data: SliderTheme.of(context).copyWith(
             trackHeight: 4,
@@ -170,17 +219,17 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
     widget.dynamics?.removeListener(_dynamicsChanged);
     _lifecycle.dispose();
     _ticker.dispose();
-    _phase.dispose();
+    _wave.dispose();
     super.dispose();
   }
 }
 
-// The track reads the phase during paint. Its clock does not change Slider layout,
+// The track reads the wave during paint. Its clock does not change Slider layout,
 // input or semantics, so it must not rebuild SliderTheme on every animation tick.
 class _WaveRepaint extends SingleChildRenderObjectWidget {
   const _WaveRepaint({required this.animation, required super.child});
 
-  final ValueListenable<double> animation;
+  final ValueListenable<PlaybackWaveState> animation;
 
   @override
   _RenderWaveRepaint createRenderObject(BuildContext context) =>
@@ -198,9 +247,9 @@ class _WaveRepaint extends SingleChildRenderObjectWidget {
 class _RenderWaveRepaint extends RenderProxyBox {
   _RenderWaveRepaint(this._animation);
 
-  ValueListenable<double> _animation;
+  ValueListenable<PlaybackWaveState> _animation;
 
-  set animation(ValueListenable<double> value) {
+  set animation(ValueListenable<PlaybackWaveState> value) {
     if (identical(_animation, value)) return;
     if (attached) _animation.removeListener(markNeedsPaint);
     _animation = value;
@@ -222,11 +271,10 @@ class _RenderWaveRepaint extends RenderProxyBox {
 }
 
 class _WaveTrackShape extends SliderTrackShape with BaseSliderTrackShape {
-  const _WaveTrackShape({required this.phase});
+  const _WaveTrackShape({required this.wave, required this.onVisibleWidth});
 
-  final ValueListenable<double> phase;
-  static const _wavelength = 40.0;
-  static const _amplitude = 3.0;
+  final ValueListenable<PlaybackWaveState> wave;
+  final ValueChanged<double> onVisibleWidth;
 
   @override
   Rect getPreferredRect({
@@ -276,6 +324,7 @@ class _WaveTrackShape extends SliderTrackShape with BaseSliderTrackShape {
     final inset = strokeWidth / 2;
     final gap = (sliderTheme.trackGap ?? 6) + inset;
     final activeEnd = progress - gap;
+    onVisibleWidth(math.max(0, activeEnd));
     final inactiveStart = progress + gap;
     final canvas = context.canvas;
     final paint = Paint()
@@ -305,26 +354,20 @@ class _WaveTrackShape extends SliderTrackShape with BaseSliderTrackShape {
         enableAnimation.value,
       )!;
       final path = Path();
-      const frequency = math.pi * 2 / _wavelength;
-      double height(double x) =>
-          _amplitude * math.sin(x * frequency - phase.value * math.pi * 2);
-      double slope(double x) =>
-          _amplitude *
-          frequency *
-          math.cos(x * frequency - phase.value * math.pi * 2);
+      final state = wave.value;
       var x = inset;
-      path.moveTo(x, height(x));
-      // Quarter-wave cubic segments keep work proportional to the visible width.
+      path.moveTo(x, state.height(x));
+      // Eighth-wave cubics also resolve the blended accent's second harmonic.
       while (x < activeEnd) {
-        final next = math.min(x + _wavelength / 4, activeEnd);
+        final next = math.min(x + state.wavelength / 8, activeEnd);
         final third = (next - x) / 3;
         path.cubicTo(
           x + third,
-          height(x) + slope(x) * third,
+          state.height(x) + state.slope(x) * third,
           next - third,
-          height(next) - slope(next) * third,
+          state.height(next) - state.slope(next) * third,
           next,
-          height(next),
+          state.height(next),
         );
         x = next;
       }

@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:cedarflake_shizuku/app/presentation/shizuku_theme.dart';
 import 'package:cedarflake_shizuku/features/playback/presentation/playback_seek_track.dart';
+import 'package:cedarflake_shizuku/features/playback/presentation/playback_wave_motion.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_dynamics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
@@ -34,7 +35,7 @@ void main() {
       ),
     );
     final dynamic shape = theme.data.trackShape;
-    final phase = shape.phase as ValueListenable<double>;
+    final wave = shape.wave as ValueListenable<PlaybackWaveState>;
     var distance = 0.0;
     for (var frame = 0; frame < 60; frame++) {
       if (frame.isEven) {
@@ -44,42 +45,34 @@ void main() {
           position: Duration(milliseconds: frame * 16),
         );
       }
-      final previous = phase.value;
+      final previous = wave.value.phase;
       await tester.pump(const Duration(milliseconds: 16));
-      distance += (phase.value - previous) % 1;
+      distance += (wave.value.phase - previous) % 6.283185307179586;
     }
     // Continuous signal updates must not restart the clock and lose elapsed time.
-    expect(distance, greaterThan(0.63));
-
-    var signalMs = 960;
-    Future<double> periodAfter(
-      double level,
-      double activity,
-      int frames,
-    ) async {
-      var advance = 0.0;
-      for (var frame = 0; frame < frames; frame++) {
-        signalMs += 16;
-        final previous = phase.value;
-        dynamics.value = PlaybackDynamics(
-          levelDb: level,
-          activity: activity,
-          position: Duration(milliseconds: signalMs),
-        );
-        expect(phase.value, previous);
-        await tester.pump(const Duration(milliseconds: 16));
-        advance = (phase.value - previous) % 1;
-      }
-      return 16 / advance;
-    }
-
-    await periodAfter(-24, 0.1, 60);
-    final accent = await periodAfter(-6, 0.25, 8);
-    expect(accent, lessThan(900));
-    final release = await periodAfter(-24, 0.1, 1);
-    expect(release, greaterThan(accent));
-    expect(release, lessThan(900));
-    expect(await periodAfter(-24, 0.1, 24), greaterThan(1100));
+    expect(distance, greaterThan(4));
+    final beforeSeek = wave.value;
+    dynamics.value = const PlaybackDynamics(
+      levelDb: -6,
+      activity: 0.3,
+      position: Duration(seconds: 100),
+      generation: 1,
+    );
+    expect(wave.value, same(beforeSeek));
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(
+      (wave.value.phase - beforeSeek.phase) % 6.283185307179586,
+      lessThan(0.3),
+    );
+    dynamics.value = const PlaybackDynamics(
+      levelDb: -6,
+      activity: 0.3,
+      position: Duration(milliseconds: 100033),
+      generation: 1,
+      accent: PlaybackAccent(strength: 1, low: 1, confidence: 1),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(wave.value.impact, 0);
     await tester.pumpWidget(const SizedBox.shrink());
     expect(tester.binding.transientCallbackCount, 0);
   });
@@ -147,8 +140,6 @@ void main() {
     expect(await pixels(), orderedEquals(beforeTempo));
     await tester.pump(const Duration(milliseconds: 500));
     expect(await pixels(), isNot(orderedEquals(beforeTempo)));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(await pixels(), orderedEquals(beforeTempo));
 
     final beforeSignal = await pixels();
     dynamics.value = const PlaybackDynamics(

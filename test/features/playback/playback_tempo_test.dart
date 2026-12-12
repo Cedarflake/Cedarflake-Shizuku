@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_backend.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_tempo.dart';
+import 'package:cedarflake_shizuku/features/playback/domain/playback_dynamics.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -105,14 +106,18 @@ void main() {
       expect(analyzer.starts.last, const Duration(seconds: 74));
       expect(tempo.bpm, isNull);
       final seek = analyzer.jobs.last;
+      seek.kicks = [const PlaybackKick(6.2, .33, 1)];
       await playback.seek(const Duration(seconds: 40));
       expect(seek.cancelled, isTrue);
       seek.completion.complete(180);
       await Future<void>.delayed(Duration.zero);
       expect(analyzer.starts.last, const Duration(seconds: 34));
+      expect(tempo.kicks, isEmpty);
+      analyzer.jobs.last.kicks = [const PlaybackKick(6.4, .33, .8)];
       analyzer.jobs.last.completion.complete(120);
       await Future<void>.delayed(Duration.zero);
       expect(tempo.bpm, 120);
+      expect(tempo.kicks.single.time, closeTo(40.4, 1e-6));
 
       backend.events.add(const PlaybackUpdate(position: Duration(seconds: 42)));
       final paused = analyzer.jobs.last;
@@ -245,9 +250,11 @@ class _Analyzer implements TempoAnalyzer {
 
 class _Analysis implements TempoAnalysis {
   final completion = Completer<double?>();
+  List<PlaybackKick> kicks = const [];
   bool cancelled = false;
   @override
-  Future<double?> get result => completion.future;
+  Future<TempoEstimate?> get result =>
+      completion.future.then((bpm) => TempoEstimate(bpm, kicks: kicks));
   @override
   void cancel() {
     cancelled = true;

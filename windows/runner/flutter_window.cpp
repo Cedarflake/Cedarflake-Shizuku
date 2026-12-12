@@ -9,6 +9,7 @@
 
 #include <flutter/standard_method_codec.h>
 
+#include "audio_output_channel.h"
 #include "flutter/generated_plugin_registrant.h"
 
 namespace {
@@ -112,6 +113,8 @@ bool FlutterWindow::OnCreate() {
   RegisterPlugins(flutter_controller_->engine());
   activation_.Attach(flutter_controller_->engine()->messenger());
   InitializeSystemThemeChannel();
+  audio_output_ = std::make_unique<AudioOutputChannel>(
+      GetHandle(), flutter_controller_->engine()->messenger());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -137,6 +140,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  audio_output_.reset();
   if (system_theme_channel_) {
     system_theme_channel_->SetMethodCallHandler(nullptr);
     system_theme_channel_.reset();
@@ -153,6 +157,10 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (message == AudioOutputChannel::kOutputChanged && audio_output_) {
+    audio_output_->SendPending();
+    return 0;
+  }
   if (message == WM_DWMCOLORIZATIONCOLORCHANGED) {
     NotifySystemAccentColor();
   }

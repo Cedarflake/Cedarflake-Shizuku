@@ -3,12 +3,39 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:bass_bpm/bass_bpm.dart';
+import 'package:cedarflake_shizuku/features/playback/adapters/kick_detector.dart';
 import 'package:cedarflake_shizuku/features/playback/adapters/mpv_tempo_analyzer.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('a sustained broadband drum must repeat before it drives kicks', () {
+    const rate = 22050;
+    final pcm = Float32List(rate * 6);
+    final drum = Float32List(rate ~/ 5);
+    final noise = math.Random(23);
+    for (var i = 0; i < drum.length; i++) {
+      final t = i / rate;
+      final phase = t * 2 * math.pi;
+      drum[i] =
+          (.43 * math.sin(68 * phase) +
+              .23 * math.sin(340 * phase) +
+              .45 * (noise.nextDouble() - .5)) *
+          math.exp(-3 * t);
+    }
+    pcm.setAll(rate * 2, drum);
+    expect(detectKicks(pcm), isEmpty);
+    for (var beat = 1; beat < 17; beat++) {
+      pcm.setAll(beat * (rate ~/ 3), drum);
+    }
+    final kicks = detectKicks(pcm);
+    for (final beat in [6, 7, 8, 9]) {
+      final hit = kicks.singleWhere((k) => (k.time - beat / 3).abs() < .02);
+      expect(hit.weight, greaterThan(.35));
+    }
+  });
 
   test(
     'native decoding detects tempo and invalidates replaced-file estimates',
@@ -84,7 +111,8 @@ Future<double?> _analyze(
   Duration start = Duration.zero,
 }) => analyzer
     .analyze(path, start: start, length: const Duration(seconds: 12))
-    .result;
+    .result
+    .then((estimate) => estimate?.bpm);
 
 Uint8List _wave(double? bpm, {double? secondBpm}) {
   const rate = 22050;

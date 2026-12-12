@@ -30,6 +30,10 @@ void main() {
     expect(loud.activity.isFinite, isTrue);
     expect(loud.activity, greaterThan(0));
     expect(loud.position, const Duration(milliseconds: 150));
+    expect(loud.features, isNotNull);
+    expect(loud.features!.energy, inInclusiveRange(0, 1));
+    expect(loud.features!.sustain, inInclusiveRange(0, 1));
+    expect(loud.generation, quiet.generation);
 
     final remaining = analyzer.stream.toList();
     await analyzer.close().timeout(_timeout);
@@ -47,7 +51,7 @@ void main() {
     await tap.ready;
     final initial = _next(analyzer);
     tap.add(_tone(100, amplitude: 0.02));
-    await initial;
+    final beforeSeek = await initial;
 
     final afterSeek = _next(analyzer);
     tap.add(_tone(150, amplitude: 0.02));
@@ -59,6 +63,36 @@ void main() {
     expect(result.position, const Duration(milliseconds: 175));
     expect(result.levelDb, greaterThan(-10));
     expect(result.activity, 0);
+    expect(result.accent, isNull);
+    expect(result.features!.impactDensity, 0);
+    expect(result.generation, greaterThan(beforeSeek.generation));
+  });
+
+  test('format changes and missing audio retire spectral history', () async {
+    final tap = _Tap();
+    final analyzer = MpvPlaybackDynamics(tap.stream);
+    addTearDown(() async {
+      await analyzer.close().timeout(_timeout);
+      await tap.close();
+    });
+    await tap.ready;
+    var next = _next(analyzer);
+    tap.add(_tone(100, amplitude: 0.5));
+    final initial = await next;
+    next = _next(analyzer);
+    tap.add(_tone(130, amplitude: 0.5, sampleRate: 44100));
+    final changed = await next;
+    expect(changed.generation, greaterThan(initial.generation));
+    expect(changed.activity, 0);
+    expect(changed.accent, isNull);
+
+    next = _next(analyzer);
+    tap.add(_tone(340, amplitude: 0.5, sampleRate: 44100));
+    final afterGap = await next;
+    expect(afterGap.generation, greaterThan(changed.generation));
+    expect(afterGap.features!.regularity, 0);
+    expect(afterGap.features!.impactDensity, 0);
+    expect(afterGap.accent, isNull);
   });
 
   test('input error ends analysis without forwarding the error', () async {
@@ -112,8 +146,11 @@ class _Tap {
   Future<void> close() => _controller.close();
 }
 
-mpv.PcmFrame _tone(int milliseconds, {required double amplitude}) {
-  const sampleRate = 48000;
+mpv.PcmFrame _tone(
+  int milliseconds, {
+  required double amplitude,
+  int sampleRate = 48000,
+}) {
   final samples = Float32List(4096);
   final first = milliseconds * sampleRate ~/ 1000 - samples.length;
   for (var i = 0; i < samples.length; i++) {

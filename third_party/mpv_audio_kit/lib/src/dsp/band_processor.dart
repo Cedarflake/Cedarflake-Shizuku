@@ -154,7 +154,10 @@ final class BandProcessor {
   /// next FFT (less than `fftSize / overlapFactor` samples since the
   /// last one). `null` is also returned when the input has invalid
   /// metadata so the caller can simply ignore it.
-  FftFrame? process(PcmFrame frame) {
+  /// [onSpectrum] receives each completed FFT rather than only the last snapshot.
+  /// Its timestamp is the window's final sample, relative to [frame]'s end PTS.
+  /// Omit it to retain the single-snapshot API and its allocation behavior.
+  FftFrame? process(PcmFrame frame, {void Function(FftFrame)? onSpectrum}) {
     final samples = frame.samples;
     final channels = frame.channels;
     final sampleRate = frame.sampleRate;
@@ -208,6 +211,15 @@ final class BandProcessor {
       if (_samplesUntilNextHop <= 0 && _samplesInRing >= fftSize) {
         _samplesUntilNextHop = hopSize;
         _runFftOnRing(sampleRate, fftSize);
+        if (onSpectrum != null) {
+          final remaining = samplesPerChannel - 1 - i;
+          final timestamp =
+              frame.timestamp -
+              Duration(
+                microseconds: (remaining * 1000000 / sampleRate).round(),
+              );
+          onSpectrum(_emit(timestamp, sampleRate));
+        }
         didFft = true;
       }
     }

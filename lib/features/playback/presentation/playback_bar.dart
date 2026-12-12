@@ -215,6 +215,7 @@ class _PlaybackBarState extends State<PlaybackBar> {
                   PlaybackProgress(
                     state: state,
                     bpm: widget.tempo?.bpm,
+                    kicks: widget.tempo?.kicks ?? const [],
                     dynamics: widget.session.playback.dynamics,
                     onSeek: widget.session.playback.seek,
                   ),

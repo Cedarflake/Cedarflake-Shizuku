@@ -5,6 +5,7 @@ import '../../../l10n/app_localizations.dart';
 import '../domain/playback_state.dart';
 import '../domain/playback_dynamics.dart';
 import 'playback_seek_track.dart';
+import 'wave_sync_scope.dart';
 
 String playbackTime(Duration value) {
   final seconds = value.inSeconds.clamp(0, 359999);
@@ -17,6 +18,7 @@ class PlaybackProgress extends StatefulWidget {
     required this.state,
     required this.onSeek,
     this.bpm,
+    this.kicks = const [],
     this.dynamics,
     super.key,
   });
@@ -24,6 +26,7 @@ class PlaybackProgress extends StatefulWidget {
   final PlaybackSnapshot state;
   final ValueChanged<Duration> onSeek;
   final double? bpm;
+  final List<PlaybackKick> kicks;
   final ValueListenable<PlaybackDynamics?>? dynamics;
 
   @override
@@ -173,10 +176,17 @@ class _PlaybackProgressState extends State<PlaybackProgress>
             ),
             Expanded(
               child: PlaybackSeekTrack(
+                delay: Duration(
+                  milliseconds: WaveSyncScope.of(context)?.delayMs ?? 0,
+                ),
                 bpm: widget.bpm,
+                position: state.position,
+                kicks: widget.kicks,
                 dynamics: widget.dynamics,
                 playing:
-                    state.phase == PlaybackPhase.playing && !state.buffering,
+                    state.phase == PlaybackPhase.playing &&
+                    !state.buffering &&
+                    state.pendingSeek == null,
                 child: Slider(
                   key: const ValueKey('playback-seek'),
                   value: value,

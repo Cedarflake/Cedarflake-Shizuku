@@ -11,6 +11,8 @@
 #include "win32_window.h"
 #include "single_instance.h"
 
+class AudioOutputChannel;
+
 // A window that does nothing but host a Flutter view.
 class FlutterWindow : public Win32Window {
  public:
@@ -35,6 +37,7 @@ class FlutterWindow : public Win32Window {
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
+  std::unique_ptr<AudioOutputChannel> audio_output_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       system_theme_channel_;
 };

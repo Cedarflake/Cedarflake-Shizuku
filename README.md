@@ -54,3 +54,7 @@ Local music, extracted artwork and development tools are excluded from source an
 For an isolated acceptance catalog, set `SHIZUKU_DATA_DIRECTORY` for the application process to an
 empty scratch directory. Normal startup uses the platform application-support directory. Do not
 point this setting at a source music folder. Synthetic test audio lives under `test/fixtures`.
+
+## Development blog
+
+- [我只是想给 Shizuku 的进度条加条波浪](docs/blog/shizuku-wave/README.md)

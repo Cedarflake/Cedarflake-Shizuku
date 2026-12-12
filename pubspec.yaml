@@ -28,6 +28,7 @@ dependencies:
   path: 1.9.1
   ffi: 2.2.0
   crypto: 3.0.8
+  fftea: 1.5.0+1
   image: 4.13.1
   mpv_audio_kit:
     path: third_party/mpv_audio_kit
