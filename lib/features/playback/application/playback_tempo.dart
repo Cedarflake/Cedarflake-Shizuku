@@ -2,11 +2,19 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../domain/playback_dynamics.dart';
 import '../domain/playback_state.dart';
 import 'playback_controller.dart';
 
+class TempoEstimate {
+  const TempoEstimate(this.bpm, {this.kicks = const []});
+
+  final double? bpm;
+  final List<PlaybackKick> kicks;
+}
+
 abstract interface class TempoAnalysis {
-  Future<double?> get result;
+  Future<TempoEstimate?> get result;
   void cancel();
 }
 
@@ -35,6 +43,7 @@ class PlaybackTempo extends ChangeNotifier {
   final _estimates = <double>[];
   int _misses = 0;
   double? _bpm;
+  List<PlaybackKick> _kicks = const [];
   int _revision = 0;
   bool _pending = false;
   bool _closed = false;
@@ -42,6 +51,7 @@ class PlaybackTempo extends ChangeNotifier {
   Future<void>? _work;
 
   double? get bpm => _bpm;
+  List<PlaybackKick> get kicks => _kicks;
 
   void _playbackChanged() {
     if (_closed) return;
@@ -91,27 +101,36 @@ class PlaybackTempo extends ChangeNotifier {
     _schedule();
   }
 
-  void _setBpm(double? value) {
-    if (_bpm == value) return;
-    _bpm = value;
-    notifyListeners();
-  }
-
   void _resetEstimate() {
     _estimates.clear();
     _sampledStart = null;
     _misses = 0;
-    _setBpm(null);
+    if (_bpm == null && _kicks.isEmpty) return;
+    _kicks = const [];
+    _bpm = null;
+    notifyListeners();
   }
 
-  void _accept(Duration start, double? result) {
+  void _accept(Duration start, TempoEstimate? estimate) {
     // Resuming the same cached segment must not give it extra voting weight.
     if (start == _sampledStart) return;
     _sampledStart = start;
+    final origin = start.inMicroseconds / Duration.microsecondsPerSecond;
+    final previous = _bpm;
+    final hadKicks = _kicks.isNotEmpty;
+    _kicks = [
+      for (final kick in estimate?.kicks ?? const <PlaybackKick>[])
+        PlaybackKick(origin + kick.time, kick.period, kick.weight),
+    ];
+    _acceptBpm(estimate?.bpm);
+    if (_bpm != previous || hadKicks || _kicks.isNotEmpty) notifyListeners();
+  }
+
+  void _acceptBpm(double? result) {
     if (result == null || !result.isFinite || result <= 0) {
       if (++_misses >= 2) {
         _estimates.clear();
-        _setBpm(null);
+        _bpm = null;
       }
       return;
     }
@@ -119,10 +138,10 @@ class PlaybackTempo extends ChangeNotifier {
     _estimates.add(result);
     if (_estimates.length > 3) _estimates.removeAt(0);
     if (_estimates.length == 1) {
-      _setBpm(result);
+      _bpm = result;
     } else if (_estimates.length == 3) {
       final ordered = _estimates.toList()..sort();
-      _setBpm(ordered[1]);
+      _bpm = ordered[1];
     }
   }
 
@@ -140,7 +159,7 @@ class PlaybackTempo extends ChangeNotifier {
     final start = _start;
     _pending = false;
     if (path == null || start == null) return;
-    double? result;
+    TempoEstimate? result;
     try {
       final analysis = _analyzer.analyze(path, start: start, length: _window);
       _analysis = analysis;

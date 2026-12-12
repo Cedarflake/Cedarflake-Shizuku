@@ -13,6 +13,8 @@ class PlaybackSeekTrack extends StatefulWidget {
     required this.playing,
     required this.child,
     this.bpm,
+    this.position = Duration.zero,
+    this.kicks = const [],
     this.dynamics,
     super.key,
   });
@@ -21,6 +23,8 @@ class PlaybackSeekTrack extends StatefulWidget {
   final bool playing;
   final Slider child;
   final double? bpm;
+  final Duration position;
+  final List<PlaybackKick> kicks;
   final ValueListenable<PlaybackDynamics?>? dynamics;
 
   @override
@@ -46,6 +50,8 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
       features: _signalAge <= 0.5 ? _features : null,
       accent: _signalAge <= 0.5 ? _pendingAccent : null,
       bpm: widget.bpm,
+      position: widget.position,
+      kicks: widget.kicks,
     );
     if (seconds > 0) _pendingAccent = null;
   }

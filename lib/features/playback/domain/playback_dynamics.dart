@@ -46,3 +46,12 @@ class PlaybackAccent {
   final double low;
   final double confidence;
 }
+
+/// One measured attack. Time and local spacing are in seconds.
+class PlaybackKick {
+  const PlaybackKick(this.time, this.period, this.weight);
+
+  final double time;
+  final double period;
+  final double weight;
+}

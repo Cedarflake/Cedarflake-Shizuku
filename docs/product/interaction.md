@@ -75,7 +75,10 @@ components and verify the actual window against the reference at each affected d
   continuously mixing short impulses, elastic movement and sustained flow from the
   current audio. Rhythmic attacks, sustained sound and repeating patterns change the
   mixture within a song; no fixed genre preset is selected. Shape and amplitude ease
-  between mixtures while clear accents briefly push and hold the wave. The entire
+  between mixtures while clear accents briefly push and hold the wave. Repeated
+  distorted kicks compress the wave vertically just before the hit and drive a
+  short forward stroke on the attack. Each stroke settles back into the ordinary
+  travel distance. Isolated percussion retains the live response. The entire
   visible wave keeps uniform spacing. Translation responds independently of wavelength;
   spacing changes are gradual and cannot make crests stall or reverse. Dense passages
   increase overall travel, and sustained passages reduce it; repeated accents do not

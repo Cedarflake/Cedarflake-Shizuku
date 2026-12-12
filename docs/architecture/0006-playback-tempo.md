@@ -117,6 +117,25 @@ to visible width. Pause, hidden views and reduced motion freeze the displayed wa
 Seek and source replacement clear transient evidence while retaining its displayed
 phase and shape. Missing or stale live evidence smoothly returns to the tempo fallback.
 
+## Repeated kick motion
+
+The existing tempo worker also reads the same 22,050 Hz mono buffer for scheduled
+attacks. The analysis uses up to 12 seconds of samples. The detector separates
+35–155, 155–800 and 800–4800 Hz bands. It uses the already packaged fftea 1.5.0+1
+(Apache-2.0) directly for autocorrelation in overlapping 3.2-second windows.
+Local period and phase narrow the search to actual attack edges. Evidence includes
+the bass tail, persistence of midrange harmonics, high-frequency repetition and
+at least two neighbouring attacks. The detector never fills gaps with synthetic beats.
+
+PlaybackTempo maps window-relative times onto the source clock. The cached result
+shares the decoder's fingerprint and cancellation lifetime. Refreshing a window
+cannot retrigger a stroke in progress. The presentation clock interpolates source
+positions for up to 500 ms and schedules a small compression before the attack,
+followed by an accelerated stroke and a short catch. Its displacement returns to
+zero within the beat. The same attack attenuates the live impulse in proportion
+to its weight. Wavelength limits use the resulting net travel, including the catch.
+The existing live mixture continues between hits and whenever analysis is unavailable.
+
 ## Native packaging
 
 The local bass_bpm package uses the standard Dart native-assets build hook. Download

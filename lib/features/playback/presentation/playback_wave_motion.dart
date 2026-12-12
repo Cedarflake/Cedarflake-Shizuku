@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../domain/playback_dynamics.dart';
+import 'kick_motion.dart';
 
 typedef _Mix = ({double pulse, double elastic, double flow});
 
@@ -65,6 +66,7 @@ class PlaybackWaveState {
 
 /// One continuously integrated gesture, blending audio evidence rather than genres.
 class PlaybackWaveMotion {
+  final _kick = KickMotion();
   PlaybackWaveState _state = const PlaybackWaveState();
   double _time = 0;
   double _lastAccent = double.negativeInfinity;
@@ -88,6 +90,7 @@ class PlaybackWaveMotion {
 
   /// Seek/new-source evidence retires without moving the displayed wave.
   void clearTransient() {
+    _kick.reset();
     _lastAccent = double.negativeInfinity;
     _accentStrength = 0;
     _travelDistance = _state.distance;
@@ -102,6 +105,8 @@ class PlaybackWaveMotion {
     PlaybackMotionFeatures? features,
     PlaybackAccent? accent,
     double? bpm,
+    Duration position = Duration.zero,
+    List<PlaybackKick> kicks = const [],
   }) {
     if (!seconds.isFinite || seconds <= 0) return _state;
     final dt = math.min(seconds, 1 / 30);
@@ -126,7 +131,16 @@ class PlaybackWaveMotion {
     _sustain = _approach(_sustain, sustain, dt, 0.75);
     _regularity = _approach(_regularity, regularity, dt, 0.9);
 
-    final score = accent == null ? 0.0 : accentScore(accent);
+    _kick.advance(
+      position: position,
+      seconds: seconds,
+      speed: _travelSpeed,
+      kicks: kicks,
+    );
+    // A scheduled stroke owns its attack, including the delayed live onset.
+    final score = accent == null
+        ? 0.0
+        : accentScore(accent) * (1 - _kick.strength);
     final sinceAccent = _time - _lastAccent;
     final threshold = math.max(
       0.14 + 0.42 * math.exp(-sinceAccent / 0.09),
@@ -202,8 +216,10 @@ class PlaybackWaveMotion {
     if (nextOffset < minimumOffset) {
       _kickVelocity = (minimumOffset - _kickOffset) / dt;
     }
+    final previousOffset = _kickOffset;
     _kickOffset = math.max(nextOffset, minimumOffset);
-    final distance = _travelDistance + _kickOffset;
+    final stroke = _kick.offset(travel + _kickOffset - previousOffset);
+    final distance = _travelDistance + _kickOffset + stroke;
     final speed = (distance - _state.distance) / dt;
     final desiredWavelength = _approach(
       _state.wavelength,
@@ -240,17 +256,20 @@ class PlaybackWaveMotion {
                 mix.elastic *
                     _accentStrength *
                     (1.8 * _gaussian(age, 0.035, 0.035) - 0.65 * rebound) +
-                mix.flow * 0.22 * impulse)
+                mix.flow * 0.22 * impulse +
+                _baseAmplitude *
+                    (.96 * _kick.pressure - .23 * _kick.compression))
             .clamp(2, 6),
         dt,
-        0.025,
+        _kick.strength > 0 ? .008 : .025,
       ),
       wavelength: wavelength,
       sharpness: _approach(
         _state.sharpness,
-        (_edge * _evidence + mix.pulse * 0.5 * impulse).clamp(0, 0.78),
+        (_edge * _evidence + mix.pulse * 0.5 * impulse + .58 * _kick.pressure)
+            .clamp(0, 0.78),
         dt,
-        0.025,
+        _kick.strength > 0 ? .008 : .025,
       ),
       impact: _approach(_state.impact, impulse, dt, 0.012),
       pulse: mix.pulse,

@@ -6,6 +6,37 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test(
+    'scheduled kicks survive overlapping windows without doubling or drifting',
+    () {
+      final motion = PlaybackWaveMotion();
+      final baseline = PlaybackWaveMotion();
+      final peaks = <int>[];
+      for (var frame = 0; frame < 180; frame++) {
+        final before = motion.state;
+        final current = motion.advance(
+          seconds: 1 / 60,
+          position: Duration(milliseconds: (frame ~/ 3) * 50),
+          kicks: [
+            PlaybackKick(frame < 61 ? 1 : 1.002, .337, 1),
+            const PlaybackKick(1.337, .337, 1),
+          ],
+          accent: frame == 64 || frame == 84
+              ? const PlaybackAccent(strength: 1, low: 1, confidence: 1)
+              : null,
+          visibleWidth: 1500,
+        );
+        baseline.advance(seconds: 1 / 60, visibleWidth: 1500);
+        expect(current.distance, greaterThan(before.distance));
+        if (current.speed > 150 && before.speed <= 150) peaks.add(frame);
+      }
+      expect(peaks, hasLength(2));
+      expect(peaks[0], closeTo(60, 1));
+      expect(peaks[1], closeTo(80, 1));
+      expect(motion.state.distance, closeTo(baseline.state.distance, 1e-6));
+    },
+  );
+
+  test(
     'one song changes expression without resetting phase or jumping shape',
     () {
       final clock = PlaybackWaveMotion();
