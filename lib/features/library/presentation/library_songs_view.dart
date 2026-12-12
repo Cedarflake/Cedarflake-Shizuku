@@ -102,7 +102,7 @@ class LibrarySongsView extends StatelessWidget {
                                 ),
                                 title: Text(
                                   track.title,
-                                  maxLines: 2,
+                                  maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
                                 subtitle: Text(
@@ -110,7 +110,7 @@ class LibrarySongsView extends StatelessWidget {
                                     track.artist ?? strings.unknownArtist,
                                     track.album,
                                   ].whereType<String>().join(' · '),
-                                  maxLines: 2,
+                                  maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
                                 trailing: Row(
