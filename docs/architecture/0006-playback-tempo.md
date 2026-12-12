@@ -136,6 +136,25 @@ zero within the beat. The same attack attenuates the live impulse in proportion
 to its weight. Wavelength limits use the resulting net travel, including the catch.
 The existing live mixture continues between hits and whenever analysis is unavailable.
 
+## Output-specific wave timing
+
+While mpv uses automatic WASAPI routing, the Windows runner watches the multimedia render
+endpoint through Core Audio notifications. A worker resolves its identifier and display name.
+The platform thread delivers changes to a single composition-owned subscription. A future
+explicit output selection must report the selected endpoint instead. Preferences key the
+delay by a digest of the endpoint identifier. A missing endpoint disables calibration.
+
+The seek track subtracts the saved delay from the clock used for scheduled strokes.
+Short bounded queues defer live features, accents and tempo changes. A discontinuity
+clears old evidence. Neither audio nor the progress and lyric clocks are rescheduled.
+
+A calibration session owns a separate mpv stream playing a synthesized, temporary mono
+loop through the same automatic output. Both tap sampling and the preview follow reported
+playback positions. Count each beat once. At least five of eight taps must fall within
+90 ms of the median. Round their mean to 5 ms for the initial suggestion. This estimates
+the listener's preferred alignment, including tapping bias. Shutdown joins calibration
+before retiring the listening session.
+
 ## Native packaging
 
 The local bass_bpm package uses the standard Dart native-assets build hook. Download

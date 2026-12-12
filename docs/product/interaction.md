@@ -46,6 +46,15 @@ components and verify the actual window against the reference at each affected d
   through Ame-style compact text-and-arrow menu buttons, with a marked current choice. Selection
   applies immediately and is retained across restarts; System follows Windows appearance. A rejected save keeps the current appearance and offers Retry in a snackbar.
   Theme changes preserve the current browser page and playback session.
+- Wave sync in Settings shows the current audio output and its saved correction.
+  Preview a repeating beat and adjust the wave delay from 0 to 500 ms. The side buttons
+  step by 5 ms. Reset sets the draft to zero. Follow beat accepts clicks or Space and
+  hides the wave while collecting eight taps. A consistent result returns to fine tuning
+  for audible comparison. Only Save persists the draft. Cancel and Escape discard it.
+  A change of output closes calibration. Switching back recalls that output's saved value.
+  Preview temporarily pauses the current song. Leaving resumes it only if playback has
+  not been superseded. The correction affects wave motion alone, leaving the seek handle,
+  lyrics, track audio and queue on the original clock.
 - Color generation follows Ame: use the Windows DWM colorization color as the Material tonalSpot
   seed, with a blue fallback. System/Light/Dark controls brightness independently of that seed.
   Use `surfaceDim` for navigation and outer chrome, `surfaceBright` for browsing and supporting

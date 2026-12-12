@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/app_notifications.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../playback/presentation/wave_sync_scope.dart';
+import 'wave_sync_setting.dart';
 import '../application/theme_controller.dart';
 import '../domain/app_theme_mode.dart';
 
@@ -43,6 +45,10 @@ class SettingsPage extends StatelessWidget {
                     const SizedBox(height: 36),
                     if (this.theme case final controller?) ...[
                       _ThemeSetting(controller: controller),
+                      const SizedBox(height: 16),
+                    ],
+                    if (WaveSyncScope.of(context) case final sync?) ...[
+                      WaveSyncSetting(sync: sync),
                       const SizedBox(height: 16),
                     ],
                     Card.filled(

@@ -19,6 +19,10 @@ import '../../features/playback/adapters/local_listening_details_reader.dart';
 import '../../features/playback/adapters/native_lyric_offset_store.dart';
 import '../../features/playback/adapters/native_volume_preference_store.dart';
 import '../../features/playback/application/playback_session.dart';
+import '../../features/playback/application/wave_sync_controller.dart';
+import '../../features/playback/adapters/mpv_calibration_audio.dart';
+import '../../features/playback/adapters/native_wave_delay_store.dart';
+import '../../features/playback/adapters/windows_wave_output.dart';
 
 import '../../features/settings/adapters/native_theme_preference_store.dart';
 import '../../features/settings/application/theme_controller.dart';
@@ -63,6 +67,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
   late final PlaybackSession _session;
   late final ListeningController _listening;
   late final PlaybackTempo _tempo;
+  late final WaveSyncController _waveSync;
   late final ActivationController _activation;
   late final NativeActivationSource _activationSource;
 
@@ -88,6 +93,12 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     );
     _session = PlaybackSession(_playback);
     _tempo = PlaybackTempo(_playback, MpvTempoAnalyzer());
+    _waveSync = WaveSyncController(
+      _playback,
+      const NativeWaveDelayStore(),
+      MpvCalibrationAudio.new,
+      const WindowsWaveOutput(),
+    );
     _listening = ListeningController(
       _playback,
       const LocalListeningDetailsReader(),
@@ -102,6 +113,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
       backend,
       beforeClose: () async {
         await _activationSource.beginClose();
+        await _waveSync.retire();
         await _tempo.retire();
         await _listening.retire();
         await _session.retire();
@@ -137,6 +149,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     session: _session,
     listening: _listening,
     tempo: _tempo,
+    waveSync: _waveSync,
     selectFolder: () => getDirectoryPath(),
   );
 
@@ -145,6 +158,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     _activationSource.dispose();
     _activation.dispose();
     _window.dispose();
+    _waveSync.dispose();
     _tempo.dispose();
     _listening.dispose();
     _session.dispose();

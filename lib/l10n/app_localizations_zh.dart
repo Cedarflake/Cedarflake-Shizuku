@@ -64,6 +64,81 @@ class AppLocalizationsZh extends AppLocalizations {
   String get themeSaveFailed => '无法保存主题';
 
   @override
+  String get waveSync => '波浪同步';
+
+  @override
+  String get waveNoOutput => '暂无输出设备';
+
+  @override
+  String get waveNoDelay => '无延迟补偿';
+
+  @override
+  String waveDelay(int ms) {
+    return '延后 $ms ms';
+  }
+
+  @override
+  String get waveDelayLabel => '波浪延后';
+
+  @override
+  String waveMilliseconds(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String get waveEarlier => '提前 5 毫秒';
+
+  @override
+  String get waveLater => '延后 5 毫秒';
+
+  @override
+  String get wavePreview => '试听节拍';
+
+  @override
+  String get wavePausePreview => '暂停试听';
+
+  @override
+  String get waveFollow => '跟拍校准';
+
+  @override
+  String get waveTap => '跟拍';
+
+  @override
+  String get waveTapHint => '听到鼓点时点击，或按空格键';
+
+  @override
+  String waveProgress(int count, int total) {
+    return '$count / $total';
+  }
+
+  @override
+  String get waveRestart => '重新开始';
+
+  @override
+  String get waveBack => '返回微调';
+
+  @override
+  String get waveReset => '重置';
+
+  @override
+  String get waveCancel => '取消';
+
+  @override
+  String get waveSave => '保存';
+
+  @override
+  String get waveSaveError => '无法保存，请重试';
+
+  @override
+  String get waveMuted => '请先取消静音';
+
+  @override
+  String get waveUnavailable => '无法试听，请重试';
+
+  @override
+  String get waveInconsistent => '节拍不稳定，请再跟拍一次';
+
+  @override
   String get musicSources => '音乐来源';
 
   @override

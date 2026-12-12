@@ -5,6 +5,7 @@ import '../../../l10n/app_localizations.dart';
 import '../domain/playback_state.dart';
 import '../domain/playback_dynamics.dart';
 import 'playback_seek_track.dart';
+import 'wave_sync_scope.dart';
 
 String playbackTime(Duration value) {
   final seconds = value.inSeconds.clamp(0, 359999);
@@ -175,6 +176,9 @@ class _PlaybackProgressState extends State<PlaybackProgress>
             ),
             Expanded(
               child: PlaybackSeekTrack(
+                delay: Duration(
+                  milliseconds: WaveSyncScope.of(context)?.delayMs ?? 0,
+                ),
                 bpm: widget.bpm,
                 position: state.position,
                 kicks: widget.kicks,

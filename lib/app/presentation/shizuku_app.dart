@@ -6,6 +6,8 @@ import '../../features/library/application/library_controller.dart';
 import '../../features/playback/application/playback_session.dart';
 import '../../features/playback/application/listening_controller.dart';
 import '../../features/playback/application/playback_tempo.dart';
+import '../../features/playback/application/wave_sync_controller.dart';
+import '../../features/playback/presentation/wave_sync_scope.dart';
 import '../../features/playback/domain/playback_queue.dart';
 import '../../features/library/application/library_gateway.dart';
 import '../../features/library/domain/library_snapshot.dart';
@@ -30,6 +32,7 @@ class ShizukuApp extends StatelessWidget {
     this.session,
     this.listening,
     this.tempo,
+    this.waveSync,
     this.theme,
     this.accentColor,
     super.key,
@@ -43,6 +46,7 @@ class ShizukuApp extends StatelessWidget {
   final ListeningController? listening;
   final PlaybackTempo? tempo;
   final ThemeController? theme;
+  final WaveSyncController? waveSync;
   final ValueListenable<Color>? accentColor;
 
   @override
@@ -69,7 +73,10 @@ class ShizukuApp extends StatelessWidget {
     theme: shizukuTheme(Brightness.light, seedColor: accentColor?.value),
     darkTheme: shizukuTheme(Brightness.dark, seedColor: accentColor?.value),
     themeMode: mode,
-    builder: (context, child) => InputFocusPolicy(child: child!),
+    builder: (context, child) => WaveSyncScope(
+      notifier: waveSync,
+      child: InputFocusPolicy(child: child!),
+    ),
     home: _ApplicationShell(
       window: window,
       nativeRegions: nativeRegions,
