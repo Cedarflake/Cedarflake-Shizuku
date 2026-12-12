@@ -77,30 +77,18 @@ class _WaveSyncDialogState extends State<WaveSyncDialog> {
           children: [
             Text(
               tapping ? s.waveFollow : s.waveSync,
-              style: theme.textTheme.titleLarge,
+              style: theme.textTheme.headlineSmall,
             ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                Icon(
-                  Symbols.headphones_rounded,
-                  size: 18,
-                  color: colors.onSurfaceVariant,
-                ),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: Text(
-                    session.device.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
+            const SizedBox(height: 4),
+            Text(
+              session.device.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
             ),
-            const SizedBox(height: 21),
+            const SizedBox(height: 20),
             if (issue != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -141,6 +129,44 @@ class _WaveSyncDialogState extends State<WaveSyncDialog> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _CalibrationReading extends StatelessWidget {
+  const _CalibrationReading({
+    required this.label,
+    required this.value,
+    this.reset,
+  });
+
+  final String label;
+  final String value;
+  final Widget? reset;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Expanded(
+          child: Row(
+            children: [
+              Flexible(child: Text(label, style: theme.textTheme.bodyMedium)),
+              ?reset,
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        Text(
+          value,
+          style: theme.textTheme.titleMedium?.copyWith(
+            color: theme.colorScheme.primary,
+            fontFeatures: const [FontFeature.tabularFigures()],
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -187,24 +213,14 @@ class _FinePanel extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 14),
-        Row(
-          children: [
-            Text(s.waveDelayLabel, style: theme.textTheme.bodyLarge),
-            const SizedBox(width: 10),
-            Text(
-              s.waveMilliseconds(ms),
-              style: theme.textTheme.titleLarge?.copyWith(
-                color: c.primary,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            const Spacer(),
-            IconButton(
-              onPressed: ms == 0 ? null : () => session.adjust(0),
-              icon: const Icon(Symbols.restart_alt_rounded, size: 22),
-              tooltip: s.waveReset,
-            ),
-          ],
+        _CalibrationReading(
+          label: s.waveDelayLabel,
+          value: s.waveMilliseconds(ms),
+          reset: IconButton(
+            onPressed: ms == 0 ? null : () => session.adjust(0),
+            icon: const Icon(Symbols.restart_alt_rounded, size: 20),
+            tooltip: s.waveReset,
+          ),
         ),
         Row(
           children: [
@@ -219,7 +235,6 @@ class _FinePanel extends StatelessWidget {
                 child: Slider(
                   value: ms.toDouble(),
                   max: maxWaveDelayMs.toDouble(),
-                  label: s.waveMilliseconds(ms),
                   semanticFormatterCallback: (v) =>
                       s.waveMilliseconds(v.round()),
                   onChanged: (v) => session.adjust(v.round()),
@@ -314,23 +329,12 @@ class _TapPanelState extends State<_TapPanel> {
   Widget build(BuildContext context) {
     final session = widget.session;
     final s = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(s.waveTapHint, style: theme.textTheme.bodyLarge),
-            ),
-            const SizedBox(width: 10),
-            Text(
-              s.waveProgress(session.taps, BeatSamples.target),
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: theme.colorScheme.primary,
-              ),
-            ),
-          ],
+        _CalibrationReading(
+          label: s.waveTapHint,
+          value: s.waveProgress(session.taps, BeatSamples.target),
         ),
         const SizedBox(height: 17),
         Focus(
