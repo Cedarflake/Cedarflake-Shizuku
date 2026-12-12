@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
 import '../domain/playback_dynamics.dart';
+import '../domain/playback_phrasing.dart';
 import 'kick_motion.dart';
+import 'phrase_motion.dart';
 
 typedef _Mix = ({double pulse, double elastic, double flow});
 
@@ -67,6 +69,7 @@ class PlaybackWaveState {
 /// One continuously integrated gesture, blending audio evidence rather than genres.
 class PlaybackWaveMotion {
   final _kick = KickMotion();
+  final _phrase = PhraseMotion();
   PlaybackWaveState _state = const PlaybackWaveState();
   double _time = 0;
   double _lastAccent = double.negativeInfinity;
@@ -78,7 +81,6 @@ class PlaybackWaveMotion {
   double _regularity = 0;
   double _baseSpeed = 160 / 3;
   double _travelSpeed = 160 / 3;
-  double _travelDistance = 0;
   double _kickOffset = 0;
   double _kickVelocity = 0;
   double _baseAmplitude = 3;
@@ -91,9 +93,9 @@ class PlaybackWaveMotion {
   /// Seek/new-source evidence retires without moving the displayed wave.
   void clearTransient() {
     _kick.reset();
+    _phrase.reset();
     _lastAccent = double.negativeInfinity;
     _accentStrength = 0;
-    _travelDistance = _state.distance;
     _kickOffset = _kickVelocity = 0;
     _evidence = 0;
     _fresh = true;
@@ -107,6 +109,7 @@ class PlaybackWaveMotion {
     double? bpm,
     Duration position = Duration.zero,
     List<PlaybackKick> kicks = const [],
+    PlaybackPhrasing? phrasing,
   }) {
     if (!seconds.isFinite || seconds <= 0) return _state;
     final dt = math.min(seconds, 1 / 30);
@@ -197,7 +200,6 @@ class PlaybackWaveMotion {
       0.22,
     );
     final travel = (previousSpeed + _travelSpeed) * 0.5 * dt;
-    _travelDistance += travel;
     if (newAccent) {
       _kickVelocity = math.min(
         220,
@@ -218,22 +220,42 @@ class PlaybackWaveMotion {
     }
     final previousOffset = _kickOffset;
     _kickOffset = math.max(nextOffset, minimumOffset);
-    final stroke = _kick.offset(travel + _kickOffset - previousOffset);
-    final distance = _travelDistance + _kickOffset + stroke;
-    final speed = (distance - _state.distance) / dt;
+    final base = _kick.travel(travel + _kickOffset - previousOffset);
+    final sourceTime = _kick.sourceTime;
+    final protected = _kick.strength >= .28;
+    _phrase.advance(
+      frame: sourceTime == null ? null : phrasing?.at(sourceTime),
+      dt: dt,
+      cruise: _travelSpeed,
+      energy: _energy,
+      pulse: mix.pulse,
+      wavelength: _baseWavelength + mix.flow * _sustain * 8,
+    );
+    final shift = _phrase.travel(
+      base,
+      _travelSpeed,
+      dt,
+      protected: protected,
+      releasing: _kick.releasing,
+    );
+    final distance = _state.distance + shift;
+    final speed = shift / dt;
     final desiredWavelength = _approach(
       _state.wavelength,
-      _baseWavelength + mix.flow * _sustain * 8 - _activity * 2,
+      (_baseWavelength + mix.flow * _sustain * 8 - _activity * 2 + _phrase.span)
+          .clamp(35, 84),
       dt,
       0.85,
     );
     final anchor = visibleWidth.isFinite
         ? math.max(0.0, visibleWidth) / 2
         : _state.anchor;
-    final shift = distance - _state.distance;
     // Uniform spacing must stretch as it changes. Limit the extra crest travel
     // at both visible ends to 20% of translation, including during accent holds.
-    final maximumChange = _state.wavelength * shift * 0.2 / math.max(1, anchor);
+    final maximumChange =
+        _state.wavelength *
+        math.min(shift * .2, 28.2 * dt) /
+        math.max(1, anchor);
     final wavelength = desiredWavelength.clamp(
       _state.wavelength - maximumChange,
       _state.wavelength + maximumChange,
@@ -250,6 +272,7 @@ class PlaybackWaveMotion {
       amplitude: _approach(
         _state.amplitude,
         (_baseAmplitude +
+                (protected ? 0 : _phrase.height) +
                 _energy * 0.65 +
                 mix.flow * _sustain * 0.25 +
                 mix.pulse * 2.25 * impulse +
@@ -266,7 +289,10 @@ class PlaybackWaveMotion {
       wavelength: wavelength,
       sharpness: _approach(
         _state.sharpness,
-        (_edge * _evidence + mix.pulse * 0.5 * impulse + .58 * _kick.pressure)
+        (_edge * _evidence +
+                mix.pulse * 0.5 * impulse +
+                .58 * _kick.pressure +
+                (protected ? 0 : _phrase.edge))
             .clamp(0, 0.78),
         dt,
         _kick.strength > 0 ? .008 : .025,

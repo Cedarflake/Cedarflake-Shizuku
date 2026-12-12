@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/playback_dynamics.dart';
+import '../domain/playback_phrasing.dart';
 import 'playback_wave_motion.dart';
 
 /// Supplies the missing wavy track while Slider owns input and accessibility.
@@ -17,6 +18,7 @@ class PlaybackSeekTrack extends StatefulWidget {
     this.position = Duration.zero,
     this.delay = Duration.zero,
     this.kicks = const [],
+    this.phrasing,
     this.dynamics,
     super.key,
   });
@@ -28,6 +30,7 @@ class PlaybackSeekTrack extends StatefulWidget {
   final Duration position;
   final Duration delay;
   final List<PlaybackKick> kicks;
+  final PlaybackPhrasing? phrasing;
   final ValueListenable<PlaybackDynamics?>? dynamics;
 
   @override
@@ -64,6 +67,7 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
       bpm: _bpm,
       position: widget.position - widget.delay,
       kicks: widget.kicks,
+      phrasing: widget.phrasing,
     );
     if (seconds > 0) _pendingAccent = null;
   }

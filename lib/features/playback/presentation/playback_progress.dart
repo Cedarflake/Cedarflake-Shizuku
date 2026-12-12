@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../l10n/app_localizations.dart';
 import '../domain/playback_state.dart';
 import '../domain/playback_dynamics.dart';
+import '../domain/playback_phrasing.dart';
 import 'playback_seek_track.dart';
 import 'wave_sync_scope.dart';
 
@@ -19,6 +20,7 @@ class PlaybackProgress extends StatefulWidget {
     required this.onSeek,
     this.bpm,
     this.kicks = const [],
+    this.phrasing,
     this.dynamics,
     super.key,
   });
@@ -27,6 +29,7 @@ class PlaybackProgress extends StatefulWidget {
   final ValueChanged<Duration> onSeek;
   final double? bpm;
   final List<PlaybackKick> kicks;
+  final PlaybackPhrasing? phrasing;
   final ValueListenable<PlaybackDynamics?>? dynamics;
 
   @override
@@ -182,6 +185,7 @@ class _PlaybackProgressState extends State<PlaybackProgress>
                 bpm: widget.bpm,
                 position: state.position,
                 kicks: widget.kicks,
+                phrasing: widget.phrasing,
                 dynamics: widget.dynamics,
                 playing:
                     state.phase == PlaybackPhase.playing &&

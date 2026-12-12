@@ -3,14 +3,16 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../domain/playback_dynamics.dart';
+import '../domain/playback_phrasing.dart';
 import '../domain/playback_state.dart';
 import 'playback_controller.dart';
 
 class TempoEstimate {
-  const TempoEstimate(this.bpm, {this.kicks = const []});
+  const TempoEstimate(this.bpm, {this.kicks = const [], this.phrasing});
 
   final double? bpm;
   final List<PlaybackKick> kicks;
+  final PlaybackPhrasing? phrasing;
 }
 
 abstract interface class TempoAnalysis {
@@ -44,12 +46,14 @@ class PlaybackTempo extends ChangeNotifier {
   int _misses = 0;
   double? _bpm;
   List<PlaybackKick> _kicks = const [];
+  PlaybackPhrasing? _phrasing;
   int _revision = 0;
   bool _pending = false;
   bool _closed = false;
   TempoAnalysis? _analysis;
   Future<void>? _work;
 
+  PlaybackPhrasing? get phrasing => _phrasing;
   double? get bpm => _bpm;
   List<PlaybackKick> get kicks => _kicks;
 
@@ -75,16 +79,15 @@ class PlaybackTempo extends ChangeNotifier {
     if (_track != null && active) {
       final elapsed = snapshot.position - _window ~/ 2;
       final lastStart = snapshot.duration - _window;
-      final bounded = snapshot.duration > Duration.zero && elapsed > lastStart
-          ? lastStart
-          : elapsed;
-      start = Duration(
-        microseconds: bounded.isNegative
-            ? 0
-            : bounded.inMicroseconds ~/
-                  _step.inMicroseconds *
-                  _step.inMicroseconds,
-      );
+      // The final window must reach the actual end, even between step boundaries.
+      if (elapsed.isNegative ||
+          snapshot.duration > Duration.zero && lastStart.isNegative) {
+        start = Duration.zero;
+      } else if (snapshot.duration > Duration.zero && elapsed >= lastStart) {
+        start = lastStart;
+      } else {
+        start = _step * (elapsed.inMicroseconds ~/ _step.inMicroseconds);
+      }
     }
     final jumped =
         start != null && _start != null && (start - _start!).abs() > _step;
@@ -105,7 +108,8 @@ class PlaybackTempo extends ChangeNotifier {
     _estimates.clear();
     _sampledStart = null;
     _misses = 0;
-    if (_bpm == null && _kicks.isEmpty) return;
+    if (_bpm == null && _kicks.isEmpty && _phrasing == null) return;
+    _phrasing = null;
     _kicks = const [];
     _bpm = null;
     notifyListeners();
@@ -117,13 +121,22 @@ class PlaybackTempo extends ChangeNotifier {
     _sampledStart = start;
     final origin = start.inMicroseconds / Duration.microsecondsPerSecond;
     final previous = _bpm;
-    final hadKicks = _kicks.isNotEmpty;
+    final hadSchedule = _kicks.isNotEmpty || _phrasing != null;
+    final phrasing = estimate?.phrasing;
+    _phrasing = phrasing == null
+        ? null
+        : PlaybackPhrasing(phrasing.frames, start: origin);
     _kicks = [
       for (final kick in estimate?.kicks ?? const <PlaybackKick>[])
         PlaybackKick(origin + kick.time, kick.period, kick.weight),
     ];
     _acceptBpm(estimate?.bpm);
-    if (_bpm != previous || hadKicks || _kicks.isNotEmpty) notifyListeners();
+    if (_bpm != previous ||
+        hadSchedule ||
+        _kicks.isNotEmpty ||
+        _phrasing != null) {
+      notifyListeners();
+    }
   }
 
   void _acceptBpm(double? result) {

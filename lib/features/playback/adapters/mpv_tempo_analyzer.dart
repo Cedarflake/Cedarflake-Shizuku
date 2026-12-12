@@ -12,6 +12,7 @@ import '../../../audio/ima_wave.dart';
 import '../../library/adapters/local_file_access.dart';
 import '../application/playback_tempo.dart';
 import 'kick_detector.dart';
+import 'phrase_detector.dart';
 
 typedef _FileKey = ({String path, int length, int modified});
 typedef _SegmentKey = ({_FileKey file, Duration start, Duration length});
@@ -226,12 +227,14 @@ class _MpvTempoAnalysis implements TempoAnalysis {
       // Native analysis is bounded and synchronous; cancellation joins its return.
       await Future<void>.delayed(Duration.zero);
       if (cancelled) return null;
-      final kicks = detectKicks(
-        pcm.length > 12 * _sampleRate
-            ? Float32List.sublistView(pcm, 0, 12 * _sampleRate)
-            : pcm,
-      );
-      return TempoEstimate(bpm, kicks: kicks);
+      final window = pcm.length > 12 * _sampleRate
+          ? Float32List.sublistView(pcm, 0, 12 * _sampleRate)
+          : pcm;
+      final kicks = detectKicks(window);
+      await Future<void>.delayed(Duration.zero);
+      if (cancelled) return null;
+      final phrasing = detectPhrasing(window, kicks);
+      return TempoEstimate(bpm, kicks: kicks, phrasing: phrasing);
     } finally {
       await file?.close();
       await subscription.cancel();

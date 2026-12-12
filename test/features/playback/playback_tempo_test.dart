@@ -4,6 +4,7 @@ import 'package:cedarflake_shizuku/features/playback/application/playback_contro
 import 'package:cedarflake_shizuku/features/playback/application/playback_backend.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_tempo.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_dynamics.dart';
+import 'package:cedarflake_shizuku/features/playback/domain/playback_phrasing.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -107,17 +108,21 @@ void main() {
       expect(tempo.bpm, isNull);
       final seek = analyzer.jobs.last;
       seek.kicks = [const PlaybackKick(6.2, .33, 1)];
+      seek.phrasing = const PlaybackPhrasing([]);
       await playback.seek(const Duration(seconds: 40));
       expect(seek.cancelled, isTrue);
       seek.completion.complete(180);
       await Future<void>.delayed(Duration.zero);
       expect(analyzer.starts.last, const Duration(seconds: 34));
       expect(tempo.kicks, isEmpty);
+      expect(tempo.phrasing, isNull);
+      analyzer.jobs.last.phrasing = const PlaybackPhrasing([]);
       analyzer.jobs.last.kicks = [const PlaybackKick(6.4, .33, .8)];
       analyzer.jobs.last.completion.complete(120);
       await Future<void>.delayed(Duration.zero);
       expect(tempo.bpm, 120);
       expect(tempo.kicks.single.time, closeTo(40.4, 1e-6));
+      expect(tempo.phrasing?.start, 34);
 
       backend.events.add(const PlaybackUpdate(position: Duration(seconds: 42)));
       final paused = analyzer.jobs.last;
@@ -147,9 +152,12 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(tempo.bpm, isNull);
       backend.events.add(
-        const PlaybackUpdate(position: Duration(seconds: 179)),
+        const PlaybackUpdate(
+          position: Duration(seconds: 179),
+          duration: Duration(milliseconds: 180650),
+        ),
       );
-      expect(analyzer.starts.last, const Duration(seconds: 168));
+      expect(analyzer.starts.last, const Duration(milliseconds: 168650));
       analyzer.jobs.last.completion.complete(140);
       await Future<void>.delayed(Duration.zero);
       final atEnd = analyzer.jobs.length;
@@ -251,10 +259,12 @@ class _Analyzer implements TempoAnalyzer {
 class _Analysis implements TempoAnalysis {
   final completion = Completer<double?>();
   List<PlaybackKick> kicks = const [];
+  PlaybackPhrasing? phrasing;
   bool cancelled = false;
   @override
-  Future<TempoEstimate?> get result =>
-      completion.future.then((bpm) => TempoEstimate(bpm, kicks: kicks));
+  Future<TempoEstimate?> get result => completion.future.then(
+    (bpm) => TempoEstimate(bpm, kicks: kicks, phrasing: phrasing),
+  );
   @override
   void cancel() {
     cancelled = true;

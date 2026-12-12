@@ -136,6 +136,29 @@ zero within the beat. The same attack attenuates the live impulse in proportion
 to its weight. Wavelength limits use the resulting net travel, including the catch.
 The existing live mixture continues between hits and whenever analysis is unavailable.
 
+## Phrasing and dynamics
+
+The tempo worker reuses the same mono window and the admitted fftea transform.
+A centered 1024-sample Hann window advances every 10 ms. Positive mel flux with
+a two-hop lag supplies midrange arrivals. Comparing neighboring pitch bands
+before and after each arrival separates changing notes from sustained energy.
+Local continuity, recurring attacks and accompaniment gate the effect so gaps
+between spoken syllables do not drive the melodic response.
+
+The worker publishes a 50 Hz envelope with the existing segment result. No PCM
+or spectra enter the presentation cache. The interpolation clock and output
+delay are shared with scheduled strokes. Centered statistics use the available
+window, so the first and last phrases and a fresh seek have less context than
+whole-recording analysis. Missing windows ease back to the live mixture.
+
+Closely spaced notes increase travel and shorten spacing. Individual pitched
+attacks lift and decay with their measured spacing. A persistent low end with
+room between attacks adds height. An abrupt, sustained drop after a moving
+phrase eases travel and height until the sound returns. Scheduled strikes retain
+their measured time and compression. Dense runs recover part of the slow return
+after each strike, independently of the stroke's own displacement. The rate of
+stretch at either visible end is also capped at 28.2 logical pixels per second.
+
 ## Output-specific wave timing
 
 While mpv uses automatic WASAPI routing, the Windows runner watches the multimedia render
@@ -144,7 +167,7 @@ The platform thread delivers changes to a single composition-owned subscription.
 explicit output selection must report the selected endpoint instead. Preferences key the
 delay by a digest of the endpoint identifier. A missing endpoint disables calibration.
 
-The seek track subtracts the saved delay from the clock used for scheduled strokes.
+The seek track subtracts the saved delay from the clock used for scheduled strokes and phrasing.
 Short bounded queues defer live features, accents and tempo changes. A discontinuity
 clears old evidence. Neither audio nor the progress and lyric clocks are rescheduled.
 

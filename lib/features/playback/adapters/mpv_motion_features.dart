@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
 
 import '../domain/playback_dynamics.dart';
+import 'mel_flux.dart';
 
 /// Causal spectral evidence for motion; owns no decoder, FFT, or playback clock.
 class MpvMotionFeatures {
@@ -14,7 +15,7 @@ class MpvMotionFeatures {
   final _scales = List.generate(3, (_) => _FluxScale());
   final _onsets = _OnsetPeaks();
   final _rhythm = _RhythmEvidence();
-  _MelFlux? _mel;
+  MelFlux? _mel;
   Float32List? _previousBins;
   double? _previousTime;
   int _sampleRate = 0;
@@ -58,7 +59,7 @@ class MpvMotionFeatures {
           ? 0
           : math.exp((value * 80 - 80) * math.ln10 / 20);
     }
-    final flux = (_mel ??= _MelFlux(bins.length, hzPerBin)).process(magnitude);
+    final flux = (_mel ??= MelFlux(bins.length, hzPerBin)).process(magnitude);
     for (var band = 0; band < 3; band++) {
       flux[band] = _scales[band].normalize(flux[band], time);
     }
@@ -256,78 +257,6 @@ class _FluxScale {
     _nextUpdate = 0;
   }
 }
-
-class _MelFlux {
-  _MelFlux(int binCount, double hzPerBin) {
-    final low = _toMel(30);
-    final high = _toMel(math.min(8000, binCount * hzPerBin));
-    final edges = List.generate(98, (i) => _toHz(low + (high - low) * i / 97));
-    for (var i = 0; i < 96; i++) {
-      final start = (edges[i] / hzPerBin).ceil().clamp(0, binCount);
-      final end = (edges[i + 2] / hzPerBin).ceil().clamp(start, binCount);
-      final weights = Float64List(end - start);
-      final area = 2 / (edges[i + 2] - edges[i]);
-      for (var j = start; j < end; j++) {
-        final hz = j * hzPerBin;
-        weights[j - start] =
-            math.max(
-              0.0,
-              math.min(
-                (hz - edges[i]) / (edges[i + 1] - edges[i]),
-                (edges[i + 2] - hz) / (edges[i + 2] - edges[i + 1]),
-              ),
-            ) *
-            area;
-      }
-      final frequency = _toHz(low + (high - low) * i / 95);
-      _filters.add((
-        start: start,
-        weights: weights,
-        band: frequency < 250 ? 0 : (frequency < 2500 ? 1 : 2),
-      ));
-    }
-  }
-
-  final _filters = <({int start, Float64List weights, int band})>[];
-  Float64List? _previous;
-
-  Float64List process(Float64List magnitude) {
-    final current = Float64List(96);
-    for (var i = 0; i < _filters.length; i++) {
-      final filter = _filters[i];
-      var power = 0.0;
-      for (var j = 0; j < filter.weights.length; j++) {
-        final value = magnitude[filter.start + j];
-        power += value * value * filter.weights[j];
-      }
-      current[i] = 10 * math.log(math.max(power, 1e-12)) / math.ln10;
-    }
-    final flux = Float64List(3);
-    final counts = Int32List(3);
-    final previous = _previous;
-    if (previous != null) {
-      for (var i = 0; i < current.length; i++) {
-        final band = _filters[i].band;
-        final reference = math.max(
-          previous[i],
-          math.max(previous[math.max(0, i - 1)], previous[math.min(95, i + 1)]),
-        );
-        flux[band] += math.max(0.0, current[i] - reference);
-        counts[band]++;
-      }
-      for (var i = 0; i < 3; i++) {
-        if (counts[i] > 0) flux[i] /= counts[i];
-      }
-    }
-    _previous = current;
-    return flux;
-  }
-}
-
-double _toMel(double hz) =>
-    hz < 1000 ? hz * 3 / 200 : 15 + math.log(hz / 1000) * 27 / math.log(6.4);
-double _toHz(double mel) =>
-    mel < 15 ? mel * 200 / 3 : 1000 * math.exp((mel - 15) * math.log(6.4) / 27);
 
 class _RhythmEvidence {
   static const _step = 0.03;

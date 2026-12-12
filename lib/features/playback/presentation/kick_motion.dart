@@ -15,6 +15,12 @@ class KickMotion {
   double _offset = 0;
   double pressure = 0;
   double compression = 0;
+  double? get sourceTime => _reportAge <= .5 ? _clock : null;
+  bool get releasing {
+    final hit = _active;
+    return hit != null && _clock >= hit.time + .036 * _scale;
+  }
+
   double get strength => _active?.weight ?? 0;
 
   void reset() {
@@ -81,13 +87,14 @@ class KickMotion {
 
   // Offset is relative to ordinary travel and returns to zero each beat.
   // The floor reserves forward motion even during a coincident spring return.
-  double offset(double travel) {
+  double travel(double baseline) {
     final hit = _active;
     final desired = hit == null
         ? 0.0
         : _lead((_clock - hit.time) / _scale) * _scale * _velocity * hit.weight;
-    _offset += (desired - _offset).clamp(-.975 * travel, 4.5 * travel);
-    return _offset;
+    final delta = (desired - _offset).clamp(-.975 * baseline, 4.5 * baseline);
+    _offset += delta;
+    return baseline + delta;
   }
 
   static double _lead(double t) {

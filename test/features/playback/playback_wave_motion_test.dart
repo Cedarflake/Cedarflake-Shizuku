@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:cedarflake_shizuku/features/playback/domain/playback_dynamics.dart';
+import 'package:cedarflake_shizuku/features/playback/domain/playback_phrasing.dart';
 import 'package:cedarflake_shizuku/features/playback/presentation/playback_wave_motion.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -61,6 +62,61 @@ void main() {
       run(_sustained, 300);
       expect(clock.state.flow, greaterThan(clock.state.pulse));
       expect(clock.state.speed, lessThan(impulsive.speed));
+    },
+  );
+
+  test(
+    'a dense phrase eases the catch without changing the scheduled strike',
+    () {
+      final motion = PlaybackWaveMotion();
+      final reference = PlaybackWaveMotion();
+      final phrase = PlaybackPhrasing(
+        List.filled(
+          3 * PlaybackPhrasing.framesPerSecond,
+          const PhraseFrame(
+            music: 1,
+            density: 11,
+            contrast: 0,
+            contour: 0,
+            run: 0,
+            articulation: 0,
+            note: 0,
+            bass: 0,
+            lull: 0,
+            strikes: 1,
+          ),
+        ),
+        start: 20,
+      );
+      const hits = [PlaybackKick(21, .333, 1)];
+      var catchTravel = 0.0, originalCatch = 0.0;
+      for (var frame = 0; frame < 120; frame++) {
+        final position = Duration(
+          microseconds: 20000000 + (frame * 1e6 / 60).round(),
+        );
+        final base = reference.advance(
+          seconds: 1 / 60,
+          position: position,
+          kicks: hits,
+          features: _percussive,
+        );
+        final current = motion.advance(
+          seconds: 1 / 60,
+          position: position,
+          kicks: hits,
+          features: _percussive,
+          phrasing: phrase,
+        );
+        if (frame >= 59 && frame <= 62) {
+          expect(current.speed, closeTo(base.speed, 1e-6));
+          expect(current.amplitude, closeTo(base.amplitude, 1e-6));
+        }
+        if (frame >= 64 && frame <= 72) {
+          catchTravel += current.speed / 60;
+          originalCatch += base.speed / 60;
+        }
+      }
+      expect(catchTravel, greaterThan(originalCatch));
     },
   );
 
