@@ -74,6 +74,7 @@ class TrackArtwork extends StatefulWidget {
 }
 
 class _TrackArtworkState extends State<TrackArtwork> {
+  DisposableBuildContext<_TrackArtworkState>? _imageContext;
   ImageProvider? _requested;
   String? _requestedPath;
   ImageProvider? _displayed;
@@ -131,7 +132,10 @@ class _TrackArtworkState extends State<TrackArtwork> {
   void _resolve(ImageProvider provider, {ImageProvider? fallback}) {
     final revision = _revision;
     final image = ResizeImage.resizeIfNeeded(_pixels, null, provider);
-    final stream = image.resolve(createLocalImageConfiguration(context));
+    final stream = ScrollAwareImageProvider(
+      context: _imageContext ??= DisposableBuildContext(this),
+      imageProvider: image,
+    ).resolve(createLocalImageConfiguration(context));
     var ready = false;
     final listener = ImageStreamListener(
       (info, _) {
@@ -179,6 +183,7 @@ class _TrackArtworkState extends State<TrackArtwork> {
   void dispose() {
     _revision++;
     _stopListening();
+    _imageContext?.dispose();
     super.dispose();
   }
 

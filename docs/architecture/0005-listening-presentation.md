@@ -93,6 +93,12 @@ mouse dragging. Existing ScrollController ownership, lazy lists and ReorderableL
 unchanged. Controller-replacing wheel packages cannot also serve the lyric view's private controller;
 the shared adapter reuses the existing verified extension instead of adding another scrolling system.
 
+The library and queue measure two-line rows at the current text scale so scrollbar jumps
+can skip intervening rows. Flutter's thumb drag reports zero activity velocity. TrackListPhysics
+therefore also uses the distance of a drag update to recommend deferring uncached artwork
+for a frame. Image and the queue's artwork resolver both use ScrollAwareImageProvider, which
+can return cached images immediately and drop requests for rows that have left the tree.
+
 The accepted official mini-player example expands the complete playback container, moves the
 artwork independently, and fades text and controls between layouts. OpenContainer 3.0.0 scales
 its complete destination through an internal FittedBox without a supported opt-out, so it does

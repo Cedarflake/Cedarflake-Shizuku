@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/action_menu_button.dart';
 import '../../../app/presentation/app_notifications.dart';
+import '../../../app/presentation/track_list_physics.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/library_controller.dart';
 import '../domain/library_snapshot.dart';
@@ -43,6 +44,8 @@ class LibrarySongsView extends StatelessWidget {
       child: CustomScrollView(
         key: const PageStorageKey('library-songs'),
         semanticChildCount: count,
+        physics: TrackListPhysics(),
+        scrollCacheExtent: TrackListPhysics.cacheExtent,
         slivers: [
           SliverToBoxAdapter(
             child: IndexedSemantics(index: 0, child: _song(context, 0)),
@@ -77,6 +80,7 @@ class LibrarySongsView extends StatelessWidget {
   Widget _song(BuildContext context, int index) {
     final strings = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
+    final count = snapshot.tracks.length;
     final track = snapshot.tracks[index];
     final canRetry =
         controller.isReady && !controller.importing && !snapshot.scanning;
@@ -104,8 +108,10 @@ class LibrarySongsView extends StatelessWidget {
       margin: EdgeInsets.zero,
       elevation: 0,
       color: colors.surfaceContainerLow,
-      shape: libraryItemShape(index, snapshot.tracks.length),
-      clipBehavior: Clip.antiAlias,
+      shape: libraryItemShape(index, count),
+      clipBehavior: index == 0 || index == count - 1
+          ? Clip.antiAlias
+          : Clip.none,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -116,7 +122,7 @@ class LibrarySongsView extends StatelessWidget {
                 16,
                 index == 0 ? 8 : 0,
                 24,
-                index == snapshot.tracks.length - 1 ? 8 : 0,
+                index == count - 1 ? 8 : 0,
               ),
               textColor: track.unplayable ? colors.onSurfaceVariant : null,
               onTap: track.unplayable
@@ -192,7 +198,7 @@ class LibrarySongsView extends StatelessWidget {
                     ),
             ),
           ),
-          if (index < snapshot.tracks.length - 1) const Divider(height: 1),
+          if (index < count - 1) const Divider(height: 1),
         ],
       ),
     );

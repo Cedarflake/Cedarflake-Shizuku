@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/action_menu_button.dart';
 import '../../../app/presentation/scroll_tooltip_dismissal.dart';
+import '../../../app/presentation/track_list_physics.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/listening_controller.dart';
 import '../application/playback_session.dart';
@@ -35,6 +36,8 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
   static const _rowShape = RoundedRectangleBorder(
     borderRadius: BorderRadius.all(Radius.circular(16)),
   );
+
+  static const _rowPadding = EdgeInsets.symmetric(horizontal: 8, vertical: 2);
 
   List<QueueEntry>? _draggedEntries;
   PlaybackSession get session => widget.session;
@@ -125,6 +128,15 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                           child: ReorderableListView.builder(
                             key: const PageStorageKey('queue-list'),
                             scrollController: widget.scrollController,
+                            physics: TrackListPhysics(),
+                            scrollCacheExtent: TrackListPhysics.cacheExtent,
+                            // Measure a single two-line row at the current text scale
+                            // so dragging the thumb can skip intervening tracks.
+                            prototypeItem: const ListTile(
+                              contentPadding: _rowPadding,
+                              title: Text(' '),
+                              subtitle: Text(' '),
+                            ),
                             buildDefaultDragHandles: false,
                             proxyDecorator: (child, index, animation) =>
                                 AnimatedBuilder(
@@ -181,10 +193,7 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                                   selectedTileColor: colors.secondaryContainer,
                                   selectedColor: colors.onSecondaryContainer,
                                   shape: _rowShape,
-                                  contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
-                                  ),
+                                  contentPadding: _rowPadding,
                                   onTap: session.isRetiring
                                       ? null
                                       : () => session.playEntry(entry.id),

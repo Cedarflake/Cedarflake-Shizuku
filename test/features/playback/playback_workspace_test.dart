@@ -957,6 +957,64 @@ void main() {
     expect(attempts, 3);
   });
 
+  testWidgets('dragging either scrollbar skips offscreen tracks', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final playback = await pumpPlayer(
+      tester,
+      FakePlaybackBackend(),
+      trackCount: 500,
+    );
+    await tester.tap(find.byKey(const ValueKey('track-0')));
+    await finishPlayback(tester, playback);
+    await tester.tap(find.byKey(const ValueKey('play-pause')));
+    await tester.tap(find.byKey(const ValueKey('open-queue')));
+    await tester.pumpAndSettle();
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer();
+    addTearDown(mouse.removePointer);
+    for (final name in ['library-songs', 'queue-list']) {
+      final list = find.byKey(PageStorageKey(name));
+      final scroll = tester
+          .state<ScrollableState>(
+            find.descendant(of: list, matching: find.byType(Scrollable)).first,
+          )
+          .position;
+      final rect = tester.getRect(list);
+      final thumb = rect.topRight + const Offset(-3, 16);
+      scroll.jumpTo(1);
+      await tester.pump();
+      await mouse.moveTo(thumb);
+      await tester.pumpAndSettle();
+
+      // Count new rows, including rows discarded before the frame is painted.
+      var rows = 0;
+      final previous = debugOnRebuildDirtyWidget;
+      debugOnRebuildDirtyWidget = (element, builtOnce) {
+        previous?.call(element, builtOnce);
+        if (!builtOnce && element.widget is ListTile) rows++;
+      };
+      try {
+        await mouse.down(thumb);
+        await mouse.moveTo(rect.bottomRight - const Offset(3, 4));
+        await tester.pump();
+        expect(scroll.extentAfter, closeTo(0, .01), reason: name);
+        await mouse.moveTo(thumb - const Offset(0, 8));
+        await tester.pump();
+        expect(scroll.extentBefore, closeTo(0, .01), reason: name);
+      } finally {
+        debugOnRebuildDirtyWidget = previous;
+        await mouse.up();
+      }
+      expect(rows, lessThan(50), reason: name);
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   testWidgets('queue drag cannot reorder a replacement collection', (
     tester,
   ) async {
@@ -1094,8 +1152,9 @@ Future<PlaybackController> pumpPlayer(
   FakePlaybackBackend? backend, {
   Future<PlaybackBackend> Function()? factory,
   ListeningDetailsReader? detailsReader,
+  int trackCount = 20,
 }) async {
-  final library = LibraryController(() async => _Gateway());
+  final library = LibraryController(() async => _Gateway(trackCount));
   final playback = PlaybackController(factory ?? () async => backend!);
   final window = WindowController(FakeWindowBackend());
   final listening = detailsReader == null
@@ -1130,6 +1189,9 @@ Future<PlaybackController> pumpPlayer(
 }
 
 class _Gateway implements LibraryGateway {
+  _Gateway(this.trackCount);
+  final int trackCount;
+
   @override
   Future<int?> reviewIssues() async => null;
   @override
@@ -1143,7 +1205,7 @@ class _Gateway implements LibraryGateway {
   @override
   Future<LibrarySnapshot> snapshot() async => LibrarySnapshot(
     tracks: List.generate(
-      20,
+      trackCount,
       (id) => TrackSummary(
         id: id,
         sourceId: 1,
