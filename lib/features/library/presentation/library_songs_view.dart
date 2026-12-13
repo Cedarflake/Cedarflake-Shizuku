@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/action_menu_button.dart';
 import '../../../app/presentation/explorer_actions.dart';
+import '../../../app/presentation/song_information.dart';
 import '../../../app/presentation/app_notifications.dart';
 import '../../../app/presentation/track_list_locator.dart';
 import '../../../app/presentation/track_list_physics.dart';
@@ -229,9 +230,14 @@ class LibrarySongsView extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
               trailing: track.missing
-                  ? const SizedBox.square(
+                  ? SizedBox.square(
                       dimension: ActionMenuButton.extent,
-                      child: Center(child: Icon(Symbols.link_off_rounded)),
+                      child: IconButton(
+                        tooltip: strings.songInformation,
+                        icon: const Icon(Symbols.link_off_rounded),
+                        onPressed: () =>
+                            SongInformation.showMissing(context, track),
+                      ),
                     )
                   : Row(
                       mainAxisSize: MainAxisSize.min,
@@ -263,6 +269,7 @@ class LibrarySongsView extends StatelessWidget {
                                 child: Text(strings.addToQueue),
                               ),
                             ],
+                            SongInformation.libraryItem(context, track),
                             ExplorerActions.item(
                               context,
                               track.path,

@@ -70,6 +70,16 @@ class DartAudioMetadataReader implements AudioMetadataReader {
         discNumber: fields.discNumber,
         trackNumber: fields.trackNumber,
         genre: _present(fields.genre),
+        year: switch (parsed) {
+          metadata.Mp3Metadata() => parsed.year ?? parsed.originalReleaseYear,
+          metadata.VorbisMetadata() => parsed.date.firstOrNull?.year,
+          metadata.Mp4Metadata() => parsed.year?.year,
+          metadata.RiffMetadata() => parsed.year?.year,
+          metadata.ApeMetadata() => parsed.date?.year,
+        },
+        bitDepth: parsed is metadata.VorbisMetadata
+            ? parsed.bitsPerSample
+            : null,
         lyrics: _present(fields.lyrics),
         durationMs: durationMs != null && durationMs > 0 ? durationMs : null,
         artworkData: artwork.data,

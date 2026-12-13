@@ -18,6 +18,8 @@ class InspectedAudio {
     this.discNumber,
     this.trackNumber,
     this.genre,
+    this.year,
+    this.bitDepth,
     this.lyrics,
     this.durationMs,
     this.artworkData,
@@ -32,6 +34,8 @@ class InspectedAudio {
   final int? discNumber;
   final int? trackNumber;
   final String? genre;
+  final int? year;
+  final int? bitDepth;
   final String? lyrics;
   final int? durationMs;
   final Uint8List? artworkData;

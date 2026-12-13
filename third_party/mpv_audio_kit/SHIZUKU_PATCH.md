@@ -55,6 +55,11 @@ untimed null output and reads end-file events. It checks the first 80 ms by defa
 A separate, time-limited mode measures a suspect file's end position. Inconclusive probes
 remain distinct from confirmed unsupported audio. The scan owner disposes both handles.
 
+For read-only song information, `LibraryProbe.describe` opens an isolated paused client,
+reads the selected audio track's demuxer properties at file load and releases each property
+string and the client. It shares the local probe restrictions and three-second event budget.
+No stream properties are inferred from the current player's output device.
+
 ## Disposal patch
 
 The upstream implementation can finish `Player.dispose()` while a detached retry

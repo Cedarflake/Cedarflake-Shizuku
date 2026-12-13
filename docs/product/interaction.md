@@ -77,6 +77,9 @@ components and verify the actual window against the reference at each affected d
 - Search belongs to the browsing header. The rail import action invokes source registration.
 - The bottom playback bar persists across browsing and the full now-playing presentation. The
   application session owns playback independently of navigation and widget lifetime.
+- In R8, place playback speed in the playback bar's overflow menu. Allow fine adjustments
+  from 0.5× to 2× and a direct reset to 1×. Preserve pitch by default. Keep lyrics and
+  the progress wave synchronized with the media position at the selected rate.
 - Browsing content sits in a rounded surface beside the rail. The rounded playback bar shares
   that content column, leaving navigation full-height. The first row contains track identity,
   transport and volume controls. Keep the transport group centered at all supported widths,
@@ -141,7 +144,11 @@ Folder selection cancellation leaves the library unchanged. Accepted imports imm
 operation state with progress, a working cancel action and accessible completion/failure feedback.
 The library stays usable during scanning. If a folder has unresolved file issues, the scan
 result offers View. The folder's overflow menu in Folders opens the same details after
-the notification expires. Show the affected names, reasons and original paths on request.
+the notification expires. Show affected names, reasons and selectable paths for up to
+100 entries. File Explorer selects a file or opens a directory. Retry checks one entry.
+Retry all covers the source's entire issue list, including entries beyond the display limit.
+Stop preserves completed work. Refresh the remaining issues without starting playback,
+rebuilding the queue or advancing a paused folder scan.
 Keep the folder list free of inline issue summaries. A single unreadable file does not fail
 the rest of the scan.
 
@@ -154,6 +161,14 @@ If the catalog cannot open, show recovery in place of the empty-library prompt.
 Display original tag text and user-entered names. Fall back to the original filename when a title
 is absent. Artwork comes from admitted embedded or local sources; placeholder artwork is visibly
 generic. Source registration does not move, rename or duplicate the original collection.
+
+Song information opens from a song row's menu, a queue entry or the Now playing title
+context menu. Show artwork, original tags, duration, file location, size and available audio
+properties in one selectable, read-only dialog. Resolve moved entries at invocation. When
+a file is offline, show the stored details and mark the file unavailable.
+In R6, enable editing for supported writable files. Only an explicit Save writes tags.
+Revalidate the file before saving, preserve the audio and unrelated fields, then refresh
+the catalog. Cancel leaves the file unchanged.
 
 The tab divider spans the content surface. The first tab label aligns with the start of the
 list. Tab state layers round the upper corners and meet the divider at the bottom.

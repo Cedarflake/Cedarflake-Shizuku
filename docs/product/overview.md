@@ -20,11 +20,11 @@ boundaries, and the [candidate registry](../development/dependency-candidates.md
 
 | Area | Required behavior |
 | --- | --- |
-| Music library | Folder registration/import, incremental scanning and automatic synchronization, including interruption, source unavailability and source relocation. |
-| Metadata and artwork | Music-tag and embedded-artwork extraction; original-language metadata preservation; derived-artwork cache separated from durable application data. |
+| Music library | Folder registration/import, incremental scanning and automatic synchronization, including interruption, source unavailability and relocation. Locate and retry individual scan issues or retry all issues for one source. |
+| Metadata and artwork | Read and display song tags, artwork and file properties. Preserve original languages and keep derived artwork separate from durable data. Explicit tag edits update the source file. |
 | Browsing | Tracks, albums, artists, genres and folders, with sorting and immediate track/album/artist search. |
 | Formats | MP3, FLAC, WAV, AAC, Opus and Ogg as baseline fixtures; validate their actual containers and codecs during backend admission. |
-| Playback | Play/pause, seek, independent volume, sequential and shuffled playback, track and queue repeat. |
+| Playback | Play/pause, seek, independent volume, sequential and shuffled playback, track and queue repeat. Adjust speed from 0.5× to 2× with pitch correction enabled by default and a direct return to 1×. |
 | Queue | Play next, reorder, remove and clear, with predictable current-track and previous/next behavior. |
 | Output | Output-device selection, disconnection handling and replacement recovery. |
 | Listening quality | Gapless playback, crossfade, loudness handling, equalizer presets, preamp gain and clipping protection. |
@@ -77,6 +77,8 @@ Global shortcuts beyond media keys, file associations, application-level backup/
 application updates remain candidates requiring a separate scope decision. Installation, upgrade
 compatibility and data migrations are part of release qualification.
 
-Cataloging and playback preserve source files. Tag editing, source-file organization and deletion
-are outside the agreed feature set. Local music and extracted third-party artwork remain development
-material and are excluded from distribution.
+Cataloging, retrying inspections, viewing song information and playback preserve source files.
+Saving an explicit tag edit is the only media write in scope. Revalidate the selected file before
+saving, preserve audio and unrelated tags, and refresh the catalog after a successful write.
+Unsupported or read-only files remain viewable. File organization and deletion are out of scope.
+Local music and extracted third-party artwork are excluded from distribution.

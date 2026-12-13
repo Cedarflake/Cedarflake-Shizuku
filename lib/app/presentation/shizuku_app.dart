@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../features/library/application/library_controller.dart';
+import '../../features/library/adapters/local_song_file_reader.dart';
+import '../../features/library/application/song_file_reader.dart';
 import '../../features/library/application/library_browser.dart';
 import '../../features/playback/application/playback_session.dart';
 import '../../features/playback/application/listening_controller.dart';
@@ -22,12 +24,14 @@ import 'explorer_actions.dart';
 import 'input_focus_policy.dart';
 import 'shizuku_scroll_behavior.dart';
 import 'shizuku_theme.dart';
+import 'song_information.dart';
 
 class ShizukuApp extends StatelessWidget {
   const ShizukuApp({
     required this.window,
     this.nativeRegions = true,
     this.explorer = openInExplorer,
+    this.readSongFile = readLocalSongFile,
     this.library,
     this.sortStore,
     this.selectFolder,
@@ -42,6 +46,7 @@ class ShizukuApp extends StatelessWidget {
 
   final WindowController window;
   final OpenInExplorer explorer;
+  final ReadSongFile readSongFile;
   final bool nativeRegions;
   final LibraryController? library;
   final LibrarySortStore? sortStore;
@@ -82,7 +87,11 @@ class ShizukuApp extends StatelessWidget {
       child: ExplorerActions(
         open: explorer,
         trackPath: (id) => library?.trackById(id)?.path,
-        child: InputFocusPolicy(child: child!),
+        child: SongInformation(
+          readFile: readSongFile,
+          trackById: (id) => library?.trackById(id),
+          child: InputFocusPolicy(child: child!),
+        ),
       ),
     ),
     home: _ApplicationShell(

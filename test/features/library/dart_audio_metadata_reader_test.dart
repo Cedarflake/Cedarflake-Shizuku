@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:cedarflake_shizuku/features/library/adapters/dart_audio_metadata_reader.dart';
+import 'package:cedarflake_shizuku/features/library/adapters/local_song_file_reader.dart';
 import 'package:cedarflake_shizuku/features/library/domain/inspected_audio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as paths;
@@ -19,6 +20,25 @@ void main() {
   File fixtureCopy(String name) =>
       File(paths.join('test', 'fixtures', 'audio_metadata', name))
           .copySync(paths.join(temporary.path, '音楽 – $name'));
+
+  test(
+    'song information reads source parameters and releases the file',
+    () async {
+      final file = fixtureCopy('tagged.flac');
+      final original = file.readAsBytesSync();
+      final info = (await readLocalSongFile(file.path))!;
+      expect(info.tags?.title, '星の航路');
+      expect(info.codec, 'flac');
+      expect(info.bitDepth, 16);
+      expect(info.channels, 2);
+      expect(info.sampleRate, 48000);
+      expect(info.durationMs, 3000);
+      expect(info.size, original.length);
+      expect(file.readAsBytesSync(), original);
+      file.deleteSync();
+      expect(await readLocalSongFile(file.path), isNull);
+    },
+  );
 
   for (final extension in ['mp3', 'flac', 'm4a', 'ogg', 'opus']) {
     test(

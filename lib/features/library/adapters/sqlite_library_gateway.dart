@@ -156,6 +156,18 @@ class SqliteLibraryGateway implements SynchronizedLibraryGateway {
     ),
   );
   @override
+  Future<int> retryScanIssues(SourceSummary source, {String? path}) async {
+    if (_closing) throw const LibraryFailure('stopped');
+    final remaining = await _call('retryScanIssues', (
+      source.id,
+      source.path,
+      path,
+    ));
+    if (remaining == null) throw const LibraryFailure('stopped');
+    return remaining as int;
+  }
+
+  @override
   Future<int?> reviewIssues() async => await _call('review') as int?;
   @override
   Future<void> retryTrack(int id) async {
@@ -277,6 +289,7 @@ void _libraryWorker((SendPort, String) arguments) {
   var trackRevision = 0;
   Future<void>? active;
   var stopping = false;
+  var stopGeneration = 0;
   var retiring = false;
   final progressClock = Stopwatch()..start();
   void changed({bool force = false}) {
@@ -468,10 +481,12 @@ void _libraryWorker((SendPort, String) arguments) {
     try {
       Object? value;
       final action = request['action'];
+      final generation = stopGeneration;
       if (backgroundSource != null &&
           const {
             'review',
             'retryTrack',
+            'retryScanIssues',
             'import',
             'relocate',
             'cleanMissing',
@@ -513,6 +528,35 @@ void _libraryWorker((SendPort, String) arguments) {
               )
               .map((row) => Map<String, Object?>.from(row))
               .toList();
+        case 'retryScanIssues':
+          if (retiring || generation != stopGeneration) {
+            throw const LibraryFailure('stopped');
+          }
+          if (active != null) throw const LibraryFailure('busy');
+          final (source, root, path) =
+              request['argument'] as (int, String, String?);
+          final pass = _SourceScan(catalog, inspector, () => stopping, changed);
+          // Stop and close join cleanup without inheriting the request's error.
+          final done = Completer<void>();
+          stopping = false;
+          active = done.future;
+          try {
+            await Future<void>.delayed(Duration.zero);
+            if (!stopping) await artworkCache.initialize(() => stopping);
+            if (stopping) throw const LibraryFailure('stopped');
+            value = await pass.retryIssues(source, root, path);
+          } finally {
+            try {
+              inspector.close();
+              if (pass.changed) {
+                trackRevision++;
+                changed(force: true);
+              }
+            } finally {
+              active = null;
+              done.complete();
+            }
+          }
         case 'review':
         case 'retryTrack':
           if (active != null || retiring) throw const LibraryFailure('busy');
@@ -597,6 +641,7 @@ void _libraryWorker((SendPort, String) arguments) {
           updateWatches();
           changed(force: true);
         case 'stop':
+          stopGeneration++;
           stopping = true;
           await active;
         case 'close':

@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:cedarflake_shizuku/app/presentation/shizuku_app.dart';
+import 'package:cedarflake_shizuku/app/presentation/explorer_actions.dart';
+import 'package:cedarflake_shizuku/app/window/file_explorer.dart';
 import 'package:cedarflake_shizuku/app/window/window_controller.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_controller.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_gateway.dart';
@@ -429,6 +431,7 @@ void main() {
   testWidgets('scan result and folder menu open the same source issues', (
     tester,
   ) async {
+    final opened = <(String, bool)>[];
     const issuePath = r'C:\Music\原版专辑\unreadable.flac';
     final gateway = _Gateway(_library(SourceScanState.scanning))
       ..issues = const [
@@ -439,7 +442,15 @@ void main() {
           kind: ScanIssueKind.metadata,
         ),
       ];
-    final controller = await _pumpLibrary(tester, gateway, settle: false);
+    final controller = await _pumpLibrary(
+      tester,
+      gateway,
+      settle: false,
+      explorer: (path, {required select}) async {
+        opened.add((path, select));
+        return true;
+      },
+    );
     await tester.pumpAndSettle();
     gateway.value = _library(SourceScanState.complete, hasIssues: true);
     await controller.refresh();
@@ -466,10 +477,18 @@ void main() {
       tester.widget<SelectableText>(find.byType(SelectableText)).data,
       issuePath,
     );
+    await tester.tap(find.byTooltip('在资源管理器中打开'));
+    await tester.pumpAndSettle();
+    expect(opened, [(issuePath, true)]);
+    await tester.tap(find.byTooltip('重试'));
+    await tester.pumpAndSettle();
+    expect(gateway.retried, [(1, issuePath)]);
+    expect(gateway.issues.single.sourceId, 2);
+    expect(details, findsNothing);
     await tester.tap(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.byType(TextButton),
+      find.text(
+        MaterialLocalizations.of(tester.element(find.byType(AlertDialog)))
+            .closeButtonLabel,
       ),
     );
     await tester.pumpAndSettle();
@@ -635,6 +654,7 @@ Future<LibraryController> _pumpLibrary(
   WidgetTester tester,
   _Gateway gateway, {
   Future<String?> Function()? selectFolder,
+  OpenInExplorer explorer = openInExplorer,
   bool settle = true,
   ThemeController? theme,
 }) async {
@@ -651,6 +671,7 @@ Future<LibraryController> _pumpLibrary(
     ShizukuApp(
       window: window,
       theme: theme,
+      explorer: explorer,
       library: controller,
       nativeRegions: false,
       selectFolder: selectFolder ?? () async => null,
@@ -665,6 +686,18 @@ class _Gateway implements LibraryGateway {
   Future<int?> reviewIssues() async => null;
   @override
   Future<void> retryTrack(int id) async {}
+  @override
+  Future<int> retryScanIssues(SourceSummary source, {String? path}) async {
+    retried.add((source.id, path));
+    issues = issues
+        .where(
+          (i) => i.sourceId != source.id || (path != null && i.path != path),
+        )
+        .toList();
+    return 0;
+  }
+
+  final retried = <(int, String?)>[];
 
   _Gateway(this.value);
   LibrarySnapshot value;

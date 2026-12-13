@@ -344,6 +344,83 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scanIssues => '扫描问题';
 
   @override
+  String get retryAllIssues => '全部重试';
+
+  @override
+  String get retryingIssues => '正在重试';
+
+  @override
+  String get retryStopped => '已停止重试';
+
+  @override
+  String get issueUnresolved => '问题仍然存在';
+
+  @override
+  String get issueResolved => '已解决';
+
+  @override
+  String get noScanIssues => '本次扫描的问题已全部解决';
+
+  @override
+  String issuesRemaining(int count) {
+    return '仍有 $count 项问题';
+  }
+
+  @override
+  String get retryIssuesUnavailable => '暂时无法重试';
+
+  @override
+  String get songInformation => '歌曲信息';
+
+  @override
+  String get songGenre => '流派';
+
+  @override
+  String get releaseYear => '发行年份';
+
+  @override
+  String get discNumber => '碟号';
+
+  @override
+  String get trackNumber => '曲序';
+
+  @override
+  String get albumArtist => '专辑艺人';
+
+  @override
+  String get fileName => '文件名';
+
+  @override
+  String get filePath => '路径';
+
+  @override
+  String get fileFormat => '格式';
+
+  @override
+  String get audioCodec => '编码';
+
+  @override
+  String get sampleRate => '采样率';
+
+  @override
+  String get audioBitrate => '比特率';
+
+  @override
+  String get averageBitrate => '平均比特率';
+
+  @override
+  String get bitDepth => '位深';
+
+  @override
+  String get audioChannels => '声道数';
+
+  @override
+  String get fileSize => '文件大小';
+
+  @override
+  String get songFileUnavailable => '无法读取文件，仅显示已有信息';
+
+  @override
   String get scanCompleteWithIssues => '扫描完成，部分文件需检查';
 
   @override

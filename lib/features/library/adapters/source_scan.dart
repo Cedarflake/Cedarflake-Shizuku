@@ -34,6 +34,8 @@ Stream<String?> _watchSource(String root, String dataDirectory) =>
           return event.path;
         });
 
+enum _ScanMode { manual, reconcile, changes, retry }
+
 /// Manual scans retain their durable work queue. Background checks share the
 /// same inspection and publication path but never overwrite a user checkpoint.
 class _SourceScan {
@@ -48,13 +50,7 @@ class _SourceScan {
   bool changed = false;
   bool _complete = true;
 
-  Future<void> run(
-    int source,
-    String root, {
-    required bool background,
-    Set<String>? paths,
-  }) async {
-    final table = background ? 'pending' : 'work';
+  void _prepare(int source, String root) {
     if (!catalog.available(source, root)) {
       throw const LibraryFailure('unavailable');
     }
@@ -72,6 +68,15 @@ class _SourceScan {
         source_id INTEGER,path TEXT PRIMARY KEY,kind TEXT);
       DELETE FROM pending;
     ''');
+  }
+
+  Future<void> run(
+    int source,
+    String root, {
+    required bool background,
+    Set<String>? paths,
+  }) async {
+    _prepare(source, root);
     var resumed = false;
     if (background) {
       if (paths == null) {
@@ -97,87 +102,13 @@ class _SourceScan {
       ).isEmpty;
     }
 
-    final pulse = Stopwatch()..start();
-    while (!stopping()) {
-      final queue = db.select(
-        'SELECT path,kind FROM $table WHERE source_id=? LIMIT 1',
-        [source],
-      );
-      if (queue.isEmpty) break;
-      final path = queue.first['path'] as String;
-      final directory = queue.first['kind'] == 'directory';
-      void Function()? publish;
-      try {
-        if (!isLocalReadablePath(path)) {
-          if (directory) _complete = false;
-          publish = () => inspector.issue(source, path, 'skipped');
-        } else if (directory) {
-          await for (final entry in Directory(path).list(followLinks: false)) {
-            if (stopping()) break;
-            if (entry is Directory ||
-                (entry is File && _audioPath(entry.path))) {
-              db.execute('INSERT OR IGNORE INTO $table VALUES(?,?,?)', [
-                source,
-                entry.path,
-                entry is Directory ? 'directory' : 'file',
-              ]);
-            } else if (entry is Link) {
-              _complete = false;
-            }
-            if (!background) progress();
-          }
-          if (stopping()) break;
-          publish = () {
-            db.execute('DELETE FROM issues WHERE source_id=? AND path_key=?', [
-              source,
-              key(path),
-            ]);
-            if (db.updatedRows > 0) changed = true;
-          };
-        } else {
-          publish = await _file(source, path, background);
-          if (stopping()) break;
-        }
-      } on SqliteException {
-        rethrow;
-      } catch (_) {
-        if (path == root || !catalog.available(source, root)) rethrow;
-        if (directory) _complete = false;
-        publish = () => inspector.issue(source, path, 'inspection');
-      }
-      if (paths == null) {
-        db.execute('INSERT OR IGNORE INTO seen VALUES(?)', [key(path)]);
-      }
-      void retire() {
-        publish?.call();
-        db.execute('DELETE FROM $table WHERE source_id=? AND path=?', [
-          source,
-          path,
-        ]);
-        if (!background) {
-          db.execute('UPDATE sources SET visited=visited+1 WHERE id=?', [
-            source,
-          ]);
-        }
-      }
-
-      if (publish == null && background) {
-        retire();
-      } else {
-        _transaction(db, retire);
-        if (publish != null && (!directory || !_complete)) changed = true;
-      }
-      if (!background) progress();
-      if (!background || pulse.elapsedMilliseconds >= 8) {
-        await Future<void>.delayed(Duration.zero);
-        pulse.reset();
-      }
-    }
-
+    final mode = !background
+        ? _ScanMode.manual
+        : paths == null
+        ? _ScanMode.reconcile
+        : _ScanMode.changes;
+    await _drain(source, root, mode);
     if (stopping()) return;
-    if (!catalog.available(source, root)) {
-      throw const LibraryFailure('unavailable');
-    }
     if (resumed) {
       // Files added under a retired directory during a pause were not watched.
       // Reconcile the complete source before publishing scan completion.
@@ -211,11 +142,161 @@ class _SourceScan {
     }
   }
 
+  Future<int> retryIssues(int source, String root, String? path) async {
+    if (db.select(
+      "SELECT 1 FROM sources WHERE id=? AND path=? AND state<>'unavailable'",
+      [source, root],
+    ).isEmpty) {
+      throw const LibraryFailure('unavailable');
+    }
+    _prepare(source, root);
+    final scope = path == null ? 'source_id=?' : 'source_id=? AND path_key=?';
+    final args = <Object>[source, if (path != null) key(path)];
+    // Snapshot the full selection before individual publications change issues.
+    db.execute(
+      "INSERT INTO pending SELECT source_id,path,'issue' FROM issues WHERE $scope ORDER BY path_key",
+      args,
+    );
+    await _drain(source, root, _ScanMode.retry);
+    if (stopping()) throw const LibraryFailure('stopped');
+    // A directory remains retryable if interrupted while processing its children.
+    db.execute(
+      'DELETE FROM issues WHERE source_id=? AND path_key IN (SELECT path_key FROM seen)',
+      [source],
+    );
+    if (db.updatedRows > 0) changed = true;
+    return db
+            .select('SELECT count(*) AS n FROM issues WHERE $scope', args)
+            .single['n']
+        as int;
+  }
+
+  Future<void> _drain(int source, String root, _ScanMode mode) async {
+    final background = mode != _ScanMode.manual;
+    final retry = mode == _ScanMode.retry;
+    final table = background ? 'pending' : 'work';
+    final pulse = Stopwatch()..start();
+    while (!stopping()) {
+      final queue = db.select(
+        'SELECT path,kind FROM $table WHERE source_id=? LIMIT 1',
+        [source],
+      );
+      if (queue.isEmpty) break;
+      final path = queue.first['path'] as String;
+      final recorded =
+          queue.first['kind'] == 'issue' ||
+          (retry &&
+              db.select(
+                'SELECT 1 FROM issues WHERE source_id=? AND path_key=?',
+                [source, key(path)],
+              ).isNotEmpty);
+      var directory = queue.first['kind'] == 'directory';
+      void Function()? publish;
+      try {
+        if (recorded && !p.isWithin(root, path)) {
+          throw const LibraryFailure('unavailable');
+        }
+        final readable = isLocalReadablePath(path);
+        if (recorded && readable) {
+          directory =
+              await FileSystemEntity.type(path, followLinks: false) ==
+              FileSystemEntityType.directory;
+          if (stopping()) break;
+        }
+        if (!readable) {
+          if (directory) _complete = false;
+          if (!recorded) {
+            publish = () => inspector.issue(source, path, 'skipped');
+          }
+        } else if (directory) {
+          await for (final entry in Directory(path).list(followLinks: false)) {
+            if (stopping()) break;
+            if (entry is Directory ||
+                (entry is File && _audioPath(entry.path))) {
+              db.execute('INSERT OR IGNORE INTO $table VALUES(?,?,?)', [
+                source,
+                entry.path,
+                entry is Directory ? 'directory' : 'file',
+              ]);
+            } else if (entry is Link) {
+              _complete = false;
+            }
+            if (!background) progress();
+          }
+          if (stopping()) break;
+          if (retry) {
+            if (recorded) {
+              db.execute('INSERT OR IGNORE INTO seen VALUES(?)', [key(path)]);
+            }
+          } else {
+            publish = () {
+              db.execute(
+                'DELETE FROM issues WHERE source_id=? AND path_key=?',
+                [source, key(path)],
+              );
+              if (db.updatedRows > 0) changed = true;
+            };
+          }
+        } else if (!recorded || _audioPath(path)) {
+          publish = await _file(source, path, mode);
+        }
+      } on SqliteException {
+        rethrow;
+      } catch (_) {
+        if (!catalog.available(source, root)) {
+          throw const LibraryFailure('unavailable');
+        }
+        if (path == root && !retry) rethrow;
+        if (directory) _complete = false;
+        if (!recorded) {
+          publish = () => inspector.issue(source, path, 'inspection');
+        }
+      }
+      if (stopping()) break;
+      if (retry && publish != null && !catalog.available(source, root)) {
+        throw const LibraryFailure('unavailable');
+      }
+      if (!background || mode == _ScanMode.reconcile) {
+        db.execute('INSERT OR IGNORE INTO seen VALUES(?)', [key(path)]);
+      }
+      void retire() {
+        publish?.call();
+        db.execute('DELETE FROM $table WHERE source_id=? AND path=?', [
+          source,
+          path,
+        ]);
+        if (!background) {
+          db.execute('UPDATE sources SET visited=visited+1 WHERE id=?', [
+            source,
+          ]);
+        }
+      }
+
+      if (publish == null && background) {
+        retire();
+      } else {
+        _transaction(db, retire);
+        if (publish != null && (!directory || !_complete)) changed = true;
+      }
+      if (!background) progress();
+      if (!background || pulse.elapsedMilliseconds >= 8) {
+        await Future<void>.delayed(Duration.zero);
+        pulse.reset();
+      }
+    }
+
+    if (stopping()) return;
+    if (!catalog.available(source, root)) {
+      throw const LibraryFailure('unavailable');
+    }
+  }
+
   Future<void Function()?> _file(
     int source,
     String path,
-    bool background,
+    _ScanMode mode,
   ) async {
+    final retry = mode == _ScanMode.retry;
     final pathKey = key(path);
     final stat = await File(path).stat();
     if (stat.type != FileSystemEntityType.file) {
@@ -225,12 +306,15 @@ class _SourceScan {
     const lookup =
         'SELECT path,missing,size,modified,file_key FROM tracks WHERE path_key=?';
     var track = db.select(lookup, [pathKey]).firstOrNull;
-    if (track == null &&
+    if (!retry &&
+        track == null &&
         catalog.adoptMove(source, path, libraryFileKey(path))) {
       changed = true;
       track = db.select(lookup, [pathKey]).single;
     }
-    if (track != null && (track['missing'] == 1 || track['path'] != path)) {
+    if (!retry &&
+        track != null &&
+        (track['missing'] == 1 || track['path'] != path)) {
       db.execute(
         '''
         UPDATE tracks SET path=?,missing=0,
@@ -241,7 +325,7 @@ class _SourceScan {
       changed = true;
     }
     final modified = stat.modified.millisecondsSinceEpoch;
-    if (background) {
+    if (mode == _ScanMode.reconcile || mode == _ScanMode.changes) {
       final issue = db.select(
         'SELECT code,size,modified FROM issues WHERE source_id=? AND path_key=?',
         [source, pathKey],

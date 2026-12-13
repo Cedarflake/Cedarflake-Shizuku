@@ -27,6 +27,7 @@ class LibraryController extends ChangeNotifier {
   bool importing = false;
   bool removing = false;
   bool reviewing = false;
+  bool _retryingIssues = false;
   int? retryingId;
   int? _recovered;
 
@@ -44,6 +45,7 @@ class LibraryController extends ChangeNotifier {
       !loading &&
       !removing &&
       !reviewing &&
+      !_retryingIssues &&
       retryingId == null &&
       !_retiring &&
       failure != 'storage';
@@ -154,11 +156,49 @@ class LibraryController extends ChangeNotifier {
     return _gateway!.scanIssues(source.id);
   }
 
+  Future<({int remaining, List<ScanIssue> issues})> retryScanIssues(
+    SourceSummary source, {
+    ScanIssue? issue,
+  }) async {
+    if (!isReady || _disposed || importing || snapshot.scanning || stopping) {
+      throw const LibraryFailure('busy');
+    }
+    if ((issue != null && issue.sourceId != source.id) ||
+        !snapshot.sources.any(
+          (s) => s.id == source.id && s.path == source.path,
+        )) {
+      throw const LibraryFailure('unavailable');
+    }
+    final gateway = _gateway!;
+    _retryingIssues = true;
+    _notify();
+    try {
+      final remaining = await gateway.retryScanIssues(
+        source,
+        path: issue?.path,
+      );
+      if (_disposed || _retiring) throw const LibraryFailure('stopped');
+      return (
+        remaining: remaining,
+        issues: await gateway.scanIssues(source.id),
+      );
+    } finally {
+      await refresh();
+      _retryingIssues = false;
+      _notify();
+    }
+  }
+
+  Future<void> stopIssueRetry() async {
+    if (_retryingIssues && !_disposed && !_retiring) await _gateway?.stop();
+  }
+
   Future<void> importFolder(String path) async {
     if (_gateway == null ||
         importing ||
         removing ||
         reviewing ||
+        _retryingIssues ||
         retryingId != null ||
         snapshot.scanning ||
         _retiring ||
@@ -234,7 +274,14 @@ class LibraryController extends ChangeNotifier {
   }
 
   Future<void> retry() async {
-    if (_disposed || _retiring || loading || importing || removing) return;
+    if (_disposed ||
+        _retiring ||
+        loading ||
+        importing ||
+        removing ||
+        _retryingIssues) {
+      return;
+    }
     if (failure == 'storage') {
       loading = true;
       ++_revision;

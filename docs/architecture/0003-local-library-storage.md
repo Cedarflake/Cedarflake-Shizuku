@@ -41,6 +41,13 @@ retaining transactions, unique constraints and an explicit repository boundary.
   on demand. Progress-only updates reuse the previous track list.
   Each of the up to 128 sources reports whether it has issues. Fetch up to 100 details on demand
   for the selected source. Progress publication is throttled.
+- Manual issue recovery snapshots the selected paths in the worker's temporary queue.
+  It shares the scanner's exclusion, cancellation and publication rules. The display limit
+  does not truncate the selection. Preserve durable scan work and unrelated sources.
+- Song information resolves the catalog path at invocation. An isolated read reuses the
+  bounded tag parser and a paused, local-only libmpv client. Reject changed file snapshots,
+  close the client and discard late results after the dialog closes. This read has no
+  catalog writes or dependency on the active playback engine.
 - Publication writes track metadata and retires the work item in one transaction. Artwork I/O
   completes before that transaction. Re-import preserves track IDs and skips unchanged files
   without known inspection issues. A successful retry replaces the previous issue atomically.

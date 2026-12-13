@@ -17,12 +17,13 @@ class LibraryProbe {
   late final _lib = MpvLibrary.open(libraryPath);
   Pointer<MpvHandle> _handle = nullptr;
 
-  void _start(Arena arena) {
+  void _start(Arena arena, {required bool paused}) {
     if (_handle != nullptr) return;
     _handle = _lib.mpvCreate();
     if (_handle == nullptr) throw StateError('Cannot create probe');
     for (final option in {
       'config': 'no',
+      if (paused) 'pause': 'yes',
       'terminal': 'no',
       'idle': 'yes',
       'vid': 'no',
@@ -33,8 +34,8 @@ class LibraryProbe {
       'access-references': 'no',
       'cache': 'no',
       'ao': 'null',
-      'ao-null-untimed': 'yes',
-      'length': _measure ? '600' : '0.08',
+      if (!paused) 'ao-null-untimed': 'yes',
+      if (!paused) 'length': _measure ? '600' : '0.08',
       'demuxer': 'lavf',
       'demuxer-lavf-o': 'protocol_whitelist=none',
     }.entries) {
@@ -50,20 +51,90 @@ class LibraryProbe {
     if (_lib.mpvInitialize(_handle) < 0) throw StateError('Cannot start probe');
   }
 
-  ({bool playable, int? durationMs})? inspect(String path) {
+  bool _open(Arena arena, String path, {bool paused = false}) {
     if (!RegExp(r'^(?:[A-Za-z]:[\\/]|/|\\\\)').hasMatch(path) ||
         path.contains('\u0000')) {
       throw ArgumentError.value(path);
     }
+    _start(arena, paused: paused);
+    final args = arena<Pointer<Utf8>>(4);
+    args[0] = 'loadfile'.toNativeUtf8(allocator: arena);
+    args[1] = path.toNativeUtf8(allocator: arena);
+    args[2] = 'replace'.toNativeUtf8(allocator: arena);
+    args[3] = nullptr;
+    return _lib.mpvCommandAsync(_handle, 1, args) >= 0;
+  }
+
+  /// Read stream headers without running the playback clock or measuring EOF.
+  static ({
+    String? codec,
+    int? sampleRate,
+    int? channels,
+    int? bitrate,
+    int? durationMs,
+  })?
+  describe(String path) {
+    final probe = LibraryProbe();
+    try {
+      return using((arena) {
+        if (!probe._open(arena, path, paused: true)) return null;
+        String? property(String name) {
+          final value = probe._lib.mpvGetPropertyString(
+            probe._handle,
+            name.toNativeUtf8(allocator: arena),
+          );
+          if (value == nullptr) return null;
+          try {
+            return value.toDartString();
+          } finally {
+            probe._lib.mpvFree(value.cast());
+          }
+        }
+
+        int? positive(String name, {int scale = 1}) {
+          final number = double.tryParse(property(name) ?? '');
+          return number != null &&
+                  number.isFinite &&
+                  number > 0 &&
+                  number < 1e10
+              ? (number * scale).round()
+              : null;
+        }
+
+        final clock = Stopwatch()..start();
+        while (clock.elapsedMilliseconds < 3000) {
+          final ev = probe._lib.mpvWaitEvent(probe._handle, .05).ref;
+          switch (ev.eventId) {
+            case MpvEventId.mpvEventCommandReply:
+              if (ev.error < 0) return null;
+            case MpvEventId.mpvEventFileLoaded:
+              return (
+                codec: property('current-tracks/audio/codec'),
+                sampleRate:
+                    positive('current-tracks/audio/demux-samplerate') ??
+                    positive('audio-params/samplerate'),
+                channels:
+                    positive('current-tracks/audio/demux-channel-count') ??
+                    positive('audio-params/channel-count'),
+                bitrate: positive('current-tracks/audio/demux-bitrate'),
+                durationMs: positive('duration', scale: 1000),
+              );
+            case MpvEventId.mpvEventEndFile:
+            case MpvEventId.mpvEventShutdown:
+              return null;
+          }
+        }
+        return null;
+      });
+    } finally {
+      probe.close();
+    }
+  }
+
+  ({bool playable, int? durationMs})? inspect(String path) {
     try {
       final result = using((arena) {
-        _start(arena);
-        final args = arena<Pointer<Utf8>>(4);
-        args[0] = 'loadfile'.toNativeUtf8(allocator: arena);
-        args[1] = path.toNativeUtf8(allocator: arena);
-        args[2] = 'replace'.toNativeUtf8(allocator: arena);
-        args[3] = nullptr;
-        if (_lib.mpvCommandAsync(_handle, 1, args) < 0) return null;
+        if (!_open(arena, path)) return null;
         final clock = Stopwatch()..start();
         var started = false;
         while (clock.elapsedMilliseconds < 3000) {

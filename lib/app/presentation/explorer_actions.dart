@@ -20,6 +20,13 @@ class ExplorerActions extends InheritedWidget {
   final OpenInExplorer open;
   final String? Function(int) trackPath;
 
+  static Future<bool> revealEntry(BuildContext context, String path) async {
+    final actions = context.getInheritedWidgetOfExactType<ExplorerActions>()!;
+    // Scan issues can refer to a file or a directory. The host checks the type.
+    return await actions.open(path, select: true) ||
+        await actions.open(path, select: false);
+  }
+
   static Future<void> show(
     BuildContext context,
     String path, {

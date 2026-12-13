@@ -87,6 +87,7 @@ class FlacParser extends TagParser<VorbisMetadata> {
 
         metadata.duration = Duration(milliseconds: duration.toInt());
         metadata.sampleRate = sampleRate;
+        metadata.bitsPerSample = bitPerSample;
         metadata.bitrate = (bitPerSample * sampleRate).toInt();
 
         buffer.skip(16); // signature (128 ~/ 8)

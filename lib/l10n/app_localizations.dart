@@ -703,6 +703,156 @@ abstract class AppLocalizations {
   /// **'扫描问题'**
   String get scanIssues;
 
+  /// No description provided for @retryAllIssues.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部重试'**
+  String get retryAllIssues;
+
+  /// No description provided for @retryingIssues.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在重试'**
+  String get retryingIssues;
+
+  /// No description provided for @retryStopped.
+  ///
+  /// In zh, this message translates to:
+  /// **'已停止重试'**
+  String get retryStopped;
+
+  /// No description provided for @issueUnresolved.
+  ///
+  /// In zh, this message translates to:
+  /// **'问题仍然存在'**
+  String get issueUnresolved;
+
+  /// No description provided for @issueResolved.
+  ///
+  /// In zh, this message translates to:
+  /// **'已解决'**
+  String get issueResolved;
+
+  /// No description provided for @noScanIssues.
+  ///
+  /// In zh, this message translates to:
+  /// **'本次扫描的问题已全部解决'**
+  String get noScanIssues;
+
+  /// No description provided for @issuesRemaining.
+  ///
+  /// In zh, this message translates to:
+  /// **'仍有 {count} 项问题'**
+  String issuesRemaining(int count);
+
+  /// No description provided for @retryIssuesUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂时无法重试'**
+  String get retryIssuesUnavailable;
+
+  /// No description provided for @songInformation.
+  ///
+  /// In zh, this message translates to:
+  /// **'歌曲信息'**
+  String get songInformation;
+
+  /// No description provided for @songGenre.
+  ///
+  /// In zh, this message translates to:
+  /// **'流派'**
+  String get songGenre;
+
+  /// No description provided for @releaseYear.
+  ///
+  /// In zh, this message translates to:
+  /// **'发行年份'**
+  String get releaseYear;
+
+  /// No description provided for @discNumber.
+  ///
+  /// In zh, this message translates to:
+  /// **'碟号'**
+  String get discNumber;
+
+  /// No description provided for @trackNumber.
+  ///
+  /// In zh, this message translates to:
+  /// **'曲序'**
+  String get trackNumber;
+
+  /// No description provided for @albumArtist.
+  ///
+  /// In zh, this message translates to:
+  /// **'专辑艺人'**
+  String get albumArtist;
+
+  /// No description provided for @fileName.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件名'**
+  String get fileName;
+
+  /// No description provided for @filePath.
+  ///
+  /// In zh, this message translates to:
+  /// **'路径'**
+  String get filePath;
+
+  /// No description provided for @fileFormat.
+  ///
+  /// In zh, this message translates to:
+  /// **'格式'**
+  String get fileFormat;
+
+  /// No description provided for @audioCodec.
+  ///
+  /// In zh, this message translates to:
+  /// **'编码'**
+  String get audioCodec;
+
+  /// No description provided for @sampleRate.
+  ///
+  /// In zh, this message translates to:
+  /// **'采样率'**
+  String get sampleRate;
+
+  /// No description provided for @audioBitrate.
+  ///
+  /// In zh, this message translates to:
+  /// **'比特率'**
+  String get audioBitrate;
+
+  /// No description provided for @averageBitrate.
+  ///
+  /// In zh, this message translates to:
+  /// **'平均比特率'**
+  String get averageBitrate;
+
+  /// No description provided for @bitDepth.
+  ///
+  /// In zh, this message translates to:
+  /// **'位深'**
+  String get bitDepth;
+
+  /// No description provided for @audioChannels.
+  ///
+  /// In zh, this message translates to:
+  /// **'声道数'**
+  String get audioChannels;
+
+  /// No description provided for @fileSize.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件大小'**
+  String get fileSize;
+
+  /// No description provided for @songFileUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法读取文件，仅显示已有信息'**
+  String get songFileUnavailable;
+
   /// No description provided for @scanCompleteWithIssues.
   ///
   /// In zh, this message translates to:

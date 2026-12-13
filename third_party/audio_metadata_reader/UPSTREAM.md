@@ -57,6 +57,9 @@ comment-count boundary positions, a continued vendor, oversized declarations and
 or payloads. Successful reads preserve known tags and the three-second duration; rejected reads
 preserve source bytes and release the file.
 
+The FLAC reader also exposes the source precision already parsed from STREAMINFO as
+`VorbisMetadata.bitsPerSample`. This value is independent of the decoded output format.
+
 Remove this local copy when a published upstream release provides equivalent pre-allocation,
 cumulative and parser-work limits, together with the Ogg timing and page-boundary handling.
 Restore the hosted dependency and rerun format, malformed-input, resource-limit, timing and

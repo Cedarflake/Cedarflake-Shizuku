@@ -353,6 +353,153 @@ void main() {
     }
   });
 
+  test(
+    'single issue retry admits repaired files and restores existing track IDs',
+    () async {
+      final existing = await File(p.join(music.path, 'old.wav'))
+          .writeAsBytes(waveBytes());
+      final library = await SqliteLibraryGateway.open(catalog);
+      try {
+        await library.importFolder(music.path);
+        final original = (await finished(library)).tracks.single;
+        await existing.writeAsBytes([1, 2, 3]);
+        final missed = await File(p.join(music.path, 'missed.wav'))
+            .writeAsBytes([1, 2, 3]);
+        await library.importFolder(music.path);
+        final damaged = await finished(library);
+        final source = damaged.sources.single;
+        expect(damaged.tracks.single.unplayable, isTrue);
+        expect(await library.retryScanIssues(source, path: missed.path), 1);
+        await missed.writeAsBytes(waveBytes());
+        await existing.writeAsBytes(waveBytes());
+        expect(
+          await library.retryScanIssues(source, path: missed.path),
+          isZero,
+        );
+        final recovered = await library.snapshot();
+        expect(recovered.total, 2);
+        expect(
+          recovered.tracks.singleWhere((t) => t.id == original.id).unplayable,
+          isTrue,
+        );
+        expect(
+          (await library.scanIssues(source.id)).single.path,
+          existing.path,
+        );
+        expect(
+          await library.retryScanIssues(source, path: existing.path),
+          isZero,
+        );
+        final restored = await library.snapshot();
+        expect(
+          restored.tracks.singleWhere((t) => t.id == original.id).playable,
+          isTrue,
+        );
+        expect(restored.sources.single.hasIssues, isFalse);
+        final unrelated = await File(p.join(music.path, 'unlisted.wav'))
+            .writeAsBytes(waveBytes());
+        expect(
+          await library.retryScanIssues(source, path: unrelated.path),
+          isZero,
+        );
+        expect((await library.snapshot()).total, 2);
+        await music.rename(p.join(scratch.path, 'offline'));
+        await expectLater(
+          library.retryScanIssues(source),
+          throwsA(
+            isA<LibraryFailure>().having((e) => e.code, 'code', 'unavailable'),
+          ),
+        );
+      } finally {
+        await library.close();
+      }
+    },
+  );
+
+  test('source retry reaches hidden issues without rescanning other paths or retiring manual work', () async {
+    final other = await Directory(p.join(scratch.path, 'other')).create();
+    final otherSong = await File(p.join(other.path, 'other.wav'))
+        .writeAsBytes([1, 2, 3]);
+    final library = await SqliteLibraryGateway.open(catalog);
+    final db = sqlite3.open(p.join(catalog, 'library.sqlite'));
+    try {
+      await library.importFolder(music.path);
+      final source = (await finished(library)).sources.single;
+      await library.importFolder(other.path);
+      final second = (await finished(library)).sources.last;
+      await otherSong.writeAsBytes(waveBytes());
+      final folder = await Directory(p.join(music.path, 'z-folder')).create();
+      final nested = await File(p.join(folder.path, '子项.wav'))
+          .writeAsBytes(waveBytes());
+      await File(p.join(music.path, 'unlisted.wav')).writeAsBytes(waveBytes());
+      db.execute("INSERT INTO work VALUES(?,?,'directory')", [
+        source.id,
+        music.path,
+      ]);
+      for (final path in [
+        for (var i = 0; i < ScanIssue.displayLimit; i++)
+          p.join(music.path, '$i.wav'),
+        folder.path,
+      ]) {
+        db.execute(
+          "INSERT INTO issues(source_id,path,path_key,code) VALUES(?,?,?,'inspection')",
+          [source.id, path, Platform.isWindows ? path.toLowerCase() : path],
+        );
+      }
+      final visible = await library.scanIssues(source.id);
+      expect(visible, hasLength(ScanIssue.displayLimit));
+      expect(visible.map((i) => i.path), isNot(contains(folder.path)));
+      expect(await library.retryScanIssues(source), ScanIssue.displayLimit);
+      expect((await library.snapshot()).tracks.single.path, nested.path);
+      expect((await library.scanIssues(second.id)).single.path, otherSong.path);
+      expect(db.select('SELECT path FROM work').single['path'], music.path);
+    } finally {
+      db.close();
+      await library.close();
+    }
+  });
+
+  test(
+    'stop and close cancel only the issue retry and retain unfinished work',
+    () async {
+      final library = await SqliteLibraryGateway.open(catalog);
+      try {
+        await library.importFolder(music.path);
+        final source = (await finished(library)).sources.single;
+        final db = sqlite3.open(p.join(catalog, 'library.sqlite'));
+        try {
+          for (var i = 0; i < 128; i++) {
+            final path = p.join(music.path, '$i.wav');
+            db.execute(
+              "INSERT INTO issues(source_id,path,path_key,code) VALUES(?,?,?,'inspection')",
+              [source.id, path, Platform.isWindows ? path.toLowerCase() : path],
+            );
+          }
+        } finally {
+          db.close();
+        }
+        for (final cancel in [library.stop, library.close]) {
+          final retry = expectLater(
+            library.retryScanIssues(source),
+            throwsA(
+              isA<LibraryFailure>().having((e) => e.code, 'code', 'stopped'),
+            ),
+          );
+          await cancel();
+          await retry;
+        }
+        final reopened = await SqliteLibraryGateway.open(catalog);
+        try {
+          expect(await reopened.retryScanIssues(source), 128);
+        } finally {
+          await reopened.close();
+        }
+      } finally {
+        await library.close();
+      }
+    },
+  );
+
   test('a damaged MP3 tag does not exclude otherwise playable audio', () async {
     final bytes = await File('test/fixtures/audio_metadata/tagged.mp3')
         .readAsBytes();

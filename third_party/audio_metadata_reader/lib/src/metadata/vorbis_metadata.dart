@@ -96,6 +96,9 @@ class VorbisMetadata extends ParserTag {
   /// Sample rate in Hz.
   int? sampleRate;
 
+  /// Source precision from the FLAC STREAMINFO block.
+  int? bitsPerSample;
+
   /// Build an empty Vorbis metadata object.
   VorbisMetadata();
 

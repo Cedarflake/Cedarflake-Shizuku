@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/app_notifications.dart';
 import '../../../app/presentation/explorer_actions.dart';
+import '../../../app/presentation/song_information.dart';
 import '../../../l10n/app_localizations.dart';
 import '../domain/playback_state.dart';
 
@@ -117,6 +118,7 @@ class _SongInfoSelectionState extends State<SongInfoSelection> {
         ),
         const Divider(height: 1),
       ],
+      SongInformation.item(context, song),
       ExplorerActions.item(context, song.path, trackId: song.id),
       copyItem(
         Symbols.description_rounded,

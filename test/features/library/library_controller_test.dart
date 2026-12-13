@@ -188,6 +188,8 @@ class _Gateway implements LibraryGateway {
   Future<int?> reviewIssues() async => null;
   @override
   Future<void> retryTrack(int id) async {}
+  @override
+  Future<int> retryScanIssues(SourceSummary source, {String? path}) async => 0;
 
   @override
   Future<List<ScanIssue>> scanIssues(int sourceId) async => const [];
