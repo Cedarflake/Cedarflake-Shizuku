@@ -60,7 +60,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(_hitsDragRegion(tester, const Offset(40, 12)), isTrue);
+    final back = tester.getRect(find.byKey(const ValueKey('caption-back')));
+    expect(
+      _hitsDragRegion(tester, back.topCenter - const Offset(0, 1)),
+      isTrue,
+    );
+    expect(_hitsDragRegion(tester, back.topCenter), isFalse);
     expect(_hitsDragRegion(tester, const Offset(400, 12)), isTrue);
     expect(_hitsDragRegion(tester, const Offset(400, 40)), isTrue);
     expect(
