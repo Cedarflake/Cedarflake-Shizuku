@@ -48,6 +48,39 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
   List<QueueEntry>? _draggedEntries;
   PlaybackSession get session => widget.session;
 
+  Widget _trackStatus(
+    BuildContext context,
+    QueueEntry entry, {
+    required bool failed,
+  }) {
+    return SizedBox.square(
+      dimension: 40,
+      child: Center(
+        child: failed
+            ? IconButton(
+                key: ValueKey('queue-retry-${entry.id}'),
+                tooltip: AppLocalizations.of(context).retry,
+                onPressed: session.isRetiring
+                    ? null
+                    : () => session.playEntry(entry.id),
+                icon: const Icon(Symbols.replay_rounded),
+              )
+            : ListenableBuilder(
+                listenable: session.playback.controls,
+                builder: (context, _) {
+                  final state = session.playback.snapshot;
+                  return PlaybackActivityIndicator(
+                    playing:
+                        state.phase == PlaybackPhase.playing &&
+                        !state.buffering,
+                    color: Theme.of(context).colorScheme.primary,
+                  );
+                },
+              ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([session, widget.listening]),
@@ -255,34 +288,11 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                                   trailing: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      if (failure != null)
-                                        IconButton(
-                                          key: ValueKey(
-                                            'queue-retry-${entry.id}',
-                                          ),
-                                          tooltip: strings.retry,
-                                          onPressed: session.isRetiring
-                                              ? null
-                                              : () =>
-                                                    session.playEntry(entry.id),
-                                          icon: const Icon(
-                                            Symbols.replay_rounded,
-                                          ),
-                                        )
-                                      else if (current)
-                                        ListenableBuilder(
-                                          listenable: session.playback.controls,
-                                          builder: (context, _) {
-                                            final state =
-                                                session.playback.snapshot;
-                                            return PlaybackActivityIndicator(
-                                              playing:
-                                                  state.phase ==
-                                                      PlaybackPhase.playing &&
-                                                  !state.buffering,
-                                              color: colors.primary,
-                                            );
-                                          },
+                                      if (failure != null || current)
+                                        _trackStatus(
+                                          context,
+                                          entry,
+                                          failed: failure != null,
                                         ),
                                       ActionMenuButton(
                                         key: ValueKey('queue-menu-${entry.id}'),

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +8,8 @@ import '../../../l10n/app_localizations.dart';
 import '../application/library_browser.dart';
 import '../domain/library_browse.dart';
 import 'collection_header.dart';
+
+const _searchEndPadding = 4.0;
 
 class LibrarySearchBar extends StatefulWidget {
   const LibrarySearchBar({
@@ -77,7 +81,7 @@ class _LibrarySearchBarState extends State<LibrarySearchBar> {
                 constraints: const BoxConstraints(minHeight: 44, maxHeight: 44),
                 elevation: const WidgetStatePropertyAll(0),
                 padding: const WidgetStatePropertyAll(
-                  EdgeInsetsDirectional.only(start: 8, end: 4),
+                  EdgeInsetsDirectional.only(start: 8, end: _searchEndPadding),
                 ),
                 leading: const SizedBox.square(
                   dimension: 40,
@@ -106,18 +110,52 @@ class _LibrarySearchBarState extends State<LibrarySearchBar> {
   }
 }
 
-class _SearchMenu extends StatelessWidget {
+class _SearchMenu extends StatefulWidget {
   const _SearchMenu({required this.browser, required this.focusInput});
   final LibraryBrowser browser;
   final VoidCallback focusInput;
 
   @override
+  State<_SearchMenu> createState() => _SearchMenuState();
+}
+
+class _SearchMenuState extends State<_SearchMenu> {
+  late double _typeWidth;
+  late double _scopedWidth;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final s = AppLocalizations.of(context);
+    // MenuAnchor positions the start edge. Measure each label set only when
+    // the locale, theme or text scale changes, never on each keystroke.
+    double width(Iterable<String> labels) => TextPainter.computeWidth(
+      text: TextSpan(
+        text: labels.join('\n'),
+        style: Theme.of(context).textTheme.labelLarge,
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    );
+    // The leading column is 40dp. The two insets and label gap are 8dp each.
+    const insets = 40.0 + 3 * 8;
+    _typeWidth =
+        insets +
+        width(LibrarySection.values.map((type) => sectionName(s, type)));
+    _scopedWidth = math.max(
+      _typeWidth,
+      insets + width([s.searchHere, s.searchLibrary]),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
+    final browser = widget.browser;
     final local = browser.searchScope != null;
     final selected = sectionName(s, browser.searchType);
     final scope = browser.searchOrigin;
-    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final menuWidth = scope == null ? _typeWidth : _scopedWidth;
 
     Widget choice(
       String key,
@@ -133,7 +171,7 @@ class _SearchMenu extends StatelessWidget {
           key: ValueKey(key),
           onPressed: () {
             select();
-            focusInput();
+            widget.focusInput();
           },
           leadingIcon: Row(
             mainAxisSize: MainAxisSize.min,
@@ -155,7 +193,11 @@ class _SearchMenu extends StatelessWidget {
 
     return MenuAnchor(
       crossAxisUnconstrained: false,
-      alignmentOffset: Offset(-104 * scale, 6),
+      style: MenuStyle(
+        alignment: AlignmentDirectional.bottomEnd,
+        minimumSize: WidgetStatePropertyAll(Size(menuWidth, 0)),
+      ),
+      alignmentOffset: Offset(_searchEndPadding - menuWidth, 6),
       reservedPadding: const EdgeInsets.all(16),
       semanticLabel: s.filterSearch,
       animated:

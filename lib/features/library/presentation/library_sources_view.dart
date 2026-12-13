@@ -59,7 +59,7 @@ class LibrarySourcesView extends StatelessWidget {
             child: InkWell(
               onTap: () => onOpen(source),
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 24, 16),
                 child: Row(
                   children: [
                     Icon(

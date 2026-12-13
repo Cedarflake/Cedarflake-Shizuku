@@ -236,14 +236,7 @@ class LibrarySongsView extends StatelessWidget {
                   : Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (track.unplayable)
-                          TextButton(
-                            onPressed: canRetry ? retry : null,
-                            child: Text(strings.retry),
-                          )
-                        else
-                          Text(_duration(track.durationMs)),
-                        const SizedBox(width: 12),
+                        _trackDetail(context, track, canRetry ? retry : null),
                         ActionMenuButton(
                           key: ValueKey('track-menu-${track.id}'),
                           tooltip: strings.trackActions,
@@ -286,6 +279,26 @@ class LibrarySongsView extends StatelessWidget {
       ),
     );
   }
+
+  Widget _trackDetail(
+    BuildContext context,
+    TrackSummary track,
+    VoidCallback? onRetry,
+  ) => ConstrainedBox(
+    constraints: BoxConstraints(
+      minWidth: MediaQuery.textScalerOf(context).scale(ActionMenuButton.extent),
+    ),
+    child: track.unplayable
+        ? TextButton(
+            style: TextButton.styleFrom(
+              minimumSize: const Size(0, 40),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
+            onPressed: onRetry,
+            child: Text(AppLocalizations.of(context).retry),
+          )
+        : Text(_duration(track.durationMs), textAlign: TextAlign.center),
+  );
 
   String _duration(int? milliseconds) {
     if (milliseconds == null) return '—';
