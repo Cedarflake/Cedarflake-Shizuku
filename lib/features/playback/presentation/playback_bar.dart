@@ -61,6 +61,7 @@ class _PlaybackBarState extends State<PlaybackBar> {
           : details?.title ?? track.title;
       final artist = details?.artist ?? track?.artist ?? strings.unknownArtist;
       final canToggle = widget.nowPlaying || track != null;
+      const entryInset = 4.0;
       final entry = Semantics(
         container: true,
         button: true,
@@ -79,7 +80,7 @@ class _PlaybackBarState extends State<PlaybackBar> {
             onTap: canToggle ? widget.toggleNowPlaying : null,
             borderRadius: BorderRadius.circular(16),
             child: Padding(
-              padding: const EdgeInsets.all(4),
+              padding: const EdgeInsets.all(entryInset),
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final showDetails = track == null
@@ -217,13 +218,18 @@ class _PlaybackBarState extends State<PlaybackBar> {
                       ),
                     ],
                   ),
-                  PlaybackProgress(
-                    state: state,
-                    bpm: widget.tempo?.bpm,
-                    kicks: widget.tempo?.kicks ?? const [],
-                    phrasing: widget.tempo?.phrasing,
-                    dynamics: widget.session.playback.dynamics,
-                    onSeek: widget.session.playback.seek,
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: entryInset,
+                    ),
+                    child: PlaybackProgress(
+                      state: state,
+                      bpm: widget.tempo?.bpm,
+                      kicks: widget.tempo?.kicks ?? const [],
+                      phrasing: widget.tempo?.phrasing,
+                      dynamics: widget.session.playback.dynamics,
+                      onSeek: widget.session.playback.seek,
+                    ),
                   ),
                   if (state.buffering && state.canControl)
                     LinearProgressIndicator(
