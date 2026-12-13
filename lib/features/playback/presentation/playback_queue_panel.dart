@@ -2,6 +2,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/action_menu_button.dart';
+import '../../../app/presentation/panel_header.dart';
 import '../../../app/presentation/scroll_tooltip_dismissal.dart';
 import '../../../app/presentation/shizuku_scroll_behavior.dart';
 import '../../../app/presentation/track_list_physics.dart';
@@ -60,66 +61,67 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
           children: [
             Column(
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 20, 8, 7),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.baseline,
-                              textBaseline: TextBaseline.alphabetic,
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    strings.playbackQueue,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium,
-                                  ),
+                PanelHeader(
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: 16,
+                      end: 8,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  strings.playbackQueue,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium,
                                 ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  strings.queueTrackCount(queue.entries.length),
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(
-                                        color: colors.onSurfaceVariant,
-                                      ),
-                                ),
-                              ],
-                            ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                strings.queueTrackCount(queue.entries.length),
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: colors.onSurfaceVariant),
+                              ),
+                            ],
                           ),
-                          IconButton(
-                            key: const ValueKey('close-queue'),
-                            style: IconButton.styleFrom(
-                              minimumSize: const Size.square(40),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            focusNode: widget.closeFocus,
-                            tooltip: strings.closeQueue,
-                            onPressed: widget.onClose,
-                            icon: const Icon(Symbols.close_rounded),
-                          ),
-                        ],
-                      ),
-                      IconButton(
-                        key: const ValueKey('clear-queue'),
-                        style: IconButton.styleFrom(
-                          minimumSize: const Size.square(40),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
-                        tooltip: strings.clearQueue,
-                        onPressed: queue.entries.isEmpty || session.isRetiring
-                            ? null
-                            : session.clear,
-                        icon: const Icon(Symbols.playlist_remove_rounded),
-                      ),
-                    ],
+
+                        IconButton(
+                          key: const ValueKey('clear-queue'),
+                          style: IconButton.styleFrom(
+                            minimumSize: const Size.square(40),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          tooltip: strings.clearQueue,
+                          onPressed: queue.entries.isEmpty || session.isRetiring
+                              ? null
+                              : session.clear,
+                          icon: const Icon(Symbols.playlist_remove_rounded),
+                        ),
+
+                        IconButton(
+                          key: const ValueKey('close-queue'),
+                          style: IconButton.styleFrom(
+                            minimumSize: const Size.square(40),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          focusNode: widget.closeFocus,
+                          tooltip: strings.closeQueue,
+                          onPressed: widget.onClose,
+                          icon: const Icon(Symbols.close_rounded),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                const Divider(height: 1),
                 if (queue.loading)
                   LinearProgressIndicator(semanticsLabel: strings.loadingQueue),
                 Expanded(
@@ -159,7 +161,7 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                                 ),
                             padding: ShizukuScrollBehavior.contentPadding(
                               horizontal: 8,
-                              top: 16,
+                              top: 12,
                               bottom: 12,
                             ).resolve(Directionality.of(context)),
                             itemCount: queue.entries.length,

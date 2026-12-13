@@ -57,9 +57,10 @@ and native lifetime model; do not delegate queue policy to a native playlist.
 | Application bootstrap | Create the library, playback controller, session and activation owners; connect entrypoints and join shutdown before native window close. |
 | Playback presentation | Render shared state, return keyboard focus, own supporting-panel/notice lifetimes and submit actions to the session or controller. |
 
-Library selection reads the complete ordered catalog through the existing library worker rather
-than rebuilding a queue from the visible 100-row page. The worker checks the total before returning
-at most 100,000 tracks in `title COLLATE NOCASE,id` order. The session also enforces the 100,000-entry
+Library selection uses the complete ordered collection displayed at selection time.
+Composition resolves its track IDs against the current snapshot and filters unavailable songs.
+A queued song that moved resolves its updated path on the next selection. The current audio
+and queue occurrence order are preserved. The session enforces the 100,000-entry
 limit for collection replacement and insertion. Oversized inputs fail explicitly without truncating
 or replacing the existing queue. Collection-read failure retains the last valid load request for
 retry; a new selection, queue edit or retirement invalidates that context. A capacity failure is

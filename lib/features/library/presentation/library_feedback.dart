@@ -136,6 +136,8 @@ class _LibraryFeedbackState extends State<LibraryFeedback> {
       final s = AppLocalizations.of(context);
       final message = switch (error) {
         'overlap' => s.overlappingSource,
+        'mismatch' => s.sourceMismatch,
+        'unavailable' => s.sourceUnavailable,
         'selection' => s.folderSelectionFailed,
         'busy' => s.scanBusy,
         'sourceLimit' => s.sourceLimit,

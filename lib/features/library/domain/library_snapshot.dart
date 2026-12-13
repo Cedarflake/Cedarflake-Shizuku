@@ -41,6 +41,11 @@ class TrackSummary {
     required this.title,
     this.artist,
     this.album,
+    this.albumArtist,
+    this.discNumber,
+    this.trackNumber,
+    this.originPath,
+    this.missing = false,
     this.genre,
     this.durationMs,
     this.durationMeasured = false,
@@ -55,6 +60,11 @@ class TrackSummary {
     title: map['title'] as String,
     artist: map['artist'] as String?,
     album: map['album'] as String?,
+    albumArtist: map['album_artist'] as String?,
+    discNumber: map['disc_number'] as int?,
+    trackNumber: map['track_number'] as int?,
+    originPath: map['origin_path'] as String?,
+    missing: map['missing'] == 1,
     genre: map['genre'] as String?,
     durationMs: map['duration_ms'] as int?,
     durationMeasured: map['duration_measured'] == 1,
@@ -68,6 +78,12 @@ class TrackSummary {
   final String title;
   final String? artist;
   final String? album;
+  final String? albumArtist;
+  final int? discNumber;
+  final int? trackNumber;
+  final String? originPath;
+  final bool missing;
+  bool get playable => !unplayable && !missing;
   final String? genre;
   final int? durationMs;
   final bool durationMeasured;

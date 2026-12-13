@@ -355,6 +355,246 @@ abstract class AppLocalizations {
   /// **'文件夹'**
   String get folders;
 
+  /// No description provided for @shortSearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索'**
+  String get shortSearch;
+
+  /// No description provided for @albumCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 张'**
+  String albumCount(int count);
+
+  /// No description provided for @artistCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 位'**
+  String artistCount(int count);
+
+  /// No description provided for @genreCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 种'**
+  String genreCount(int count);
+
+  /// No description provided for @folderCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个文件夹'**
+  String folderCount(int count);
+
+  /// No description provided for @albums.
+  ///
+  /// In zh, this message translates to:
+  /// **'专辑'**
+  String get albums;
+
+  /// No description provided for @artists.
+  ///
+  /// In zh, this message translates to:
+  /// **'艺人'**
+  String get artists;
+
+  /// No description provided for @genres.
+  ///
+  /// In zh, this message translates to:
+  /// **'流派'**
+  String get genres;
+
+  /// No description provided for @unknownGenre.
+  ///
+  /// In zh, this message translates to:
+  /// **'未知流派'**
+  String get unknownGenre;
+
+  /// No description provided for @unknownAlbum.
+  ///
+  /// In zh, this message translates to:
+  /// **'未知专辑'**
+  String get unknownAlbum;
+
+  /// No description provided for @librarySearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索歌曲、专辑或艺人'**
+  String get librarySearch;
+
+  /// No description provided for @searchResults.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索结果'**
+  String get searchResults;
+
+  /// No description provided for @clearSearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'清除搜索'**
+  String get clearSearch;
+
+  /// No description provided for @emptySearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有找到匹配的音乐'**
+  String get emptySearch;
+
+  /// No description provided for @trySearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'换个关键词试试'**
+  String get trySearch;
+
+  /// No description provided for @playAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部播放'**
+  String get playAll;
+
+  /// No description provided for @goBack.
+  ///
+  /// In zh, this message translates to:
+  /// **'返回'**
+  String get goBack;
+
+  /// No description provided for @moreFolders.
+  ///
+  /// In zh, this message translates to:
+  /// **'上级文件夹'**
+  String get moreFolders;
+
+  /// No description provided for @librarySort.
+  ///
+  /// In zh, this message translates to:
+  /// **'排序'**
+  String get librarySort;
+
+  /// No description provided for @orderTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'歌曲名'**
+  String get orderTitle;
+
+  /// No description provided for @orderArtist.
+  ///
+  /// In zh, this message translates to:
+  /// **'艺人'**
+  String get orderArtist;
+
+  /// No description provided for @orderAlbum.
+  ///
+  /// In zh, this message translates to:
+  /// **'专辑'**
+  String get orderAlbum;
+
+  /// No description provided for @orderDuration.
+  ///
+  /// In zh, this message translates to:
+  /// **'时长'**
+  String get orderDuration;
+
+  /// No description provided for @orderSequence.
+  ///
+  /// In zh, this message translates to:
+  /// **'碟号与曲序'**
+  String get orderSequence;
+
+  /// No description provided for @ascending.
+  ///
+  /// In zh, this message translates to:
+  /// **'升序'**
+  String get ascending;
+
+  /// No description provided for @descending.
+  ///
+  /// In zh, this message translates to:
+  /// **'降序'**
+  String get descending;
+
+  /// No description provided for @sortFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法保存排序'**
+  String get sortFailed;
+
+  /// No description provided for @songMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件不在原位置'**
+  String get songMissing;
+
+  /// No description provided for @locateSource.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新定位'**
+  String get locateSource;
+
+  /// No description provided for @sourceMismatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'所选文件夹与原音乐来源不匹配'**
+  String get sourceMismatch;
+
+  /// No description provided for @cleanMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'清理失联歌曲'**
+  String get cleanMissing;
+
+  /// No description provided for @confirmClean.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅从音乐库移除这个文件夹中已确认失联的歌曲，磁盘上的文件会保留。'**
+  String get confirmClean;
+
+  /// No description provided for @libraryCancel.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消'**
+  String get libraryCancel;
+
+  /// No description provided for @libraryClean.
+  ///
+  /// In zh, this message translates to:
+  /// **'清理'**
+  String get libraryClean;
+
+  /// No description provided for @emptyFolder.
+  ///
+  /// In zh, this message translates to:
+  /// **'这里还没有歌曲'**
+  String get emptyFolder;
+
+  /// No description provided for @emptyFolderHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加歌曲后会自动更新'**
+  String get emptyFolderHint;
+
+  /// No description provided for @libraryOrderName.
+  ///
+  /// In zh, this message translates to:
+  /// **'名称'**
+  String get libraryOrderName;
+
+  /// No description provided for @libraryAllGroups.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看全部'**
+  String get libraryAllGroups;
+
+  /// No description provided for @folderRoot.
+  ///
+  /// In zh, this message translates to:
+  /// **'音乐来源'**
+  String get folderRoot;
+
+  /// No description provided for @groupCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 首'**
+  String groupCount(int count);
+
   /// No description provided for @trackCount.
   ///
   /// In zh, this message translates to:
@@ -604,7 +844,7 @@ abstract class AppLocalizations {
   /// No description provided for @newerLibrarySchema.
   ///
   /// In zh, this message translates to:
-  /// **'此音乐库由更新版本创建，请使用更新版本的 Shizuku 打开'**
+  /// **'当前版本无法打开此音乐库'**
   String get newerLibrarySchema;
 
   /// No description provided for @scanInterrupted.

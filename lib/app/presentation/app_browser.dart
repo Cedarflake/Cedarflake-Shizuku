@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../features/library/application/library_controller.dart';
+import '../../features/library/application/library_browser.dart';
+import '../../features/library/domain/library_browse.dart';
 import '../../features/library/domain/library_snapshot.dart';
 import '../../features/library/presentation/library_page.dart';
+import '../../features/library/presentation/library_search_bar.dart';
 import '../../features/library/presentation/library_feedback.dart';
 import '../../features/settings/application/theme_controller.dart';
 import '../../features/settings/presentation/settings_page.dart';
@@ -16,7 +19,8 @@ class AppBrowser extends StatefulWidget {
   const AppBrowser({
     required this.library,
     required this.selectFolder,
-    this.playTrack,
+    this.playCollection,
+    this.sortStore,
     this.playNext,
     this.addToQueue,
     this.supportingPanel,
@@ -30,7 +34,8 @@ class AppBrowser extends StatefulWidget {
   final LibraryController library;
   final ThemeController? theme;
   final Future<String?> Function() selectFolder;
-  final void Function(TrackSummary)? playTrack;
+  final ValueChanged<LibrarySelection>? playCollection;
+  final LibrarySortStore? sortStore;
   final Widget? footer;
   final Widget? supportingPanel;
   final VoidCallback? onCloseSupportingPanel;
@@ -47,21 +52,43 @@ class _AppBrowserState extends State<AppBrowser> {
   bool _picking = false;
   final _importFocus = FocusNode();
   final _menuFocus = FocusNode();
+  late final LibraryBrowser _browser = LibraryBrowser(
+    widget.library,
+    widget.sortStore,
+  );
+  late final _search = TextEditingController()..addListener(_updateSearch);
 
-  Future<void> _import() async {
+  void _updateSearch() {
+    // A Windows IME can insert separators into the pre-edit string.
+    // Committing may change only the composing range, leaving the text intact.
+    final value = _search.value;
+    if (!value.isComposingRangeValid || value.composing.isCollapsed) {
+      _browser.search(value.text);
+    }
+  }
+
+  Future<void> _import() => _pickFolder(null);
+
+  Future<void> _pickFolder(int? sourceId) async {
     if (_picking) return;
     setState(() => _picking = true);
     var cancelled = true;
     try {
       final path = await widget.selectFolder();
       cancelled = path == null;
-      if (mounted && path != null) await widget.library.importFolder(path);
+      if (mounted && path != null) {
+        if (sourceId == null) {
+          await widget.library.importFolder(path);
+        } else {
+          await widget.library.relocateSource(sourceId, path);
+        }
+      }
     } catch (_) {
       if (mounted) widget.library.selectionFailed();
     } finally {
       if (mounted) {
         setState(() => _picking = false);
-        if (cancelled) {
+        if (cancelled && sourceId == null) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) _importFocus.requestFocus();
           });
@@ -100,7 +127,12 @@ class _AppBrowserState extends State<AppBrowser> {
               Expanded(
                 child: Column(
                   children: [
-                    WindowAppBar(nativeRegions: widget.nativeRegions),
+                    WindowAppBar(
+                      nativeRegions: widget.nativeRegions,
+                      search: _settings
+                          ? null
+                          : LibrarySearchBar(controller: _search),
+                    ),
                     Expanded(
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(0, 0, 16, 12),
@@ -138,9 +170,10 @@ class _AppBrowserState extends State<AppBrowser> {
                                     maintainState: true,
                                     child: LibraryPage(
                                       controller: library,
-                                      onImport: _import,
                                       selectingFolder: _picking,
-                                      playTrack: widget.playTrack,
+                                      browser: _browser,
+                                      onLocate: _pickFolder,
+                                      playCollection: widget.playCollection,
                                       playNext: widget.playNext,
                                       addToQueue: widget.addToQueue,
                                     ),
@@ -173,6 +206,8 @@ class _AppBrowserState extends State<AppBrowser> {
   void dispose() {
     _importFocus.dispose();
     _menuFocus.dispose();
+    _search.dispose();
+    _browser.dispose();
     super.dispose();
   }
 }

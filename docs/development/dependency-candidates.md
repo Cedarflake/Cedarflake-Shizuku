@@ -11,10 +11,12 @@ from candidates and link to the relevant integration decisions.
 | R0 | Presentation and window | `material_ui` 1.12.0, `material_navigation` 0.1.1, Material Symbols and `window_manager` 0.7.0; retain the shared theme and window adapter |
 | R0 follow-up | Theme preference | `nativeapi` 0.6.3 `Preferences`, already packaged through `window_manager`, promoted to a pinned direct dependency |
 | R1 | Metadata and artwork | Patched `audio_metadata_reader` 1.8.1 and `image` 4.13.1 for bounded cached previews; TagLib deferred due to build-hook incompatibility |
-| R1 | Storage and files | `sqlite3` 3.9.2, `file_selector`, `path_provider` and `path`; retain the existing catalog worker and migrations |
+| R1 | Storage and files | `sqlite3` 3.9.2, `file_selector`, `path_provider` and `path`; retain the existing catalog worker |
 | R2 | Playback | Patched `mpv_audio_kit` 0.8.1 for Windows x64; [ADR 0004](../architecture/0004-basic-playback.md) owns native artifacts, licensing and retirement |
 | R3 | Session and composition | Existing Dart/Flutter ownership and playback-session operations; add a state-management dependency only for a demonstrated shared-state need |
 | R4 follow-up | Tempo-driven wave | BASS 2.4.18.3 + BASS FX 2.4.12.6 offline detection, 40–320 BPM; existing libmpv supplies bounded silent decoding; [ADR 0006](../architecture/0006-playback-tempo.md) owns licensing, estimation limits and retirement |
+| R5 | Catalog browsing | Existing SQLite snapshot, Dart background projections, Material tabs, menus and search bar, native ordering preferences |
+| R5 | Automatic updates | Dart filesystem notifications, catalog reconciliation and Windows file identity through the existing FFI dependency |
 
 [ADR 0003](../architecture/0003-local-library-storage.md) owns the library admissions.
 Drift remains an option if later relational/reactive requirements justify migration. Playback
@@ -46,8 +48,6 @@ and [plugin builder](https://github.com/material-foundation/flutter-packages/blo
 | --- | --- | --- | --- |
 | R4 | Layout, color and motion | Material components, theme parameters and existing supporting-panel/Slider extensions; official `material_color_utilities` 0.13.0 supplies image quantization/score and `ColorScheme.fromSeed` generates the scheme; Flutter routes, clipping, Hero and animation primitives compose the container transition | Compose the accepted layout; connect artwork changes, bounded caching and fallback; reject stale results. Reuse the official algorithms with bounded decode/disposal; keep content at its own layout size while the container and shared cover transition; no separate motion engine. |
 | R4 | Lyrics | Existing metadata readers expose lyrics; `flutter_lyric` 4.1.0 supplies parsing and scrolling presentation | Connect bounded source reads and playback time; configure manual browsing/return and persist offsets. Supply Material styling, keyboard/semantics and reduced motion through public APIs; see the [listening boundary](../architecture/0005-listening-presentation.md). |
-| R5 | Browsing and search | Existing SQLite queries/indexes and Flutter lazy lists; evaluate SQLite FTS5 if needed | Define collection queries, ordering, paging and query-to-session mapping. Verify Unicode matching and the bundled FTS5 capability before selection. |
-| R5 | Automatic synchronization | Existing scanner/checkpoints, Dart filesystem notifications and Ame's reconciliation behavior | Reconcile changes and interrupted watches; preserve identities and user decisions. Use a narrow native identity adapter only where Dart lacks the needed evidence. |
 | R6 | Collections and restoration | Existing SQLite transactions/migrations, session snapshots and window adapter | Define durable favorites, playlist membership, history and restore policy. Evaluate a local-file M3U/M3U8 codec for exchange; do not introduce a second storage engine by default. |
 | R7 | Windows controls and player forms | Backend media-session API/Windows SMTC, admitted window operations and shared Material presentation; `tray_manager` is the tray candidate | Route media actions through one session owner, retire subscriptions and share state across views. Inspect backend automatic command handling before wiring callbacks to avoid duplicate execution. |
 | R8 | Continuous playback | Backend `setGapless`, prefetch and native playlist capabilities | Adapt native lifetime and upcoming-track handoff while preserving application queue policy. The current one-player-per-source lifecycle must change before gapless can be qualified. |

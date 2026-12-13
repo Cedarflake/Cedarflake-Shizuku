@@ -27,6 +27,128 @@ import '../../support/fake_playback_backend.dart';
 import '../../support/fake_window_backend.dart';
 
 void main() {
+  testWidgets(
+    'folder playback, album order and search each build the displayed collection',
+    (tester) async {
+      const catalog = LibrarySnapshot(
+        sources: [
+          SourceSummary(
+            id: 1,
+            path: r'C:\Music',
+            state: SourceScanState.complete,
+          ),
+        ],
+        tracks: [
+          TrackSummary(
+            id: 1,
+            sourceId: 1,
+            path: r'C:\Music\A.flac',
+            title: 'Air',
+            artist: 'Mina',
+            album: 'North',
+            trackNumber: 2,
+          ),
+          TrackSummary(
+            id: 2,
+            sourceId: 1,
+            path: r'C:\Music\CD\B.flac',
+            title: 'Bird',
+            artist: 'Mina',
+            album: 'North',
+            trackNumber: 1,
+          ),
+          TrackSummary(
+            id: 3,
+            sourceId: 1,
+            path: r'C:\Music\C.flac',
+            title: 'Cold',
+            artist: 'Ren',
+            album: 'North',
+            trackNumber: 1,
+          ),
+          TrackSummary(
+            id: 4,
+            sourceId: 1,
+            path: r'C:\Music\D.flac',
+            title: 'Dusk',
+            artist: 'Mina',
+            album: 'North',
+            missing: true,
+          ),
+        ],
+      );
+      tester.view.physicalSize = const Size(1087, 747);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final playback = await pumpPlayer(
+        tester,
+        FakePlaybackBackend(),
+        catalog: catalog,
+      );
+      final session = tester
+          .widget<ShizukuApp>(find.byType(ShizukuApp))
+          .session!;
+      Iterable<int?> ids() => session.snapshot.entries.map((e) => e.track.id);
+      Future<void> tap(Finder target) async {
+        await tester.ensureVisible(target);
+        await tester.tap(target);
+        await finishPlayback(tester, playback);
+      }
+
+      Finder byKey(String key) => find.byKey(ValueKey(key));
+      await tap(byKey('library-folders-tab'));
+      await tap(find.text('Music'));
+      expect(find.text('CD'), findsOneWidget);
+      expect(byKey('track-2'), findsNothing);
+      await tap(byKey('track-3'));
+      expect(ids(), [1, 3]);
+      expect(playback.snapshot.track!.id, 3);
+      await tap(byKey('collection-play'));
+      expect(ids(), [1, 2, 3]);
+      await tap(byKey('collection-shuffle'));
+      expect(ids(), unorderedEquals([1, 2, 3]));
+      expect(session.snapshot.shuffle, isTrue);
+      await tap(find.text('CD'));
+      await tap(byKey('collection-play'));
+      expect(ids(), [2]);
+      expect(session.snapshot.shuffle, isFalse);
+      await tap(byKey('collection-back'));
+      await tap(byKey('library-albums-tab'));
+      expect(find.text('North'), findsNWidgets(2));
+      await tap(find.text('North').first);
+      await tap(byKey('collection-play'));
+      expect(ids(), [3, 1]);
+      final field = find.byType(EditableText);
+      await tester.showKeyboard(field);
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: 'minA',
+          composing: TextRange(start: 0, end: 4),
+        ),
+      );
+      await finishTransitions(tester);
+      expect(byKey('collection-back'), findsOneWidget);
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(text: 'minA'),
+      );
+      await finishTransitions(tester);
+      await tap(byKey('track-2'));
+      expect(ids(), [1, 2]);
+      await tester.enterText(find.byType(EditableText), 'nothing matches');
+      await finishTransitions(tester);
+      expect(byKey('track-2'), findsNothing);
+      expect(ids(), [1, 2]);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await finishTransitions(tester);
+      expect(byKey('collection-back'), findsOneWidget);
+      await tap(byKey('library-folders-tab'));
+      expect(find.text('CD'), findsOneWidget);
+      expect(ids(), [1, 2]);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
   testWidgets('list scrolling dismisses hover hints and preserves actions', (
     tester,
   ) async {
@@ -1153,8 +1275,9 @@ Future<PlaybackController> pumpPlayer(
   Future<PlaybackBackend> Function()? factory,
   ListeningDetailsReader? detailsReader,
   int trackCount = 20,
+  LibrarySnapshot? catalog,
 }) async {
-  final library = LibraryController(() async => _Gateway(trackCount));
+  final library = LibraryController(() async => _Gateway(trackCount, catalog));
   final playback = PlaybackController(factory ?? () async => backend!);
   final window = WindowController(FakeWindowBackend());
   final listening = detailsReader == null
@@ -1189,7 +1312,8 @@ Future<PlaybackController> pumpPlayer(
 }
 
 class _Gateway implements LibraryGateway {
-  _Gateway(this.trackCount);
+  _Gateway(this.trackCount, this.catalog);
+  final LibrarySnapshot? catalog;
   final int trackCount;
 
   @override
@@ -1203,18 +1327,20 @@ class _Gateway implements LibraryGateway {
   @override
   Stream<void> get changes => const Stream.empty();
   @override
-  Future<LibrarySnapshot> snapshot() async => LibrarySnapshot(
-    tracks: List.generate(
-      trackCount,
-      (id) => TrackSummary(
-        id: id,
-        sourceId: 1,
-        path: 'track-$id.flac',
-        title: '星の航路 — 長い原曲名が途中で切れても操作できる $id',
-        artist: 'Shizuku Fixture',
-      ),
-    ),
-  );
+  Future<LibrarySnapshot> snapshot() async =>
+      catalog ??
+      LibrarySnapshot(
+        tracks: List.generate(
+          trackCount,
+          (id) => TrackSummary(
+            id: id,
+            sourceId: 1,
+            path: 'track-$id.flac',
+            title: '星の航路 — 長い原曲名が途中で切れても操作できる $id',
+            artist: 'Shizuku Fixture',
+          ),
+        ),
+      );
   @override
   Future<void> importFolder(String path) async {}
   @override

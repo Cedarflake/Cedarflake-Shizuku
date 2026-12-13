@@ -99,7 +99,9 @@ class _TrackInspector {
       if (!check.playable) return () => issue(source, path, 'unplayable');
       final trackId = previous.isEmpty
           ? db
-                .select('SELECT COALESCE(MAX(id),0)+1 AS id FROM tracks')
+                .select(
+                  "SELECT COALESCE((SELECT seq FROM sqlite_sequence WHERE name='tracks'),0)+1 AS id",
+                )
                 .first['id']
           : previous.first['id'];
       String? art;
@@ -125,14 +127,17 @@ class _TrackInspector {
           artworkFailed = stored.failed;
         }
       }
+      final fileKey = libraryFileKey(path);
       return () {
         db.execute('DELETE FROM issues WHERE source_id=? AND path_key=?', [
           source,
           key(path),
         ]);
         db.execute(
-          '''INSERT INTO tracks(id,source_id,path,path_key,title,artist,album,genre,duration_ms,duration_measured,size,modified,artwork,artwork_revision) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-                ON CONFLICT(path_key) DO UPDATE SET title=excluded.title,artist=excluded.artist,album=excluded.album,genre=excluded.genre,duration_ms=excluded.duration_ms,duration_measured=excluded.duration_measured,size=excluded.size,modified=excluded.modified,artwork=excluded.artwork,artwork_revision=excluded.artwork_revision''',
+          '''INSERT INTO tracks(id,source_id,path,path_key,title,artist,album,genre,duration_ms,duration_measured,size,modified,artwork,artwork_revision,
+                album_artist,disc_number,track_number,file_key) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                ON CONFLICT(path_key) DO UPDATE SET title=excluded.title,artist=excluded.artist,album=excluded.album,genre=excluded.genre,duration_ms=excluded.duration_ms,duration_measured=excluded.duration_measured,size=excluded.size,modified=excluded.modified,artwork=excluded.artwork,artwork_revision=excluded.artwork_revision,
+                album_artist=excluded.album_artist,disc_number=excluded.disc_number,track_number=excluded.track_number,file_key=excluded.file_key,missing=0''',
           [
             trackId,
             source,
@@ -150,6 +155,10 @@ class _TrackInspector {
             artworkFailed || audio.warnings.isNotEmpty
                 ? 0
                 : libraryArtworkRevision,
+            audio.albumArtist,
+            audio.discNumber,
+            audio.trackNumber,
+            fileKey,
           ],
         );
         if (audio.warnings.isNotEmpty || artworkFailed) {

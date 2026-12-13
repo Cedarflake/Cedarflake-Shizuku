@@ -9,7 +9,7 @@ import '../domain/playback_state.dart';
 import 'playback_controller.dart';
 
 class PlaybackSession extends ChangeNotifier {
-  PlaybackSession(this.playback, {Random? random})
+  PlaybackSession(this.playback, {Random? random, this.resolveTrack})
     : _random = random ?? Random() {
     playback.addListener(_observePlayback);
   }
@@ -18,6 +18,7 @@ class PlaybackSession extends ChangeNotifier {
 
   final PlaybackController playback;
   final Random _random;
+  final PlaybackTrack Function(PlaybackTrack track)? resolveTrack;
   final _entries = <QueueEntry>[];
   final _baseOrder = <int>[];
   final _indices = <int, int>{};
@@ -34,7 +35,11 @@ class PlaybackSession extends ChangeNotifier {
   int _nextId = 0;
   int _selectionRevision = 0;
   int _loadRevision = 0;
-  ({Future<List<PlaybackTrack>> Function() load, PlaybackTrack selected})?
+  ({
+    Future<List<PlaybackTrack>> Function() load,
+    PlaybackTrack selected,
+    bool? shuffle,
+  })?
   _retryCollection;
   int _skippedCount = 0;
   PlaybackTrack? _lastSkipped;
@@ -71,10 +76,11 @@ class PlaybackSession extends ChangeNotifier {
   Future<void> playCollection(
     Future<List<PlaybackTrack>> Function() load, {
     required PlaybackTrack selected,
+    bool? shuffle,
   }) async {
     if (isRetiring) return;
     final revision = ++_loadRevision;
-    _retryCollection = (load: load, selected: selected);
+    _retryCollection = (load: load, selected: selected, shuffle: shuffle);
     _selectionRevision++;
     _terminalHandled = false;
     _loading = true;
@@ -92,8 +98,16 @@ class PlaybackSession extends ChangeNotifier {
       );
       if (index < 0) throw QueueFailure.load;
       _retryCollection = null;
+      if (shuffle != null) _shuffle = shuffle;
       _replace(tracks);
-      await _select(_entries[index], rearrange: true);
+      if (shuffle == true) {
+        // Include every song in the draw, even entries before the starting track.
+        _entries.shuffle(_random);
+        _reindex();
+        await _select(_entries.first);
+      } else {
+        await _select(_entries[index], rearrange: true);
+      }
     } catch (error) {
       if (isRetiring || revision != _loadRevision) return;
       _loading = false;
@@ -143,7 +157,11 @@ class PlaybackSession extends ChangeNotifier {
     }
     final collection = _retryCollection;
     if (_failure == QueueFailure.load && collection != null) {
-      return playCollection(collection.load, selected: collection.selected);
+      return playCollection(
+        collection.load,
+        selected: collection.selected,
+        shuffle: collection.shuffle,
+      );
     }
     _cancelLoad();
     final entry = _exhausted ? _entry(_retryId) ?? _active : _active;
@@ -274,6 +292,17 @@ class PlaybackSession extends ChangeNotifier {
     bool rearrange = false,
   }) {
     final revision = ++_selectionRevision;
+    // Resolve a relocated file only at selection time. The playing source and
+    // the order of the user's queue stay independent of catalog refreshes.
+    final updated = resolveTrack?.call(entry.track);
+    if (updated != null && !identical(updated, entry.track)) {
+      entry = QueueEntry(id: entry.id, track: updated);
+      final index = _indices[entry.id];
+      if (index != null) {
+        _entries[index] = entry;
+        _entriesView = List.unmodifiable(_entries);
+      }
+    }
     _active = entry;
     _visited = false;
     _backtracking = backtracking;

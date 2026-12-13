@@ -12,6 +12,12 @@ abstract interface class LibraryGateway {
   Future<void> close();
 }
 
+abstract interface class SynchronizedLibraryGateway implements LibraryGateway {
+  Future<void> startSynchronization();
+  Future<void> relocateSource(int sourceId, String path);
+  Future<void> cleanMissing(int sourceId);
+}
+
 class LibraryFailure implements Exception {
   const LibraryFailure(this.code);
   final String code;

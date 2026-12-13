@@ -12,7 +12,7 @@ R3 playback-session implementation and its final desktop pointer review are comp
 [R3 acceptance](acceptance/r3-playback-session.md) owns the integrated exit evidence.
 R4 regular listening and its final desktop qualification are complete;
 [R4 acceptance](acceptance/r4-regular-listening.md) owns the qualification boundary.
-R5 through R9 remain planned.
+R5 library browsing and synchronization are complete. R6 through R9 remain planned.
 The [tempo-driven wave follow-up](plans/playback-tempo.md) extends the delivered per-track
 estimate to local tempo and current-audio strength/activity without reopening R4.
 These updates pass native continuous-playback and desktop interaction checks. The wider-range
@@ -65,7 +65,7 @@ Qualify new dependencies only when their stage starts.
 
 ## Dependencies and stage gates
 
-- R0-R4 are complete. R5 starts from the existing library, playback and listening boundaries.
+- R0-R5 are complete. R6 builds on the existing catalog and playback session.
 - R4 uses the existing artwork cache and playback session. Color generation is a Material API
   integration within this stage. Lyrics use real media; choose the reusable parser/view before
   implementing any missing behavior.

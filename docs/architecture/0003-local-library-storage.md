@@ -34,7 +34,7 @@ retaining transactions, unique constraints and an explicit repository boundary.
 
 - The gateway holds an operating-system file lock for the catalog directory before starting its
   worker. A second instance cannot reset scan state or publish competing IDs. Closing joins the
-  worker before releasing the lock; failed startup also releases it. Newer schemas are refused
+  worker before releasing the lock; failed startup also releases it. Incompatible schemas are refused
   with a distinct startup failure and are not rewritten.
 - One import runs at a time. Durable work is held in SQLite. Publish the complete ordered
   track metadata snapshot on catalog changes and reuse it for playback. Rows and artwork load
@@ -62,16 +62,27 @@ retaining transactions, unique constraints and an explicit repository boundary.
   oversize encodings retry at 256 and 128 pixels. PNG retains transparency, and JPEG uses quality 85.
   The current track's listening reader independently reads the original embedded artwork, so
   preview sizing does not reduce now-playing artwork or theme-color quality.
-- Catalog version 2 gives issues the same normalized path identity as tracks while retaining
-  original paths for display. The transactional version-1 migration copies bounded batches and
-  collapses duplicate path identities deterministically. Version 3 adds an artwork revision:
-  old entries are re-inspected on their next scan, including previously evicted images. An inspected
-  file without artwork keeps the current revision and does not require repeated metadata reads.
-  A missing preview is also repaired on rescan. Version 4 queues prior inspection issues by
-  source and normalized path. Each completed check retires its pending entry in the same
-  transaction. Inaccessible files keep the issue for a manual rescan. Interrupted checks resume
-  on the next open. A null duration marker schedules older MP3 and WAV files for inspection on
-  their next manual rescan. Newer schemas are refused without mutation.
+- The Alpha application creates the current schema for a new catalog and refuses incompatible
+  versions without modifying them. Conversion of an existing local catalog is an offline operation
+  with an independent SQLite backup, a transaction, identity comparison and integrity checks.
+  Album artist, disc and track numbers come from the existing metadata reader when available.
+- The catalog worker starts [Dart directory watches](https://api.dart.dev/dart-io/FileSystemEntity/watch.html)
+  before reconciling registered sources. A short per-source batch collects up to 256 changed
+  paths. Directory changes, observer loss, ambiguous events and larger bursts require a complete
+  enumeration. Startup also checks changes made while the app was closed. Reuse inspected files
+  and issue signatures when size and modification time are unchanged.
+- Only a complete traversal of an available root may mark absent tracks missing. Offline roots
+  keep their records. Cleanup rechecks missing paths before removing catalog entries. Manual
+  scans own durable checkpoints and take precedence over background checks. Explicitly stopped
+  sources remain stopped. Shutdown cancels observers, timers and work before closing SQLite.
+- The Windows adapter reads [FILE_ID_INFO](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-file_id_info)
+  with a read-only handle. A unique volume and file identifier plus an absent old path can
+  establish a move. Ambiguous candidates remain separate. Preserve the original lyric-offset
+  key when a song moves. Explicit root rebinding checks identity or evidence from existing tracks
+  and updates the source and related paths atomically.
+- LibraryBrowser evaluates the requested view over the catalog snapshot. Large projections run
+  off the UI isolate with at most one running job and one pending query. A newer request retires
+  the previous result. Per-tab ordering uses the same scoped preference API as the theme.
 - The worker probes local audio with the bundled decoder and a silent output. Windows ACM
   handles IMA ADPCM WAV. On MP3 metadata errors, a bounded ID3v1 recovery reads the last
   128 bytes and uses strict UTF-8 or Windows code pages with filename corroboration or a
@@ -95,10 +106,8 @@ removal condition. This avoids implementing separate format parsers in the appli
 
 Use redistributable fixtures for Unicode metadata, container support, source preservation, corrupt
 lengths, artwork selection/dimensions and parser budgets. Exercise the actual SQLite worker for
-stable IDs, interruption, cancellation, unavailable roots and bounded result pages. Test application
+stable IDs, interruption, cancellation, unavailable roots and complete snapshots. Test application
 recovery and keyboard/focus behavior through their public operations.
 
 The [R1 acceptance record](../acceptance/r1-library-foundation.md) records integrated Windows checks.
-Replacing inspection or storage preserves the product contracts and durable IDs. Expand scanning
-policy through an application coordinator when R5 adds reconciliation and automatic synchronization;
-do not mix that new policy into presentation or playback.
+Replacing inspection or storage preserves the product contracts and durable IDs.

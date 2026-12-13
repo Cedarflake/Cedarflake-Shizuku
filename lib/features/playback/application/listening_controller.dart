@@ -43,7 +43,9 @@ class ListeningController extends ChangeNotifier {
     _track = track;
     _revision++;
     _details = const ListeningDetails();
-    _offset = track == null ? Duration.zero : _offsets.read(track.path);
+    _offset = track == null
+        ? Duration.zero
+        : _offsets.read(track.originPath ?? track.path);
     _saveFailed = false;
     _loading = track != null;
     notifyListeners();
@@ -66,7 +68,7 @@ class ListeningController extends ChangeNotifier {
     final track = _track;
     if (_closed || track == null) return;
     _offset = Duration(milliseconds: value.inMilliseconds.clamp(-60000, 60000));
-    _saveFailed = !_offsets.save(track.path, _offset);
+    _saveFailed = !_offsets.save(track.originPath ?? track.path, _offset);
     notifyListeners();
   }
 

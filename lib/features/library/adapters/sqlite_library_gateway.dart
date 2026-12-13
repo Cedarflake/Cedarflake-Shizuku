@@ -7,18 +7,23 @@ import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
 import '../../../audio/ima_wave.dart';
-import '../domain/inspected_audio.dart';
 import '../application/library_gateway.dart';
+import '../application/library_synchronization.dart';
+import '../domain/inspected_audio.dart';
 import '../domain/library_snapshot.dart';
 import 'dart_audio_metadata_reader.dart';
 import 'library_artwork_cache.dart';
 import 'library_artwork_preview.dart';
 import 'legacy_id3.dart';
+import 'library_file_key.dart';
+import 'library_schema.dart';
 import 'local_file_access.dart';
 
+part 'source_catalog.dart';
+part 'source_scan.dart';
 part 'track_inspector.dart';
 
-class SqliteLibraryGateway implements LibraryGateway {
+class SqliteLibraryGateway implements SynchronizedLibraryGateway {
   SqliteLibraryGateway._(this._lease);
   final RandomAccessFile _lease;
   final _responses = ReceivePort();
@@ -163,6 +168,21 @@ class SqliteLibraryGateway implements LibraryGateway {
   }
 
   @override
+  Future<void> startSynchronization() async {
+    await _call('watch');
+  }
+
+  @override
+  Future<void> relocateSource(int sourceId, String path) async {
+    await _call('relocate', (sourceId, path));
+  }
+
+  @override
+  Future<void> cleanMissing(int sourceId) async {
+    await _call('cleanMissing', sourceId);
+  }
+
+  @override
   Future<void> removeSource(int sourceId) async {
     await _call('removeSource', sourceId);
   }
@@ -205,6 +225,8 @@ typedef _CatalogUpdate = ({
 List<TrackSummary> _readTracks(Database db) {
   final statement = db.prepare(
     'SELECT id,source_id,path,title,artist,album,genre,duration_ms,duration_measured,artwork, '
+    'album_artist,disc_number,track_number,origin_path, '
+    "(missing=1 OR source_id IN (SELECT id FROM sources WHERE state='unavailable')) AS missing, "
     "EXISTS(SELECT 1 FROM issues i WHERE i.source_id=tracks.source_id AND i.path_key=tracks.path_key AND i.code='unplayable') AS unplayable "
     'FROM tracks ORDER BY title COLLATE NOCASE,id',
   );
@@ -226,9 +248,8 @@ void _libraryWorker((SendPort, String) arguments) {
   final cache = Directory(p.join(directory, 'artwork'))
     ..createSync(recursive: true);
   final db = sqlite3.open(p.join(directory, 'library.sqlite'));
-  final schemaVersion =
-      db.select('PRAGMA user_version').first['user_version'] as int;
-  if (schemaVersion > 4) {
+  final schemaVersion = db.userVersion;
+  if (schemaVersion != 0 && schemaVersion != librarySchemaVersion) {
     db.close();
     reply.send({'startupError': 'schema'});
     return;
@@ -237,43 +258,12 @@ void _libraryWorker((SendPort, String) arguments) {
     db.execute(
       'PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000;',
     );
-    db.execute('BEGIN IMMEDIATE');
-    try {
-      db.execute('''
-    CREATE TABLE IF NOT EXISTS sources(id INTEGER PRIMARY KEY, path TEXT NOT NULL, path_key TEXT NOT NULL UNIQUE, state TEXT NOT NULL DEFAULT 'interrupted', visited INTEGER NOT NULL DEFAULT 0);
-    CREATE TABLE IF NOT EXISTS tracks(id INTEGER PRIMARY KEY, source_id INTEGER NOT NULL REFERENCES sources(id), path TEXT NOT NULL, path_key TEXT NOT NULL UNIQUE, title TEXT NOT NULL, artist TEXT, album TEXT, genre TEXT, duration_ms INTEGER, artwork TEXT, size INTEGER NOT NULL, modified INTEGER NOT NULL);
-    CREATE TABLE IF NOT EXISTS work(source_id INTEGER NOT NULL REFERENCES sources(id), path TEXT NOT NULL, kind TEXT NOT NULL, PRIMARY KEY(source_id,path));
-    CREATE INDEX IF NOT EXISTS tracks_title ON tracks(title COLLATE NOCASE,id);
-    CREATE INDEX IF NOT EXISTS tracks_artwork ON tracks(artwork);
-  ''');
-      _migrateIssues(db, schemaVersion, key);
-      if (schemaVersion < 3) {
-        db.execute(
-          'ALTER TABLE tracks ADD COLUMN artwork_revision INTEGER NOT NULL DEFAULT 0',
-        );
-      }
-      if (schemaVersion < 4) {
-        db.execute('''
-          CREATE TABLE issue_review(
-            source_id INTEGER NOT NULL, path_key TEXT NOT NULL,
-            PRIMARY KEY(source_id,path_key),
-            FOREIGN KEY(source_id,path_key) REFERENCES issues(source_id,path_key) ON DELETE CASCADE
-          );
-          INSERT INTO issue_review
-            SELECT source_id,path_key FROM issues WHERE code='inspection'
-            ORDER BY CASE WHEN substr(path_key,-4) IN ('.mp3','.wav') THEN 0 ELSE 1 END, rowid;
-          ALTER TABLE tracks ADD COLUMN duration_measured INTEGER;
-        ''');
-      }
-      db.execute('''
-        PRAGMA user_version=4;
-        UPDATE sources SET state='interrupted' WHERE state='scanning';
-        COMMIT;
-      ''');
-    } catch (_) {
-      db.execute('ROLLBACK');
-      rethrow;
-    }
+    _transaction(db, () {
+      if (schemaVersion == 0) db.execute(librarySchema);
+      db.execute(
+        "UPDATE sources SET state='interrupted' WHERE state='scanning'",
+      );
+    });
   } catch (_) {
     db.close();
     reply.send({'startupError': 'storage'});
@@ -298,10 +288,12 @@ void _libraryWorker((SendPort, String) arguments) {
 
   void issue(int source, String path, String code) => db.execute(
     '''INSERT INTO issues(source_id,path,path_key,code) VALUES(?,?,?,?)
-       ON CONFLICT(source_id,path_key) DO UPDATE SET path=excluded.path,code=excluded.code''',
+       ON CONFLICT(source_id,path_key) DO UPDATE SET path=excluded.path,code=excluded.code,size=NULL,modified=NULL''',
     [source, path, key(path), code],
   );
-  const extensions = {'.mp3', '.flac', '.wav', '.aac', '.m4a', '.opus', '.ogg'};
+  final catalog = _SourceCatalog(db, key);
+  LibrarySynchronization? synchronization;
+  int? backgroundSource;
 
   final inspector = _TrackInspector(
     db,
@@ -311,97 +303,74 @@ void _libraryWorker((SendPort, String) arguments) {
     () => stopping,
   );
 
-  Future<void> scan(int source, String root) async {
+  List<SourceSummary> sources() => List.unmodifiable(
+    db
+        .select('''
+      SELECT sources.*, EXISTS(
+        SELECT 1 FROM issues WHERE source_id = sources.id
+      ) AS has_issues
+      FROM sources ORDER BY id
+    ''')
+        .map(SourceSummary.fromMap),
+  );
+
+  void updateWatches({bool startup = false}) {
+    if (!retiring) synchronization?.update(sources(), startup: startup);
+  }
+
+  Future<void> scan(
+    int source,
+    String root, {
+    bool background = false,
+    Set<String>? paths,
+  }) async {
+    final pass = _SourceScan(catalog, inspector, () => stopping, changed);
+    var state = 'complete';
     try {
-      if (!await Directory(root).exists()) {
-        throw const LibraryFailure('unavailable');
+      await Future<void>.delayed(Duration.zero);
+      if (!background) await artworkCache.initialize(() => stopping);
+      if (!stopping) {
+        await pass.run(source, root, background: background, paths: paths);
       }
-      await artworkCache.initialize(() => stopping);
-      while (!stopping) {
-        final queue = db.select(
-          'SELECT path,kind FROM work WHERE source_id=? LIMIT 1',
-          [source],
-        );
-        if (queue.isEmpty) break;
-        final path = queue.first['path'] as String;
-        final kind = queue.first['kind'];
-        void Function()? publish;
-        try {
-          if (!isLocalReadableEntry(path)) {
-            issue(source, path, 'skipped');
-          } else if (kind == 'directory') {
-            await for (final entry in Directory(
-              path,
-            ).list(followLinks: false)) {
-              if (stopping) break;
-              if (entry is Directory ||
-                  (entry is File &&
-                      extensions.contains(
-                        p.extension(entry.path).toLowerCase(),
-                      ))) {
-                db.execute('INSERT OR IGNORE INTO work VALUES(?,?,?)', [
-                  source,
-                  entry.path,
-                  entry is Directory ? 'directory' : 'file',
-                ]);
-              }
-              changed();
-            }
-            if (stopping) break;
-            publish = () => db.execute(
-              'DELETE FROM issues WHERE source_id=? AND path_key=?',
-              [source, key(path)],
-            );
-          } else {
-            publish = await inspector.prepare(source, path);
-            if (stopping) break;
-          }
-        } on SqliteException {
-          rethrow;
-        } catch (_) {
-          if ((path == root && kind == 'directory') ||
-              !await Directory(root).exists()) {
-            rethrow;
-          }
-          issue(source, path, 'inspection');
-        }
-        db.execute('BEGIN');
-        try {
-          publish?.call();
-          db.execute('DELETE FROM work WHERE source_id=? AND path=?', [
-            source,
-            path,
-          ]);
-          db.execute('UPDATE sources SET visited=visited+1 WHERE id=?', [
-            source,
-          ]);
-          db.execute('COMMIT');
-        } catch (_) {
-          db.execute('ROLLBACK');
-          rethrow;
-        }
-        changed();
-        await Future<void>.delayed(Duration.zero);
-      }
-      if (!await Directory(root).exists()) {
-        throw const LibraryFailure('unavailable');
-      }
-      db.execute('UPDATE sources SET state=? WHERE id=?', [
-        stopping ? 'stopped' : 'complete',
-        source,
-      ]);
     } catch (_) {
-      final available = await Directory(root).exists();
-      db.execute('UPDATE sources SET state=? WHERE id=?', [
-        available ? 'failed' : 'unavailable',
-        source,
-      ]);
+      state = catalog.available(source, root) ? 'failed' : 'unavailable';
     } finally {
       inspector.close();
       active = null;
-      trackRevision++;
-      changed(force: true);
+      backgroundSource = null;
+      if (stopping && !background) state = retiring ? 'interrupted' : 'stopped';
+      var publish = pass.changed || !background;
+      if (!stopping || !background) {
+        db.execute('UPDATE sources SET state=? WHERE id=? AND state<>?', [
+          state,
+          source,
+          state,
+        ]);
+        publish = publish || db.updatedRows > 0;
+      }
+      if (publish) {
+        trackRevision++;
+        changed(force: true);
+      }
+      updateWatches();
     }
+  }
+
+  bool synchronize(int id, Set<String>? paths) {
+    if (active != null || retiring) return false;
+    final source = db.select('SELECT path,state FROM sources WHERE id=?', [
+      id,
+    ]).firstOrNull;
+    if (source == null || source['state'] == 'stopped') return true;
+    stopping = false;
+    backgroundSource = id;
+    active = scan(
+      id,
+      source['path'] as String,
+      background: true,
+      paths: source['state'] == 'complete' ? paths : null,
+    );
+    return true;
   }
 
   Future<void> review(int? trackId, void Function(int count) report) async {
@@ -440,8 +409,9 @@ void _libraryWorker((SendPort, String) arguments) {
           if (stopping) break;
           void Function()? publish;
           try {
-            if (extensions.contains(p.extension(path).toLowerCase()) &&
+            if (_audioPath(path) &&
                 p.isWithin(root, path) &&
+                catalog.available(source, root) &&
                 isLocalReadablePath(path) &&
                 await File(path).exists()) {
               publish = await inspector.prepare(source, path, force: true);
@@ -497,22 +467,39 @@ void _libraryWorker((SendPort, String) arguments) {
     final id = request['id'];
     try {
       Object? value;
-      switch (request['action']) {
+      final action = request['action'];
+      if (backgroundSource != null &&
+          const {
+            'review',
+            'retryTrack',
+            'import',
+            'relocate',
+            'cleanMissing',
+            'removeSource',
+          }.contains(action)) {
+        // A foreground mutation takes precedence. Recheck the interrupted root
+        // after it settles, including any events already taken from the queue.
+        synchronization?.invalidate(backgroundSource!);
+        stopping = true;
+        await active;
+      }
+      switch (action) {
+        case 'watch':
+          if (synchronization == null && !retiring) {
+            synchronization = LibrarySynchronization(
+              watch: (root) => _watchSource(root, directory),
+              available: (s) => catalog.available(s.id, s.path),
+              tryStart: synchronize,
+            );
+            updateWatches(startup: true);
+          }
         case 'snapshot':
-          final sources = db.select('''
-            SELECT sources.*, EXISTS(
-              SELECT 1 FROM issues WHERE source_id = sources.id
-            ) AS has_issues
-            FROM sources ORDER BY id
-          ''');
           value = (
             revision: trackRevision,
             pendingReviews:
                 db.select('SELECT count(*) AS n FROM issue_review').single['n']
                     as int,
-            sources: List<SourceSummary>.unmodifiable(
-              sources.map(SourceSummary.fromMap),
-            ),
+            sources: sources(),
             tracks: request['argument'] == trackRevision
                 ? null
                 : _readTracks(db),
@@ -538,31 +525,29 @@ void _libraryWorker((SendPort, String) arguments) {
           active = review(id, (added) => value = added);
           await active;
         case 'import':
+        case 'relocate':
           if (active != null || retiring) throw const LibraryFailure('busy');
-          final root = p.normalize(p.absolute(request['argument'] as String));
-          final rootKey = key(root);
-          final sources = db.select('SELECT * FROM sources');
-          for (final source in sources) {
-            final existing = source['path_key'] as String;
-            if (existing != rootKey &&
-                (p.isWithin(existing, rootKey) ||
-                    p.isWithin(rootKey, existing))) {
-              throw const LibraryFailure('overlap');
-            }
+          final String root;
+          final int source;
+          if (action == 'relocate') {
+            final (id, path) = request['argument'] as (int, String);
+            root = p.normalize(p.absolute(path));
+            source = id;
+            catalog.relocate(id, root);
+            trackRevision++;
+          } else {
+            root = catalog.validateRoot(request['argument'] as String);
+            final rootKey = key(root);
+            db.execute(
+              'INSERT OR IGNORE INTO sources(path,path_key) VALUES(?,?)',
+              [root, rootKey],
+            );
+            source =
+                db.select('SELECT id FROM sources WHERE path_key=?', [
+                      rootKey,
+                    ]).single['id']
+                    as int;
           }
-          if (sources.length >= 128 &&
-              !sources.any((s) => s['path_key'] == rootKey)) {
-            throw const LibraryFailure('sourceLimit');
-          }
-          db.execute(
-            'INSERT OR IGNORE INTO sources(path,path_key) VALUES(?,?)',
-            [root, rootKey],
-          );
-          final source =
-              db.select('SELECT id FROM sources WHERE path_key=?', [
-                    rootKey,
-                  ]).first['id']
-                  as int;
           if (db.select('SELECT 1 FROM work WHERE source_id=? LIMIT 1', [
             source,
           ]).isEmpty) {
@@ -577,23 +562,39 @@ void _libraryWorker((SendPort, String) arguments) {
             source,
           ]);
           stopping = false;
+          updateWatches();
           active = scan(source, root);
+          changed(force: true);
+        case 'cleanMissing':
+          if (active != null || retiring) throw const LibraryFailure('busy');
+          final sourceId = request['argument'] as int;
+          try {
+            catalog.cleanMissing(sourceId);
+          } on LibraryFailure catch (failure) {
+            if (failure.code == 'unavailable') {
+              db.execute("UPDATE sources SET state='unavailable' WHERE id=?", [
+                sourceId,
+              ]);
+              trackRevision++;
+              updateWatches();
+              changed(force: true);
+            }
+            rethrow;
+          }
+          trackRevision++;
+          synchronization?.invalidate(sourceId);
           changed(force: true);
         case 'removeSource':
           if (active != null || retiring) throw const LibraryFailure('busy');
           final sourceId = request['argument'] as int;
-          db.execute('BEGIN IMMEDIATE');
-          try {
+          _transaction(db, () {
             db.execute('DELETE FROM work WHERE source_id=?', [sourceId]);
             db.execute('DELETE FROM issues WHERE source_id=?', [sourceId]);
             db.execute('DELETE FROM tracks WHERE source_id=?', [sourceId]);
             db.execute('DELETE FROM sources WHERE id=?', [sourceId]);
-            db.execute('COMMIT');
-          } catch (_) {
-            db.execute('ROLLBACK');
-            rethrow;
-          }
+          });
           trackRevision++;
+          updateWatches();
           changed(force: true);
         case 'stop':
           stopping = true;
@@ -602,7 +603,10 @@ void _libraryWorker((SendPort, String) arguments) {
           retiring = true;
           stopping = true;
           try {
-            await active;
+            await Future.wait([
+              if (active != null) active!,
+              if (synchronization != null) synchronization!.close(),
+            ]);
           } finally {
             try {
               db.close();
@@ -622,45 +626,4 @@ void _libraryWorker((SendPort, String) arguments) {
     }
   });
   reply.send(commands.sendPort);
-}
-
-void _migrateIssues(
-  Database db,
-  int schemaVersion,
-  String Function(String) key,
-) {
-  if (schemaVersion >= 2) return;
-  db.execute('''
-    CREATE TABLE issues_v2(
-      source_id INTEGER NOT NULL REFERENCES sources(id),
-      path TEXT NOT NULL,
-      path_key TEXT NOT NULL,
-      code TEXT NOT NULL,
-      PRIMARY KEY(source_id,path_key)
-    );
-  ''');
-  if (schemaVersion == 1) {
-    int? cursor;
-    while (true) {
-      final rows = db.select(
-        cursor == null
-            ? 'SELECT rowid AS legacy_id,source_id,path,code FROM issues ORDER BY rowid LIMIT 100'
-            : 'SELECT rowid AS legacy_id,source_id,path,code FROM issues WHERE rowid>? ORDER BY rowid LIMIT 100',
-        cursor == null ? [] : [cursor],
-      );
-      if (rows.isEmpty) break;
-      for (final row in rows) {
-        final path = row['path'] as String;
-        // Legacy issues have no timestamp; retain the greatest rowid per identity.
-        db.execute(
-          '''INSERT INTO issues_v2(source_id,path,path_key,code) VALUES(?,?,?,?)
-             ON CONFLICT(source_id,path_key) DO UPDATE SET path=excluded.path,code=excluded.code''',
-          [row['source_id'], path, key(path), row['code']],
-        );
-      }
-      cursor = rows.last['legacy_id'] as int;
-    }
-    db.execute('DROP TABLE issues');
-  }
-  db.execute('ALTER TABLE issues_v2 RENAME TO issues');
 }

@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 
 import '../../features/library/application/library_controller.dart';
 import '../../features/library/adapters/sqlite_library_gateway.dart';
+import '../../features/library/adapters/native_library_sort_store.dart';
 import '../../features/playback/adapters/mpv_playback_backend.dart';
 import '../../features/playback/application/playback_controller.dart';
 import '../../features/playback/domain/playback_state.dart';
@@ -29,6 +30,7 @@ import '../../features/settings/adapters/native_theme_preference_store.dart';
 import '../../features/settings/application/theme_controller.dart';
 
 import '../appearance/native_accent_color_source.dart';
+import '../library_playback.dart';
 import '../presentation/shizuku_app.dart';
 import '../activation/activation_controller.dart';
 import '../activation/native_activation_source.dart';
@@ -86,7 +88,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     }
     _lastFailure = track;
     if (_library.snapshot.tracks.any(
-      (t) => t.id == track.id && t.path == track.path && !t.unplayable,
+      (t) => t.id == track.id && t.path == track.path && t.playable,
     )) {
       unawaited(_library.retryTrack(track.id!));
     }
@@ -113,7 +115,10 @@ class _ApplicationHostState extends State<_ApplicationHost> {
       volumeStore: const NativeVolumePreferenceStore(),
     );
     _playback.addListener(_checkFailedTrack);
-    _session = PlaybackSession(_playback);
+    _session = PlaybackSession(
+      _playback,
+      resolveTrack: (track) => resolveLibraryTrack(_library, track),
+    );
     _tempo = PlaybackTempo(_playback, MpvTempoAnalyzer());
     _waveSync = WaveSyncController(
       _playback,
@@ -166,6 +171,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
   Widget build(BuildContext context) => ShizukuApp(
     window: _window,
     theme: _theme,
+    sortStore: const NativeLibrarySortStore(),
     accentColor: _accentColor,
     library: _library,
     session: _session,

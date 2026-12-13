@@ -39,7 +39,7 @@ class WindowFrame extends StatelessWidget {
               child: DragToMoveArea(child: const SizedBox.expand()),
             ),
           Positioned(
-            top: 8,
+            top: windowAppBarTopPadding,
             right: 0,
             child: FocusTraversalOrder(
               order: const NumericFocusOrder(0),

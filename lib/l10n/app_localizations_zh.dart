@@ -148,6 +148,136 @@ class AppLocalizationsZh extends AppLocalizations {
   String get folders => '文件夹';
 
   @override
+  String get shortSearch => '搜索';
+
+  @override
+  String albumCount(int count) {
+    return '$count 张';
+  }
+
+  @override
+  String artistCount(int count) {
+    return '$count 位';
+  }
+
+  @override
+  String genreCount(int count) {
+    return '$count 种';
+  }
+
+  @override
+  String folderCount(int count) {
+    return '$count 个文件夹';
+  }
+
+  @override
+  String get albums => '专辑';
+
+  @override
+  String get artists => '艺人';
+
+  @override
+  String get genres => '流派';
+
+  @override
+  String get unknownGenre => '未知流派';
+
+  @override
+  String get unknownAlbum => '未知专辑';
+
+  @override
+  String get librarySearch => '搜索歌曲、专辑或艺人';
+
+  @override
+  String get searchResults => '搜索结果';
+
+  @override
+  String get clearSearch => '清除搜索';
+
+  @override
+  String get emptySearch => '没有找到匹配的音乐';
+
+  @override
+  String get trySearch => '换个关键词试试';
+
+  @override
+  String get playAll => '全部播放';
+
+  @override
+  String get goBack => '返回';
+
+  @override
+  String get moreFolders => '上级文件夹';
+
+  @override
+  String get librarySort => '排序';
+
+  @override
+  String get orderTitle => '歌曲名';
+
+  @override
+  String get orderArtist => '艺人';
+
+  @override
+  String get orderAlbum => '专辑';
+
+  @override
+  String get orderDuration => '时长';
+
+  @override
+  String get orderSequence => '碟号与曲序';
+
+  @override
+  String get ascending => '升序';
+
+  @override
+  String get descending => '降序';
+
+  @override
+  String get sortFailed => '无法保存排序';
+
+  @override
+  String get songMissing => '文件不在原位置';
+
+  @override
+  String get locateSource => '重新定位';
+
+  @override
+  String get sourceMismatch => '所选文件夹与原音乐来源不匹配';
+
+  @override
+  String get cleanMissing => '清理失联歌曲';
+
+  @override
+  String get confirmClean => '仅从音乐库移除这个文件夹中已确认失联的歌曲，磁盘上的文件会保留。';
+
+  @override
+  String get libraryCancel => '取消';
+
+  @override
+  String get libraryClean => '清理';
+
+  @override
+  String get emptyFolder => '这里还没有歌曲';
+
+  @override
+  String get emptyFolderHint => '添加歌曲后会自动更新';
+
+  @override
+  String get libraryOrderName => '名称';
+
+  @override
+  String get libraryAllGroups => '查看全部';
+
+  @override
+  String get folderRoot => '音乐来源';
+
+  @override
+  String groupCount(int count) {
+    return '$count 首';
+  }
+
+  @override
   String trackCount(int count) {
     return '$count 首歌曲';
   }
@@ -281,7 +411,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get collapseNavigation => '收起导航';
 
   @override
-  String get newerLibrarySchema => '此音乐库由更新版本创建，请使用更新版本的 Shizuku 打开';
+  String get newerLibrarySchema => '当前版本无法打开此音乐库';
 
   @override
   String get scanInterrupted => '上次扫描未完成，可继续扫描';

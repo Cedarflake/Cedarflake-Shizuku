@@ -66,6 +66,9 @@ class DartAudioMetadataReader implements AudioMetadataReader {
         title: _present(fields.title) ?? paths.basename(path),
         artist: _present(fields.artist),
         album: _present(fields.album),
+        albumArtist: _present(fields.albumArtist),
+        discNumber: fields.discNumber,
+        trackNumber: fields.trackNumber,
         genre: _present(fields.genre),
         lyrics: _present(fields.lyrics),
         durationMs: durationMs != null && durationMs > 0 ? durationMs : null,
@@ -99,6 +102,9 @@ typedef _MetadataFields = ({
   String? title,
   String? artist,
   String? album,
+  String? albumArtist,
+  int? discNumber,
+  int? trackNumber,
   String? genre,
   String? lyrics,
   Duration? duration,
@@ -107,6 +113,9 @@ typedef _MetadataFields = ({
 
 _MetadataFields _fields(Object parsed) => switch (parsed) {
   metadata.Mp3Metadata() => (
+    albumArtist: parsed.bandOrOrchestra,
+    discNumber: parsed.discNumber,
+    trackNumber: parsed.trackNumber,
     title: parsed.songName,
     lyrics: parsed.lyric,
     // TPE1 is the track performer; TPE2 can identify a compilation's album artist.
@@ -117,6 +126,9 @@ _MetadataFields _fields(Object parsed) => switch (parsed) {
     pictures: parsed.pictures,
   ),
   metadata.VorbisMetadata() => (
+    albumArtist: _joined(parsed.albumArtist),
+    discNumber: parsed.discNumber,
+    trackNumber: parsed.trackNumber.firstOrNull,
     title: parsed.title.firstOrNull,
     lyrics: parsed.lyric,
     artist: _joined(parsed.artist),
@@ -126,6 +138,9 @@ _MetadataFields _fields(Object parsed) => switch (parsed) {
     pictures: parsed.pictures,
   ),
   metadata.Mp4Metadata() => (
+    albumArtist: null,
+    discNumber: parsed.discNumber,
+    trackNumber: parsed.trackNumber,
     lyrics: parsed.lyrics,
     title: parsed.title,
     artist: parsed.artist,
@@ -135,6 +150,9 @@ _MetadataFields _fields(Object parsed) => switch (parsed) {
     pictures: [?parsed.picture],
   ),
   metadata.RiffMetadata() => (
+    albumArtist: null,
+    discNumber: null,
+    trackNumber: parsed.trackNumber,
     lyrics: null,
     title: parsed.title,
     artist: parsed.artist,
@@ -144,6 +162,9 @@ _MetadataFields _fields(Object parsed) => switch (parsed) {
     pictures: parsed.pictures,
   ),
   metadata.ApeMetadata() => (
+    albumArtist: parsed.albumArtist,
+    discNumber: parsed.discNumber,
+    trackNumber: parsed.trackNumber,
     lyrics: parsed.lyric,
     title: parsed.title,
     artist: parsed.artist,

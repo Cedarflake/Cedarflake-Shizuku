@@ -12,10 +12,9 @@ components and verify the actual window against the reference at each affected d
 - Use Flutter Material 3 components, shared color/type/shape roles and Material Symbols Rounded.
   Icons use a thin rounded appearance, with filled selected states where the symbol supports them.
 - Place the Shizuku brand in the content-side application bar, outside the full-height rail.
-  The rail menu remains centered at 40dp; the content surface starts at its button's lower edge,
-  64dp from the window top. Align the folder-import FAB with the content heading's center at
-  standard text scale, allowing the heading to grow with larger text. Window controls sit 8dp
-  from the upper edge. Reserve the browsing header's search entry for R5.
+  Center the brand, 44dp search bar, rail menu and window controls on the same axis in the
+  64dp application bar. Leave 10dp above and below search and preserve a draggable gap.
+  Align the folder-import action with the library tabs.
   Preserve Windows drag, resize, maximize/restore, system menu and window controls. Interactive
   controls remain above the bar's drag background. Now playing uses its own title without a brand.
 - Primary destinations are Home, Library, Favorites and Playlists. Settings remains an icon-only
@@ -27,8 +26,9 @@ components and verify the actual window against the reference at each affected d
   result appear in an application notification centered above the playback bar, independent of the active tab.
   Remove unregisters the source and its catalog entries; files on disk are preserved.
   Import remains the rail action.
-  Place the song count beside the Library heading. Library subviews have no separate descriptive
-  subtitle row between the heading and tabs.
+  Use a single Library header row. The five tabs sit on the left, with the active count
+  and sort menu on the right. Show one additional row for navigation and playback in a
+  directory or collection. Omit a separate Library heading and subtitle.
   Song and folder rows use the settings card surface with joined groups: rounded outer corners
   on the first and last rows, square corners between rows. The complete ordered song list is available
   before scrolling. Build rows and load artwork on demand. During a scan, keep the previous
@@ -146,17 +146,15 @@ the rest of the scan.
 Use a silent decode check during import. A playable file with unreadable tags remains in
 the library. When decoding is confirmed unavailable, keep a new file in scan issues only.
 Keep an existing song dimmed with a Retry action and exclude it from new playback queues
-until a successful retry or rescan. On upgrade, recheck pending inspection issues in the
-background. Show the remaining count, make recovered songs available during the review,
-and report the result once. Do not scan the source folders on startup.
+until a successful retry or rescan. Report recovered songs once when pending review ends.
 If the catalog cannot open, show recovery in place of the empty-library prompt.
 
 Display original tag text and user-entered names. Fall back to the original filename when a title
 is absent. Artwork comes from admitted embedded or local sources; placeholder artwork is visibly
 generic. Source registration does not move, rename or duplicate the original collection.
 
-The tab divider spans the content surface. The first tab label aligns with the library heading;
-page content retains its horizontal insets.
+The tab divider spans the content surface. The first tab label aligns with the start of the
+list. Tab state layers round the upper corners and meet the divider at the bottom.
 
 Library subviews share an optically centered empty-state layout with an icon, title and action guidance.
 
@@ -164,6 +162,25 @@ Navigation preserves the active library subview, search/filter context and readi
 Loading, an empty library, no search results and unavailable sources have separate states and
 actions appropriate to the current operation. Unimplemented capabilities do not appear as working
 controls in a delivered stage.
+
+### Collections and synchronization
+
+- Folders opens registered sources. Show direct subfolders before the songs in the current
+  directory. Keep Back, breadcrumbs, Play all and Shuffle on one line. Preserve the current
+  folder name when reducing earlier levels to a menu. Compact controls keep their tooltips.
+  Selecting a song queues only playable siblings. The two folder actions include playable
+  descendants.
+- Album identity combines the album name and containing folder. Order by disc, then track
+  number, then title by default. Present explicit multiple credits in each matching group.
+  Keep the chosen order separately for each tab.
+- Search in the browsing header covers the entire catalog. Group results by type and offer
+  access to all matches. Clearing the query restores the prior tab and location. Selecting
+  a song uses the ordered song results. Further browsing and catalog changes leave the
+  current queue order intact.
+- Update registered folders in the background. Dim missing songs and unavailable sources,
+  exclude them from new queues and allow the original directory to reconnect. The source
+  menu offers relocation for offline roots and confirmed cleanup for missing tracks on
+  accessible roots. Cleanup affects catalog records only.
 
 ## Playback queue and feedback
 
@@ -202,8 +219,8 @@ Transport uses the admitted Expressive IconButton variants: a prominent filled p
 action, tonal previous/next actions, and standard low-emphasis shuffle/repeat toggles. Preserve component-owned
 hover, press, focus, selected and disabled states, and the compact two-row playback-bar layout.
 
-Align the queue header with the main-content heading and keep its close action at the right edge.
-Place the clear action below the title. Show the adjacent song count with the unit “首”.
+Align the queue header and divider with the library tab row. Show the title and count in “首”
+on the left. Keep Clear and Close together at the right edge, with Close outermost.
 
 Identify the current entry with its selected row and a rounded three-bar playback indicator
 that moves while playing and freezes while paused or buffering. Reduced motion keeps it static.

@@ -14,6 +14,9 @@ class InspectedAudio {
     required this.title,
     this.artist,
     this.album,
+    this.albumArtist,
+    this.discNumber,
+    this.trackNumber,
     this.genre,
     this.lyrics,
     this.durationMs,
@@ -25,6 +28,9 @@ class InspectedAudio {
   final String title;
   final String? artist;
   final String? album;
+  final String? albumArtist;
+  final int? discNumber;
+  final int? trackNumber;
   final String? genre;
   final String? lyrics;
   final int? durationMs;

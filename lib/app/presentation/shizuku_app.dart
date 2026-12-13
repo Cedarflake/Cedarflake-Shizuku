@@ -3,17 +3,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../features/library/application/library_controller.dart';
+import '../../features/library/application/library_browser.dart';
 import '../../features/playback/application/playback_session.dart';
 import '../../features/playback/application/listening_controller.dart';
 import '../../features/playback/application/playback_tempo.dart';
 import '../../features/playback/application/wave_sync_controller.dart';
 import '../../features/playback/presentation/wave_sync_scope.dart';
-import '../../features/playback/domain/playback_queue.dart';
-import '../../features/library/domain/library_snapshot.dart';
-import '../../features/playback/domain/playback_state.dart';
 import '../../features/playback/presentation/playback_workspace.dart';
 import '../../features/settings/application/theme_controller.dart';
 import '../../features/settings/domain/app_theme_mode.dart';
+import '../library_playback.dart';
 import '../window/window_controller.dart';
 import '../window/window_frame.dart';
 import 'app_browser.dart';
@@ -27,6 +26,7 @@ class ShizukuApp extends StatelessWidget {
     required this.window,
     this.nativeRegions = true,
     this.library,
+    this.sortStore,
     this.selectFolder,
     this.session,
     this.listening,
@@ -40,6 +40,7 @@ class ShizukuApp extends StatelessWidget {
   final WindowController window;
   final bool nativeRegions;
   final LibraryController? library;
+  final LibrarySortStore? sortStore;
   final Future<String?> Function()? selectFolder;
   final PlaybackSession? session;
   final ListeningController? listening;
@@ -80,6 +81,7 @@ class ShizukuApp extends StatelessWidget {
       window: window,
       nativeRegions: nativeRegions,
       library: library,
+      sortStore: sortStore,
       selectFolder: selectFolder,
       session: session,
       listening: listening,
@@ -94,6 +96,7 @@ class _ApplicationShell extends StatelessWidget {
     required this.window,
     required this.nativeRegions,
     this.library,
+    this.sortStore,
     this.selectFolder,
     this.session,
     this.listening,
@@ -103,6 +106,7 @@ class _ApplicationShell extends StatelessWidget {
   final WindowController window;
   final bool nativeRegions;
   final LibraryController? library;
+  final LibrarySortStore? sortStore;
   final Future<String?> Function()? selectFolder;
   final PlaybackSession? session;
   final ListeningController? listening;
@@ -131,24 +135,26 @@ class _ApplicationShell extends StatelessWidget {
       VoidCallback? onCloseSupportingPanel,
     ) => AppBrowser(
       library: library!,
+      sortStore: sortStore,
       theme: theme,
       selectFolder: selectFolder!,
       footer: footer,
       supportingPanel: supportingPanel,
       onCloseSupportingPanel: onCloseSupportingPanel,
       nativeRegions: nativeRegions,
-      playTrack: session == null
+      playCollection: session == null
           ? null
-          : (track) => session!.playCollection(
-              () => _readPlaybackTracks(library!),
-              selected: _playbackTrack(track),
+          : (selection) => session!.playCollection(
+              () => readPlaybackTracks(library!, selection),
+              selected: libraryPlaybackTrack(selection.selected),
+              shuffle: selection.shuffle,
             ),
       playNext: session == null
           ? null
-          : (track) => session!.playNext(_playbackTrack(track)),
+          : (track) => session!.playNext(libraryPlaybackTrack(track)),
       addToQueue: session == null
           ? null
-          : (track) => session!.append(_playbackTrack(track)),
+          : (track) => session!.append(libraryPlaybackTrack(track)),
     );
     return session == null
         ? page(null, null, null)
@@ -215,29 +221,6 @@ class _ApplicationShell extends StatelessWidget {
       ),
     );
   }
-}
-
-PlaybackTrack _playbackTrack(TrackSummary track) => PlaybackTrack(
-  id: track.id,
-  path: track.path,
-  title: track.title,
-  artist: track.artist,
-  album: track.album,
-  artworkPath: track.artworkPath,
-  measuredDuration: track.durationMeasured && track.durationMs != null
-      ? Duration(milliseconds: track.durationMs!)
-      : null,
-);
-
-Future<List<PlaybackTrack>> _readPlaybackTracks(
-  LibraryController library,
-) async {
-  if (library.isRetiring || library.failure == 'storage') {
-    throw QueueFailure.load;
-  }
-  final tracks = library.snapshot.tracks.where((t) => !t.unplayable);
-  if (tracks.length > QueueSnapshot.maxEntries) throw QueueFailure.limit;
-  return tracks.map(_playbackTrack).toList(growable: false);
 }
 
 class _CloseFeedback extends StatefulWidget {

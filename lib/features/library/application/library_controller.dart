@@ -11,6 +11,16 @@ class LibraryController extends ChangeNotifier {
   LibraryGateway? _gateway;
   StreamSubscription<void>? _subscription;
   LibrarySnapshot snapshot = const LibrarySnapshot();
+  List<TrackSummary>? _indexedTracks;
+  Map<int, TrackSummary> _byId = const {};
+  TrackSummary? trackById(int id) {
+    if (!identical(_indexedTracks, snapshot.tracks)) {
+      _indexedTracks = snapshot.tracks;
+      _byId = {for (final track in snapshot.tracks) track.id: track};
+    }
+    return _byId[id];
+  }
+
   String? failure;
   bool loading = true;
   bool stopping = false;
@@ -61,6 +71,12 @@ class LibraryController extends ChangeNotifier {
       _gateway = gateway;
       _subscription = gateway.changes.listen((_) => unawaited(refresh()));
       await refresh();
+      if (!_retiring &&
+          !_disposed &&
+          failure == null &&
+          gateway is SynchronizedLibraryGateway) {
+        await gateway.startSynchronization();
+      }
       if (!_retiring && !_disposed && failure == null && snapshot.needsReview) {
         unawaited(_reviewIssues(gateway));
       }
@@ -98,9 +114,7 @@ class LibraryController extends ChangeNotifier {
       await _gateway!.retryTrack(id);
       await refresh();
       if (_disposed || _retiring || failure != null) return null;
-      return snapshot.tracks
-          .where((t) => t.id == id && !t.unplayable)
-          .firstOrNull;
+      return snapshot.tracks.where((t) => t.id == id && t.playable).firstOrNull;
     } catch (error) {
       if (!_disposed && !_retiring) {
         failure = error is LibraryFailure ? error.code : 'storage';
@@ -171,7 +185,19 @@ class LibraryController extends ChangeNotifier {
     _notify();
   }
 
-  Future<void> removeSource(int sourceId) async {
+  Future<void> relocateSource(int sourceId, String path) =>
+      _mutateSource(sourceId, replacement: path);
+
+  Future<void> cleanMissing(int sourceId) =>
+      _mutateSource(sourceId, clean: true);
+
+  Future<void> removeSource(int sourceId) => _mutateSource(sourceId);
+
+  Future<void> _mutateSource(
+    int sourceId, {
+    String? replacement,
+    bool clean = false,
+  }) async {
     if (!isReady || importing || snapshot.scanning || _disposed) return;
     final source = snapshot.sources.where((source) => source.id == sourceId);
     if (source.isEmpty) return;
@@ -180,11 +206,27 @@ class LibraryController extends ChangeNotifier {
     failure = null;
     _notify();
     try {
-      await _gateway!.removeSource(sourceId);
-      if (_lastImport == path) _lastImport = null;
+      final gateway = _gateway!;
+      if (replacement == null && !clean) {
+        await gateway.removeSource(sourceId);
+        if (_lastImport == path) _lastImport = null;
+      } else if (gateway is SynchronizedLibraryGateway) {
+        if (replacement != null) {
+          await gateway.relocateSource(sourceId, replacement);
+          if (_lastImport == path) _lastImport = replacement;
+        } else {
+          await gateway.cleanMissing(sourceId);
+        }
+      } else {
+        throw const LibraryFailure('operation');
+      }
       await refresh();
     } catch (error) {
-      failure = error is LibraryFailure ? error.code : 'storage';
+      final code = error is LibraryFailure ? error.code : 'storage';
+      if (clean && code == 'unavailable') await refresh();
+      // The regular overlap action starts an import, which is never a retry
+      // for a failed relocation.
+      failure = replacement != null && code == 'overlap' ? 'mismatch' : code;
     } finally {
       removing = false;
       _notify();

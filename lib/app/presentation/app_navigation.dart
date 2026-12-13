@@ -83,7 +83,7 @@ class _AppNavigationState extends State<AppNavigation> {
           return ValueListenableBuilder<bool>(
             valueListenable: rail.openListenable,
             builder: (context, open, _) => SizedBox(
-              height: windowCaptionHeight - 4,
+              height: windowAppBarHeight + 4,
               child: Align(
                 alignment: Alignment.topCenter,
                 child: Padding(
@@ -202,7 +202,7 @@ class _AppNavigationState extends State<AppNavigation> {
     // The rail measures its icon and label against the same fixed width.
     return ScrollConfiguration(
       behavior: const ShizukuScrollBehavior(showScrollbars: false),
-      child: navigationRail,
+      child: FocusTraversalGroup(child: navigationRail),
     );
   }
 }

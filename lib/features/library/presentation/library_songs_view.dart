@@ -15,22 +15,26 @@ import 'library_item_shape.dart';
 class LibrarySongsView extends StatelessWidget {
   const LibrarySongsView({
     required this.controller,
-    required this.snapshot,
+    required this.tracks,
+    this.listKey = const PageStorageKey('library-songs'),
+    this.prefix = const [],
     this.playTrack,
     this.playNext,
     this.addToQueue,
     super.key,
   });
   final LibraryController controller;
-  final LibrarySnapshot snapshot;
+  final List<TrackSummary> tracks;
+  final Key listKey;
+  final List<Widget> prefix;
   final void Function(TrackSummary)? playTrack;
   final void Function(TrackSummary)? playNext;
   final void Function(TrackSummary)? addToQueue;
 
   @override
   Widget build(BuildContext context) {
-    final count = snapshot.tracks.length;
-    if (count == 0) {
+    final count = tracks.length;
+    if (count == 0 && prefix.isEmpty) {
       final strings = AppLocalizations.of(context);
       return LibraryEmptyState(
         icon: Symbols.library_music_rounded,
@@ -42,14 +46,15 @@ class LibrarySongsView extends StatelessWidget {
     // middle once at the current text scale so scrollbar jumps can skip rows.
     return FocusTraversalGroup(
       child: CustomScrollView(
-        key: const PageStorageKey('library-songs'),
-        semanticChildCount: count,
+        key: listKey,
         physics: TrackListPhysics(),
         scrollCacheExtent: TrackListPhysics.cacheExtent,
         slivers: [
-          SliverToBoxAdapter(
-            child: IndexedSemantics(index: 0, child: _song(context, 0)),
-          ),
+          ...prefix,
+          if (count > 0)
+            SliverToBoxAdapter(
+              child: IndexedSemantics(index: 0, child: _song(context, 0)),
+            ),
           if (count > 2)
             SliverPrototypeExtentList(
               prototypeItem: const Column(
@@ -80,10 +85,12 @@ class LibrarySongsView extends StatelessWidget {
   Widget _song(BuildContext context, int index) {
     final strings = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
-    final count = snapshot.tracks.length;
-    final track = snapshot.tracks[index];
+    final count = tracks.length;
+    final track = tracks[index];
     final canRetry =
-        controller.isReady && !controller.importing && !snapshot.scanning;
+        controller.isReady &&
+        !controller.importing &&
+        !controller.snapshot.scanning;
     Future<void> retry() async {
       final recovered = await controller.retryTrack(track.id);
       if (!context.mounted || controller.isRetiring) return;
@@ -124,8 +131,11 @@ class LibrarySongsView extends StatelessWidget {
                 24,
                 index == count - 1 ? 8 : 0,
               ),
+              enabled: !track.missing,
               textColor: track.unplayable ? colors.onSurfaceVariant : null,
-              onTap: track.unplayable
+              onTap: track.missing
+                  ? null
+                  : track.unplayable
                   ? (canRetry ? retry : null)
                   : playTrack == null || controller.isRetiring
                   ? null
@@ -151,14 +161,19 @@ class LibrarySongsView extends StatelessWidget {
               ),
               subtitle: Text(
                 [
-                  if (track.unplayable) strings.audioPlaybackFailed,
+                  if (track.missing)
+                    strings.songMissing
+                  else if (track.unplayable)
+                    strings.audioPlaybackFailed,
                   track.artist ?? strings.unknownArtist,
                   track.album,
                 ].whereType<String>().join(' · '),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-              trailing: track.unplayable
+              trailing: track.missing
+                  ? const Icon(Symbols.link_off_rounded)
+                  : track.unplayable
                   ? TextButton(
                       onPressed: canRetry ? retry : null,
                       child: Text(strings.retry),
