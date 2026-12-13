@@ -7,6 +7,8 @@ class ActionMenuButton extends StatefulWidget {
     required this.children,
     super.key,
   });
+  static const double extent = 48;
+
   final String tooltip;
   final List<Widget> children;
 
@@ -27,7 +29,7 @@ class _ActionMenuButtonState extends State<ActionMenuButton> {
     menuChildren: widget.children,
     // Keep tooltip layout valid when a hovered row enters the keep-alive cache.
     builder: (context, controller, _) => SizedBox.square(
-      dimension: 48,
+      dimension: ActionMenuButton.extent,
       child: Align(
         child: IconButton(
           focusNode: _focus,

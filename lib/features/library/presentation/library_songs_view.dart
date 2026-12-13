@@ -229,7 +229,10 @@ class LibrarySongsView extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
               trailing: track.missing
-                  ? const Icon(Symbols.link_off_rounded)
+                  ? const SizedBox.square(
+                      dimension: ActionMenuButton.extent,
+                      child: Center(child: Icon(Symbols.link_off_rounded)),
+                    )
                   : Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [

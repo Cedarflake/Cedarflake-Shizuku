@@ -66,6 +66,14 @@ class LibrarySourcesView extends StatelessWidget {
                       source.state == SourceScanState.unavailable
                           ? Symbols.folder_off_rounded
                           : Symbols.folder_rounded,
+                      semanticLabel: switch (source.state) {
+                        SourceScanState.unavailable =>
+                          strings.folderUnavailable,
+                        SourceScanState.failed ||
+                        SourceScanState.interrupted ||
+                        SourceScanState.stopped => strings.scanIncomplete,
+                        _ => null,
+                      },
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -107,19 +115,6 @@ class LibrarySourcesView extends StatelessWidget {
                       key: ValueKey('source-menu-${source.id}'),
                       tooltip: strings.sourceActions,
                       children: [
-                        if (source.state == SourceScanState.unavailable ||
-                            source.state == SourceScanState.failed ||
-                            source.state == SourceScanState.interrupted ||
-                            source.state == SourceScanState.stopped)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                            child: Text(
-                              source.state == SourceScanState.unavailable
-                                  ? strings.folderUnavailable
-                                  : strings.scanIncomplete,
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ),
                         ExplorerActions.item(
                           context,
                           source.path,
