@@ -12,6 +12,17 @@ abstract interface class LibrarySortStore {
   bool save(LibrarySection section, LibrarySort sort);
 }
 
+enum BrowseDestination { library, folders }
+
+class _BrowseView {
+  _BrowseView(this.section);
+
+  LibrarySection section;
+  String text = '';
+  final searchRoute = <LibraryGroup>[];
+  final expandedSections = <LibrarySection>{};
+}
+
 class LibraryBrowser extends ChangeNotifier {
   LibraryBrowser(this._library, this._preferences) {
     for (final section in LibrarySection.values) {
@@ -34,9 +45,13 @@ class LibraryBrowser extends ChangeNotifier {
   late LibrarySnapshot _catalog;
   final _orders = <LibrarySection, LibrarySort>{};
   final _locations = <LibrarySection, List<LibraryGroup>>{};
-  final _searchRoute = <LibraryGroup>[];
-  LibrarySection _section = LibrarySection.songs;
-  String _text = '';
+  final _libraryView = _BrowseView(LibrarySection.songs);
+  final _folderView = _BrowseView(LibrarySection.folders);
+  BrowseDestination _destination = BrowseDestination.library;
+  _BrowseView get _view => switch (_destination) {
+    BrowseDestination.library => _libraryView,
+    BrowseDestination.folders => _folderView,
+  };
   Timer? _typing;
   bool _disposed = false;
   bool _working = false;
@@ -45,16 +60,17 @@ class LibraryBrowser extends ChangeNotifier {
   bool failed = false;
   LibraryResults results = const LibraryResults();
 
-  LibrarySection get section => _section;
-  String get text => _text;
-  bool get searching => _text.isNotEmpty;
+  BrowseDestination get destination => _destination;
+  LibrarySection get section => _view.section;
+  String get text => _view.text;
+  bool get searching => text.isNotEmpty;
   List<LibraryGroup> get path =>
-      searching ? _searchRoute : (_locations[_section] ?? const []);
+      searching ? _view.searchRoute : (_locations[section] ?? const []);
   LibraryGroup? get current => path.lastOrNull;
   LibrarySection get sortScope =>
-      current?.key.section ?? (searching ? LibrarySection.songs : _section);
+      current?.key.section ?? (searching ? LibrarySection.songs : section);
   LibrarySort get sort => _orders[sortScope]!;
-  final expandedSections = <LibrarySection>{};
+  Set<LibrarySection> get expandedSections => _view.expandedSections;
   void expand(LibrarySection section) {
     expandedSections.add(section);
     notifyListeners();
@@ -79,7 +95,11 @@ class LibraryBrowser extends ChangeNotifier {
     }
     final oldSources = _catalog.sources;
     _catalog = next;
-    for (final route in [_searchRoute, ..._locations.values]) {
+    for (final route in [
+      _libraryView.searchRoute,
+      _folderView.searchRoute,
+      ..._locations.values,
+    ]) {
       final id = route.firstOrNull?.key.sourceId;
       if (id != null &&
           !next.sources.any(
@@ -93,33 +113,39 @@ class LibraryBrowser extends ChangeNotifier {
     _refresh();
   }
 
-  void select(LibrarySection section) {
-    if (_section == section && !searching) return;
-    _section = section;
-    _text = '';
-    _searchRoute.clear();
+  void navigate(BrowseDestination destination) {
+    if (_destination == destination) return;
+    _destination = destination;
+    _refresh();
+  }
+
+  void selectTab(LibrarySection tab) {
+    assert(_destination == BrowseDestination.library && !searching);
+    assert(tab != LibrarySection.folders);
+    if (section == tab) return;
+    _libraryView.section = tab;
     _refresh();
   }
 
   void search(String value) {
     final next = value.trim();
-    if (_text == next) return;
-    _text = next;
+    if (text == next) return;
+    _view.text = next;
     expandedSections.clear();
-    _searchRoute.clear();
+    _view.searchRoute.clear();
     _refresh(debounce: searching);
   }
 
   void open(LibraryGroup group) {
     final route = searching
-        ? _searchRoute
-        : _locations.putIfAbsent(_section, () => []);
+        ? _view.searchRoute
+        : _locations.putIfAbsent(section, () => []);
     route.add(group);
     _refresh();
   }
 
   List<LibraryGroup>? playingFolder(LibraryTrackReference? song) {
-    if (_section != LibrarySection.folders ||
+    if (section != LibrarySection.folders ||
         searching ||
         loading ||
         failed ||
@@ -191,8 +217,8 @@ class LibraryBrowser extends ChangeNotifier {
     final simple =
         !searching &&
         current == null &&
-        (_section == LibrarySection.folders ||
-            (_section == LibrarySection.songs &&
+        (section == LibrarySection.folders ||
+            (section == LibrarySection.songs &&
                 sort.order == TrackOrder.title &&
                 !sort.descending));
     if (simple || _catalog.total < 512) {
@@ -213,7 +239,7 @@ class LibraryBrowser extends ChangeNotifier {
   }
 
   LibraryQuery get _query =>
-      LibraryQuery(_section, sort, group: current?.key, search: _text);
+      LibraryQuery(section, sort, group: current?.key, search: text);
 
   // One running projection and the latest request. A slow query cannot overwrite a newer view.
   Future<void> _evaluate() async {

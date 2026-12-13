@@ -106,10 +106,12 @@ class CollectionHeader extends StatelessWidget {
   const CollectionHeader({
     required this.browser,
     required this.onPlay,
+    this.count,
     super.key,
   });
   final LibraryBrowser browser;
   final ValueChanged<LibrarySelection>? onPlay;
+  final Widget? count;
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
@@ -125,9 +127,10 @@ class CollectionHeader extends StatelessWidget {
         tracks.any((t) => t.playable);
     return LayoutBuilder(
       builder: (context, box) {
-        final full =
-            box.maxWidth >=
-            560 * MediaQuery.textScalerOf(context).scale(14) / 14;
+        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        // Keep space for the path after the rail, queue and trailing actions.
+        final showCount = count != null && box.maxWidth >= 320 + 180 * scale;
+        final full = box.maxWidth >= (count == null ? 560 : 680) * scale;
         Widget play(bool shuffle) {
           final icon = Icon(
             shuffle ? Symbols.shuffle_rounded : Symbols.play_arrow_rounded,
@@ -165,6 +168,7 @@ class CollectionHeader extends StatelessWidget {
               icon: const Icon(Symbols.arrow_back_rounded),
             ),
             Expanded(child: _Breadcrumbs(browser: browser)),
+            if (showCount) ?count,
             play(false),
             play(true),
           ],
@@ -174,11 +178,15 @@ class CollectionHeader extends StatelessWidget {
   }
 }
 
+const _arrowSize = 20.0;
+const _pathButtonSize = 40.0;
+const _pathInset = (_pathButtonSize - _arrowSize) / 2;
+
 Widget _pathArrow(BuildContext context, {required bool down}) => Icon(
   down
       ? Symbols.keyboard_arrow_down_rounded
       : Symbols.keyboard_arrow_right_rounded,
-  size: 20,
+  size: _arrowSize,
   color: Theme.of(context).colorScheme.onSurfaceVariant,
 );
 
@@ -201,8 +209,11 @@ class _Breadcrumbs extends StatelessWidget {
     ];
     return LayoutBuilder(
       builder: (context, box) {
-        final available = box.maxWidth - (hasChildren ? 48 : 0);
-        final expanded = available >= 350 && crumbs.length <= 2;
+        final available = box.maxWidth - (hasChildren ? _pathButtonSize : 0);
+        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        final expanded =
+            crumbs.length <= 2 &&
+            available >= (crumbs.length == 1 ? 270 : 350) * scale;
         final showAncestors = available >= 118;
         return Row(
           children: [
@@ -212,6 +223,13 @@ class _Breadcrumbs extends StatelessWidget {
                   ConstrainedBox(
                     constraints: BoxConstraints(maxWidth: box.maxWidth * .24),
                     child: TextButton(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(0, _pathButtonSize),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: _pathInset,
+                        ),
+                        visualDensity: VisualDensity.standard,
+                      ),
                       onPressed: () => browser.backTo(i),
                       child: Text(
                         name,
@@ -225,6 +243,7 @@ class _Breadcrumbs extends StatelessWidget {
               else
                 _PathMenu(browser: browser, rootLabel: crumbs.first),
             ],
+            if (expanded) const SizedBox(width: _pathInset),
             Flexible(
               child: Tooltip(
                 message: path.last.key.directory ?? label,
@@ -255,7 +274,7 @@ class _PathMenu extends StatelessWidget {
     final current = browser.path.last;
     final parents = rootLabel != null;
     final groups = browser.results.groups;
-    // The first ancestor returns to a library tab or search, not a disk path.
+    // The first ancestor returns to the destination root or search.
     final entries = parents
         ? <LibraryGroup?>[null, ...browser.path.take(browser.path.length - 1)]
         : groups;
@@ -330,6 +349,11 @@ class _PathMenu extends StatelessWidget {
       builder: (context, menu, _) => IconButton(
         key: ValueKey(
           parents ? 'collection-ancestors' : 'collection-subfolders',
+        ),
+        style: IconButton.styleFrom(
+          fixedSize: const Size.square(_pathButtonSize),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.standard,
         ),
         tooltip: parents ? s.moreFolders : s.subfolders,
         onPressed: () => menu.isOpen ? menu.close() : menu.open(),

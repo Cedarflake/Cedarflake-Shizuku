@@ -12,12 +12,21 @@ class LibraryHeader extends StatelessWidget {
     required this.sourceCount,
     required this.locateButton,
     required this.enabled,
+    required this.playCollection,
     super.key,
   });
   final LibraryBrowser browser;
   final Widget locateButton;
   final int sourceCount;
   final bool enabled;
+  final ValueChanged<LibrarySelection>? playCollection;
+
+  static const _tabs = [
+    LibrarySection.songs,
+    LibrarySection.albums,
+    LibrarySection.artists,
+    LibrarySection.genres,
+  ];
 
   String _count(AppLocalizations s) {
     final results = browser.results;
@@ -44,72 +53,88 @@ class LibraryHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    return LayoutBuilder(
-      builder: (context, box) {
-        final large = MediaQuery.textScalerOf(context).scale(14) > 18;
-        final inset = box.maxWidth < 530 || large ? 10.0 : 16.0;
-        return PanelHeader(
-          child: Row(
-            children: [
-              Expanded(
-                child: browser.searching
-                    ? Padding(
-                        padding: const EdgeInsetsDirectional.only(start: 24),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 48),
-                          child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: Text(
-                              s.searchResults,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleLarge,
-                            ),
-                          ),
-                        ),
-                      )
-                    : TabBar(
-                        isScrollable: true,
-                        tabAlignment: TabAlignment.start,
-                        dividerHeight: 0,
-                        splashBorderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(12),
-                        ),
-                        padding: EdgeInsetsDirectional.only(
-                          start: 24 - inset,
-                          end: 8,
-                        ),
-                        labelPadding: EdgeInsets.symmetric(horizontal: inset),
-                        onTap: (i) => browser.select(LibrarySection.values[i]),
-                        tabs: [
-                          for (final section in LibrarySection.values)
-                            Tab(
-                              key: ValueKey('library-${section.name}-tab'),
-                              text: sectionName(s, section),
-                            ),
-                        ],
-                      ),
+    final inFolder = browser.current?.key.section == LibrarySection.folders;
+    final count = !enabled || browser.failed || browser.loading
+        ? null
+        : Padding(
+            padding: const EdgeInsetsDirectional.only(start: 8, end: 4),
+            child: Text(
+              _count(s),
+              maxLines: 1,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
-              if (enabled) ...[
-                if (!browser.failed && !browser.loading)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(start: 8, end: 4),
-                    child: Text(
-                      _count(s),
-                      maxLines: 1,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+            ),
+          );
+
+    return PanelHeader(
+      child: Row(
+        children: [
+          Expanded(
+            child: inFolder
+                ? Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 12),
+                    child: CollectionHeader(
+                      browser: browser,
+                      onPlay: playCollection,
+                      count: count,
                     ),
-                  ),
-                locateButton,
-                LibrarySortMenu(browser: browser),
-                const SizedBox(width: 16),
-              ],
-            ],
+                  )
+                : _heading(context, s),
           ),
-        );
-      },
+          if (enabled) ...[
+            if (!inFolder) ?count,
+            locateButton,
+            LibrarySortMenu(browser: browser),
+            const SizedBox(width: 16),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _heading(BuildContext context, AppLocalizations s) {
+    if (browser.searching || browser.section == LibrarySection.folders) {
+      return Padding(
+        padding: const EdgeInsetsDirectional.only(start: 24),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            browser.searching ? s.searchResults : s.folders,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+        ),
+      );
+    }
+    return DefaultTabController(
+      length: _tabs.length,
+      initialIndex: _tabs.indexOf(browser.section),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final large = MediaQuery.textScalerOf(context).scale(14) > 18;
+          final inset = box.maxWidth < 420 || large ? 10.0 : 16.0;
+          return TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            dividerHeight: 0,
+            splashBorderRadius: const BorderRadius.vertical(
+              top: Radius.circular(12),
+            ),
+            padding: EdgeInsetsDirectional.only(start: 24 - inset, end: 8),
+            labelPadding: EdgeInsets.symmetric(horizontal: inset),
+            onTap: (i) => browser.selectTab(_tabs[i]),
+            tabs: [
+              for (final section in _tabs)
+                Tab(
+                  key: ValueKey('library-${section.name}-tab'),
+                  text: sectionName(s, section),
+                ),
+            ],
+          );
+        },
+      ),
     );
   }
 }

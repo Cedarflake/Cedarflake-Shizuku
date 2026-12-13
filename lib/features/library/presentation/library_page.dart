@@ -73,82 +73,76 @@ class _LibraryPageState extends State<LibraryPage> {
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
-    return DefaultTabController(
-      length: LibrarySection.values.length,
-      initialIndex: browser.section.index,
-      child: ListenableBuilder(
-        listenable: Listenable.merge([controller, browser]),
-        builder: (context, _) {
-          final data = controller.snapshot;
-          final empty = data.tracks.isEmpty && data.sources.isEmpty;
-          final blocked = const {
-            'storage',
-            'inUse',
-            'schema',
-          }.contains(controller.failure);
-          final waiting = empty && controller.loading;
-          final detail = browser.current != null;
-          final loaded = !waiting && !(empty && blocked);
-          _locator.select(
-            browser.results.songs,
-            loaded && !browser.loading && !browser.failed
-                ? widget.playingSong
-                : null,
-          );
-          final destination = _revealIn;
-          if (destination != null && !browser.loading) {
-            _revealIn = null;
-            if (identical(browser.current, destination)) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted && identical(browser.current, destination)) {
-                  _locator.reveal();
-                }
-              });
-            }
+    return ListenableBuilder(
+      listenable: Listenable.merge([controller, browser]),
+      builder: (context, _) {
+        final data = controller.snapshot;
+        final empty = data.tracks.isEmpty && data.sources.isEmpty;
+        final blocked = const {
+          'storage',
+          'inUse',
+          'schema',
+        }.contains(controller.failure);
+        final waiting = empty && controller.loading;
+        final detail = browser.current?.key.section;
+        final loaded = !waiting && !(empty && blocked);
+        _locator.select(
+          browser.results.songs,
+          loaded && !browser.loading && !browser.failed
+              ? widget.playingSong
+              : null,
+        );
+        final destination = _revealIn;
+        if (destination != null && !browser.loading) {
+          _revealIn = null;
+          if (identical(browser.current, destination)) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && identical(browser.current, destination)) {
+                _locator.reveal();
+              }
+            });
           }
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                LibraryHeader(
-                  browser: browser,
-                  sourceCount: data.sources.length,
-                  locateButton: _locateButton(s),
-                  enabled: loaded && !empty,
-                ),
-                if (detail)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      start: 12,
-                      end: 16,
-                    ),
-                    child: CollectionHeader(
-                      browser: browser,
-                      onPlay: widget.playCollection,
-                    ),
-                  )
-                else
-                  const SizedBox(height: 12),
-                Expanded(
-                  child: Padding(
-                    padding: waiting || browser.loading
-                        ? const EdgeInsets.symmetric(horizontal: 24)
-                        : ShizukuScrollBehavior.contentPadding(horizontal: 24),
-                    child: ScrollTooltipDismissal(
-                      child: waiting || browser.loading
-                          ? const Center(child: CircularProgressIndicator())
-                          : !loaded || browser.failed
-                          ? _error(context, s)
-                          : _body(context, s, data),
-                    ),
+        }
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              LibraryHeader(
+                browser: browser,
+                sourceCount: data.sources.length,
+                locateButton: _locateButton(s),
+                enabled: loaded && !empty,
+                playCollection: widget.playCollection,
+              ),
+              if (detail != null && detail != LibrarySection.folders)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 12, end: 16),
+                  child: CollectionHeader(
+                    browser: browser,
+                    onPlay: widget.playCollection,
+                  ),
+                )
+              else
+                const SizedBox(height: 12),
+              Expanded(
+                child: Padding(
+                  padding: waiting || browser.loading
+                      ? const EdgeInsets.symmetric(horizontal: 24)
+                      : ShizukuScrollBehavior.contentPadding(horizontal: 24),
+                  child: ScrollTooltipDismissal(
+                    child: waiting || browser.loading
+                        ? const Center(child: CircularProgressIndicator())
+                        : !loaded || browser.failed
+                        ? _error(context, s)
+                        : _body(context, s, data),
                   ),
                 ),
-              ],
-            ),
-          );
-        },
-      ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 

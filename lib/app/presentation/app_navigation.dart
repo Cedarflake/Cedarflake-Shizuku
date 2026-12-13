@@ -176,6 +176,18 @@ class _AppNavigationState extends State<AppNavigation> {
           ),
           label: strings.library,
         ),
+        nav.NavigationDestination(
+          icon: const Icon(
+            Symbols.folder_rounded,
+            key: ValueKey('folders-destination'),
+          ),
+          selectedIcon: const Icon(
+            Symbols.folder_rounded,
+            fill: 1,
+            key: ValueKey('folders-destination'),
+          ),
+          label: strings.folders,
+        ),
       ],
       trailing: Align(
         alignment: AlignmentDirectional.centerStart,

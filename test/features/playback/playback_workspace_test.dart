@@ -226,7 +226,7 @@ void main() {
       }
 
       Finder byKey(String key) => find.byKey(ValueKey(key));
-      await tap(byKey('library-folders-tab'));
+      await tap(byKey('folders-destination'));
       await tap(find.text('Music'));
       final subfolders = byKey('collection-subfolders');
       expect(subfolders, findsOneWidget);
@@ -248,6 +248,7 @@ void main() {
       expect(ids(), [2]);
       expect(session.snapshot.shuffle, isFalse);
       await tap(byKey('collection-back'));
+      await tap(byKey('library-destination'));
       await tap(byKey('library-albums-tab'));
       expect(find.text('North'), findsNWidgets(2));
       await tap(find.text('North').first);
@@ -276,11 +277,29 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await finishTransitions(tester);
       expect(byKey('collection-back'), findsOneWidget);
-      await tap(byKey('library-folders-tab'));
+      await tap(byKey('folders-destination'));
       expect(subfolders, findsOneWidget);
       await tap(byKey('library-locate'));
       expect(byKey('track-2').hitTestable(), findsOneWidget);
       expect(byKey('library-locate'), findsNothing);
+      expect(ids(), [1, 2]);
+
+      await tester.enterText(field, 'Cold');
+      await finishTransitions(tester);
+      expect(byKey('track-3'), findsOneWidget);
+      await tap(byKey('library-destination'));
+      expect(tester.widget<EditableText>(field).controller.text, isEmpty);
+      expect(byKey('track-1'), findsOneWidget);
+      expect(byKey('track-3'), findsOneWidget);
+      expect(byKey('track-2'), findsNothing);
+      expect(byKey('collection-back'), findsOneWidget);
+      await tap(byKey('folders-destination'));
+      expect(tester.widget<EditableText>(field).controller.text, 'Cold');
+      await tester.showKeyboard(field);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await finishTransitions(tester);
+      expect(byKey('track-2'), findsOneWidget);
+      expect(byKey('track-3'), findsNothing);
       expect(ids(), [1, 2]);
       await tap(byKey('collection-back'));
       expect(subfolders, findsOneWidget);
@@ -1243,7 +1262,7 @@ void main() {
                 .first,
           )
           .position;
-      final library = position('library-songs');
+      var library = position('library-songs');
       library.jumpTo(library.maxScrollExtent * .65);
       await finishTransitions(tester);
       final visible = find
@@ -1265,6 +1284,15 @@ void main() {
       expect(button('queue-locate'), findsNothing);
 
       final queue = position('queue-list');
+      final before = library.pixels;
+      await tester.tap(button('folders-destination'));
+      await finishTransitions(tester);
+      await tester.tap(button('library-destination'));
+      await finishTransitions(tester);
+      library = position('library-songs');
+      expect(library.pixels, before);
+      expect(button('track-$trackId').hitTestable(), findsOneWidget);
+      expect(entry.hitTestable(), findsOneWidget);
       library.jumpTo(0);
       queue.jumpTo(queue.maxScrollExtent);
       await finishTransitions(tester);
@@ -1287,7 +1315,7 @@ void main() {
       library.jumpTo(0);
       await finishTransitions(tester);
       expect(button('library-locate'), findsOneWidget);
-      await tester.tap(button('library-folders-tab'));
+      await tester.tap(button('folders-destination'));
       await finishTransitions(tester);
       expect(button('library-locate'), findsNothing);
     },

@@ -69,6 +69,15 @@ class _AppBrowserState extends State<AppBrowser> {
     }
   }
 
+  void _navigate(int index) {
+    final destination = BrowseDestination.values[index];
+    if (destination != _browser.destination) {
+      _browser.navigate(destination);
+      _search.text = _browser.text;
+    }
+    setState(() => _settings = false);
+  }
+
   Future<void> _import() => _pickFolder(null);
 
   Future<void> _pickFolder(int? sourceId) async {
@@ -121,8 +130,8 @@ class _AppBrowserState extends State<AppBrowser> {
                 wide: constraints.maxWidth >= 1000,
                 menuFocus: _menuFocus,
                 importFocus: _importFocus,
-                selectedIndex: _settings ? null : 0,
-                onDestinationSelected: (_) => setState(() => _settings = false),
+                selectedIndex: _settings ? null : _browser.destination.index,
+                onDestinationSelected: _navigate,
                 onImport: busy ? null : _import,
                 onSettings: () => setState(() => _settings = true),
               ),

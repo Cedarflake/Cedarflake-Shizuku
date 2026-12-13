@@ -42,11 +42,12 @@ The following surfaces are required. The [interaction specification](interaction
 accepted navigation, regular-player layout, now-playing entry/return and lyric-following behavior.
 
 - Home: continue listening, recently played and recently added music.
-- Library: tracks, albums, artists, genres and folders.
+- Library groups tracks by album, artist and genre.
+- Folders provides source management and directory browsing.
 - Favorites: liked music.
 - Playlists: user-created collections.
 - Now playing: artwork, lyrics and the playback queue.
-- Settings: audio output, appearance and behavior. Music sources belong to Library/Folders.
+- Settings covers audio output, appearance and behavior.
 
 The regular window includes a persistent bottom playback control bar. Component and motion
 baselines follow the architecture decision, with established Material icons. Presentation contracts

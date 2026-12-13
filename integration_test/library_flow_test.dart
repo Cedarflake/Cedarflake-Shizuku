@@ -93,7 +93,7 @@ void main() {
     );
     await tester.tap(close);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('library-folders-tab')));
+    await tester.tap(find.byKey(const ValueKey('folders-destination')));
     await tester.pumpAndSettle();
     expect(find.text(music.path), findsOneWidget);
     expect(issueName, findsNothing);
@@ -112,7 +112,7 @@ void main() {
     await tester.tap(rescan);
     await settledScan(tester, library);
     expect(library.snapshot.tracks.map((t) => t.id).toSet(), ids);
-    await tester.tap(find.byKey(const ValueKey('library-songs-tab')));
+    await tester.tap(find.byKey(const ValueKey('library-destination')));
     await tester.pumpAndSettle();
     expect(find.text('星の航路'), findsWidgets);
     expect(tester.takeException(), isNull);

@@ -17,20 +17,20 @@ components and verify the actual window against the reference at each affected d
   Align the folder-import action with the library tabs.
   Preserve Windows drag, resize, maximize/restore, system menu and window controls. Interactive
   controls remain above the bar's drag background. Now playing uses its own title without a brand.
-- Primary destinations are Home, Library, Favorites and Playlists. Settings remains an icon-only
-  button with a tooltip at the bottom of the navigation rail. Songs, Albums, Artists, Genres and
-  Folders are Library subviews. Registered music sources and their scan/recovery actions belong
-  to the Folders tab inside Library; Settings does not contain source management. Folder entries
-  show their name and original path. Rescan and Remove live in the trailing overflow menu
+- Primary destinations are Home, Library, Folders, Favorites and Playlists. Settings remains
+  an icon-only button with a tooltip at the bottom of the navigation rail. Library groups
+  songs by album, artist and genre. Folders opens registered music sources and owns their
+  scan and recovery actions. Folder entries show their name and original path.
+  Rescan and Remove live in the trailing overflow menu
   with Material icons, without a separate action row. Scan progress, Stop and the terminal
   result appear in an application notification centered above the playback bar, independent of the active tab.
   Remove unregisters the source and its catalog entries. Files on disk are preserved.
   The File Explorer action opens a source or subfolder directly. On a song or queue row
   it selects the audio file in its containing directory.
   Import remains the rail action.
-  Use a single Library header row. The five tabs sit on the left, with the active count
-  and sort menu on the right. Show one additional row for navigation and playback in a
-  directory or collection. Omit a separate Library heading and subtitle.
+  Use a single Library header row with Songs, Albums, Artists and Genres on the left and
+  the active count and sort menu on the right. Add a navigation and playback row inside
+  albums, artists and genres. Omit a separate Library heading and subtitle.
   Song and folder rows use the settings card surface with joined groups: rounded outer corners
   on the first and last rows, square corners between rows. The complete ordered song list is available
   before scrolling. Build rows and load artwork on demand. During a scan, keep the previous
@@ -140,7 +140,7 @@ development startup does not change Windows defaults.
 Folder selection cancellation leaves the library unchanged. Accepted imports immediately show an
 operation state with progress, a working cancel action and accessible completion/failure feedback.
 The library stays usable during scanning. If a folder has unresolved file issues, the scan
-result offers View. The folder's overflow menu in Library → Folders opens the same details after
+result offers View. The folder's overflow menu in Folders opens the same details after
 the notification expires. Show the affected names, reasons and original paths on request.
 Keep the folder list free of inline issue summaries. A single unreadable file does not fail
 the rest of the scan.
@@ -160,29 +160,32 @@ list. Tab state layers round the upper corners and meet the divider at the botto
 
 Library subviews share an optically centered empty-state layout with an icon, title and action guidance.
 
-Navigation preserves the active library subview, search/filter context and reading position.
+Library and Folders share one catalog and queue. Switching destinations preserves the active
+library tab, directory path, each destination's search context and list position.
 Loading, an empty library, no search results and unavailable sources have separate states and
 actions appropriate to the current operation. Unimplemented capabilities do not appear as working
 controls in a delivered stage.
 
 ### Collections and synchronization
 
-- Folders opens registered sources. Show a dropdown after the current folder name only
+- Folders sits directly below Library on the navigation rail. At the root, show the registered
+  sources. Inside a directory, the path replaces the root heading. Show a dropdown only
   when it has direct subfolders. It lists the next level in the current sort order.
   Ancestor and subfolder menus share the same height limit and scroll internally.
   Show the Open in File Explorer arrow on a disk folder's row during hover or keyboard
   focus. Reserve its space so the menu stays still.
   Show only the current folder's songs in the content area when present. Otherwise list
-  the subfolders. The count describes the visible collection. Keep Back, breadcrumbs,
-  Play all and Shuffle on one line. Preserve the current folder name when reducing earlier
-  levels to a menu. Compact controls keep their tooltips.
+  the subfolders. Use one header row for Back, breadcrumbs, the visible count, Play all,
+  Shuffle, the contextual locator and sorting. Give the path priority as space narrows.
+  Switch playback actions to icons with tooltips, then hide the count if needed.
+  Keep the current folder name visible when earlier levels collapse into a menu.
   Selecting a song queues only playable siblings. The two folder actions include playable
   descendants.
 - Album identity combines the album name and containing folder. Order by disc, then track
   number, then title by default. Present explicit multiple credits in each matching group.
-  Keep the chosen order separately for each tab.
+  Keep the chosen order separately for each Library tab and for Folders.
 - Search in the browsing header covers the entire catalog. Group results by type and offer
-  access to all matches. Clearing the query restores the prior tab and location. Selecting
+  access to all matches. Clearing the query restores the prior tab or directory. Selecting
   a song uses the ordered song results. Further browsing and catalog changes leave the
   current queue order intact.
 - Update registered folders in the background. Dim missing songs and unavailable sources,
