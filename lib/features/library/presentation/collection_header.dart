@@ -366,35 +366,50 @@ class _PathMenuItemState extends State<_PathMenuItem> {
   @override
   Widget build(BuildContext context) {
     final directory = widget.directory;
-    return MenuItemButton(
-      leadingIcon: Icon(widget.icon),
-      onPressed: widget.onPressed,
-      onHover: (hovered) => setState(() {
-        _hovered = hovered;
-        if (hovered) _keyboardFocused = false;
+    // MenuItemButton.onHover only fires on pointer motion, not on scrolling.
+    return MouseRegion(
+      onEnter: (_) => setState(() {
+        _hovered = true;
+        _keyboardFocused = false;
       }),
-      // MenuItemButton also requests focus on hover and retains it after exit.
-      onFocusChange: (focused) => setState(() {
-        _keyboardFocused = focused && !_hovered;
-      }),
-      trailingIcon: directory == null
-          ? null
-          : SizedBox.square(
-              dimension: 40,
-              child: !_hovered && !_keyboardFocused
-                  ? null
-                  : IconButton(
-                      tooltip: AppLocalizations.of(context).openInExplorer,
-                      icon: const Icon(Symbols.arrow_outward_rounded, size: 20),
-                      onPressed: () {
-                        MenuController.maybeOf(context)?.close();
-                        ExplorerActions.show(context, directory, folder: true);
-                      },
-                    ),
-            ),
-      child: Tooltip(
-        message: widget.name,
-        child: Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+      onExit: (_) => setState(() => _hovered = false),
+      child: MenuItemButton(
+        leadingIcon: Icon(widget.icon),
+        onPressed: widget.onPressed,
+        // MenuItemButton also requests focus on hover and retains it after exit.
+        onFocusChange: (focused) => setState(() {
+          _keyboardFocused = focused && !_hovered;
+        }),
+        trailingIcon: directory == null
+            ? null
+            : SizedBox.square(
+                dimension: 40,
+                child: !_hovered && !_keyboardFocused
+                    ? null
+                    : IconButton(
+                        tooltip: AppLocalizations.of(context).openInExplorer,
+                        icon: const Icon(
+                          Symbols.arrow_outward_rounded,
+                          size: 20,
+                        ),
+                        onPressed: () {
+                          MenuController.maybeOf(context)?.close();
+                          ExplorerActions.show(
+                            context,
+                            directory,
+                            folder: true,
+                          );
+                        },
+                      ),
+              ),
+        child: Tooltip(
+          message: widget.name,
+          child: Text(
+            widget.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
       ),
     );
   }
