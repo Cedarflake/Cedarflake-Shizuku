@@ -76,7 +76,7 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
   @override
   void initState() {
     super.initState();
-    widget.session.playback.addListener(_updateArtwork);
+    widget.session.playback.controls.addListener(_updateArtwork);
     widget.listening?.addListener(_updateArtwork);
     _updateArtwork();
   }
@@ -85,8 +85,8 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
   void didUpdateWidget(PlaybackWorkspace oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.session != widget.session) {
-      oldWidget.session.playback.removeListener(_updateArtwork);
-      widget.session.playback.addListener(_updateArtwork);
+      oldWidget.session.playback.controls.removeListener(_updateArtwork);
+      widget.session.playback.controls.addListener(_updateArtwork);
     }
     if (oldWidget.listening != widget.listening) {
       oldWidget.listening?.removeListener(_updateArtwork);
@@ -458,7 +458,7 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
   @override
   void dispose() {
     _playerRoute?.animation?.removeStatusListener(_handlePlayerTransition);
-    widget.session.playback.removeListener(_updateArtwork);
+    widget.session.playback.controls.removeListener(_updateArtwork);
     widget.listening?.removeListener(_updateArtwork);
     _artworkColors.dispose();
     _heroController.dispose();

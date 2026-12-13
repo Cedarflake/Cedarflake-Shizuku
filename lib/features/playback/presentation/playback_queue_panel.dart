@@ -271,7 +271,7 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                                         )
                                       else if (current)
                                         ListenableBuilder(
-                                          listenable: session.playback,
+                                          listenable: session.playback.controls,
                                           builder: (context, _) {
                                             final state =
                                                 session.playback.snapshot;

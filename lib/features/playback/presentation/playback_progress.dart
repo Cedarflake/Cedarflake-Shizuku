@@ -44,6 +44,7 @@ class _PlaybackProgressState extends State<PlaybackProgress>
     vsync: this,
     animationBehavior: AnimationBehavior.preserve,
   );
+  final _elapsedSeconds = ValueNotifier(0);
   late final AppLifecycleListener _lifecycle;
   double? _drag;
   PlaybackTrack? _dragTrack;
@@ -53,6 +54,9 @@ class _PlaybackProgressState extends State<PlaybackProgress>
   @override
   void initState() {
     super.initState();
+    _position.addListener(() {
+      _elapsedSeconds.value = _position.value.round() ~/ 1000;
+    });
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     _visible = lifecycle == null || _isVisible(lifecycle);
     _lifecycle = AppLifecycleListener(
@@ -152,87 +156,93 @@ class _PlaybackProgressState extends State<PlaybackProgress>
 
   void _preview(double value) {
     if (_dragTrack == null || _dragTrack != widget.state.track) return;
-    _position.stop();
-    setState(() => _drag = value);
+    _drag = value;
+    _position.value = value;
   }
 
   @override
-  Widget build(BuildContext context) => RepaintBoundary(
-    child: AnimatedBuilder(
-      animation: _position,
-      builder: (context, _) {
-        final state = widget.state;
-        final strings = AppLocalizations.of(context);
-        final maximum = state.duration.inMilliseconds.toDouble().clamp(
-          1.0,
-          double.infinity,
-        );
-        final value = (_drag ?? _position.value).clamp(0.0, maximum);
-        final label = playbackTime(Duration(milliseconds: value.round()));
-        return Row(
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(
-                top: PlaybackSeekTrack.verticalOffset * 2,
-              ),
-              child: Text(label, style: Theme.of(context).textTheme.labelSmall),
+  Widget build(BuildContext context) {
+    final state = widget.state;
+    final strings = AppLocalizations.of(context);
+    final maximum = state.duration.inMilliseconds.toDouble().clamp(
+      1.0,
+      double.infinity,
+    );
+    final style = Theme.of(context).textTheme.labelSmall;
+    const inset = EdgeInsets.only(top: PlaybackSeekTrack.verticalOffset * 2);
+    String describe(double value) =>
+        '${strings.playbackPosition} ${playbackTime(Duration(milliseconds: value.round()))}';
+
+    return RepaintBoundary(
+      child: Row(
+        children: [
+          Padding(
+            padding: inset,
+            child: ValueListenableBuilder<int>(
+              valueListenable: _elapsedSeconds,
+              builder: (context, seconds, _) =>
+                  Text(playbackTime(Duration(seconds: seconds)), style: style),
             ),
-            Expanded(
-              child: PlaybackSeekTrack(
-                delay: Duration(
-                  milliseconds: WaveSyncScope.of(context)?.delayMs ?? 0,
-                ),
-                bpm: widget.bpm,
-                position: state.position,
-                kicks: widget.kicks,
-                phrasing: widget.phrasing,
-                dynamics: widget.dynamics,
-                playing:
-                    state.phase == PlaybackPhase.playing &&
-                    !state.buffering &&
-                    state.pendingSeek == null,
-                child: Slider(
-                  key: const ValueKey('playback-seek'),
-                  value: value,
-                  max: maximum,
-                  label: label,
-                  semanticFormatterCallback: (value) =>
-                      '${strings.playbackPosition} ${playbackTime(Duration(milliseconds: value.round()))}',
-                  onChangeStart: state.canSeek ? _startPreview : null,
-                  onChanged: state.canSeek ? _preview : null,
-                  onChangeEnd: state.canSeek
-                      ? (value) {
-                          if (_dragTrack == null || _dragTrack != state.track) {
-                            return;
+          ),
+          Expanded(
+            child: PlaybackSeekTrack(
+              delay: Duration(
+                milliseconds: WaveSyncScope.of(context)?.delayMs ?? 0,
+              ),
+              bpm: widget.bpm,
+              position: state.position,
+              kicks: widget.kicks,
+              phrasing: widget.phrasing,
+              dynamics: widget.dynamics,
+              playing:
+                  state.phase == PlaybackPhase.playing &&
+                  !state.buffering &&
+                  state.pendingSeek == null,
+              child: AnimatedBuilder(
+                animation: _position,
+                builder: (context, _) {
+                  final value = _position.value.clamp(0.0, maximum);
+                  return Slider(
+                    key: const ValueKey('playback-seek'),
+                    value: value,
+                    max: maximum,
+                    label: playbackTime(Duration(milliseconds: value.round())),
+                    semanticFormatterCallback: describe,
+                    onChangeStart: state.canSeek ? _startPreview : null,
+                    onChanged: state.canSeek ? _preview : null,
+                    onChangeEnd: state.canSeek
+                        ? (value) {
+                            if (_dragTrack == null ||
+                                _dragTrack != state.track) {
+                              return;
+                            }
+                            _dragTrack = null;
+                            _drag = null;
+                            _position.value = value;
+                            widget.onSeek(
+                              Duration(milliseconds: value.round()),
+                            );
                           }
-                          _dragTrack = null;
-                          setState(() => _drag = null);
-                          _position.value = value;
-                          widget.onSeek(Duration(milliseconds: value.round()));
-                        }
-                      : null,
-                ),
+                        : null,
+                  );
+                },
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.only(
-                top: PlaybackSeekTrack.verticalOffset * 2,
-              ),
-              child: Text(
-                playbackTime(state.duration),
-                style: Theme.of(context).textTheme.labelSmall,
-              ),
-            ),
-          ],
-        );
-      },
-    ),
-  );
+          ),
+          Padding(
+            padding: inset,
+            child: Text(playbackTime(state.duration), style: style),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   void dispose() {
     _lifecycle.dispose();
     _position.dispose();
+    _elapsedSeconds.dispose();
     super.dispose();
   }
 }

@@ -25,7 +25,7 @@ class PlaybackSeekTrack extends StatefulWidget {
 
   static const verticalOffset = 10.0;
   final bool playing;
-  final Slider child;
+  final Widget child;
   final double? bpm;
   final Duration position;
   final Duration delay;

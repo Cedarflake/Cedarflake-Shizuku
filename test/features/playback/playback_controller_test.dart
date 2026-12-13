@@ -120,7 +120,15 @@ void main() {
       });
       await controller.playTrack(track(1));
 
+      var controlsChanged = false;
+      controller.controls.addListener(() => controlsChanged = true);
+      const position = Duration(seconds: 4);
+      backend.events.add(const PlaybackUpdate(position: position));
+      expect(controller.snapshot.position, position);
+      expect(controlsChanged, isFalse);
+
       backend.events.add(const PlaybackUpdate(playing: false, buffering: true));
+      expect(controlsChanged, isTrue);
       expect(controller.snapshot.phase, PlaybackPhase.paused);
       expect(controller.snapshot.playWhenReady, isTrue);
       await controller.setVolume(0.6);

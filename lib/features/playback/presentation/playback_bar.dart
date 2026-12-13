@@ -46,9 +46,8 @@ class _PlaybackBarState extends State<PlaybackBar> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([
       widget.session,
-      widget.session.playback,
+      widget.session.playback.controls,
       widget.listening,
-      widget.tempo,
     ]),
     builder: (context, _) {
       final state = widget.session.playback.snapshot;
@@ -222,13 +221,19 @@ class _PlaybackBarState extends State<PlaybackBar> {
                     padding: const EdgeInsetsDirectional.only(
                       start: entryInset,
                     ),
-                    child: PlaybackProgress(
-                      state: state,
-                      bpm: widget.tempo?.bpm,
-                      kicks: widget.tempo?.kicks ?? const [],
-                      phrasing: widget.tempo?.phrasing,
-                      dynamics: widget.session.playback.dynamics,
-                      onSeek: widget.session.playback.seek,
+                    child: ListenableBuilder(
+                      listenable: Listenable.merge([
+                        widget.session.playback,
+                        widget.tempo,
+                      ]),
+                      builder: (context, _) => PlaybackProgress(
+                        state: widget.session.playback.snapshot,
+                        bpm: widget.tempo?.bpm,
+                        kicks: widget.tempo?.kicks ?? const [],
+                        phrasing: widget.tempo?.phrasing,
+                        dynamics: widget.session.playback.dynamics,
+                        onSeek: widget.session.playback.seek,
+                      ),
                     ),
                   ),
                   if (state.buffering && state.canControl)

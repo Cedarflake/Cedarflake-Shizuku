@@ -35,7 +35,7 @@ class _PlaybackFeedbackState extends State<PlaybackFeedback> {
   void initState() {
     super.initState();
     widget.session.addListener(_schedule);
-    widget.session.playback.addListener(_schedule);
+    widget.session.playback.controls.addListener(_schedule);
   }
 
   @override
@@ -50,9 +50,9 @@ class _PlaybackFeedbackState extends State<PlaybackFeedback> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.session != widget.session) {
       oldWidget.session.removeListener(_schedule);
-      oldWidget.session.playback.removeListener(_schedule);
+      oldWidget.session.playback.controls.removeListener(_schedule);
       widget.session.addListener(_schedule);
-      widget.session.playback.addListener(_schedule);
+      widget.session.playback.controls.addListener(_schedule);
       _seen = null;
     }
     _schedule();
@@ -141,7 +141,7 @@ class _PlaybackFeedbackState extends State<PlaybackFeedback> {
   @override
   void dispose() {
     widget.session.removeListener(_schedule);
-    widget.session.playback.removeListener(_schedule);
+    widget.session.playback.controls.removeListener(_schedule);
     _revision++;
     _visible?.close();
     super.dispose();

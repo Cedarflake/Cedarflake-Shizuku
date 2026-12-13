@@ -34,7 +34,7 @@ class _PlaybackVolumeControlState extends State<PlaybackVolumeControl> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.controller,
+    listenable: widget.controller.controls,
     builder: (context, _) {
       if (!widget.compact) return _VolumeSlider(controller: widget.controller);
       return MenuAnchor(
@@ -89,7 +89,7 @@ class _VolumeSlider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: controller,
+    listenable: controller.controls,
     builder: (context, _) {
       final value = controller.snapshot.volume;
       return Row(

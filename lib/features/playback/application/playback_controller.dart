@@ -23,6 +23,21 @@ class PlaybackController extends ChangeNotifier {
   StreamSubscription<PlaybackDynamics>? _dynamicsSubscription;
   final _dynamics = ValueNotifier<PlaybackDynamics?>(null);
   ValueListenable<PlaybackDynamics?> get dynamics => _dynamics;
+  // Position samples still reach progress, lyrics and tempo without invalidating
+  // transport buttons or other controls that do not display the clock.
+  final _controls =
+      ValueNotifier<
+        ({
+          PlaybackTrack? track,
+          PlaybackPhase phase,
+          PlaybackFailure? failure,
+          bool buffering,
+          bool playWhenReady,
+          double volume,
+        })?
+      >(null);
+  Listenable get controls => _controls;
+
   PlaybackTrack? _track;
   PlaybackPhase _phase = PlaybackPhase.idle;
   PlaybackFailure? _failure;
@@ -353,6 +368,14 @@ class PlaybackController extends ChangeNotifier {
           _buffering) {
         _dynamics.value = null;
       }
+      _controls.value = (
+        track: _track,
+        phase: _phase,
+        failure: _failure,
+        buffering: _buffering,
+        playWhenReady: _wantPlaying,
+        volume: _volume,
+      );
       notifyListeners();
     }
   }
@@ -361,6 +384,7 @@ class PlaybackController extends ChangeNotifier {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    _controls.dispose();
     _dynamics.dispose();
     unawaited(
       retire().catchError((Object error, StackTrace stack) {
