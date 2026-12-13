@@ -44,7 +44,10 @@ class _ScanIssuesDialog extends StatelessWidget {
     final strings = AppLocalizations.of(context);
     final theme = Theme.of(context);
     return AlertDialog(
-      constraints: const BoxConstraints(maxWidth: 560),
+      constraints: BoxConstraints(
+        maxWidth: 560,
+        maxHeight: (MediaQuery.sizeOf(context).height * .7).clamp(0.0, 560.0),
+      ),
       titlePadding: EdgeInsets.zero,
       title: Padding(
         padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),

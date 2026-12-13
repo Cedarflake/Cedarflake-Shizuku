@@ -147,7 +147,8 @@ class _Album extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
+              AspectRatio(
+                aspectRatio: 1,
                 child: path == null
                     ? fallback
                     : Image.file(

@@ -199,8 +199,8 @@ class LibrarySongsView extends StatelessWidget {
                   : () => playTrack!(track),
               leading: ClipRRect(
                 borderRadius: BorderRadius.circular(10),
-                child: SizedBox.square(
-                  dimension: 52,
+                child: AspectRatio(
+                  aspectRatio: 1,
                   child: art == null
                       ? fallback
                       : Image.file(
