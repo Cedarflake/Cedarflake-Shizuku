@@ -415,11 +415,35 @@ abstract class AppLocalizations {
   /// **'未知专辑'**
   String get unknownAlbum;
 
-  /// No description provided for @librarySearch.
+  /// No description provided for @searchFor.
   ///
   /// In zh, this message translates to:
-  /// **'搜索歌曲、专辑或艺人'**
-  String get librarySearch;
+  /// **'搜索{category}'**
+  String searchFor(String category);
+
+  /// No description provided for @filterSearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'筛选搜索结果'**
+  String get filterSearch;
+
+  /// No description provided for @searchLibrary.
+  ///
+  /// In zh, this message translates to:
+  /// **'全库'**
+  String get searchLibrary;
+
+  /// No description provided for @searchHere.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前范围'**
+  String get searchHere;
+
+  /// No description provided for @scopedResults.
+  ///
+  /// In zh, this message translates to:
+  /// **'{category} · {scope}'**
+  String scopedResults(String category, String scope);
 
   /// No description provided for @searchResults.
   ///
@@ -436,7 +460,7 @@ abstract class AppLocalizations {
   /// No description provided for @emptySearch.
   ///
   /// In zh, this message translates to:
-  /// **'没有找到匹配的音乐'**
+  /// **'没有匹配的结果'**
   String get emptySearch;
 
   /// No description provided for @trySearch.
@@ -582,12 +606,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'名称'**
   String get libraryOrderName;
-
-  /// No description provided for @libraryAllGroups.
-  ///
-  /// In zh, this message translates to:
-  /// **'查看全部'**
-  String get libraryAllGroups;
 
   /// No description provided for @folderRoot.
   ///

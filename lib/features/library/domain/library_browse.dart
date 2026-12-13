@@ -58,11 +58,18 @@ class LibraryResults {
 }
 
 class LibraryQuery {
-  const LibraryQuery(this.section, this.sort, {this.group, this.search = ''});
+  const LibraryQuery(
+    this.section,
+    this.sort, {
+    this.group,
+    this.search = '',
+    this.scope,
+  });
   final LibrarySection section;
   final LibrarySort sort;
   final CollectionKey? group;
   final String search;
+  final CollectionKey? scope;
 
   bool get isSearch => search.isNotEmpty && group == null;
   bool get isRoot => group == null && !isSearch;
@@ -96,115 +103,71 @@ class LibraryQuery {
                   ? folder
                   : folder + p.windows.separator)
               .toLowerCase();
-    for (final track in catalog.tracks) {
-      if (folderPrefix != null) {
-        if (track.sourceId != group!.sourceId ||
-            !track.path.toLowerCase().startsWith(folderPrefix)) {
+    final kind = group?.section ?? section;
+    final tracks = _withinScope(catalog.tracks);
+    if (isSearch && kind == LibrarySection.folders) {
+      _searchFolders(catalog, tracks, matches, groups);
+    } else {
+      for (final track in tracks) {
+        if (folderPrefix != null) {
+          if (track.sourceId != group!.sourceId ||
+              !track.path.toLowerCase().startsWith(folderPrefix)) {
+            continue;
+          }
+          descendants.add(track);
+          final separator = track.path.indexOf(
+            p.windows.separator,
+            folderPrefix.length,
+          );
+          if (separator == -1) {
+            songs.add(track);
+          } else {
+            final path = track.path.substring(0, separator);
+            final key = folderKey(track.sourceId, path);
+            (groups[key] ??= LibraryGroup(
+              key,
+              p.windows.basename(path),
+            )).add(track);
+          }
           continue;
         }
-        descendants.add(track);
-        final separator = track.path.indexOf(
-          p.windows.separator,
-          folderPrefix.length,
-        );
-        if (separator == -1) {
-          songs.add(track);
-        } else {
-          final path = track.path.substring(0, separator);
-          final key = folderKey(track.sourceId, path);
-          (groups[key] ??= LibraryGroup(
-            key,
-            p.windows.basename(path),
-          )).add(track);
-        }
-        continue;
-      }
-      if (isSearch) {
-        if (matches(
-          [
-            track.title,
-            track.artist,
-            track.album,
-            track.albumArtist,
-            track.genre,
-            p.windows.basename(track.path),
-          ].whereType<String>().join(' '),
-        )) {
-          songs.add(track);
-        }
-      } else if (section == LibrarySection.songs && group == null) {
-        songs.add(track);
-        continue;
-      }
-
-      void consider(LibrarySection type, String? name, [String? directory]) {
-        if (isSearch && !matches(name)) return;
-        final key = (
-          section: type,
-          name: name?.toLowerCase(),
-          directory: directory,
-          sourceId: null,
-        );
-        if (group != null) {
-          if (key == group) songs.add(track);
-        } else {
-          (groups[key] ??= LibraryGroup(key, name)).add(track);
-        }
-      }
-
-      final kind = group?.section ?? section;
-      if (isSearch || kind == LibrarySection.albums) {
-        consider(
-          LibrarySection.albums,
-          track.album,
-          p.windows.dirname(track.path),
-        );
-      }
-      if (isSearch || kind == LibrarySection.artists) {
-        for (final artist in _credits(track.artist)) {
-          consider(LibrarySection.artists, artist);
-        }
-      }
-      if (isSearch || kind == LibrarySection.genres) {
-        for (final genre in _credits(track.genre)) {
-          consider(LibrarySection.genres, genre);
-        }
-      }
-    }
-    if (isSearch) {
-      final roots = {
-        for (final source in catalog.sources) source.id: source.path,
-      };
-      final known = <String>{};
-      for (final source in catalog.sources) {
-        final label = p.windows.basename(source.path);
-        if (matches(label)) {
-          final key = folderKey(source.id, source.path);
-          groups[key] = LibraryGroup(key, label)
-            ..unavailable = source.state == SourceScanState.unavailable;
-        }
-      }
-      // Include intermediate directories even if every song lives in a subfolder.
-      for (final track in catalog.tracks) {
-        final root = roots[track.sourceId];
-        if (root == null) continue;
-        var path = p.windows.dirname(track.path);
-        while (path != root &&
-            known.add(path) &&
-            p.windows.isWithin(root, path)) {
-          final title = p.windows.basename(path);
-          if (matches(title)) {
-            final key = folderKey(track.sourceId, path);
-            groups[key] = LibraryGroup(key, title)..unavailable = false;
+        if (kind == LibrarySection.songs) {
+          if (!isSearch ||
+              matches(
+                [
+                  track.title,
+                  track.artist,
+                  track.album,
+                  track.albumArtist,
+                  track.genre,
+                  p.windows.basename(track.path),
+                ].whereType<String>().join(' '),
+              )) {
+            songs.add(track);
           }
-          path = p.windows.dirname(path);
+          continue;
+        }
+
+        for (final name in _labels(track, kind)) {
+          if (isSearch && !matches(name)) continue;
+          final key = (
+            section: kind,
+            name: name?.toLowerCase(),
+            directory: kind == LibrarySection.albums
+                ? p.windows.dirname(track.path)
+                : null,
+            sourceId: null,
+          );
+          if (group != null) {
+            if (key == group) songs.add(track);
+          } else {
+            (groups[key] ??= LibraryGroup(key, name)).add(track);
+          }
         }
       }
     }
     final listing = groups.values.toList();
     listing.sort((a, b) {
-      final section = a.key.section.index.compareTo(b.key.section.index);
-      if (section != 0) return section;
       if ((a.title == null) != (b.title == null)) {
         return a.title == null ? 1 : -1;
       }
@@ -220,6 +183,76 @@ class LibraryQuery {
       descendants: descendants,
     );
   }
+
+  void _searchFolders(
+    LibrarySnapshot catalog,
+    Iterable<TrackSummary> tracks,
+    bool Function(String?) matches,
+    Map<CollectionKey, LibraryGroup> groups,
+  ) {
+    final roots = {for (final source in catalog.sources) source.id: source};
+    final known = <(int, String)>{};
+    void consider(int id, String path) {
+      final title = p.windows.basename(path);
+      if (!matches(title)) return;
+      final key = folderKey(id, path);
+      groups[key] = LibraryGroup(key, title)
+        ..unavailable = roots[id]?.state == SourceScanState.unavailable;
+    }
+
+    if (scope == null) {
+      for (final source in catalog.sources) {
+        consider(source.id, source.path);
+      }
+    }
+    // A scoped search must not expose parent paths above its starting folder.
+    for (final track in tracks) {
+      final id = track.sourceId;
+      final inDirectory = scope?.section == LibrarySection.folders;
+      final root = inDirectory ? scope!.directory : roots[id]?.path;
+      if (root == null) continue;
+      var path = p.windows.dirname(track.path);
+      while (known.add((id, path))) {
+        if (p.windows.equals(root, path)) {
+          if (scope != null && !inDirectory) consider(id, path);
+          break;
+        }
+        if (!p.windows.isWithin(root, path)) break;
+        consider(id, path);
+        path = p.windows.dirname(path);
+      }
+    }
+  }
+
+  Iterable<TrackSummary> _withinScope(List<TrackSummary> tracks) {
+    final key = scope;
+    if (key == null) return tracks;
+    if (key.section == LibrarySection.folders) {
+      return tracks.where(
+        (track) =>
+            track.sourceId == key.sourceId &&
+            p.windows.isWithin(key.directory!, track.path),
+      );
+    }
+    return tracks.where((track) {
+      if (key.section == LibrarySection.albums &&
+          p.windows.dirname(track.path) != key.directory) {
+        return false;
+      }
+      return _labels(
+        track,
+        key.section,
+      ).any((name) => name?.toLowerCase() == key.name);
+    });
+  }
+
+  Iterable<String?> _labels(TrackSummary track, LibrarySection kind) =>
+      switch (kind) {
+        LibrarySection.albums => [track.album],
+        LibrarySection.artists => _credits(track.artist),
+        LibrarySection.genres => _credits(track.genre),
+        LibrarySection.songs || LibrarySection.folders => const [],
+      };
 
   int _compare(TrackSummary a, TrackSummary b) {
     final value = switch (sort.order) {

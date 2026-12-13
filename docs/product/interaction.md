@@ -184,10 +184,12 @@ controls in a delivered stage.
 - Album identity combines the album name and containing folder. Order by disc, then track
   number, then title by default. Present explicit multiple credits in each matching group.
   Keep the chosen order separately for each Library tab and for Folders.
-- Search in the browsing header covers the entire catalog. Group results by type and offer
-  access to all matches. Clearing the query restores the prior tab or directory. Selecting
-  a song uses the ordered song results. Further browsing and catalog changes leave the
-  current queue order intact.
+- Search defaults to songs across the catalog. The trailing menu selects one result type
+  among songs, albums, artists, genres and folders. Show the selected type and its count
+  in the existing header. Inside an album, artist or directory, the menu can limit results
+  to the starting collection. Include subdirectories and retain the scope in result details.
+  Clearing the query restores the prior tab or directory. Selecting a song uses the ordered
+  song results. Changing filters, browsing and catalog updates leave the current queue intact.
 - Update registered folders in the background. Dim missing songs and unavailable sources,
   exclude them from new queues and allow the original directory to reconnect. The source
   menu offers relocation for offline roots and confirmed cleanup for missing tracks on

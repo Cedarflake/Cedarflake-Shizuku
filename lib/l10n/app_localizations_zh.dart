@@ -186,7 +186,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get unknownAlbum => '未知专辑';
 
   @override
-  String get librarySearch => '搜索歌曲、专辑或艺人';
+  String searchFor(String category) {
+    return '搜索$category';
+  }
+
+  @override
+  String get filterSearch => '筛选搜索结果';
+
+  @override
+  String get searchLibrary => '全库';
+
+  @override
+  String get searchHere => '当前范围';
+
+  @override
+  String scopedResults(String category, String scope) {
+    return '$category · $scope';
+  }
 
   @override
   String get searchResults => '搜索结果';
@@ -195,7 +211,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get clearSearch => '清除搜索';
 
   @override
-  String get emptySearch => '没有找到匹配的音乐';
+  String get emptySearch => '没有匹配的结果';
 
   @override
   String get trySearch => '换个关键词试试';
@@ -268,9 +284,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get libraryOrderName => '名称';
-
-  @override
-  String get libraryAllGroups => '查看全部';
 
   @override
   String get folderRoot => '音乐来源';

@@ -34,9 +34,7 @@ class LibrarySortMenu extends StatelessWidget {
     final s = AppLocalizations.of(context);
     final current = browser.sort;
     final orderOptions =
-        browser.current != null ||
-        browser.section == LibrarySection.songs ||
-        browser.searching;
+        browser.current != null || browser.sortScope == LibrarySection.songs;
     void select(LibrarySort sort) {
       if (!browser.reorder(sort)) {
         AppNotifications.of(context).show(

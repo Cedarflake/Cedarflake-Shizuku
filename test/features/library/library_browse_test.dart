@@ -54,7 +54,7 @@ void main() {
       expect(branch.groups.single.title, 'Live');
       expect(branch.descendants.map((t) => t.id), [1, 2]);
       final search = const LibraryQuery(
-        LibrarySection.songs,
+        LibrarySection.folders,
         title,
         search: 'a',
       ).evaluate(catalog);
@@ -99,10 +99,61 @@ void main() {
     ).evaluate(catalog).groups;
     expect(genres.singleWhere((g) => g.title == 'Pop').count, 2);
     final search = const LibraryQuery(
-      LibrarySection.folders,
+      LibrarySection.songs,
       title,
       search: '星 Nao',
     ).evaluate(catalog);
     expect(search.songs.single.id, 2);
+    expect(search.groups, isEmpty);
+  });
+
+  test('single-type search respects the source, folder boundary and collection identity', () {
+    final scope = folderKey(1, r'C:\Music\A');
+    LibraryResults find(
+      LibrarySection type,
+      String text, {
+      CollectionKey? within,
+      CollectionKey? open,
+    }) => LibraryQuery(
+      type,
+      title,
+      search: text,
+      scope: within,
+      group: open,
+    ).evaluate(catalog);
+    expect(
+      find(LibrarySection.songs, 'horizon', within: scope).songs.single.id,
+      1,
+    );
+    expect(find(LibrarySection.folders, 'a', within: scope).groups, isEmpty);
+    final live = find(LibrarySection.folders, 'live', within: scope);
+    expect(live.groups.single.title, 'Live');
+    expect(live.songs, isEmpty);
+    final album = find(
+      LibrarySection.albums,
+      'con',
+      within: scope,
+    ).groups.single;
+    expect(album.count, 2);
+    expect(
+      find(LibrarySection.songs, 'horizon', within: album.key).songs.single.id,
+      1,
+    );
+    final artist = find(LibrarySection.artists, 'MINA').groups.single;
+    final genre = find(
+      LibrarySection.genres,
+      'pop',
+      within: artist.key,
+    ).groups.single;
+    expect(genre.count, 1);
+    expect(
+      find(
+        LibrarySection.genres,
+        'pop',
+        within: artist.key,
+        open: genre.key,
+      ).songs.single.id,
+      1,
+    );
   });
 }

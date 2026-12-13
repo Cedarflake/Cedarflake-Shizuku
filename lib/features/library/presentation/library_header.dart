@@ -35,16 +35,16 @@ class LibraryHeader extends StatelessWidget {
           ? s.folderCount(results.groups.length)
           : s.groupCount(results.songs.length);
     }
-    if (browser.searching ||
-        browser.current != null ||
-        browser.section == LibrarySection.songs) {
+    if (browser.current != null) {
       return s.groupCount(results.songs.length);
     }
-    return switch (browser.section) {
+    return switch (browser.sortScope) {
       LibrarySection.albums => s.albumCount(results.groups.length),
       LibrarySection.artists => s.artistCount(results.groups.length),
       LibrarySection.genres => s.genreCount(results.groups.length),
-      LibrarySection.folders => s.folderCount(sourceCount),
+      LibrarySection.folders => s.folderCount(
+        browser.searching ? results.groups.length : sourceCount,
+      ),
       LibrarySection.songs => s.groupCount(results.songs.length),
     };
   }
@@ -93,6 +93,12 @@ class LibraryHeader extends StatelessWidget {
     );
   }
 
+  String _resultTitle(AppLocalizations s) {
+    final label = sectionName(s, browser.searchType);
+    final scope = browser.searchScope;
+    return scope == null ? label : s.scopedResults(label, groupName(s, scope));
+  }
+
   Widget _heading(BuildContext context, AppLocalizations s) {
     if (browser.searching || browser.section == LibrarySection.folders) {
       return Padding(
@@ -100,7 +106,7 @@ class LibraryHeader extends StatelessWidget {
         child: Align(
           alignment: AlignmentDirectional.centerStart,
           child: Text(
-            browser.searching ? s.searchResults : s.folders,
+            browser.searching ? _resultTitle(s) : s.folders,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.titleLarge,

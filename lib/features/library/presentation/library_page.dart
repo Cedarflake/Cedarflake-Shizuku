@@ -238,7 +238,11 @@ class _LibraryPageState extends State<LibraryPage> {
       locator: _locator,
       controller: controller,
       listKey: search
-          ? ValueKey(browser.text)
+          ? ValueKey((
+              browser.text,
+              browser.searchType,
+              browser.searchScope?.key,
+            ))
           : current != null
           ? PageStorageKey(current.key)
           : PageStorageKey('library-${browser.section.name}'),
@@ -253,69 +257,11 @@ class _LibraryPageState extends State<LibraryPage> {
       playNext: widget.playNext,
       addToQueue: widget.addToQueue,
       prefix: [
-        if (search)
-          ..._searchGroups(context, s, results)
-        else if (results.groups.isNotEmpty && tracks.isEmpty)
+        if (results.groups.isNotEmpty && tracks.isEmpty)
           GroupSliver(groups: results.groups, onOpen: browser.open),
       ],
     );
   }
-
-  List<Widget> _searchGroups(
-    BuildContext context,
-    AppLocalizations s,
-    LibraryResults results,
-  ) {
-    final slivers = <Widget>[];
-    for (final section in LibrarySection.values.where(
-      (v) => v != LibrarySection.songs,
-    )) {
-      final groups = results.groups
-          .where((g) => g.key.section == section)
-          .toList();
-      if (groups.isEmpty) continue;
-      final collapsed =
-          groups.length > 3 && !browser.expandedSections.contains(section);
-      slivers.add(
-        _label(
-          context,
-          sectionName(s, section),
-          more: collapsed
-              ? TextButton(
-                  onPressed: () => browser.expand(section),
-                  child: Text(s.libraryAllGroups),
-                )
-              : null,
-        ),
-      );
-      slivers.add(
-        GroupSliver(
-          groups: collapsed ? groups.take(3).toList() : groups,
-          onOpen: browser.open,
-        ),
-      );
-    }
-    if (results.songs.isNotEmpty) slivers.add(_label(context, s.songs));
-    return slivers;
-  }
-
-  Widget _label(BuildContext context, String label, {Widget? more}) =>
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.only(top: 12, bottom: 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  label,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-              ?more,
-            ],
-          ),
-        ),
-      );
 
   Future<void> _clean(BuildContext context, int id) async {
     final s = AppLocalizations.of(context);

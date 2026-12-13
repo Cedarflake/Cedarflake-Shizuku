@@ -142,7 +142,10 @@ class _AppBrowserState extends State<AppBrowser> {
                       nativeRegions: widget.nativeRegions,
                       search: _settings
                           ? null
-                          : LibrarySearchBar(controller: _search),
+                          : LibrarySearchBar(
+                              controller: _search,
+                              browser: _browser,
+                            ),
                     ),
                     Expanded(
                       child: Padding(

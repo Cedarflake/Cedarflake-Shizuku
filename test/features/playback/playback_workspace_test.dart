@@ -295,6 +295,38 @@ void main() {
       expect(byKey('collection-back'), findsOneWidget);
       await tap(byKey('folders-destination'));
       expect(tester.widget<EditableText>(field).controller.text, 'Cold');
+      Future<void> filter(String choice) async {
+        await tap(byKey('library-search-menu'));
+        await tap(byKey('search-$choice'));
+      }
+
+      await filter('current');
+      expect(byKey('track-3'), findsNothing);
+      await tester.enterText(field, 'nort');
+      await finishTransitions(tester);
+      expect(byKey('track-2'), findsOneWidget);
+      expect(byKey('track-1'), findsNothing);
+      final input = tester.widget<EditableText>(field);
+      input.controller.selection = const TextSelection.collapsed(offset: 2);
+      await filter('albums');
+      expect(input.focusNode.hasFocus, isTrue);
+      expect(
+        input.controller.selection,
+        const TextSelection.collapsed(offset: 2),
+      );
+      expect(find.text('North'), findsOneWidget);
+      expect(byKey('track-2'), findsNothing);
+      await tap(find.text('North'));
+      expect(byKey('track-2'), findsOneWidget);
+      await tap(byKey('collection-back'));
+      await filter('all');
+      expect(find.text('North'), findsNWidgets(2));
+      await filter('songs');
+      expect(byKey('track-3'), findsOneWidget);
+      await tap(byKey('library-search-menu'));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await finishTransitions(tester);
+      expect(tester.widget<EditableText>(field).controller.text, 'nort');
       await tester.showKeyboard(field);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await finishTransitions(tester);
