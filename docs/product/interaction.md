@@ -167,9 +167,12 @@ controls in a delivered stage.
 
 ### Collections and synchronization
 
-- Folders opens registered sources. Show direct subfolders before the songs in the current
-  directory. Keep Back, breadcrumbs, Play all and Shuffle on one line. Preserve the current
-  folder name when reducing earlier levels to a menu. Compact controls keep their tooltips.
+- Folders opens registered sources. Show a dropdown after the current folder name only
+  when it has direct subfolders. It lists the next level in the current sort order.
+  Show only the current folder's songs in the content area when present. Otherwise list
+  the subfolders. The count describes the visible collection. Keep Back, breadcrumbs,
+  Play all and Shuffle on one line. Preserve the current folder name when reducing earlier
+  levels to a menu. Compact controls keep their tooltips.
   Selecting a song queues only playable siblings. The two folder actions include playable
   descendants.
 - Album identity combines the album name and containing folder. Order by disc, then track
@@ -263,10 +266,13 @@ Center the artwork and information group vertically and size the artwork to the 
 Lyrics use the remaining vertical space rather than a fixed-height viewport. Bound the overall
 content width on large displays to keep the two columns visually connected.
 Group the title, artist and album below the artwork. Keep the title selectable on one line,
-use an ellipsis for overflow and show the full title on hover. The title context menu keeps
-text selection actions and offers file selection in Explorer, individual metadata fields
+use an ellipsis for overflow and show the full title on hover. Offer Copy only when text
+is selected. Omit Select all from the menu. Keep the keyboard selection shortcuts.
+The title context menu offers file selection in Explorer, individual metadata fields
 and a one-line copy in title - artist - album order. Omit unavailable fields and their
-separators. Size the menu to the longest action.
+separators. Match the icon, spacing and motion of list menus and size the menu to the
+longest action. Outside clicks dismiss it without consuming the click. Escape dismisses
+the menu before the player.
 In the side-by-side layout, align the current lyric line's center with the artwork center. The lyric toolbar aligns with the top of the queue area.
 At constrained widths, reflow into one column with reachable playback controls. Long original
 titles, artwork absence and increased text scale must remain usable.

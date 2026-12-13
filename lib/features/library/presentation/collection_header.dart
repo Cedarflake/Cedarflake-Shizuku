@@ -2,6 +2,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/app_notifications.dart';
+import '../../../app/presentation/explorer_actions.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/library_browser.dart';
 import '../domain/library_browse.dart';
@@ -180,14 +181,20 @@ class _Breadcrumbs extends StatelessWidget {
     final s = AppLocalizations.of(context);
     final path = browser.path;
     final label = groupName(s, path.last);
+    final hasChildren =
+        path.last.key.section == LibrarySection.folders &&
+        !browser.loading &&
+        !browser.failed &&
+        browser.results.groups.isNotEmpty;
     final crumbs = [
       browser.searching ? s.searchResults : sectionName(s, browser.section),
       for (final g in path.take(path.length - 1)) groupName(s, g),
     ];
     return LayoutBuilder(
       builder: (context, box) {
-        final expanded = box.maxWidth >= 350 && crumbs.length <= 2;
-        final showAncestors = box.maxWidth >= 118;
+        final available = box.maxWidth - (hasChildren ? 48 : 0);
+        final expanded = available >= 350 && crumbs.length <= 2;
+        final showAncestors = available >= 118;
         return Row(
           children: [
             if (showAncestors) ...[
@@ -237,9 +244,95 @@ class _Breadcrumbs extends StatelessWidget {
                 ),
               ),
             ),
+            if (hasChildren) _SubfolderMenu(browser: browser),
           ],
         );
       },
+    );
+  }
+}
+
+class _SubfolderMenu extends StatelessWidget {
+  const _SubfolderMenu({required this.browser});
+  final LibraryBrowser browser;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppLocalizations.of(context);
+    final folders = browser.results.groups;
+    final parent = browser.current;
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final width = (340 * scale).clamp(
+      0.0,
+      MediaQuery.sizeOf(context).width - 40,
+    );
+
+    Widget entry(LibraryGroup folder) {
+      final name = groupName(s, folder);
+      return MenuItemButton(
+        leadingIcon: Icon(
+          folder.unavailable
+              ? Symbols.folder_off_rounded
+              : Symbols.folder_rounded,
+        ),
+        onPressed: () {
+          if (context.mounted &&
+              identical(browser.current, parent) &&
+              identical(browser.results.groups, folders)) {
+            browser.open(folder);
+          }
+        },
+        trailingIcon: Builder(
+          builder: (context) => IconButton(
+            tooltip: s.openInExplorer,
+            icon: const Icon(Symbols.open_in_new_rounded, size: 18),
+            onPressed: () {
+              MenuController.maybeOf(context)?.close();
+              ExplorerActions.show(
+                context,
+                folder.key.directory!,
+                folder: true,
+              );
+            },
+          ),
+        ),
+        child: Tooltip(
+          message: name,
+          child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+      );
+    }
+
+    return MenuAnchor(
+      key: ValueKey(parent!.key),
+      animated:
+          !MediaQuery.disableAnimationsOf(context) &&
+          !MediaQuery.reduceMotionOf(context),
+      style: MenuStyle(
+        maximumSize: WidgetStatePropertyAll(Size(width, double.infinity)),
+      ),
+      menuChildren: [
+        // Avoid measuring thousands of menu rows just to size the dropdown.
+        if (folders.length > 40)
+          SizedBox(
+            width: width,
+            height: (MediaQuery.sizeOf(context).height * .45).clamp(0.0, 400.0),
+            child: ListView.builder(
+              primary: false,
+              padding: EdgeInsets.zero,
+              itemCount: folders.length,
+              itemBuilder: (_, index) => entry(folders[index]),
+            ),
+          )
+        else
+          for (final folder in folders) entry(folder),
+      ],
+      builder: (context, menu, _) => IconButton(
+        key: const ValueKey('collection-subfolders'),
+        tooltip: s.subfolders,
+        onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+        icon: const Icon(Symbols.keyboard_arrow_down_rounded, size: 20),
+      ),
     );
   }
 }

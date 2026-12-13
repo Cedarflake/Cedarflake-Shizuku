@@ -210,6 +210,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get moreFolders => '上级文件夹';
 
   @override
+  String get subfolders => '子文件夹';
+
+  @override
   String get librarySort => '排序';
 
   @override

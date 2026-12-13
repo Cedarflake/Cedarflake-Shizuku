@@ -38,9 +38,13 @@ controls. Use `window_manager`'s current native API, keeping its concrete types 
 adapter and its platform hit regions in the window frame. Tests drive the same application
 controller through a small external window contract.
 
-For the Windows song title menu, use the [selection builder](https://api.flutter.dev/flutter/material/SelectionArea/contextMenuBuilder.html)
-and the stock desktop buttons and layout delegate. The Material UI 1.12.0 desktop toolbar
-fixes its width at 222dp. Compose a content-sized surface around the same buttons.
+Use the same [MenuAnchor](https://api.flutter.dev/flutter/material/MenuAnchor-class.html)
+and MenuItemButton components for the song title and list actions. The
+[selection builder](https://api.flutter.dev/flutter/material/SelectionArea/contextMenuBuilder.html)
+supplies the selection's Copy command and the pointer location. Position the anchor at
+the pointer and call `open()` so Material UI 1.12.0 can animate in either direction.
+Keep the anchor inside the title's focus tree so hovering over a command preserves the
+selection. Exclude menu labels from selection.
 The Windows adapter runs Shell operations off the UI isolate. Use
 [SHOpenFolderAndSelectItems](https://learn.microsoft.com/windows/win32/api/shlobj_core/nf-shlobj_core-shopenfolderandselectitems)
 for an existing file and the Shell explore verb for an existing directory.

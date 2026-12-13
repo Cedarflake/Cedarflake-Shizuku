@@ -22,7 +22,9 @@ class LibraryHeader extends StatelessWidget {
   String _count(AppLocalizations s) {
     final results = browser.results;
     if (browser.current?.key.section == LibrarySection.folders) {
-      return s.groupCount(results.descendants.length);
+      return results.songs.isEmpty && results.groups.isNotEmpty
+          ? s.folderCount(results.groups.length)
+          : s.groupCount(results.songs.length);
     }
     if (browser.searching ||
         browser.current != null ||

@@ -463,6 +463,12 @@ abstract class AppLocalizations {
   /// **'上级文件夹'**
   String get moreFolders;
 
+  /// No description provided for @subfolders.
+  ///
+  /// In zh, this message translates to:
+  /// **'子文件夹'**
+  String get subfolders;
+
   /// No description provided for @librarySort.
   ///
   /// In zh, this message translates to:

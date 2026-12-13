@@ -89,12 +89,37 @@ void main() {
         matching: find.byType(TrackArtwork),
       );
       await tester.tapAt(
-        tester.getCenter(cover),
+        tester.getTopLeft(cover) + const Offset(18, 18),
         kind: PointerDeviceKind.mouse,
       );
       await finishTransitions(tester);
       expect(find.text(s.copySongInfo), findsNothing);
       expect(copied, isEmpty);
+
+      final material = MaterialLocalizations.of(tester.element(title));
+      final start = tester.getTopLeft(title) + const Offset(2, 12);
+      final pointer = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await pointer.down(start);
+      await pointer.moveTo(start + const Offset(110, 0));
+      await pointer.up();
+      await tester.pump();
+      await tester.tapAt(
+        start + const Offset(35, 0),
+        buttons: kSecondaryMouseButton,
+        kind: PointerDeviceKind.mouse,
+      );
+      await finishTransitions(tester);
+      expect(find.text(material.selectAllButtonLabel), findsNothing);
+      final copy = find.text(material.copyButtonLabel);
+      await pointer.moveTo(tester.getCenter(copy));
+      await tester.pump();
+      await tester.tap(copy, kind: PointerDeviceKind.mouse);
+      await finishTransitions(tester);
+      await pointer.removePointer();
+      expect(copied.single, isNotEmpty);
+      expect(name, startsWith(copied.single));
+      expect(copied.single, isNot(name));
+      copied.clear();
 
       for (final label in [
         s.copySongInfo,
@@ -203,7 +228,9 @@ void main() {
       Finder byKey(String key) => find.byKey(ValueKey(key));
       await tap(byKey('library-folders-tab'));
       await tap(find.text('Music'));
-      expect(find.text('CD'), findsOneWidget);
+      final subfolders = byKey('collection-subfolders');
+      expect(subfolders, findsOneWidget);
+      expect(find.text('CD'), findsNothing);
       expect(byKey('track-2'), findsNothing);
       await tap(byKey('track-3'));
       expect(ids(), [1, 3]);
@@ -213,7 +240,10 @@ void main() {
       await tap(byKey('collection-shuffle'));
       expect(ids(), unorderedEquals([1, 2, 3]));
       expect(session.snapshot.shuffle, isTrue);
+      await tap(subfolders);
       await tap(find.text('CD'));
+      expect(subfolders, findsNothing);
+      expect(byKey('track-2'), findsOneWidget);
       await tap(byKey('collection-play'));
       expect(ids(), [2]);
       expect(session.snapshot.shuffle, isFalse);
@@ -247,13 +277,14 @@ void main() {
       await finishTransitions(tester);
       expect(byKey('collection-back'), findsOneWidget);
       await tap(byKey('library-folders-tab'));
-      expect(find.text('CD'), findsOneWidget);
+      expect(subfolders, findsOneWidget);
       await tap(byKey('library-locate'));
       expect(byKey('track-2').hitTestable(), findsOneWidget);
       expect(byKey('library-locate'), findsNothing);
       expect(ids(), [1, 2]);
       await tap(byKey('collection-back'));
-      expect(find.text('CD'), findsOneWidget);
+      expect(subfolders, findsOneWidget);
+      expect(byKey('track-3'), findsOneWidget);
       expect(playback.snapshot.track!.id, 2);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),

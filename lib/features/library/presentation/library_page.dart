@@ -261,11 +261,8 @@ class _LibraryPageState extends State<LibraryPage> {
       prefix: [
         if (search)
           ..._searchGroups(context, s, results)
-        else if (results.groups.isNotEmpty) ...[
+        else if (results.groups.isNotEmpty && tracks.isEmpty)
           GroupSliver(groups: results.groups, onOpen: browser.open),
-          if (tracks.isNotEmpty)
-            const SliverToBoxAdapter(child: SizedBox(height: 12)),
-        ],
       ],
     );
   }
