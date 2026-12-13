@@ -115,19 +115,26 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
       final albumStyle = text.bodyMedium!.copyWith(
         color: colors.onSurfaceVariant,
       );
+      Widget songTitle(TextStyle? style) => Tooltip(
+        message: title,
+        excludeFromSemantics: true,
+        child: SelectionArea(
+          child: Text(
+            title,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            style: style,
+          ),
+        ),
+      );
       final information = TrackChangeTransition(
         identity: (title, artist, album),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SelectableText(
-              title,
-              minLines: 1,
-              maxLines: 2,
-              scrollPhysics: const NeverScrollableScrollPhysics(),
-              style: titleStyle,
-            ),
+            songTitle(titleStyle),
             const SizedBox(height: 8),
             Text(
               artist,
@@ -148,18 +155,14 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           ],
         ),
       );
-      double textHeight(
-        String value,
-        TextStyle style,
-        double width,
-        int lines,
-      ) {
+      double textHeight(String value, TextStyle style, double width) {
         final painter = TextPainter(
           text: TextSpan(text: value, style: style),
           textDirection: Directionality.of(context),
           textScaler: MediaQuery.textScalerOf(context),
           locale: Localizations.maybeLocaleOf(context),
-          maxLines: lines,
+          maxLines: 1,
+          ellipsis: '…',
         );
         try {
           painter.layout(maxWidth: width);
@@ -266,14 +269,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Flexible(
-                            child: Text(
-                              title,
-                              style: text.titleLarge,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
+                          Flexible(child: songTitle(text.titleLarge)),
                           const SizedBox(height: 4),
                           Flexible(
                             child: Text(
@@ -376,14 +372,12 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                                         title,
                                         titleStyle,
                                         informationWidth,
-                                        2,
                                       ) +
                                       8 +
                                       textHeight(
                                         artist,
                                         artistStyle,
                                         informationWidth,
-                                        1,
                                       ) +
                                       (album == null
                                           ? 0
@@ -392,7 +386,6 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                                                   album,
                                                   albumStyle,
                                                   informationWidth,
-                                                  1,
                                                 ));
                                   if (!wide &&
                                       recordHeight < detailsHeight + 120) {

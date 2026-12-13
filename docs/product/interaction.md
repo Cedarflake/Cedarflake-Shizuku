@@ -191,7 +191,9 @@ existing queue and audio and provides retry. A newer selection supersedes an unf
 The queue supports play-next, append, reorder, remove and clear. Duplicate songs remain separate
 entries. The displayed order is the actual playback order; play-next remains immediately upcoming
 when shuffle is enabled or changed. Shuffle retains the current entry and rearranges upcoming songs.
-Previous follows the actual visited entries. Next advances regardless of single-song repeat;
+Previous retraces visits first. When no earlier visit remains, it moves to the preceding
+available queue entry, including when playback starts in the middle of a collection.
+Next advances regardless of single-song repeat;
 natural completion follows the selected off, repeat-all or repeat-one mode.
 
 Removing the current entry or clearing the queue leaves its audio playing and changes only the
@@ -203,7 +205,10 @@ being treated as a sequence of bad files.
 Open the queue from the playback bar in either browsing or Now playing. It sits beside the main
 content only when both retain adequate space. At constrained widths, both browsing and Now playing
 use an inset overlay without hiding or resizing the underlying view. Clicking the overlay scrim
-closes it.
+closes it. Opening the queue centers its current entry as far as the list bounds allow.
+In a song list or the queue, highlight the current row and show a locate action in the
+header only when that row is outside the viewport. The action centers the row without
+changing playback, switching tabs, clearing search or moving the other list.
 Closing the panel or pressing Escape returns focus to the bar's queue control.
 Escape closes an open queue before leaving Now playing. Pointer dragging and keyboard-accessible
 move actions change the same queue order.
@@ -211,8 +216,8 @@ move actions change the same queue order.
 Animate queue entry from the right and exit toward the right with Expressive spatial motion and a
 separate opacity effect. Switching between overlay and inline layouts animates the main content's
 reserved space and the scrim while retaining one panel. Reversing mid-transition continues from
-the displayed position and velocity. The panel keeps its scroll position when closed/reopened or
-moved between browsing and Now playing. Closing disables
+the displayed position and velocity. The panel keeps its scroll position when moving between
+browsing and Now playing, resizing, or reopening without a current entry. Closing disables
 its input immediately and returns focus; reduced motion changes directly to the final layout.
 
 Transport uses the admitted Expressive IconButton variants: a prominent filled primary play/pause
@@ -253,8 +258,9 @@ At adequate widths, show artwork and track information on the left and lyrics on
 Center the artwork and information group vertically and size the artwork to the available space.
 Lyrics use the remaining vertical space rather than a fixed-height viewport. Bound the overall
 content width on large displays to keep the two columns visually connected.
-Group the title, artist and album below the artwork; short titles occupy one line and longer
-titles may occupy two. In the side-by-side layout, align the current lyric line's center with
+Group the title, artist and album below the artwork. Keep the title selectable on one line,
+use an ellipsis for overflow and show the full title on hover. In the side-by-side layout,
+align the current lyric line's center with
 the artwork center. The lyric toolbar aligns with the top of the queue area.
 At constrained widths, reflow into one column with reachable playback controls. Long original
 titles, artwork absence and increased text scale must remain usable.

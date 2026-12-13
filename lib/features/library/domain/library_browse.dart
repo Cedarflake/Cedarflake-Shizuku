@@ -2,6 +2,8 @@ import 'package:path/path.dart' as p;
 
 import 'library_snapshot.dart';
 
+typedef LibraryTrackReference = ({int? id, String path});
+
 typedef LibrarySelection = ({
   List<TrackSummary> tracks,
   TrackSummary selected,

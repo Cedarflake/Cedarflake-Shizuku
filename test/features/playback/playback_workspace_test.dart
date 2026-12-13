@@ -1011,7 +1011,7 @@ void main() {
     expect(firstTrack.hitTestable(), findsOneWidget);
     expect(close.hitTestable(), findsOneWidget);
     expect(scroll.positions, hasLength(1));
-    expect(scroll.offset, offset);
+    expect(scroll.offset, 0);
     tester.view.physicalSize = const Size(720, 560);
     await finishTransitions(tester);
     tester.platformDispatcher.accessibilityFeaturesTestValue =
@@ -1078,6 +1078,80 @@ void main() {
     expect(playback.snapshot.track?.id, 1);
     expect(attempts, 3);
   });
+
+  testWidgets(
+    'locate a distant selection without changing playback or pulling either list during browsing',
+    (tester) async {
+      tester.view.physicalSize = const Size(1400, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final backend = FakePlaybackBackend();
+      final playback = await pumpPlayer(tester, backend, trackCount: 4150);
+      final session = tester
+          .widget<ShizukuApp>(find.byType(ShizukuApp))
+          .session!;
+      Finder button(String name) => find.byKey(ValueKey(name));
+      ScrollPosition position(String key) => tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byKey(PageStorageKey(key)),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          )
+          .position;
+      final library = position('library-songs');
+      library.jumpTo(library.maxScrollExtent * .65);
+      await finishTransitions(tester);
+      final visible = find
+          .descendant(
+            of: find.byKey(const PageStorageKey('library-songs')),
+            matching: find.byType(ListTile),
+          )
+          .hitTestable();
+      await tester.tap(visible.at(2));
+      await finishPlayback(tester, playback);
+      final trackId = playback.snapshot.track!.id!;
+      expect(trackId, greaterThan(2000));
+      expect(button('library-locate'), findsNothing);
+      expect(session.canPrevious, isTrue);
+      await tester.tap(button('open-queue'));
+      await finishTransitions(tester);
+      final entry = button('queue-entry-${session.snapshot.currentId}');
+      expect(entry.hitTestable(), findsOneWidget);
+      expect(button('queue-locate'), findsNothing);
+
+      final queue = position('queue-list');
+      library.jumpTo(0);
+      queue.jumpTo(queue.maxScrollExtent);
+      await finishTransitions(tester);
+      expect(button('queue-locate'), findsOneWidget);
+      expect(button('library-locate'), findsOneWidget);
+      await tester.tap(button('library-locate'));
+      await finishTransitions(tester);
+      expect(button('track-$trackId').hitTestable(), findsOneWidget);
+      expect(button('library-locate'), findsNothing);
+      expect(queue.pixels, queue.maxScrollExtent);
+      await tester.tap(button('queue-locate'));
+      await finishTransitions(tester);
+      expect(entry.hitTestable(), findsOneWidget);
+      expect(button('queue-locate'), findsNothing);
+      expect(backend.opened, hasLength(1));
+      expect(playback.snapshot.track!.id, trackId);
+      session.clear();
+      await finishTransitions(tester);
+      expect(button('queue-locate'), findsNothing);
+      library.jumpTo(0);
+      await finishTransitions(tester);
+      expect(button('library-locate'), findsOneWidget);
+      await tester.tap(button('library-folders-tab'));
+      await finishTransitions(tester);
+      expect(button('library-locate'), findsNothing);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
 
   testWidgets('dragging either scrollbar skips offscreen tracks', (
     tester,

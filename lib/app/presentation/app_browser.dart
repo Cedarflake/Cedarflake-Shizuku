@@ -20,6 +20,7 @@ class AppBrowser extends StatefulWidget {
     required this.library,
     required this.selectFolder,
     this.playCollection,
+    this.playingSong,
     this.sortStore,
     this.playNext,
     this.addToQueue,
@@ -32,6 +33,7 @@ class AppBrowser extends StatefulWidget {
   });
 
   final LibraryController library;
+  final LibraryTrackReference? playingSong;
   final ThemeController? theme;
   final Future<String?> Function() selectFolder;
   final ValueChanged<LibrarySelection>? playCollection;
@@ -170,6 +172,7 @@ class _AppBrowserState extends State<AppBrowser> {
                                     maintainState: true,
                                     child: LibraryPage(
                                       controller: library,
+                                      playingSong: widget.playingSong,
                                       selectingFolder: _picking,
                                       browser: _browser,
                                       onLocate: _pickFolder,

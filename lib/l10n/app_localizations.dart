@@ -1021,6 +1021,12 @@ abstract class AppLocalizations {
   /// **'队列为空'**
   String get emptyQueue;
 
+  /// No description provided for @locatePlayingTrack.
+  ///
+  /// In zh, this message translates to:
+  /// **'定位当前歌曲'**
+  String get locatePlayingTrack;
+
   /// No description provided for @previousTrack.
   ///
   /// In zh, this message translates to:

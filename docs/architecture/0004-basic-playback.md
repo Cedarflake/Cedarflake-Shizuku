@@ -70,7 +70,9 @@ not retried unchanged.
 can be edited independently. Entries keep their identity when reordered. Queue snapshots expose
 the actual upcoming order; the current source can outlive its removed entry. Removing or clearing
 therefore detaches the queue cursor without retiring current audio. A detached source is not
-revived by repeat-one. Previous follows actual visits, retaining at most 1,000 history entries.
+revived by repeat-one. Previous prefers up to 1,000 actual visits. When history runs out, it
+searches backward from the current position or the detached cursor, skipping failed entries
+without counting unplayed tracks as visits.
 
 Selection and load revisions reject obsolete collection results and deferred completion work.
 Queue edits invalidate pending collection reads; automatic handoff consults the current order.

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/app_notifications.dart';
+import '../../../app/presentation/track_list_locator.dart';
 import '../application/listening_controller.dart';
 import '../application/playback_tempo.dart';
 import '../application/playback_session.dart';
@@ -50,7 +51,7 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
   final _browserQueueFocus = FocusNode();
   final _playerQueueFocus = FocusNode();
   final _queueCloseFocus = FocusNode();
-  final _queueScroll = ScrollController();
+  final _queueLocator = TrackListLocator();
   final _queueStorage = PageStorageBucket();
   final _browserQueueSnapshot = SnapshotController();
   final _playerQueueSnapshot = SnapshotController();
@@ -247,7 +248,8 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
     if (open == _queueOpen.value) return;
     _queueOpen.value = open;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      if (!mounted || open != _queueOpen.value) return;
+      if (open) _queueLocator.reveal();
       final trigger = _nowPlaying.value
           ? _playerQueueFocus
           : _browserQueueFocus;
@@ -264,7 +266,7 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
             listening: widget.listening,
             onClose: () => _showQueue(false),
             closeFocus: _queueCloseFocus,
-            scrollController: _queueScroll,
+            locator: _queueLocator,
           ),
         )
       : null;
@@ -461,7 +463,7 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
     _browserQueueFocus.dispose();
     _playerQueueFocus.dispose();
     _queueCloseFocus.dispose();
-    _queueScroll.dispose();
+    _queueLocator.dispose();
     _browserQueueSnapshot.dispose();
     _playerQueueSnapshot.dispose();
     super.dispose();

@@ -140,14 +140,18 @@ void main() {
       tester.widget<PlaybackLyrics>(find.byType(PlaybackLyrics)).trackKey,
       'other.flac',
     );
-    for (final title in [
-      'A much longer song title that wraps across two lines in the cover column',
-      'Short title',
-    ]) {
+    const longTitle =
+        'A long title that previously pushed the artist and album below the cover column';
+    for (final title in [longTitle, 'Short title']) {
       final before = tester.getRect(artwork);
       await tester.runAsync(
         () => playback.playTrack(
-          PlaybackTrack(path: '$title.flac', title: title),
+          PlaybackTrack(
+            path: '$title.flac',
+            title: title,
+            artist: 'Artist',
+            album: title == longTitle ? 'Album' : null,
+          ),
         ),
       );
       await tester.pump();
@@ -160,6 +164,18 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 300));
       final after = tester.getRect(artwork);
+      if (title == longTitle) {
+        final titleBounds = tester.getRect(find.text(title));
+        final artistBounds = tester.getRect(find.text('Artist'));
+        final albumBounds = tester.getRect(find.text('Album'));
+        expect(artistBounds.top, greaterThanOrEqualTo(titleBounds.bottom));
+        expect(albumBounds.top, greaterThanOrEqualTo(artistBounds.bottom));
+        expect(
+          albumBounds.bottom,
+          lessThanOrEqualTo(tester.getRect(lyrics).bottom),
+        );
+        expect(find.text('Album').hitTestable(), findsOneWidget);
+      }
       expect(middle.top, isNot(before.top));
       expect(middle.top, isNot(after.top));
       expect(tester.takeException(), isNull);

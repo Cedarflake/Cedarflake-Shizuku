@@ -49,7 +49,6 @@ class PlaybackSession extends ChangeNotifier {
   QueueFailure? _failure;
   bool _exhausted = false;
   bool _visited = false;
-  bool _backtracking = false;
   bool _terminalHandled = false;
   bool _retiring = false;
   bool _disposed = false;
@@ -58,11 +57,11 @@ class PlaybackSession extends ChangeNotifier {
   QueueSnapshot get snapshot => _snapshot;
   bool get isRetiring => _retiring || _disposed || playback.isRetiring;
   bool get canNext => !isRetiring && _nextEntry() != null;
-  bool get canPrevious => !isRetiring && _previousId != null;
+  bool get canPrevious => !isRetiring && _previous != null;
+  int? get currentIndex => _indices[_active?.id];
 
-  int? get _currentIndex => _indices[_active?.id];
   int get _upcomingStart {
-    final index = _currentIndex;
+    final index = currentIndex;
     return index == null
         ? _detachedNextIndex.clamp(0, _entries.length)
         : index + 1;
@@ -143,12 +142,15 @@ class PlaybackSession extends ChangeNotifier {
   }
 
   Future<void> previous() {
-    final id = _previousId;
-    if (isRetiring || id == null) return Future<void>.value();
-    if (id != _lastVisitedId) _history.removeLast();
-    _lastVisitedId = id;
+    final target = _previous;
+    if (isRetiring || target == null) return Future<void>.value();
+    while (_history.length > target.keep) {
+      _history.removeLast();
+    }
+    // Count the new selection only once the backend reports playback.
+    _lastVisitedId = null;
     _cancelLoad();
-    return _select(_entry(id)!, backtracking: true);
+    return _select(target.entry);
   }
 
   Future<void> retry() {
@@ -198,7 +200,7 @@ class PlaybackSession extends ChangeNotifier {
     _edit();
     if (_active?.id == id) {
       _detachedNextIndex = index;
-    } else if (_currentIndex == null && index < _detachedNextIndex) {
+    } else if (currentIndex == null && index < _detachedNextIndex) {
       _detachedNextIndex--;
     }
     _entries.removeAt(index);
@@ -288,7 +290,6 @@ class PlaybackSession extends ChangeNotifier {
   Future<void> _select(
     QueueEntry entry, {
     bool automatic = false,
-    bool backtracking = false,
     bool rearrange = false,
   }) {
     final revision = ++_selectionRevision;
@@ -305,7 +306,6 @@ class PlaybackSession extends ChangeNotifier {
     }
     _active = entry;
     _visited = false;
-    _backtracking = backtracking;
     _terminalHandled = false;
     _exhausted = false;
     _priority.remove(entry.id);
@@ -333,8 +333,7 @@ class PlaybackSession extends ChangeNotifier {
     if (state.phase == PlaybackPhase.playing && !_visited) {
       _visited = true;
       final previous = _lastVisitedId;
-      if (!_backtracking &&
-          previous != null &&
+      if (previous != null &&
           previous != _active!.id &&
           _indices.containsKey(previous)) {
         if (_history.length == _historyLimit) _history.removeFirst();
@@ -377,7 +376,7 @@ class PlaybackSession extends ChangeNotifier {
       _lastSkipped = active.track;
     }
     final entry =
-        !failed && _repeat == PlaybackRepeatMode.one && _currentIndex != null
+        !failed && _repeat == PlaybackRepeatMode.one && currentIndex != null
         ? active
         : _nextEntry();
     if (entry == null) {
@@ -404,14 +403,22 @@ class PlaybackSession extends ChangeNotifier {
     return null;
   }
 
-  int? get _previousId {
-    final previous = _lastVisitedId;
-    if (previous != null &&
-        previous != _active?.id &&
-        _indices.containsKey(previous)) {
-      return previous;
+  ({QueueEntry entry, int keep})? get _previous {
+    // The last visit can precede the active selection while it is still opening.
+    for (var i = _history.length; i >= 0; i--) {
+      final id = i == _history.length ? _lastVisitedId : _history.elementAt(i);
+      if (id == null || id == _active?.id || _failed.contains(id)) continue;
+      final entry = _entry(id);
+      if (entry != null) return (entry: entry, keep: i);
     }
-    return _history.isEmpty ? null : _history.last;
+
+    // A collection may start in the middle without any earlier visits.
+    final start = currentIndex ?? _detachedNextIndex;
+    for (var i = start - 1; i >= 0; i--) {
+      final entry = _entries[i];
+      if (!_failed.contains(entry.id)) return (entry: entry, keep: 0);
+    }
+    return null;
   }
 
   void _rearrangeUpcoming() {
@@ -464,7 +471,7 @@ class PlaybackSession extends ChangeNotifier {
     if (_disposed) return;
     _snapshot = QueueSnapshot(
       entries: _entriesView,
-      currentId: _currentIndex == null ? null : _active?.id,
+      currentId: currentIndex == null ? null : _active?.id,
       shuffle: _shuffle,
       repeat: _repeat,
       loading: _loading,

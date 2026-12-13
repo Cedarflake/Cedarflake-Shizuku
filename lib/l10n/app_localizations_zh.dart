@@ -501,6 +501,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get emptyQueue => '队列为空';
 
   @override
+  String get locatePlayingTrack => '定位当前歌曲';
+
+  @override
   String get previousTrack => '上一首';
 
   @override

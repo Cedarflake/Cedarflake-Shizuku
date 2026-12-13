@@ -5,6 +5,7 @@ import '../../../app/presentation/action_menu_button.dart';
 import '../../../app/presentation/panel_header.dart';
 import '../../../app/presentation/scroll_tooltip_dismissal.dart';
 import '../../../app/presentation/shizuku_scroll_behavior.dart';
+import '../../../app/presentation/track_list_locator.dart';
 import '../../../app/presentation/track_list_physics.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/listening_controller.dart';
@@ -21,14 +22,14 @@ class PlaybackQueuePanel extends StatefulWidget {
     this.listening,
     required this.onClose,
     required this.closeFocus,
-    required this.scrollController,
+    required this.locator,
     super.key,
   });
   final PlaybackSession session;
   final ListeningController? listening;
   final VoidCallback onClose;
   final FocusNode closeFocus;
-  final ScrollController scrollController;
+  final TrackListLocator locator;
 
   @override
   State<PlaybackQueuePanel> createState() => _PlaybackQueuePanelState();
@@ -41,6 +42,8 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
 
   static const _rowPadding = EdgeInsets.symmetric(horizontal: 8, vertical: 2);
 
+  static const _listInset = 12.0;
+
   List<QueueEntry>? _draggedEntries;
   PlaybackSession get session => widget.session;
 
@@ -52,6 +55,22 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
       final playback = session.playback.snapshot;
       final strings = AppLocalizations.of(context);
       final colors = Theme.of(context).colorScheme;
+      final index = session.currentIndex;
+      final count = queue.entries.length;
+      widget.locator.update(
+        index == null || count == 0
+            ? null
+            : (position) {
+                // All rows share one measured prototype, including at large text scales.
+                final extent =
+                    (position.maxScrollExtent +
+                        position.viewportDimension -
+                        2 * _listInset) /
+                    count;
+                final start = _listInset + index * extent;
+                return (start: start, end: start + extent);
+              },
+      );
       final panel = Card.filled(
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
@@ -94,6 +113,7 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                           ),
                         ),
 
+                        widget.locator.button(const ValueKey('queue-locate')),
                         IconButton(
                           key: const ValueKey('clear-queue'),
                           style: IconButton.styleFrom(
@@ -130,7 +150,7 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                       : ScrollTooltipDismissal(
                           child: ReorderableListView.builder(
                             key: const PageStorageKey('queue-list'),
-                            scrollController: widget.scrollController,
+                            scrollController: widget.locator.scroll,
                             physics: TrackListPhysics(),
                             scrollCacheExtent: TrackListPhysics.cacheExtent,
                             // Measure a single two-line row at the current text scale
@@ -161,8 +181,8 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                                 ),
                             padding: ShizukuScrollBehavior.contentPadding(
                               horizontal: 8,
-                              top: 12,
-                              bottom: 12,
+                              top: _listInset,
+                              bottom: _listInset,
                             ).resolve(Directionality.of(context)),
                             itemCount: queue.entries.length,
                             onReorderStart: (_) =>
@@ -356,7 +376,7 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
       );
       return ScrollbarTheme(
         data: ScrollbarTheme.of(context).copyWith(mainAxisMargin: 16),
-        child: panel,
+        child: widget.locator.observe(panel),
       );
     },
   );

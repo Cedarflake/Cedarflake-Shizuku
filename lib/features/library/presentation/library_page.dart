@@ -17,25 +17,42 @@ import 'library_sources_view.dart';
 import 'scan_issues_dialog.dart';
 import 'library_songs_view.dart';
 
-class LibraryPage extends StatelessWidget {
+class LibraryPage extends StatefulWidget {
   const LibraryPage({
     required this.controller,
     required this.browser,
     required this.onLocate,
     this.selectingFolder = false,
     this.playCollection,
+    this.playingSong,
     this.playNext,
     this.addToQueue,
     super.key,
   });
 
   final LibraryController controller;
+  final LibraryTrackReference? playingSong;
   final LibraryBrowser browser;
   final ValueChanged<int> onLocate;
   final bool selectingFolder;
   final ValueChanged<LibrarySelection>? playCollection;
   final ValueChanged<TrackSummary>? playNext;
   final ValueChanged<TrackSummary>? addToQueue;
+
+  @override
+  State<LibraryPage> createState() => _LibraryPageState();
+}
+
+class _LibraryPageState extends State<LibraryPage> {
+  final _locator = LibrarySongLocator();
+  LibraryController get controller => widget.controller;
+  LibraryBrowser get browser => widget.browser;
+
+  @override
+  void dispose() {
+    _locator.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +73,12 @@ class LibraryPage extends StatelessWidget {
           final waiting = empty && controller.loading;
           final detail = browser.current != null;
           final loaded = !waiting && !(empty && blocked);
+          _locator.select(
+            browser.results.songs,
+            loaded && !browser.loading && !browser.failed
+                ? widget.playingSong
+                : null,
+          );
           return Padding(
             padding: const EdgeInsets.only(bottom: 20),
             child: Column(
@@ -64,6 +87,7 @@ class LibraryPage extends StatelessWidget {
                 LibraryHeader(
                   browser: browser,
                   sourceCount: data.sources.length,
+                  locator: _locator,
                   enabled: loaded && !empty,
                 ),
                 if (detail)
@@ -74,7 +98,7 @@ class LibraryPage extends StatelessWidget {
                     ),
                     child: CollectionHeader(
                       browser: browser,
-                      onPlay: playCollection,
+                      onPlay: widget.playCollection,
                     ),
                   )
                 else
@@ -139,7 +163,7 @@ class LibraryPage extends StatelessWidget {
         current == null &&
         browser.section == LibrarySection.folders) {
       final busy =
-          selectingFolder ||
+          widget.selectingFolder ||
           !controller.isReady ||
           controller.importing ||
           data.scanning;
@@ -162,7 +186,7 @@ class LibraryPage extends StatelessWidget {
         ),
         onRescan: busy ? null : controller.importFolder,
         onRemove: busy ? null : controller.removeSource,
-        onLocate: busy ? null : onLocate,
+        onLocate: busy ? null : widget.onLocate,
         onClean: busy ? null : (id) => _clean(context, id),
         onViewIssues: (source) => showScanIssues(context, controller, source),
       );
@@ -190,6 +214,7 @@ class LibraryPage extends StatelessWidget {
 
     final tracks = results.songs;
     return LibrarySongsView(
+      locator: _locator,
       controller: controller,
       listKey: search
           ? ValueKey(browser.text)
@@ -197,15 +222,15 @@ class LibraryPage extends StatelessWidget {
           ? PageStorageKey(current.key)
           : PageStorageKey('library-${browser.section.name}'),
       tracks: tracks,
-      playTrack: playCollection == null
+      playTrack: widget.playCollection == null
           ? null
-          : (track) => playCollection!((
+          : (track) => widget.playCollection!((
               tracks: tracks,
               selected: track,
               shuffle: null,
             )),
-      playNext: playNext,
-      addToQueue: addToQueue,
+      playNext: widget.playNext,
+      addToQueue: widget.addToQueue,
       prefix: [
         if (search)
           ..._searchGroups(context, s, results)

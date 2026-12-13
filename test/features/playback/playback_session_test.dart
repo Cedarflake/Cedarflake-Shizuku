@@ -55,6 +55,27 @@ Future<void> _until(bool Function() condition) async {
 
 void main() {
   test(
+    'previous prefers visits then steps back from a mid-list selection',
+    () async {
+      final h = _Harness();
+      final tracks = List.generate(5, _track);
+      await h.session.playCollection(() async => tracks, selected: tracks[2]);
+      expect(h.session.currentIndex, 2);
+      expect(h.session.canPrevious, isTrue);
+      await h.session.playEntry(h.session.snapshot.entries.last.id);
+      await h.session.previous();
+      expect(h.playing(tracks[2]), isTrue);
+
+      final first = h.session.previous();
+      expect(h.session.currentIndex, 1);
+      await h.session.previous();
+      await first;
+      expect(h.playing(tracks.first), isTrue);
+      expect(h.session.canPrevious, isFalse);
+    },
+  );
+
+  test(
     'completion crosses browser pages and consumes duplicate entries once',
     () async {
       final h = _Harness();
@@ -224,12 +245,15 @@ void main() {
       expect(h.session.snapshot.repeat, PlaybackRepeatMode.one);
       h.session.remove(h.session.snapshot.currentId!);
       expect(h.session.snapshot.currentId, isNull);
+      expect(h.session.currentIndex, isNull);
+      expect(h.session.canPrevious, isTrue);
       expect(h.playing(tracks[1]), isTrue);
       expect(h.active.closeCalls, 0);
 
       h.active.events.add(const PlaybackUpdate(completed: true));
       await _until(() => h.playing(tracks[2]));
       h.session.clear();
+      expect(h.session.canPrevious, isFalse);
       expect(h.playing(tracks[2]), isTrue);
       expect(h.active.closeCalls, 0);
       h.active.events.add(const PlaybackUpdate(completed: true));
@@ -295,6 +319,7 @@ void main() {
       final entries = h.session.snapshot.entries;
       expect(h.session.snapshot.failedIds, {entries[0].id, entries[1].id});
       expect(h.session.snapshot.skippedCount, 2);
+      expect(h.session.canPrevious, isFalse);
       expect(h.session.snapshot.lastSkipped, tracks[1]);
       expect(h.session.snapshot.exhausted, isFalse);
       expect(h.opened, tracks.map((track) => track.path));

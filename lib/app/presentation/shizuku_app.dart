@@ -135,6 +135,10 @@ class _ApplicationShell extends StatelessWidget {
       VoidCallback? onCloseSupportingPanel,
     ) => AppBrowser(
       library: library!,
+      playingSong: switch (session?.playback.snapshot.track) {
+        null => null,
+        final track => (id: track.id, path: track.path),
+      },
       sortStore: sortStore,
       theme: theme,
       selectFolder: selectFolder!,
@@ -162,7 +166,10 @@ class _ApplicationShell extends StatelessWidget {
             session: session!,
             listening: listening,
             tempo: tempo,
-            browserBuilder: page,
+            browserBuilder: (footer, panel, closePanel) => ListenableBuilder(
+              listenable: session!,
+              builder: (context, _) => page(footer, panel, closePanel),
+            ),
             nativeRegions: nativeRegions,
           );
   }

@@ -198,6 +198,7 @@
   "closeQueue": "关闭队列",
   "clearQueue": "清空队列",
   "emptyQueue": "队列为空",
+  "locatePlayingTrack": "定位当前歌曲",
   "previousTrack": "上一首",
   "nextTrack": "下一首",
   "shufflePlayback": "随机播放",
