@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/presentation/shizuku_layout.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/library_browser.dart';
 import '../domain/library_browse.dart';
@@ -61,7 +62,7 @@ class _LibrarySearchBarState extends State<LibrarySearchBar> {
 
     return LayoutBuilder(
       builder: (context, box) {
-        final narrow = box.maxWidth < 345;
+        final narrow = box.maxWidth < fullSearchWidth;
         return ConstrainedBox(
           constraints: BoxConstraints(
             maxWidth: (box.maxWidth - 36).clamp(0.0, 600.0),

@@ -22,6 +22,7 @@ import 'app_browser.dart';
 import 'app_notifications.dart';
 import 'explorer_actions.dart';
 import 'input_focus_policy.dart';
+import 'shizuku_licenses.dart';
 import 'shizuku_scroll_behavior.dart';
 import 'shizuku_theme.dart';
 import 'song_information.dart';
@@ -212,14 +213,9 @@ class _ApplicationShell extends StatelessWidget {
                 Text(strings.appDescription, style: theme.textTheme.bodyLarge),
                 const SizedBox(height: 28),
                 TextButton(
-                  key: const ValueKey('about'),
-                  onPressed: () => showAboutDialog(
-                    context: context,
-                    applicationName: strings.appName,
-                    applicationVersion: '0.1.0',
-                    children: [Text(strings.appDescription)],
-                  ),
-                  child: Text(strings.aboutApp),
+                  key: const ValueKey('open-source-licenses'),
+                  onPressed: () => showShizukuLicenses(context),
+                  child: Text(strings.openSourceLicenses),
                 ),
                 ListenableBuilder(
                   listenable: window,

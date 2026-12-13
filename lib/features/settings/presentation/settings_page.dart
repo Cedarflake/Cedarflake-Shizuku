@@ -2,9 +2,11 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/app_notifications.dart';
+import '../../../app/presentation/shizuku_licenses.dart';
 import '../../../app/presentation/shizuku_scroll_behavior.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../playback/presentation/wave_sync_scope.dart';
+import 'settings_section.dart';
 import 'wave_sync_setting.dart';
 import '../application/theme_controller.dart';
 import '../domain/app_theme_mode.dart';
@@ -15,10 +17,18 @@ class SettingsPage extends StatelessWidget {
   final ThemeController? theme;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Navigator(
+    routeTraversalEdgeBehavior: TraversalEdgeBehavior.parentScope,
+    onGenerateRoute: (settings) => MaterialPageRoute<void>(
+      settings: settings,
+      requestFocus: false,
+      builder: _content,
+    ),
+  );
+
+  Widget _content(BuildContext context) {
     final strings = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    const version = '0.1.0';
     return CustomScrollView(
       key: const PageStorageKey('settings'),
       slivers: [
@@ -49,52 +59,36 @@ class SettingsPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 36),
                     if (this.theme case final controller?) ...[
-                      _ThemeSetting(controller: controller),
-                      const SizedBox(height: 16),
+                      SettingsSection(
+                        title: strings.personalization,
+                        children: [_ThemeSetting(controller: controller)],
+                      ),
+                      const SizedBox(height: 28),
                     ],
                     if (WaveSyncScope.of(context) case final sync?) ...[
-                      WaveSyncSetting(sync: sync),
-                      const SizedBox(height: 16),
+                      SettingsSection(
+                        title: strings.playbackSettings,
+                        children: [WaveSyncSetting(sync: sync)],
+                      ),
+                      const SizedBox(height: 28),
                     ],
-                    Card.filled(
-                      margin: EdgeInsets.zero,
-                      elevation: 0,
-                      color: theme.colorScheme.surfaceContainerLow,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: ListTile(
-                        key: const ValueKey('about'),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 8,
+                    SettingsSection(
+                      title: strings.settingsAbout,
+                      children: [
+                        SettingsRow(
+                          icon: Symbols.info_rounded,
+                          title: strings.settingsVersion,
+                          subtitle: Text('${strings.appName} $shizukuVersion'),
                         ),
-                        minLeadingWidth: 24,
-                        horizontalTitleGap: 20,
-                        leading: const Icon(Symbols.info_rounded),
-                        title: Text(
-                          strings.aboutApp,
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
+                        SettingsRow(
+                          key: const ValueKey('open-source-licenses'),
+                          icon: Symbols.code_rounded,
+                          title: strings.openSourceLicenses,
+                          subtitle: Text(strings.openSourceLicensesHelp),
+                          trailing: const Icon(Symbols.chevron_right_rounded),
+                          onTap: () => showShizukuLicenses(context),
                         ),
-                        subtitle: Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Text(
-                            version,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                        trailing: const Icon(Symbols.chevron_right_rounded),
-                        onTap: () => showAboutDialog(
-                          context: context,
-                          applicationName: strings.appName,
-                          applicationVersion: version,
-                        ),
-                      ),
+                      ],
                     ),
                   ],
                 ),
@@ -137,27 +131,13 @@ class _ThemeSetting extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    return Card.filled(
-      margin: EdgeInsets.zero,
-      elevation: 0,
-      color: theme.colorScheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-        minLeadingWidth: 24,
-        horizontalTitleGap: 20,
-        leading: const Icon(Symbols.palette_rounded),
-        title: Text(
-          strings.theme,
-          style: theme.textTheme.bodyLarge?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        trailing: _ThemeChoice(
-          value: controller.mode,
-          onSelected: (mode) => _select(context, mode),
-        ),
+    return SettingsRow(
+      icon: Symbols.palette_rounded,
+      title: strings.theme,
+      subtitle: Text(strings.themeHelp),
+      trailing: _ThemeChoice(
+        value: controller.mode,
+        onSelected: (mode) => _select(context, mode),
       ),
     );
   }

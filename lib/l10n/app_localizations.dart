@@ -103,11 +103,47 @@ abstract class AppLocalizations {
   /// **'本地音乐播放器'**
   String get appDescription;
 
-  /// No description provided for @aboutApp.
+  /// No description provided for @settingsAbout.
   ///
   /// In zh, this message translates to:
-  /// **'关于 Shizuku'**
-  String get aboutApp;
+  /// **'关于'**
+  String get settingsAbout;
+
+  /// No description provided for @settingsVersion.
+  ///
+  /// In zh, this message translates to:
+  /// **'版本'**
+  String get settingsVersion;
+
+  /// No description provided for @openSourceLicenses.
+  ///
+  /// In zh, this message translates to:
+  /// **'开源许可'**
+  String get openSourceLicenses;
+
+  /// No description provided for @openSourceLicensesHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看 Shizuku 使用的开源软件与许可'**
+  String get openSourceLicensesHelp;
+
+  /// No description provided for @personalization.
+  ///
+  /// In zh, this message translates to:
+  /// **'个性化'**
+  String get personalization;
+
+  /// No description provided for @playbackSettings.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放'**
+  String get playbackSettings;
+
+  /// No description provided for @themeHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择明暗外观，主题色跟随 Windows'**
+  String get themeHelp;
 
   /// No description provided for @minimizeWindow.
   ///
@@ -172,7 +208,7 @@ abstract class AppLocalizations {
   /// No description provided for @theme.
   ///
   /// In zh, this message translates to:
-  /// **'主题'**
+  /// **'应用主题'**
   String get theme;
 
   /// No description provided for @themeSystem.

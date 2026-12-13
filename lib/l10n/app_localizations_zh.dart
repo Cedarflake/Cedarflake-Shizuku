@@ -16,7 +16,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appDescription => '本地音乐播放器';
 
   @override
-  String get aboutApp => '关于 Shizuku';
+  String get settingsAbout => '关于';
+
+  @override
+  String get settingsVersion => '版本';
+
+  @override
+  String get openSourceLicenses => '开源许可';
+
+  @override
+  String get openSourceLicensesHelp => '查看 Shizuku 使用的开源软件与许可';
+
+  @override
+  String get personalization => '个性化';
+
+  @override
+  String get playbackSettings => '播放';
+
+  @override
+  String get themeHelp => '选择明暗外观，主题色跟随 Windows';
 
   @override
   String get minimizeWindow => '最小化';
@@ -49,7 +67,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings => '设置';
 
   @override
-  String get theme => '主题';
+  String get theme => '应用主题';
 
   @override
   String get themeSystem => '跟随系统';

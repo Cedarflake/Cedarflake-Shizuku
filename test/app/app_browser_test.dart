@@ -129,29 +129,29 @@ void main() {
           .selectedIndex,
       isNull,
     );
-    final about = find.byKey(const ValueKey('about'));
-    await tester.ensureVisible(about);
-    var aboutFocused = false;
-    for (var attempt = 0; attempt < 12 && !aboutFocused; attempt++) {
+    final licenses = find.byKey(const ValueKey('open-source-licenses'));
+    await tester.ensureVisible(licenses);
+    var licensesFocused = false;
+    for (var attempt = 0; attempt < 12 && !licensesFocused; attempt++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
       FocusManager.instance.primaryFocus?.context?.visitAncestorElements((
         element,
       ) {
-        aboutFocused = element == tester.element(about);
-        return !aboutFocused;
+        licensesFocused = element == tester.element(licenses);
+        return !licensesFocused;
       });
     }
-    expect(aboutFocused, isTrue);
+    expect(licensesFocused, isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
-    expect(find.byType(AboutDialog), findsOneWidget);
+    expect(find.byType(LicensePage), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(find.byType(AboutDialog), findsNothing);
+    expect(find.byType(LicensePage), findsNothing);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
-    expect(find.byType(AboutDialog), findsOneWidget);
+    expect(find.byType(LicensePage), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
 
@@ -260,7 +260,7 @@ void main() {
     expect(navigation.isOpen, isFalse);
     expect(tester.widget<IconButton>(menu).tooltip, strings.navigation);
     expect(navigation.isModal, isFalse);
-    expect(find.byKey(const ValueKey('about')), findsOneWidget);
+    expect(find.byKey(const ValueKey('open-source-licenses')), findsOneWidget);
     expect(tester.widget<IconButton>(menu).focusNode?.hasFocus, isTrue);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -273,7 +273,7 @@ void main() {
     expect(tester.widget<IconButton>(menu).tooltip, strings.navigation);
     expect(navigation.isModal, isFalse);
     expect(tester.widget<IconButton>(menu).focusNode?.hasFocus, isTrue);
-    expect(find.byKey(const ValueKey('about')), findsOneWidget);
+    expect(find.byKey(const ValueKey('open-source-licenses')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -328,7 +328,7 @@ void main() {
     expect(tester.widget<nav.NavigationRail>(rail).selectedIndex, isNull);
     expect(navigation.isOpen, isTrue);
     expect(tester.widget<IconButton>(menu).tooltip, strings.collapseNavigation);
-    expect(find.byKey(const ValueKey('about')), findsOneWidget);
+    expect(find.byKey(const ValueKey('open-source-licenses')), findsOneWidget);
 
     tester.view.physicalSize = const Size(720, 560);
     await tester.pumpAndSettle();

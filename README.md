@@ -1,4 +1,4 @@
-# Cedarflake Shizuku
+![Cedarflake Shizuku](docs/images/shizuku.png)
 
 A Windows local music player implemented with Flutter and Dart. The
 [roadmap](docs/roadmap.md) records delivered stages and remaining work. The current application

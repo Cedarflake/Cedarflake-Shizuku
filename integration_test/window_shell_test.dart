@@ -11,7 +11,7 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
-    'Windows shell maximizes, restores, resizes and returns from About',
+    'Windows shell maximizes, restores, resizes and returns from open-source licenses',
     (tester) async {
       final backend = NativeWindowBackend.create();
       final controller = WindowController(backend);
@@ -32,12 +32,12 @@ void main() {
       await pumpUntil(tester, () => window.size.toSize().width <= 810);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      await tester.tap(find.byKey(const ValueKey('about')));
+      await tester.tap(find.byKey(const ValueKey('open-source-licenses')));
       await tester.pumpAndSettle();
-      expect(find.byType(AboutDialog), findsOneWidget);
+      expect(find.byType(LicensePage), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      expect(find.byType(AboutDialog), findsNothing);
+      expect(find.byType(LicensePage), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
