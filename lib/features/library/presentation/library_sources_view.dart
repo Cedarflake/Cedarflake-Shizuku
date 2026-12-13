@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../app/presentation/action_menu_button.dart';
+import '../../../app/presentation/explorer_actions.dart';
 import '../../../l10n/app_localizations.dart';
 import '../domain/library_snapshot.dart';
 import 'library_empty_state.dart';
@@ -105,10 +106,6 @@ class LibrarySourcesView extends StatelessWidget {
                     ActionMenuButton(
                       key: ValueKey('source-menu-${source.id}'),
                       tooltip: strings.sourceActions,
-                      alignmentOffset: Offset(
-                        -MediaQuery.textScalerOf(context).scale(64),
-                        0,
-                      ),
                       children: [
                         if (source.state == SourceScanState.unavailable ||
                             source.state == SourceScanState.failed ||
@@ -123,6 +120,12 @@ class LibrarySourcesView extends StatelessWidget {
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                           ),
+                        ExplorerActions.item(
+                          context,
+                          source.path,
+                          folder: true,
+                          enabled: source.state != SourceScanState.unavailable,
+                        ),
                         MenuItemButton(
                           key: ValueKey('source-rescan-${source.id}'),
                           onPressed: onRescan == null

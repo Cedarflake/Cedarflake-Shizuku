@@ -18,7 +18,11 @@ import 'package:cedarflake_shizuku/features/playback/presentation/playback_activ
 import 'package:cedarflake_shizuku/features/playback/presentation/track_artwork.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
 import 'package:flutter/gestures.dart'
-    show PointerDeviceKind, PointerScrollEvent, kPressTimeout;
+    show
+        PointerDeviceKind,
+        PointerScrollEvent,
+        kPressTimeout,
+        kSecondaryMouseButton;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,6 +31,81 @@ import '../../support/fake_playback_backend.dart';
 import '../../support/fake_window_backend.dart';
 
 void main() {
+  testWidgets(
+    'copy commands use the complete song credit and skip absent tags',
+    (tester) async {
+      final copied = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied.add((call.arguments as Map)['text'] as String);
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+
+      const name = 'A long title that is truncated on screen · 交响曲「清晨」';
+      const artist = 'Artist A, Artist B';
+      const album = 'Volume 1';
+      final playback = await pumpPlayer(
+        tester,
+        null,
+        factory: () async => FakePlaybackBackend(),
+        catalog: const LibrarySnapshot(
+          tracks: [
+            TrackSummary(
+              id: 1,
+              sourceId: 1,
+              path: '1.flac',
+              title: name,
+              artist: artist,
+              album: album,
+            ),
+            TrackSummary(id: 2, sourceId: 1, path: '2.flac', title: 'Untitled'),
+          ],
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('track-1')));
+      await finishPlayback(tester, playback);
+      await tester.tap(find.byKey(const ValueKey('now-playing-entry')));
+      await finishTransitions(tester);
+      final title = find.byType(SelectionArea).hitTestable().first;
+      final s = AppLocalizations.of(tester.element(title));
+      Future<void> openMenu() async {
+        await tester.tap(
+          title,
+          buttons: kSecondaryMouseButton,
+          kind: PointerDeviceKind.mouse,
+        );
+        await finishTransitions(tester);
+      }
+
+      for (final label in [
+        s.copySongInfo,
+        s.copySongTitle,
+        s.copyArtistName,
+        s.copyAlbumName,
+      ]) {
+        await openMenu();
+        await tester.tap(find.text(label));
+        await finishTransitions(tester);
+        expect(find.text(s.copySongInfo), findsNothing);
+      }
+      expect(copied, ['$name - $artist - $album', name, artist, album]);
+      await tester.tap(find.byKey(const ValueKey('next-track')).hitTestable());
+      await finishPlayback(tester, playback);
+      await openMenu();
+      expect(find.text(s.copyArtistName), findsNothing);
+      expect(find.text(s.copyAlbumName), findsNothing);
+      await tester.tap(find.text(s.copySongInfo));
+      await finishTransitions(tester);
+      expect(copied.last, 'Untitled');
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
   testWidgets(
     'folder playback, album order and search each build the displayed collection',
     (tester) async {
@@ -144,7 +223,13 @@ void main() {
       expect(byKey('collection-back'), findsOneWidget);
       await tap(byKey('library-folders-tab'));
       expect(find.text('CD'), findsOneWidget);
+      await tap(byKey('library-locate'));
+      expect(byKey('track-2').hitTestable(), findsOneWidget);
+      expect(byKey('library-locate'), findsNothing);
       expect(ids(), [1, 2]);
+      await tap(byKey('collection-back'));
+      expect(find.text('CD'), findsOneWidget);
+      expect(playback.snapshot.track!.id, 2);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );

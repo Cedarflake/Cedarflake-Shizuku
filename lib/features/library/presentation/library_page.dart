@@ -45,8 +45,24 @@ class LibraryPage extends StatefulWidget {
 
 class _LibraryPageState extends State<LibraryPage> {
   final _locator = LibrarySongLocator();
+  LibraryGroup? _revealIn;
   LibraryController get controller => widget.controller;
   LibraryBrowser get browser => widget.browser;
+
+  Widget _locateButton(AppLocalizations strings) {
+    const key = ValueKey('library-locate');
+    final route = browser.playingFolder(widget.playingSong);
+    if (route == null) return _locator.button(key);
+    return IconButton(
+      key: key,
+      tooltip: strings.locatePlayingFolder,
+      onPressed: () {
+        _revealIn = route.last;
+        browser.openPlayingFolder(route);
+      },
+      icon: const Icon(Symbols.my_location_rounded),
+    );
+  }
 
   @override
   void dispose() {
@@ -79,6 +95,17 @@ class _LibraryPageState extends State<LibraryPage> {
                 ? widget.playingSong
                 : null,
           );
+          final destination = _revealIn;
+          if (destination != null && !browser.loading) {
+            _revealIn = null;
+            if (identical(browser.current, destination)) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted && identical(browser.current, destination)) {
+                  _locator.reveal();
+                }
+              });
+            }
+          }
           return Padding(
             padding: const EdgeInsets.only(bottom: 20),
             child: Column(
@@ -87,7 +114,7 @@ class _LibraryPageState extends State<LibraryPage> {
                 LibraryHeader(
                   browser: browser,
                   sourceCount: data.sources.length,
-                  locator: _locator,
+                  locateButton: _locateButton(s),
                   enabled: loaded && !empty,
                 ),
                 if (detail)

@@ -38,6 +38,13 @@ controls. Use `window_manager`'s current native API, keeping its concrete types 
 adapter and its platform hit regions in the window frame. Tests drive the same application
 controller through a small external window contract.
 
+For the Windows song title menu, use the [selection builder](https://api.flutter.dev/flutter/material/SelectionArea/contextMenuBuilder.html)
+and the stock desktop buttons and layout delegate. The Material UI 1.12.0 desktop toolbar
+fixes its width at 222dp. Compose a content-sized surface around the same buttons.
+The Windows adapter runs Shell operations off the UI isolate. Use
+[SHOpenFolderAndSelectItems](https://learn.microsoft.com/windows/win32/api/shlobj_core/nf-shlobj_core-shopenfolderandselectitems)
+for an existing file and the Shell explore verb for an existing directory.
+
 Use `material_navigation` 0.1.1 for one Expressive navigation rail with inline and modal expansion.
 The installed Material UI 1.12.0 rail still implements the baseline variant; its extended mode
 does not provide the accepted indicator and label transition. Do not swap a rail for a drawer.

@@ -24,7 +24,9 @@ components and verify the actual window against the reference at each affected d
   show their name and original path. Rescan and Remove live in the trailing overflow menu
   with Material icons, without a separate action row. Scan progress, Stop and the terminal
   result appear in an application notification centered above the playback bar, independent of the active tab.
-  Remove unregisters the source and its catalog entries; files on disk are preserved.
+  Remove unregisters the source and its catalog entries. Files on disk are preserved.
+  The File Explorer action opens a source or subfolder directly. On a song or queue row
+  it selects the audio file in its containing directory.
   Import remains the rail action.
   Use a single Library header row. The five tabs sit on the left, with the active count
   and sort menu on the right. Show one additional row for navigation and playback in a
@@ -207,8 +209,10 @@ content only when both retain adequate space. At constrained widths, both browsi
 use an inset overlay without hiding or resizing the underlying view. Clicking the overlay scrim
 closes it. Opening the queue centers its current entry as far as the list bounds allow.
 In a song list or the queue, highlight the current row and show a locate action in the
-header only when that row is outside the viewport. The action centers the row without
-changing playback, switching tabs, clearing search or moving the other list.
+header only when that row is outside the viewport. In Folders the same control can also
+return from another directory or the source list to the current song’s parent, restoring
+its path to the registered root. The action centers the row without changing playback,
+switching tabs, clearing search or moving the other list.
 Closing the panel or pressing Escape returns focus to the bar's queue control.
 Escape closes an open queue before leaving Now playing. Pointer dragging and keyboard-accessible
 move actions change the same queue order.
@@ -259,9 +263,11 @@ Center the artwork and information group vertically and size the artwork to the 
 Lyrics use the remaining vertical space rather than a fixed-height viewport. Bound the overall
 content width on large displays to keep the two columns visually connected.
 Group the title, artist and album below the artwork. Keep the title selectable on one line,
-use an ellipsis for overflow and show the full title on hover. In the side-by-side layout,
-align the current lyric line's center with
-the artwork center. The lyric toolbar aligns with the top of the queue area.
+use an ellipsis for overflow and show the full title on hover. The title context menu keeps
+text selection actions and offers file selection in Explorer, individual metadata fields
+and a one-line copy in title - artist - album order. Omit unavailable fields and their
+separators. Size the menu to the longest action.
+In the side-by-side layout, align the current lyric line's center with the artwork center. The lyric toolbar aligns with the top of the queue area.
 At constrained widths, reflow into one column with reachable playback controls. Long original
 titles, artwork absence and increased text scale must remain usable.
 

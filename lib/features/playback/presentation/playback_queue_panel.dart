@@ -2,6 +2,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/action_menu_button.dart';
+import '../../../app/presentation/explorer_actions.dart';
 import '../../../app/presentation/panel_header.dart';
 import '../../../app/presentation/scroll_tooltip_dismissal.dart';
 import '../../../app/presentation/shizuku_scroll_behavior.dart';
@@ -287,6 +288,11 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                                         key: ValueKey('queue-menu-${entry.id}'),
                                         tooltip: strings.trackActions,
                                         children: [
+                                          ExplorerActions.item(
+                                            context,
+                                            entry.track.path,
+                                            trackId: entry.track.id,
+                                          ),
                                           MenuItemButton(
                                             leadingIcon: const Icon(
                                               Symbols.arrow_upward_rounded,

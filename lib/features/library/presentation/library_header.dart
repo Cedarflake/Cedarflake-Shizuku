@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/panel_header.dart';
-import '../../../app/presentation/track_list_locator.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/library_browser.dart';
 import '../domain/library_browse.dart';
@@ -11,12 +10,12 @@ class LibraryHeader extends StatelessWidget {
   const LibraryHeader({
     required this.browser,
     required this.sourceCount,
-    required this.locator,
+    required this.locateButton,
     required this.enabled,
     super.key,
   });
   final LibraryBrowser browser;
-  final TrackListLocator locator;
+  final Widget locateButton;
   final int sourceCount;
   final bool enabled;
 
@@ -101,7 +100,7 @@ class LibraryHeader extends StatelessWidget {
                       ),
                     ),
                   ),
-                locator.button(const ValueKey('library-locate')),
+                locateButton,
                 LibrarySortMenu(browser: browser),
                 const SizedBox(width: 16),
               ],

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
 
 import '../domain/library_browse.dart';
 import '../domain/library_snapshot.dart';
@@ -114,6 +115,54 @@ class LibraryBrowser extends ChangeNotifier {
         ? _searchRoute
         : _locations.putIfAbsent(_section, () => []);
     route.add(group);
+    _refresh();
+  }
+
+  List<LibraryGroup>? playingFolder(LibraryTrackReference? song) {
+    if (_section != LibrarySection.folders ||
+        searching ||
+        loading ||
+        failed ||
+        song == null) {
+      return null;
+    }
+    final id = song.id;
+    final track = id == null
+        ? _catalog.tracks
+              .where((t) => p.windows.equals(t.path, song.path))
+              .firstOrNull
+        : _library.trackById(id);
+    if (track == null) return null;
+    final source = _catalog.sources
+        .where((s) => s.id == track.sourceId)
+        .firstOrNull;
+    if (source == null || !p.windows.isWithin(source.path, track.path)) {
+      return null;
+    }
+    final folder = p.windows.dirname(track.path);
+    final here = current?.key;
+    if (here?.sourceId == source.id &&
+        p.windows.equals(here!.directory!, folder)) {
+      return null;
+    }
+
+    // Restore the entire breadcrumb trail, even when jumping between sources.
+    LibraryGroup group(String path) =>
+        LibraryGroup(folderKey(source.id, path), p.windows.basename(path));
+    final route = [group(source.path)];
+    if (!p.windows.equals(source.path, folder)) {
+      final relative = p.windows.relative(folder, from: source.path);
+      var path = source.path;
+      for (final name in p.windows.split(relative)) {
+        path = p.windows.join(path, name);
+        route.add(group(path));
+      }
+    }
+    return route;
+  }
+
+  void openPlayingFolder(List<LibraryGroup> route) {
+    _locations[LibrarySection.folders] = route;
     _refresh();
   }
 

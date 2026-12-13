@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/action_menu_button.dart';
+import '../../../app/presentation/explorer_actions.dart';
 import '../../../app/presentation/app_notifications.dart';
 import '../../../app/presentation/track_list_locator.dart';
 import '../../../app/presentation/track_list_physics.dart';
@@ -229,21 +230,24 @@ class LibrarySongsView extends StatelessWidget {
               ),
               trailing: track.missing
                   ? const Icon(Symbols.link_off_rounded)
-                  : track.unplayable
-                  ? TextButton(
-                      onPressed: canRetry ? retry : null,
-                      child: Text(strings.retry),
-                    )
                   : Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(_duration(track.durationMs)),
-                        if (playNext != null && addToQueue != null) ...[
-                          const SizedBox(width: 12),
-                          ActionMenuButton(
-                            key: ValueKey('track-menu-${track.id}'),
-                            tooltip: strings.trackActions,
-                            children: [
+                        if (track.unplayable)
+                          TextButton(
+                            onPressed: canRetry ? retry : null,
+                            child: Text(strings.retry),
+                          )
+                        else
+                          Text(_duration(track.durationMs)),
+                        const SizedBox(width: 12),
+                        ActionMenuButton(
+                          key: ValueKey('track-menu-${track.id}'),
+                          tooltip: strings.trackActions,
+                          children: [
+                            if (!track.unplayable &&
+                                playNext != null &&
+                                addToQueue != null) ...[
                               MenuItemButton(
                                 onPressed: controller.isRetiring
                                     ? null
@@ -263,8 +267,13 @@ class LibrarySongsView extends StatelessWidget {
                                 child: Text(strings.addToQueue),
                               ),
                             ],
-                          ),
-                        ],
+                            ExplorerActions.item(
+                              context,
+                              track.path,
+                              trackId: track.id,
+                            ),
+                          ],
+                        ),
                       ],
                     ),
             ),

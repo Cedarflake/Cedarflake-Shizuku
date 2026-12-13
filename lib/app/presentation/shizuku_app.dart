@@ -13,10 +13,12 @@ import '../../features/playback/presentation/playback_workspace.dart';
 import '../../features/settings/application/theme_controller.dart';
 import '../../features/settings/domain/app_theme_mode.dart';
 import '../library_playback.dart';
+import '../window/file_explorer.dart';
 import '../window/window_controller.dart';
 import '../window/window_frame.dart';
 import 'app_browser.dart';
 import 'app_notifications.dart';
+import 'explorer_actions.dart';
 import 'input_focus_policy.dart';
 import 'shizuku_scroll_behavior.dart';
 import 'shizuku_theme.dart';
@@ -25,6 +27,7 @@ class ShizukuApp extends StatelessWidget {
   const ShizukuApp({
     required this.window,
     this.nativeRegions = true,
+    this.explorer = openInExplorer,
     this.library,
     this.sortStore,
     this.selectFolder,
@@ -38,6 +41,7 @@ class ShizukuApp extends StatelessWidget {
   });
 
   final WindowController window;
+  final OpenInExplorer explorer;
   final bool nativeRegions;
   final LibraryController? library;
   final LibrarySortStore? sortStore;
@@ -75,7 +79,11 @@ class ShizukuApp extends StatelessWidget {
     themeMode: mode,
     builder: (context, child) => WaveSyncScope(
       notifier: waveSync,
-      child: InputFocusPolicy(child: child!),
+      child: ExplorerActions(
+        open: explorer,
+        trackPath: (id) => library?.trackById(id)?.path,
+        child: InputFocusPolicy(child: child!),
+      ),
     ),
     home: _ApplicationShell(
       window: window,

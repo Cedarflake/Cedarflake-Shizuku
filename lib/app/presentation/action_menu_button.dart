@@ -5,12 +5,10 @@ class ActionMenuButton extends StatefulWidget {
   const ActionMenuButton({
     required this.tooltip,
     required this.children,
-    this.alignmentOffset = Offset.zero,
     super.key,
   });
   final String tooltip;
   final List<Widget> children;
-  final Offset alignmentOffset;
 
   @override
   State<ActionMenuButton> createState() => _ActionMenuButtonState();
@@ -22,7 +20,7 @@ class _ActionMenuButtonState extends State<ActionMenuButton> {
   @override
   Widget build(BuildContext context) => MenuAnchor(
     childFocusNode: _focus,
-    alignmentOffset: widget.alignmentOffset,
+    alignmentOffset: Offset(-MediaQuery.textScalerOf(context).scale(128), 0),
     animated:
         !MediaQuery.disableAnimationsOf(context) &&
         !MediaQuery.reduceMotionOf(context),

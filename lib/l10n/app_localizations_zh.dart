@@ -477,6 +477,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get trackActions => '歌曲操作';
 
   @override
+  String get openInExplorer => '在资源管理器中打开';
+
+  @override
+  String get explorerUnavailable => '无法在资源管理器中打开';
+
+  @override
+  String get copySongInfo => '复制歌曲信息';
+
+  @override
+  String get copySongTitle => '复制歌名';
+
+  @override
+  String get copyArtistName => '复制歌手名';
+
+  @override
+  String get copyAlbumName => '复制专辑名';
+
+  @override
+  String get copyUnavailable => '无法复制';
+
+  @override
   String get playNext => '下一首播放';
 
   @override
@@ -502,6 +523,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get locatePlayingTrack => '定位当前歌曲';
+
+  @override
+  String get locatePlayingFolder => '定位到歌曲所在文件夹';
 
   @override
   String get previousTrack => '上一首';

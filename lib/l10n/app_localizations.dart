@@ -973,6 +973,48 @@ abstract class AppLocalizations {
   /// **'歌曲操作'**
   String get trackActions;
 
+  /// No description provided for @openInExplorer.
+  ///
+  /// In zh, this message translates to:
+  /// **'在资源管理器中打开'**
+  String get openInExplorer;
+
+  /// No description provided for @explorerUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法在资源管理器中打开'**
+  String get explorerUnavailable;
+
+  /// No description provided for @copySongInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制歌曲信息'**
+  String get copySongInfo;
+
+  /// No description provided for @copySongTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制歌名'**
+  String get copySongTitle;
+
+  /// No description provided for @copyArtistName.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制歌手名'**
+  String get copyArtistName;
+
+  /// No description provided for @copyAlbumName.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制专辑名'**
+  String get copyAlbumName;
+
+  /// No description provided for @copyUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法复制'**
+  String get copyUnavailable;
+
   /// No description provided for @playNext.
   ///
   /// In zh, this message translates to:
@@ -1026,6 +1068,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'定位当前歌曲'**
   String get locatePlayingTrack;
+
+  /// No description provided for @locatePlayingFolder.
+  ///
+  /// In zh, this message translates to:
+  /// **'定位到歌曲所在文件夹'**
+  String get locatePlayingFolder;
 
   /// No description provided for @previousTrack.
   ///

@@ -10,6 +10,7 @@ import '../application/listening_controller.dart';
 import '../application/playback_controller.dart';
 import '../domain/playback_state.dart';
 import 'playback_lyrics.dart';
+import 'song_info_menu.dart';
 import 'track_artwork.dart';
 import 'track_change_transition.dart';
 import 'now_playing_route.dart';
@@ -104,7 +105,8 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
       }
 
       final title = details?.title ?? track?.title ?? strings.nothingPlaying;
-      final artist = details?.artist ?? track?.artist ?? strings.unknownArtist;
+      final credit = details?.artist ?? track?.artist;
+      final artist = credit ?? strings.unknownArtist;
       final album = details?.album ?? track?.album;
       final titleStyle = text.headlineMedium!.copyWith(
         fontWeight: FontWeight.w500,
@@ -118,7 +120,11 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
       Widget songTitle(TextStyle? style) => Tooltip(
         message: title,
         excludeFromSemantics: true,
-        child: SelectionArea(
+        child: SongInfoSelection(
+          track: track,
+          title: title,
+          artist: credit,
+          album: album,
           child: Text(
             title,
             maxLines: 1,

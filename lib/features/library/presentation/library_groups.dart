@@ -4,6 +4,8 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../app/presentation/action_menu_button.dart';
+import '../../../app/presentation/explorer_actions.dart';
 import '../../../l10n/app_localizations.dart';
 import '../domain/library_browse.dart';
 import 'collection_header.dart';
@@ -58,6 +60,13 @@ class GroupSliver extends StatelessWidget {
       itemBuilder: (context, index) {
         final group = groups[index];
         final name = groupName(s, group);
+        final folder = group.key.directory;
+        final count = group.count == 0
+            ? null
+            : Text(
+                s.groupCount(group.count),
+                style: Theme.of(context).textTheme.bodySmall,
+              );
         final colors = Theme.of(context).colorScheme;
         return Card.filled(
           key: ValueKey(group.key),
@@ -83,11 +92,20 @@ class GroupSliver extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-            trailing: group.count == 0
-                ? null
-                : Text(
-                    s.groupCount(group.count),
-                    style: Theme.of(context).textTheme.bodySmall,
+            trailing: folder == null
+                ? count
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (count != null) ...[count, const SizedBox(width: 12)],
+                      ActionMenuButton(
+                        key: ValueKey('folder-menu-$folder'),
+                        tooltip: s.sourceActions,
+                        children: [
+                          ExplorerActions.item(context, folder, folder: true),
+                        ],
+                      ),
+                    ],
                   ),
           ),
         );
