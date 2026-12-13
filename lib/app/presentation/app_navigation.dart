@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import 'shizuku_layout.dart';
+import 'shizuku_scroll_behavior.dart';
 
 class AppNavigation extends StatefulWidget {
   const AppNavigation({
@@ -57,7 +58,7 @@ class _AppNavigationState extends State<AppNavigation> {
     final motion = reducedMotion
         ? const nav.NavigationMotion.standard(duration: Duration.zero)
         : const nav.NavigationMotion.expressive();
-    return nav.NavigationRail(
+    final navigationRail = nav.NavigationRail(
       key: const ValueKey('navigation-rail'),
       backgroundColor: Theme.of(context).colorScheme.surfaceDim,
       selectedIndex: widget.selectedIndex,
@@ -197,6 +198,11 @@ class _AppNavigationState extends State<AppNavigation> {
           ),
         ),
       ),
+    );
+    // The rail measures its icon and label against the same fixed width.
+    return ScrollConfiguration(
+      behavior: const ShizukuScrollBehavior(showScrollbars: false),
+      child: navigationRail,
     );
   }
 }

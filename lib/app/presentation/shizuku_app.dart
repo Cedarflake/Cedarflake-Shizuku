@@ -169,7 +169,11 @@ class _ApplicationShell extends StatelessWidget {
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: constraints.maxHeight),
           child: Padding(
-            padding: const EdgeInsets.all(32),
+            padding: ShizukuScrollBehavior.contentPadding(
+              horizontal: 32,
+              top: 32,
+              bottom: 32,
+            ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [

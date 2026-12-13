@@ -2,6 +2,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/app_notifications.dart';
+import '../../../app/presentation/shizuku_scroll_behavior.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../playback/presentation/wave_sync_scope.dart';
 import 'wave_sync_setting.dart';
@@ -22,7 +23,11 @@ class SettingsPage extends StatelessWidget {
       key: const PageStorageKey('settings'),
       slivers: [
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(32, 24, 32, 64),
+          padding: ShizukuScrollBehavior.contentPadding(
+            horizontal: 32,
+            top: 24,
+            bottom: 64,
+          ),
           sliver: SliverToBoxAdapter(
             child: Center(
               child: ConstrainedBox(

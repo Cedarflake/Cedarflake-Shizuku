@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/action_menu_button.dart';
 import '../../../app/presentation/scroll_tooltip_dismissal.dart';
+import '../../../app/presentation/shizuku_scroll_behavior.dart';
 import '../../../app/presentation/track_list_physics.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/listening_controller.dart';
@@ -50,7 +51,7 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
       final playback = session.playback.snapshot;
       final strings = AppLocalizations.of(context);
       final colors = Theme.of(context).colorScheme;
-      return Card.filled(
+      final panel = Card.filled(
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         clipBehavior: Clip.antiAlias,
@@ -156,7 +157,11 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                                     child: child,
                                   ),
                                 ),
-                            padding: const EdgeInsets.fromLTRB(8, 16, 8, 12),
+                            padding: ShizukuScrollBehavior.contentPadding(
+                              horizontal: 8,
+                              top: 16,
+                              bottom: 12,
+                            ).resolve(Directionality.of(context)),
                             itemCount: queue.entries.length,
                             onReorderStart: (_) =>
                                 _draggedEntries = queue.entries,
@@ -346,6 +351,10 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
               ),
           ],
         ),
+      );
+      return ScrollbarTheme(
+        data: ScrollbarTheme.of(context).copyWith(mainAxisMargin: 16),
+        child: panel,
       );
     },
   );

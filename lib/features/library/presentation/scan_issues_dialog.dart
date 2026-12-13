@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../app/presentation/app_notifications.dart';
+import '../../../app/presentation/shizuku_scroll_behavior.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/library_controller.dart';
 import '../domain/library_snapshot.dart';
@@ -55,7 +56,7 @@ class _ScanIssuesDialog extends StatelessWidget {
         child: ListView.separated(
           shrinkWrap: true,
           primary: false,
-          padding: const EdgeInsets.symmetric(horizontal: 24),
+          padding: ShizukuScrollBehavior.contentPadding(horizontal: 24),
           itemCount: issues.length == ScanIssue.displayLimit
               ? issues.length + 1
               : issues.length,

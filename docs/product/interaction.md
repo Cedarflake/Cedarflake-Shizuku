@@ -70,7 +70,8 @@ components and verify the actual window against the reference at each affected d
 - Vertical browsing, queue and settings views share the lyric view's short mouse-wheel easing.
   Repeated wheel input preserves its distance; reversing or pressing a control interrupts the
   previous motion. Retain native touchpad input, scrollbar dragging and queue reordering.
-  Reduced motion uses immediate wheel movement.
+  Reduced motion uses immediate wheel movement. Reserve space for vertical scrollbars at the
+  trailing edge of lists so the thumb and track stay clear of rows and their controls.
 - Search belongs to the browsing header. The rail import action invokes source registration.
 - The bottom playback bar persists across browsing and the full now-playing presentation. The
   application session owns playback independently of navigation and widget lifetime.

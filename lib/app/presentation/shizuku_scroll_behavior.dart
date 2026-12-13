@@ -7,14 +7,36 @@ class ShizukuScrollBehavior extends MaterialScrollBehavior {
 
   final bool showScrollbars;
 
+  // Covers the Material desktop track at its widest, including both margins.
+  static const _gutter = 16.0;
+
+  /// Count the reserved scrollbar space toward a page's existing trailing inset.
+  static EdgeInsetsDirectional contentPadding({
+    required double horizontal,
+    double top = 0,
+    double bottom = 0,
+  }) => EdgeInsetsDirectional.fromSTEB(
+    horizontal,
+    top,
+    (horizontal - _gutter).clamp(0.0, horizontal),
+    bottom,
+  );
+
   @override
   Widget buildScrollbar(
     BuildContext context,
     Widget child,
     ScrollableDetails details,
   ) {
+    final vertical = axisDirectionToAxis(details.direction) == Axis.vertical;
+    final content = showScrollbars && vertical
+        ? Padding(
+            padding: const EdgeInsetsDirectional.only(end: _gutter),
+            child: child,
+          )
+        : child;
     final decorated = showScrollbars
-        ? super.buildScrollbar(context, child, details)
+        ? super.buildScrollbar(context, content, details)
         : child;
     final controller = details.controller;
     if (controller == null || details.direction != AxisDirection.down) {

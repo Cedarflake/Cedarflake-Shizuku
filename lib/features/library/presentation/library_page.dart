@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/scroll_tooltip_dismissal.dart';
+import '../../../app/presentation/shizuku_scroll_behavior.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/library_controller.dart';
 import '../domain/library_snapshot.dart';
@@ -126,7 +127,11 @@ class LibraryPage extends StatelessWidget {
                   const SizedBox(height: 16),
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      padding: empty && controller.loading
+                          ? const EdgeInsets.symmetric(horizontal: 24)
+                          : ShizukuScrollBehavior.contentPadding(
+                              horizontal: 24,
+                            ),
                       child: empty && controller.loading
                           ? const Center(child: CircularProgressIndicator())
                           : empty && blocked

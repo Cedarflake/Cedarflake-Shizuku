@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/presentation/shizuku_scroll_behavior.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../playback/application/wave_calibration_session.dart';
 import '../../playback/domain/wave_calibration.dart';
@@ -70,7 +71,11 @@ class _WaveSyncDialogState extends State<WaveSyncDialog> {
       constraints: const BoxConstraints(maxWidth: 480),
       insetPadding: const EdgeInsets.all(20),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24, 22, 24, 18),
+        padding: ShizukuScrollBehavior.contentPadding(
+          horizontal: 24,
+          top: 22,
+          bottom: 18,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

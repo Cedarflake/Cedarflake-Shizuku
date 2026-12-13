@@ -986,7 +986,7 @@ void main() {
           )
           .position;
       final rect = tester.getRect(list);
-      final thumb = rect.topRight + const Offset(-3, 16);
+      final thumb = rect.topRight + const Offset(-6, 32);
       scroll.jumpTo(1);
       await tester.pump();
       await mouse.moveTo(thumb);
