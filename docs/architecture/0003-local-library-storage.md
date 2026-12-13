@@ -79,7 +79,11 @@ retaining transactions, unique constraints and an explicit repository boundary.
   enumeration. Startup also checks changes made while the app was closed. Reuse inspected files
   and issue signatures when size and modification time are unchanged.
 - Only a complete traversal of an available root may mark absent tracks missing. Offline roots
-  keep their records. Cleanup rechecks missing paths before removing catalog entries. Manual
+  keep their records. Cleanup rechecks missing paths before removing catalog entries.
+  For unplayable files, verify the selected source, count, sizes and modification times
+  before atomically retiring the affected tracks and marking their issue signatures
+  `dismissed`. Exclude these signatures from menus, review and retries. Both manual scans
+  and automatic synchronization skip them until the recorded file signature changes. Manual
   scans own durable checkpoints and take precedence over background checks. Explicitly stopped
   sources remain stopped. Shutdown cancels observers, timers and work before closing SQLite.
 - The Windows adapter reads [FILE_ID_INFO](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-file_id_info)

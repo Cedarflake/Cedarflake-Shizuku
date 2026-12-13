@@ -5,11 +5,13 @@ class ActionMenuButton extends StatefulWidget {
   const ActionMenuButton({
     required this.tooltip,
     required this.children,
+    this.icon = const Icon(Symbols.more_vert_rounded),
     super.key,
   });
   static const double extent = 48;
 
   final String tooltip;
+  final Widget icon;
   final List<Widget> children;
 
   @override
@@ -36,7 +38,7 @@ class _ActionMenuButtonState extends State<ActionMenuButton> {
           tooltip: widget.tooltip,
           onPressed: () =>
               controller.isOpen ? controller.close() : controller.open(),
-          icon: const Icon(Symbols.more_vert_rounded),
+          icon: widget.icon,
         ),
       ),
     ),

@@ -190,9 +190,17 @@ class SqliteLibraryGateway implements SynchronizedLibraryGateway {
   }
 
   @override
-  Future<void> cleanMissing(int sourceId) async {
-    await _call('cleanMissing', sourceId);
+  Future<void> cleanMissing(int sourceId, {int? expectedCount}) async {
+    await _call('cleanMissing', (sourceId, expectedCount));
   }
+
+  @override
+  Future<int> cleanUnplayable(
+    SourceSummary source, {
+    required int expectedCount,
+  }) async =>
+      await _call('cleanUnplayable', (source.id, source.path, expectedCount))
+          as int;
 
   @override
   Future<void> removeSource(int sourceId) async {
@@ -320,8 +328,10 @@ void _libraryWorker((SendPort, String) arguments) {
     db
         .select('''
       SELECT sources.*, EXISTS(
-        SELECT 1 FROM issues WHERE source_id = sources.id
-      ) AS has_issues
+        SELECT 1 FROM issues WHERE source_id = sources.id AND code <> 'dismissed'
+      ) AS has_issues,
+      (SELECT count(*) FROM issues i WHERE i.source_id=sources.id AND $_unplayableCandidate)
+          AS unplayable_count
       FROM sources ORDER BY id
     ''')
         .map(SourceSummary.fromMap),
@@ -490,6 +500,7 @@ void _libraryWorker((SendPort, String) arguments) {
             'import',
             'relocate',
             'cleanMissing',
+            'cleanUnplayable',
             'removeSource',
           }.contains(action)) {
         // A foreground mutation takes precedence. Recheck the interrupted root
@@ -523,7 +534,7 @@ void _libraryWorker((SendPort, String) arguments) {
           value = db
               .select(
                 'SELECT source_id,path,code FROM issues '
-                'WHERE source_id=? ORDER BY path_key LIMIT ?',
+                "WHERE source_id=? AND code<>'dismissed' ORDER BY path_key LIMIT ?",
                 [request['argument'] as int, ScanIssue.displayLimit],
               )
               .map((row) => Map<String, Object?>.from(row))
@@ -609,11 +620,28 @@ void _libraryWorker((SendPort, String) arguments) {
           updateWatches();
           active = scan(source, root);
           changed(force: true);
+        case 'cleanUnplayable':
         case 'cleanMissing':
           if (active != null || retiring) throw const LibraryFailure('busy');
-          final sourceId = request['argument'] as int;
+          final (sourceId, root, expectedCount) = switch (request['argument']) {
+            (int id, int? count) => (id, null, count),
+            (int id, String root, int count) => (id, root, count),
+            _ => throw const LibraryFailure('operation'),
+          };
+          final done = Completer<void>();
+          active = done.future;
+          stopping = false;
           try {
-            catalog.cleanMissing(sourceId);
+            if (root == null) {
+              catalog.cleanMissing(sourceId, expectedCount: expectedCount);
+            } else {
+              value = await catalog.cleanUnplayable(
+                sourceId,
+                root,
+                expectedCount!,
+                () => stopping,
+              );
+            }
           } on LibraryFailure catch (failure) {
             if (failure.code == 'unavailable') {
               db.execute("UPDATE sources SET state='unavailable' WHERE id=?", [
@@ -624,6 +652,9 @@ void _libraryWorker((SendPort, String) arguments) {
               changed(force: true);
             }
             rethrow;
+          } finally {
+            active = null;
+            done.complete();
           }
           trackRevision++;
           synchronization?.invalidate(sourceId);

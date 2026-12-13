@@ -15,8 +15,9 @@ import '../domain/library_snapshot.dart';
 Future<void> showScanIssues(
   BuildContext context,
   LibraryController controller,
-  SourceSummary source,
-) async {
+  SourceSummary source, {
+  bool retryAll = false,
+}) async {
   final List<ScanIssue> issues;
   try {
     issues = await controller.scanIssues(source);
@@ -39,6 +40,7 @@ Future<void> showScanIssues(
       controller: controller,
       source: source,
       issues: issues,
+      retryAll: retryAll,
     ),
   );
 }
@@ -48,10 +50,12 @@ class _ScanIssuesDialog extends StatefulWidget {
     required this.controller,
     required this.source,
     required this.issues,
+    required this.retryAll,
   });
 
   final LibraryController controller;
   final SourceSummary source;
+  final bool retryAll;
   final List<ScanIssue> issues;
 
   @override
@@ -64,6 +68,20 @@ class _ScanIssuesDialogState extends State<_ScanIssuesDialog> {
   bool _stopping = false;
   String? _message;
   int _action = 0;
+
+  bool get _online => widget.source.state != SourceScanState.unavailable;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.retryAll && _online) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+          unawaited(_retry());
+        }
+      });
+    }
+  }
 
   Future<void> _reveal(ScanIssue issue) async {
     final action = ++_action;
@@ -220,11 +238,14 @@ class _ScanIssuesDialogState extends State<_ScanIssuesDialog> {
                               onPressed: _running ? null : () => _reveal(issue),
                               icon: const Icon(Symbols.folder_open_rounded),
                             ),
-                            IconButton(
-                              tooltip: strings.retry,
-                              onPressed: _running ? null : () => _retry(issue),
-                              icon: const Icon(Symbols.replay_rounded),
-                            ),
+                            if (_online)
+                              IconButton(
+                                tooltip: strings.retry,
+                                onPressed: _running
+                                    ? null
+                                    : () => _retry(issue),
+                                icon: const Icon(Symbols.replay_rounded),
+                              ),
                           ],
                         ),
                         const SizedBox(height: 8),
@@ -245,7 +266,7 @@ class _ScanIssuesDialogState extends State<_ScanIssuesDialog> {
               onPressed: _stopping ? null : _stop,
               child: Text(strings.stopScan),
             )
-          else if (issues.isNotEmpty)
+          else if (_online && issues.isNotEmpty)
             TextButton(onPressed: _retry, child: Text(strings.retryAllIssues)),
           TextButton(
             onPressed: () => Navigator.pop(context),

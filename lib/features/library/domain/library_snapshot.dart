@@ -16,6 +16,7 @@ class SourceSummary {
     required this.state,
     this.visited = 0,
     this.hasIssues = false,
+    this.unplayableCount = 0,
   });
 
   factory SourceSummary.fromMap(Map<Object?, Object?> map) => SourceSummary(
@@ -24,6 +25,7 @@ class SourceSummary {
     state: SourceScanState.values.byName(map['state'] as String),
     visited: map['visited'] as int,
     hasIssues: map['has_issues'] == 1,
+    unplayableCount: map['unplayable_count'] as int,
   );
 
   final int id;
@@ -31,6 +33,7 @@ class SourceSummary {
   final SourceScanState state;
   final int visited;
   final bool hasIssues;
+  final int unplayableCount;
 }
 
 class TrackSummary {

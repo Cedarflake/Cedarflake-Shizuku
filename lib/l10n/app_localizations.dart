@@ -571,11 +571,35 @@ abstract class AppLocalizations {
   /// **'清理失联歌曲'**
   String get cleanMissing;
 
+  /// No description provided for @cleanUnplayable.
+  ///
+  /// In zh, this message translates to:
+  /// **'清理无法播放的歌曲'**
+  String get cleanUnplayable;
+
+  /// No description provided for @seeScanIssues.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看扫描问题'**
+  String get seeScanIssues;
+
   /// No description provided for @confirmClean.
   ///
   /// In zh, this message translates to:
-  /// **'仅从音乐库移除这个文件夹中已确认失联的歌曲，磁盘上的文件会保留。'**
-  String get confirmClean;
+  /// **'从音乐库移除「{folder}」中 {count} 首失联歌曲？\n磁盘上的文件会保留。'**
+  String confirmClean(String folder, int count);
+
+  /// No description provided for @confirmCleanUnplayable.
+  ///
+  /// In zh, this message translates to:
+  /// **'清理「{folder}」中 {count} 个无法播放文件的记录？\n原文件会保留，文件变化后会重新检查。'**
+  String confirmCleanUnplayable(String folder, int count);
+
+  /// No description provided for @cleanupChanged.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件状态已变化，请重新查看'**
+  String get cleanupChanged;
 
   /// No description provided for @libraryCancel.
   ///

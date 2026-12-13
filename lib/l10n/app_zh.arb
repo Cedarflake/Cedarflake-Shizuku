@@ -89,7 +89,17 @@
   "locateSource": "重新定位",
   "sourceMismatch": "所选文件夹与原音乐来源不匹配",
   "cleanMissing": "清理失联歌曲",
-  "confirmClean": "仅从音乐库移除这个文件夹中已确认失联的歌曲，磁盘上的文件会保留。",
+  "cleanUnplayable": "清理无法播放的歌曲",
+  "seeScanIssues": "查看扫描问题",
+  "confirmClean": "从音乐库移除「{folder}」中 {count} 首失联歌曲？\n磁盘上的文件会保留。",
+  "@confirmClean": {
+    "placeholders": {"folder": {"type": "String"}, "count": {"type": "int"}}
+  },
+  "confirmCleanUnplayable": "清理「{folder}」中 {count} 个无法播放文件的记录？\n原文件会保留，文件变化后会重新检查。",
+  "@confirmCleanUnplayable": {
+    "placeholders": {"folder": {"type": "String"}, "count": {"type": "int"}}
+  },
+  "cleanupChanged": "文件状态已变化，请重新查看",
   "libraryCancel": "取消",
   "libraryClean": "清理",
   "emptyFolder": "这里还没有歌曲",

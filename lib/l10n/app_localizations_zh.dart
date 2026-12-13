@@ -268,7 +268,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cleanMissing => '清理失联歌曲';
 
   @override
-  String get confirmClean => '仅从音乐库移除这个文件夹中已确认失联的歌曲，磁盘上的文件会保留。';
+  String get cleanUnplayable => '清理无法播放的歌曲';
+
+  @override
+  String get seeScanIssues => '查看扫描问题';
+
+  @override
+  String confirmClean(String folder, int count) {
+    return '从音乐库移除「$folder」中 $count 首失联歌曲？\n磁盘上的文件会保留。';
+  }
+
+  @override
+  String confirmCleanUnplayable(String folder, int count) {
+    return '清理「$folder」中 $count 个无法播放文件的记录？\n原文件会保留，文件变化后会重新检查。';
+  }
+
+  @override
+  String get cleanupChanged => '文件状态已变化，请重新查看';
 
   @override
   String get libraryCancel => '取消';

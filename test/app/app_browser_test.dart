@@ -428,7 +428,53 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('scan result and folder menu open the same source issues', (
+  testWidgets(
+    'the warning menu confirms only eligible cleanup and retries the source',
+    (tester) async {
+      final gateway = _CleanupGateway();
+      final controller = await _pumpLibrary(tester, gateway);
+      Future<void> tapKey(String key) async {
+        await tester.tap(find.byKey(ValueKey(key)));
+        await tester.pumpAndSettle();
+      }
+
+      await tapKey('folders-destination');
+      await tapKey('source-problems-1');
+      await tapKey('source-unplayable-1');
+      final s = AppLocalizations.of(tester.element(find.byType(AlertDialog)));
+      expect(find.text(s.confirmCleanUnplayable('原版专辑', 2)), findsOneWidget);
+      await tester.tap(find.text(s.libraryCancel));
+      await tester.pumpAndSettle();
+      expect(gateway.cleared, isEmpty);
+      await tapKey('source-problems-1');
+      await tapKey('source-unplayable-1');
+      await tester.tap(find.text(s.libraryClean));
+      await tester.pumpAndSettle();
+      expect(gateway.cleared, [(1, 2)]);
+      expect(gateway.removedSourceIds, isEmpty);
+      await tapKey('source-problems-1');
+      expect(find.byKey(const ValueKey('source-unplayable-1')), findsNothing);
+      await tapKey('source-retry-1');
+      expect(gateway.retried, [(1, null)]);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      gateway.value = _library(SourceScanState.unavailable, hasIssues: true);
+      await controller.refresh();
+      await tester.pumpAndSettle();
+      await tapKey('source-problems-1');
+      expect(find.byKey(const ValueKey('source-issues-1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('source-retry-1')), findsNothing);
+      expect(find.byKey(const ValueKey('source-clean-1')), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      gateway.value = _library(SourceScanState.complete);
+      await controller.refresh();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('source-problems-1')), findsNothing);
+    },
+  );
+
+  testWidgets('scan result and warning menu open the same source issues', (
     tester,
   ) async {
     final opened = <(String, bool)>[];
@@ -468,7 +514,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('folders-destination')));
     await tester.pumpAndSettle();
     expect(details, findsNothing);
-    await tester.tap(find.byKey(const ValueKey('source-menu-1')));
+    await tester.tap(find.byKey(const ValueKey('source-problems-1')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('source-issues-1')));
     await tester.pumpAndSettle();
@@ -679,6 +725,50 @@ Future<LibraryController> _pumpLibrary(
   );
   if (settle) await tester.pumpAndSettle();
   return controller;
+}
+
+class _CleanupGateway extends _Gateway implements SynchronizedLibraryGateway {
+  _CleanupGateway()
+    : super(
+        const LibrarySnapshot(
+          sources: [
+            SourceSummary(
+              id: 1,
+              path: _sourcePath,
+              state: SourceScanState.complete,
+              hasIssues: true,
+              unplayableCount: 2,
+            ),
+          ],
+        ),
+      ) {
+    issues = const [
+      ScanIssue(
+        sourceId: 1,
+        path: r'C:\Music\tag.wav',
+        kind: ScanIssueKind.metadata,
+      ),
+    ];
+  }
+
+  final cleared = <(int, int)>[];
+  @override
+  Future<void> startSynchronization() async {}
+  @override
+  Future<void> relocateSource(int sourceId, String path) async =>
+      fail('Unexpected relocation');
+  @override
+  Future<void> cleanMissing(int sourceId, {int? expectedCount}) async =>
+      fail('Unexpected missing cleanup');
+  @override
+  Future<int> cleanUnplayable(
+    SourceSummary source, {
+    required int expectedCount,
+  }) async {
+    cleared.add((source.id, expectedCount));
+    value = _library(SourceScanState.complete, hasIssues: true);
+    return expectedCount;
+  }
 }
 
 class _Gateway implements LibraryGateway {

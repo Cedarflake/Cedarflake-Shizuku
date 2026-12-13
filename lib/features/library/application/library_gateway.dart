@@ -16,7 +16,11 @@ abstract interface class LibraryGateway {
 abstract interface class SynchronizedLibraryGateway implements LibraryGateway {
   Future<void> startSynchronization();
   Future<void> relocateSource(int sourceId, String path);
-  Future<void> cleanMissing(int sourceId);
+  Future<void> cleanMissing(int sourceId, {int? expectedCount});
+  Future<int> cleanUnplayable(
+    SourceSummary source, {
+    required int expectedCount,
+  });
 }
 
 class LibraryFailure implements Exception {

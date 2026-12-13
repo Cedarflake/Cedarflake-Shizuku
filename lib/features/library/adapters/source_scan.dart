@@ -150,7 +150,8 @@ class _SourceScan {
       throw const LibraryFailure('unavailable');
     }
     _prepare(source, root);
-    final scope = path == null ? 'source_id=?' : 'source_id=? AND path_key=?';
+    const visible = "source_id=? AND code<>'dismissed'";
+    final scope = path == null ? visible : '$visible AND path_key=?';
     final args = <Object>[source, if (path != null) key(path)];
     // Snapshot the full selection before individual publications change issues.
     db.execute(
@@ -187,7 +188,7 @@ class _SourceScan {
           queue.first['kind'] == 'issue' ||
           (retry &&
               db.select(
-                'SELECT 1 FROM issues WHERE source_id=? AND path_key=?',
+                "SELECT 1 FROM issues WHERE source_id=? AND path_key=? AND code<>'dismissed'",
                 [source, key(path)],
               ).isNotEmpty);
       var directory = queue.first['kind'] == 'directory';
@@ -325,16 +326,18 @@ class _SourceScan {
       changed = true;
     }
     final modified = stat.modified.millisecondsSinceEpoch;
-    if (mode == _ScanMode.reconcile || mode == _ScanMode.changes) {
-      final issue = db.select(
-        'SELECT code,size,modified FROM issues WHERE source_id=? AND path_key=?',
-        [source, pathKey],
-      ).firstOrNull;
-      if (issue != null &&
-          issue['size'] == stat.size &&
-          issue['modified'] == modified) {
-        return null;
-      }
+    final automatic = mode == _ScanMode.reconcile || mode == _ScanMode.changes;
+    final issue = db.select(
+      'SELECT code,size,modified FROM issues WHERE source_id=? AND path_key=?',
+      [source, pathKey],
+    ).firstOrNull;
+    if (issue != null &&
+        (automatic || issue['code'] == 'dismissed') &&
+        issue['size'] == stat.size &&
+        issue['modified'] == modified) {
+      return null;
+    }
+    if (automatic) {
       if (issue == null &&
           track != null &&
           track['size'] == stat.size &&

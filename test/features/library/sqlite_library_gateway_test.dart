@@ -354,6 +354,114 @@ void main() {
   });
 
   test(
+    'unplayable cleanup persists across rescans until the media changes',
+    () async {
+      final audio = waveBytes();
+      final existing = await File(p.join(music.path, 'old.wav'))
+          .writeAsBytes(audio);
+      final healthy = await File(p.join(music.path, 'keep.wav'))
+          .writeAsBytes(audio);
+      var library = await SqliteLibraryGateway.open(catalog);
+      try {
+        await library.importFolder(music.path);
+        final initial = await finished(library);
+        final kept = initial.tracks.singleWhere((t) => t.path == healthy.path);
+        await existing.writeAsBytes([1, 2, 3]);
+        final rejected = await File(p.join(music.path, 'new.wav'))
+            .writeAsBytes([4, 5, 6]);
+        await library.importFolder(music.path);
+        final damaged = await finished(library);
+        final source = damaged.sources.single;
+        expect(source.unplayableCount, 2);
+        expect(
+          damaged.tracks.singleWhere((t) => t.unplayable).path,
+          existing.path,
+        );
+        expect(await library.cleanUnplayable(source, expectedCount: 2), 2);
+        final cleaned = await library.snapshot();
+        expect(cleaned.tracks.single.id, kept.id);
+        expect(cleaned.sources.single.hasIssues, isFalse);
+        expect(cleaned.sources.single.unplayableCount, isZero);
+        expect(await library.scanIssues(source.id), isEmpty);
+        expect(await existing.readAsBytes(), [1, 2, 3]);
+        expect(await rejected.readAsBytes(), [4, 5, 6]);
+
+        await library.close();
+        library = await SqliteLibraryGateway.open(catalog);
+        await library.importFolder(music.path);
+        final rescanned = await finished(library);
+        expect(rescanned.tracks.single.id, kept.id);
+        expect(rescanned.sources.single.hasIssues, isFalse);
+        expect(await library.scanIssues(source.id), isEmpty);
+
+        await existing.writeAsBytes(audio);
+        await rejected.writeAsBytes(audio);
+        await library.importFolder(music.path);
+        final restored = await finished(library);
+        expect(
+          restored.tracks.where((t) => t.playable).map((t) => t.path),
+          unorderedEquals([existing.path, rejected.path, healthy.path]),
+        );
+        expect(restored.sources.single.hasIssues, isFalse);
+      } finally {
+        await library.close();
+      }
+    },
+  );
+
+  test(
+    'unplayable cleanup protects missing, repaired and offline files',
+    () async {
+      final song = await File(p.join(music.path, 'song.wav'))
+          .writeAsBytes(waveBytes());
+      final missing = await File(p.join(music.path, 'missing.wav'))
+          .writeAsBytes(waveBytes());
+      final library = await SqliteLibraryGateway.open(catalog);
+      try {
+        await library.importFolder(music.path);
+        final initial = await finished(library);
+        final original = initial.tracks.singleWhere((t) => t.path == song.path);
+        await song.writeAsBytes([1, 2, 3]);
+        await missing.writeAsBytes([4, 5, 6]);
+        await library.importFolder(music.path);
+        expect((await finished(library)).sources.single.unplayableCount, 2);
+        await missing.delete();
+        await library.importFolder(music.path);
+        final source = (await finished(library)).sources.single;
+        expect(source.unplayableCount, 1);
+
+        await song.writeAsBytes(waveBytes());
+        expect(await library.cleanUnplayable(source, expectedCount: 1), isZero);
+        await library.importFolder(music.path);
+        final restored = await finished(library);
+        expect(restored.tracks.singleWhere((t) => t.playable).id, original.id);
+        expect(
+          restored.tracks.singleWhere((t) => t.missing).path,
+          missing.path,
+        );
+
+        await song.writeAsBytes([1, 2, 3]);
+        await library.importFolder(music.path);
+        final confirmed = (await finished(library)).sources.single;
+        await music.rename(p.join(scratch.path, 'offline'));
+        await expectLater(
+          library.cleanUnplayable(confirmed, expectedCount: 1),
+          throwsA(
+            isA<LibraryFailure>().having((e) => e.code, 'code', 'unavailable'),
+          ),
+        );
+        expect((await library.snapshot()).total, 2);
+        expect(
+          (await library.scanIssues(confirmed.id)).map((i) => i.path),
+          contains(song.path),
+        );
+      } finally {
+        await library.close();
+      }
+    },
+  );
+
+  test(
     'single issue retry admits repaired files and restores existing track IDs',
     () async {
       final existing = await File(p.join(music.path, 'old.wav'))

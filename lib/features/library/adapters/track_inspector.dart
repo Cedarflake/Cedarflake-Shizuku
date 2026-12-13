@@ -96,7 +96,21 @@ class _TrackInspector {
       if (after.size != stat.size || after.modified != stat.modified) {
         throw const LibraryFailure('changed');
       }
-      if (!check.playable) return () => issue(source, path, 'unplayable');
+      if (!check.playable) {
+        return () {
+          issue(source, path, 'unplayable');
+          // Row retries and startup review can also confirm a decode error.
+          db.execute(
+            'UPDATE issues SET size=?,modified=? WHERE source_id=? AND path_key=?',
+            [
+              stat.size,
+              stat.modified.millisecondsSinceEpoch,
+              source,
+              key(path),
+            ],
+          );
+        };
+      }
       final trackId = previous.isEmpty
           ? db
                 .select(

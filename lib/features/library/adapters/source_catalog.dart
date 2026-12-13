@@ -1,5 +1,13 @@
 part of 'sqlite_library_gateway.dart';
 
+// Missing tracks have a separate cleanup action. A rejected first import
+// has no track row, but its confirmed decode error can still be dismissed.
+const _unplayableCandidate = """
+  i.code='unplayable' AND NOT EXISTS (
+    SELECT 1 FROM tracks t WHERE t.path_key=i.path_key AND t.missing=1
+  )
+""";
+
 /// Only a completed enumeration of the same root can mark a track missing.
 class _SourceCatalog {
   _SourceCatalog(this.db, this.key);
@@ -118,16 +126,93 @@ class _SourceCatalog {
     }
   }
 
-  void cleanMissing(int id) {
+  Future<int> cleanUnplayable(
+    int id,
+    String root,
+    int expectedCount,
+    bool Function() stopped,
+  ) async {
+    final source = db.select('SELECT path,state FROM sources WHERE id=?', [
+      id,
+    ]).firstOrNull;
+    if (source == null || source['path'] != root) {
+      throw const LibraryFailure('changed');
+    }
+    if (source['state'] == 'unavailable' || !available(id, root)) {
+      throw const LibraryFailure('unavailable');
+    }
+    // Keep the confirmation set in temporary storage. No catalog transaction
+    // spans file checks, and closing the worker cannot publish a partial pass.
+    db.execute(
+      '''
+      CREATE TEMP TABLE cleanup AS
+      SELECT path_key,path,size,modified FROM issues i
+      WHERE source_id=? AND $_unplayableCandidate
+    ''',
+      [id],
+    );
+    try {
+      if (db.select('SELECT count(*) AS n FROM cleanup').single['n'] !=
+          expectedCount) {
+        throw const LibraryFailure('changed');
+      }
+      var cursor = 0;
+      while (!stopped()) {
+        final batch = db.select(
+          'SELECT rowid,* FROM cleanup WHERE rowid>? ORDER BY rowid LIMIT 64',
+          [cursor],
+        );
+        if (batch.isEmpty) break;
+        for (final row in batch) {
+          cursor = row['rowid'] as int;
+          final path = row['path'] as String;
+          try {
+            if (p.isWithin(root, path) && isLocalReadablePath(path)) {
+              final stat = FileStat.statSync(path);
+              if (stat.type == FileSystemEntityType.file &&
+                  stat.size == row['size'] &&
+                  stat.modified.millisecondsSinceEpoch == row['modified']) {
+                continue;
+              }
+            }
+          } on FileSystemException {
+            // Missing and inaccessible files remain eligible for recovery.
+          }
+          db.execute('DELETE FROM cleanup WHERE rowid=?', [cursor]);
+        }
+        await Future<void>.delayed(Duration.zero);
+      }
+      if (stopped()) throw const LibraryFailure('stopped');
+      if (!available(id, root)) throw const LibraryFailure('unavailable');
+      var count = 0;
+      _transaction(db, () {
+        const selected =
+            'source_id=? AND path_key IN (SELECT path_key FROM cleanup)';
+        db.execute('DELETE FROM tracks WHERE missing=0 AND $selected', [id]);
+        db.execute('DELETE FROM issue_review WHERE $selected', [id]);
+        db.execute("UPDATE issues SET code='dismissed' WHERE $selected", [id]);
+        count = db.updatedRows;
+      });
+      return count;
+    } finally {
+      db.execute('DROP TABLE temp.cleanup');
+    }
+  }
+
+  void cleanMissing(int id, {int? expectedCount}) {
     final rows = db.select('SELECT path FROM sources WHERE id=?', [id]);
     if (rows.isEmpty) throw const LibraryFailure('unavailable');
     final root = rows.single['path'] as String;
     if (!available(id, root)) throw const LibraryFailure('unavailable');
     final confirmed = <int>[];
-    for (final row in db.select(
+    final missing = db.select(
       'SELECT id,path FROM tracks WHERE source_id=? AND missing=1',
       [id],
-    )) {
+    );
+    if (expectedCount != null && missing.length != expectedCount) {
+      throw const LibraryFailure('changed');
+    }
+    for (final row in missing) {
       if (libraryPathAbsent(row['path'] as String)) {
         confirmed.add(row['id'] as int);
       }

@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import '../domain/library_snapshot.dart';
 import 'library_gateway.dart';
 
+enum SourceCleanup { missing, unplayable }
+
 class LibraryController extends ChangeNotifier {
   LibraryController(this._open);
   final Future<LibraryGateway> Function() _open;
@@ -229,33 +231,61 @@ class LibraryController extends ChangeNotifier {
       _mutateSource(sourceId, replacement: path);
 
   Future<void> cleanMissing(int sourceId) =>
-      _mutateSource(sourceId, clean: true);
+      _mutateSource(sourceId, cleanup: SourceCleanup.missing);
+
+  Future<void> cleanIssues(
+    SourceSummary source,
+    SourceCleanup kind,
+    int count,
+  ) => _mutateSource(
+    source.id,
+    cleanup: kind,
+    expectedCount: count,
+    expectedPath: source.path,
+  );
 
   Future<void> removeSource(int sourceId) => _mutateSource(sourceId);
 
   Future<void> _mutateSource(
     int sourceId, {
     String? replacement,
-    bool clean = false,
+    SourceCleanup? cleanup,
+    int? expectedCount,
+    String? expectedPath,
   }) async {
     if (!isReady || importing || snapshot.scanning || _disposed) return;
     final source = snapshot.sources.where((source) => source.id == sourceId);
     if (source.isEmpty) return;
     final path = source.single.path;
+    if (expectedPath != null && expectedPath != path) {
+      failure = 'changed';
+      _notify();
+      return;
+    }
     removing = true;
     failure = null;
     _notify();
     try {
       final gateway = _gateway!;
-      if (replacement == null && !clean) {
+      if (replacement == null && cleanup == null) {
         await gateway.removeSource(sourceId);
         if (_lastImport == path) _lastImport = null;
       } else if (gateway is SynchronizedLibraryGateway) {
         if (replacement != null) {
           await gateway.relocateSource(sourceId, replacement);
           if (_lastImport == path) _lastImport = replacement;
+        } else if (cleanup == SourceCleanup.unplayable) {
+          final cleared = await gateway.cleanUnplayable(
+            source.single,
+            expectedCount: expectedCount!,
+          );
+          if (cleared != expectedCount) {
+            await refresh();
+            failure = 'changed';
+            return;
+          }
         } else {
-          await gateway.cleanMissing(sourceId);
+          await gateway.cleanMissing(sourceId, expectedCount: expectedCount);
         }
       } else {
         throw const LibraryFailure('operation');
@@ -263,7 +293,9 @@ class LibraryController extends ChangeNotifier {
       await refresh();
     } catch (error) {
       final code = error is LibraryFailure ? error.code : 'storage';
-      if (clean && code == 'unavailable') await refresh();
+      if (cleanup != null && (code == 'unavailable' || code == 'changed')) {
+        await refresh();
+      }
       // The regular overlap action starts an import, which is never a retry
       // for a failed relocation.
       failure = replacement != null && code == 'overlap' ? 'mismatch' : code;

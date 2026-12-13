@@ -208,8 +208,14 @@ class _LibraryPageState extends State<LibraryPage> {
         onRescan: busy ? null : controller.importFolder,
         onRemove: busy ? null : controller.removeSource,
         onLocate: busy ? null : widget.onLocate,
-        onClean: busy ? null : (id) => _clean(context, id),
+        onClean: busy
+            ? null
+            : (source, kind, count) => _clean(context, source, kind, count),
         onViewIssues: (source) => showScanIssues(context, controller, source),
+        onRetryIssues: busy
+            ? null
+            : (source) =>
+                  showScanIssues(context, controller, source, retryAll: true),
       );
     }
     if (results.empty) {
@@ -263,13 +269,26 @@ class _LibraryPageState extends State<LibraryPage> {
     );
   }
 
-  Future<void> _clean(BuildContext context, int id) async {
+  Future<void> _clean(
+    BuildContext context,
+    SourceSummary source,
+    SourceCleanup kind,
+    int count,
+  ) async {
+    final folder = p.windows.basename(source.path);
+    final missing = kind == SourceCleanup.missing;
     final s = AppLocalizations.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(s.cleanMissing),
-        content: Text(s.confirmClean),
+        title: Text(missing ? s.cleanMissing : s.cleanUnplayable),
+        constraints: const BoxConstraints(maxWidth: 488),
+        scrollable: true,
+        content: Text(
+          missing
+              ? s.confirmClean(folder, count)
+              : s.confirmCleanUnplayable(folder, count),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -282,6 +301,8 @@ class _LibraryPageState extends State<LibraryPage> {
         ],
       ),
     );
-    if (confirmed == true && context.mounted) await controller.cleanMissing(id);
+    if (confirmed == true && context.mounted) {
+      await controller.cleanIssues(source, kind, count);
+    }
   }
 }

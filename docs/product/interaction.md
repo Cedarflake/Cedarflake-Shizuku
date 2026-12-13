@@ -143,8 +143,10 @@ development startup does not change Windows defaults.
 Folder selection cancellation leaves the library unchanged. Accepted imports immediately show an
 operation state with progress, a working cancel action and accessible completion/failure feedback.
 The library stays usable during scanning. If a folder has unresolved file issues, the scan
-result offers View. The folder's overflow menu in Folders opens the same details after
-the notification expires. Show affected names, reasons and selectable paths for up to
+result offers View. Place an amber warning button immediately before the folder's overflow
+button while issues or confirmed missing songs need attention. Its menu offers issue details,
+Retry all and the applicable cleanup actions. Hide the button once resolved and keep all
+overflow buttons aligned. Show affected names, reasons and selectable paths for up to
 100 entries. File Explorer selects a file or opens a directory. Retry checks one entry.
 Retry all covers the source's entire issue list, including entries beyond the display limit.
 Stop preserves completed work. Refresh the remaining issues without starting playback,
@@ -207,8 +209,10 @@ controls in a delivered stage.
   song results. Changing filters, browsing and catalog updates leave the current queue intact.
 - Update registered folders in the background. Dim missing songs and unavailable sources,
   exclude them from new queues and allow the original directory to reconnect. The source
-  menu offers relocation for offline roots and confirmed cleanup for missing tracks on
-  accessible roots. Cleanup affects catalog records only.
+  menu offers relocation for offline roots. Only allow cleanup for accessible roots.
+  Confirm the folder and count separately for missing songs and confirmed unplayable files,
+  including files rejected on import. Preserve originals, readable songs with incomplete
+  tags and unrelated entries. Check dismissed files again after they change.
 
 ## Playback queue and feedback
 

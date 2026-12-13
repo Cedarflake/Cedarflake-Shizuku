@@ -137,6 +137,7 @@ class _LibraryFeedbackState extends State<LibraryFeedback> {
       final message = switch (error) {
         'overlap' => s.overlappingSource,
         'mismatch' => s.sourceMismatch,
+        'changed' => s.cleanupChanged,
         'unavailable' => s.sourceUnavailable,
         'selection' => s.folderSelectionFailed,
         'busy' => s.scanBusy,
