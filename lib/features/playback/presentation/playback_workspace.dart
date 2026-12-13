@@ -339,10 +339,18 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
     },
     child: ListenableBuilder(
       listenable: _viewChanges,
-      builder: (context, _) => CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.escape): () =>
-              _queueOpen.value ? _showQueue(false) : _closeNowPlaying(),
+      builder: (context, _) => Actions(
+        actions: {
+          DismissIntent: CallbackAction<DismissIntent>(
+            onInvoke: (_) {
+              if (_queueOpen.value) {
+                _showQueue(false);
+              } else {
+                _closeNowPlaying();
+              }
+              return null;
+            },
+          ),
         },
         child: IgnorePointer(
           ignoring: !_nowPlaying.value,

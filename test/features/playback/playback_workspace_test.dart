@@ -32,7 +32,7 @@ import '../../support/fake_window_backend.dart';
 
 void main() {
   testWidgets(
-    'copy commands use the complete song credit and skip absent tags',
+    'song menu dismisses before the player and copies only available tags',
     (tester) async {
       final copied = <String>[];
       final messenger = tester.binding.defaultBinaryMessenger;
@@ -82,6 +82,20 @@ void main() {
         await finishTransitions(tester);
       }
 
+      await openMenu();
+      expect(find.text(s.copySongInfo), findsOneWidget);
+      final cover = find.descendant(
+        of: find.byType(NowPlayingPage),
+        matching: find.byType(TrackArtwork),
+      );
+      await tester.tapAt(
+        tester.getCenter(cover),
+        kind: PointerDeviceKind.mouse,
+      );
+      await finishTransitions(tester);
+      expect(find.text(s.copySongInfo), findsNothing);
+      expect(copied, isEmpty);
+
       for (final label in [
         s.copySongInfo,
         s.copySongTitle,
@@ -94,14 +108,25 @@ void main() {
         expect(find.text(s.copySongInfo), findsNothing);
       }
       expect(copied, ['$name - $artist - $album', name, artist, album]);
+      await openMenu();
       await tester.tap(find.byKey(const ValueKey('next-track')).hitTestable());
       await finishPlayback(tester, playback);
+      expect(find.text(s.copySongInfo), findsNothing);
       await openMenu();
       expect(find.text(s.copyArtistName), findsNothing);
       expect(find.text(s.copyAlbumName), findsNothing);
       await tester.tap(find.text(s.copySongInfo));
       await finishTransitions(tester);
       expect(copied.last, 'Untitled');
+
+      await openMenu();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await finishTransitions(tester);
+      expect(find.text(s.copySongInfo), findsNothing);
+      expect(title, findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await finishTransitions(tester);
+      expect(find.byType(NowPlayingPage), findsNothing);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );

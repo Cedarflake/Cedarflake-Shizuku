@@ -61,7 +61,7 @@ class SongInfoSelection extends StatelessWidget {
               },
             );
 
-        return _SongInfoToolbar(
+        final menu = _SongInfoToolbar(
           anchor: region.contextMenuAnchors.primaryAnchor,
           selection: region.contextMenuButtonItems,
           actions: [
@@ -76,6 +76,10 @@ class SongInfoSelection extends StatelessWidget {
             if (record != null && record.isNotEmpty)
               action(strings.copyAlbumName, () => _copy(context, record)),
           ],
+        );
+        return TapRegion(
+          onTapOutside: (_) => region.hideToolbar(),
+          child: menu,
         );
       },
       child: child,
