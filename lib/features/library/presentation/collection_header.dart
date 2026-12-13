@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/app_notifications.dart';
 import '../../../app/presentation/explorer_actions.dart';
+import '../../../app/presentation/shizuku_scroll_behavior.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/library_browser.dart';
 import '../domain/library_browse.dart';
@@ -173,6 +174,14 @@ class CollectionHeader extends StatelessWidget {
   }
 }
 
+Widget _pathArrow(BuildContext context, {required bool down}) => Icon(
+  down
+      ? Symbols.keyboard_arrow_down_rounded
+      : Symbols.keyboard_arrow_right_rounded,
+  size: 20,
+  color: Theme.of(context).colorScheme.onSurfaceVariant,
+);
+
 class _Breadcrumbs extends StatelessWidget {
   const _Breadcrumbs({required this.browser});
   final LibraryBrowser browser;
@@ -211,27 +220,10 @@ class _Breadcrumbs extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const Icon(Symbols.chevron_right_rounded, size: 16),
+                  _pathArrow(context, down: false),
                 ]
               else
-                MenuAnchor(
-                  menuChildren: [
-                    for (final (i, name) in crumbs.indexed)
-                      MenuItemButton(
-                        onPressed: () => browser.backTo(i),
-                        child: Text(
-                          name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                  ],
-                  builder: (context, menu, _) => IconButton(
-                    tooltip: s.moreFolders,
-                    onPressed: () => menu.isOpen ? menu.close() : menu.open(),
-                    icon: const Icon(Symbols.more_horiz_rounded),
-                  ),
-                ),
+                _PathMenu(browser: browser, rootLabel: crumbs.first),
             ],
             Flexible(
               child: Tooltip(
@@ -244,7 +236,7 @@ class _Breadcrumbs extends StatelessWidget {
                 ),
               ),
             ),
-            if (hasChildren) _SubfolderMenu(browser: browser),
+            if (hasChildren) _PathMenu(browser: browser),
           ],
         );
       },
@@ -252,86 +244,157 @@ class _Breadcrumbs extends StatelessWidget {
   }
 }
 
-class _SubfolderMenu extends StatelessWidget {
-  const _SubfolderMenu({required this.browser});
+class _PathMenu extends StatelessWidget {
+  const _PathMenu({required this.browser, this.rootLabel});
   final LibraryBrowser browser;
+  final String? rootLabel;
 
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
-    final folders = browser.results.groups;
-    final parent = browser.current;
+    final current = browser.path.last;
+    final parents = rootLabel != null;
+    final groups = browser.results.groups;
+    // The first ancestor returns to a library tab or search, not a disk path.
+    final entries = parents
+        ? <LibraryGroup?>[null, ...browser.path.take(browser.path.length - 1)]
+        : groups;
     final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-    final width = (340 * scale).clamp(
-      0.0,
-      MediaQuery.sizeOf(context).width - 40,
-    );
+    final size = MediaQuery.sizeOf(context);
+    final width = (340 * scale).clamp(0.0, size.width - 40);
+    final height = (size.height * .45).clamp(0.0, 336.0);
+    const padding = EdgeInsets.symmetric(vertical: 8);
 
-    Widget entry(LibraryGroup folder) {
-      final name = groupName(s, folder);
-      return MenuItemButton(
-        leadingIcon: Icon(
-          folder.unavailable
-              ? Symbols.folder_off_rounded
-              : Symbols.folder_rounded,
-        ),
+    Widget entry(int index) {
+      final group = entries[index];
+      final name = group == null ? rootLabel! : groupName(s, group);
+      final directory = group?.key.directory;
+      final icon = switch (group) {
+        null when browser.searching => Symbols.search_rounded,
+        null => switch (browser.section) {
+          LibrarySection.songs => Symbols.music_note_rounded,
+          LibrarySection.albums => Symbols.album_rounded,
+          LibrarySection.artists => Symbols.artist_rounded,
+          LibrarySection.genres => Symbols.piano_rounded,
+          LibrarySection.folders => Symbols.folder_rounded,
+        },
+        LibraryGroup(unavailable: true) when !parents =>
+          Symbols.folder_off_rounded,
+        _ => Symbols.folder_rounded,
+      };
+      return _PathMenuItem(
+        key: ValueKey(group?.key),
+        name: name,
+        icon: icon,
+        directory: directory,
         onPressed: () {
-          if (context.mounted &&
-              identical(browser.current, parent) &&
-              identical(browser.results.groups, folders)) {
-            browser.open(folder);
+          if (!context.mounted || !identical(browser.current, current)) return;
+          if (parents) {
+            browser.backTo(index);
+          } else if (identical(browser.results.groups, groups)) {
+            browser.open(group!);
           }
         },
-        trailingIcon: Builder(
-          builder: (context) => IconButton(
-            tooltip: s.openInExplorer,
-            icon: const Icon(Symbols.open_in_new_rounded, size: 18),
-            onPressed: () {
-              MenuController.maybeOf(context)?.close();
-              ExplorerActions.show(
-                context,
-                folder.key.directory!,
-                folder: true,
-              );
-            },
-          ),
-        ),
-        child: Tooltip(
-          message: name,
-          child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-        ),
       );
     }
 
     return MenuAnchor(
-      key: ValueKey(parent!.key),
+      key: ValueKey((current.key, parents)),
       animated:
           !MediaQuery.disableAnimationsOf(context) &&
           !MediaQuery.reduceMotionOf(context),
+      crossAxisUnconstrained: false,
       style: MenuStyle(
-        maximumSize: WidgetStatePropertyAll(Size(width, double.infinity)),
+        padding: const WidgetStatePropertyAll(padding),
+        maximumSize: WidgetStatePropertyAll(Size(width, height)),
       ),
       menuChildren: [
-        // Avoid measuring thousands of menu rows just to size the dropdown.
-        if (folders.length > 40)
+        // Use a lazy list for large collections. Both paths share the same height cap.
+        if (entries.length > 40)
           SizedBox(
             width: width,
-            height: (MediaQuery.sizeOf(context).height * .45).clamp(0.0, 400.0),
-            child: ListView.builder(
-              primary: false,
-              padding: EdgeInsets.zero,
-              itemCount: folders.length,
-              itemBuilder: (_, index) => entry(folders[index]),
+            height: height - padding.vertical,
+            child: ScrollConfiguration(
+              behavior: const ShizukuScrollBehavior(),
+              child: ListView.builder(
+                primary: false,
+                padding: EdgeInsets.zero,
+                itemCount: entries.length,
+                itemBuilder: (_, index) => entry(index),
+              ),
             ),
           )
         else
-          for (final folder in folders) entry(folder),
+          for (var i = 0; i < entries.length; i++) entry(i),
       ],
       builder: (context, menu, _) => IconButton(
-        key: const ValueKey('collection-subfolders'),
-        tooltip: s.subfolders,
+        key: ValueKey(
+          parents ? 'collection-ancestors' : 'collection-subfolders',
+        ),
+        tooltip: parents ? s.moreFolders : s.subfolders,
         onPressed: () => menu.isOpen ? menu.close() : menu.open(),
-        icon: const Icon(Symbols.keyboard_arrow_down_rounded, size: 20),
+        icon: parents
+            ? const Icon(Symbols.more_horiz_rounded)
+            : _pathArrow(context, down: true),
+      ),
+    );
+  }
+}
+
+class _PathMenuItem extends StatefulWidget {
+  const _PathMenuItem({
+    required this.name,
+    required this.icon,
+    required this.directory,
+    required this.onPressed,
+    super.key,
+  });
+
+  final String name;
+  final IconData icon;
+  final String? directory;
+  final VoidCallback onPressed;
+
+  @override
+  State<_PathMenuItem> createState() => _PathMenuItemState();
+}
+
+class _PathMenuItemState extends State<_PathMenuItem> {
+  bool _hovered = false;
+  bool _keyboardFocused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final directory = widget.directory;
+    return MenuItemButton(
+      leadingIcon: Icon(widget.icon),
+      onPressed: widget.onPressed,
+      onHover: (hovered) => setState(() {
+        _hovered = hovered;
+        if (hovered) _keyboardFocused = false;
+      }),
+      // MenuItemButton also requests focus on hover and retains it after exit.
+      onFocusChange: (focused) => setState(() {
+        _keyboardFocused = focused && !_hovered;
+      }),
+      trailingIcon: directory == null
+          ? null
+          : SizedBox.square(
+              dimension: 40,
+              child: !_hovered && !_keyboardFocused
+                  ? null
+                  : IconButton(
+                      tooltip: AppLocalizations.of(context).openInExplorer,
+                      icon: const Icon(Symbols.arrow_outward_rounded, size: 20),
+                      onPressed: () {
+                        MenuController.maybeOf(context)?.close();
+                        ExplorerActions.show(context, directory, folder: true);
+                      },
+                    ),
+            ),
+      child: Tooltip(
+        message: widget.name,
+        child: Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
     );
   }

@@ -169,6 +169,9 @@ controls in a delivered stage.
 
 - Folders opens registered sources. Show a dropdown after the current folder name only
   when it has direct subfolders. It lists the next level in the current sort order.
+  Ancestor and subfolder menus share the same height limit and scroll internally.
+  Show the Open in File Explorer arrow on a disk folder's row during hover or keyboard
+  focus. Reserve its space so the menu stays still.
   Show only the current folder's songs in the content area when present. Otherwise list
   the subfolders. The count describes the visible collection. Keep Back, breadcrumbs,
   Play all and Shuffle on one line. Preserve the current folder name when reducing earlier
