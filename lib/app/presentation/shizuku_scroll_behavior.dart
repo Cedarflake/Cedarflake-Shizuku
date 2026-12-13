@@ -78,10 +78,10 @@ class _WheelMotionState extends State<_WheelMotion> {
       return;
     }
     final delta = event.scrollDelta.dy;
-    final previous = _motion;
-    final origin = previous != null && previous.direction == delta.sign
-        ? previous.target
-        : position.pixels;
+    final motion = identical(_motion?.delegate, position) ? _motion : null;
+    final continuing =
+        motion != null && (motion.target - position.pixels).sign == delta.sign;
+    final origin = continuing ? motion.target : position.pixels;
     final target = (origin + delta)
         .clamp(position.minScrollExtent, position.maxScrollExtent)
         .toDouble();
@@ -91,19 +91,26 @@ class _WheelMotionState extends State<_WheelMotion> {
     }
     GestureBinding.instance.pointerSignalResolver.register(event, (_) {
       if (!mounted || !widget.controller.positions.contains(position)) return;
-      late final _WheelActivity motion;
-      motion = _WheelActivity(
-        position,
-        from: position.pixels,
-        target: target,
-        direction: delta.sign,
-        vsync: position.context.vsync,
-        onDispose: () {
-          if (identical(_motion, motion)) _motion = null;
-        },
-      );
-      position.beginActivity(motion);
-      _motion = motion;
+      if (motion != null) {
+        if (motion.target != target) {
+          motion.path.retarget(
+            position.pixels,
+            target,
+            continuing ? motion.velocity : 0,
+          );
+        }
+      } else {
+        late final _WheelActivity activity;
+        activity = _WheelActivity(
+          position,
+          _WheelSimulation(position.pixels, target),
+          onDispose: () {
+            if (identical(_motion, activity)) _motion = null;
+          },
+        );
+        position.beginActivity(activity);
+        _motion = activity;
+      }
       event.respond(allowPlatformDefault: false);
     });
   }
@@ -147,20 +154,13 @@ class _WheelMotionState extends State<_WheelMotion> {
 
 class _WheelActivity extends DrivenScrollActivity {
   _WheelActivity(
-    super.delegate, {
-    required super.from,
-    required this.target,
-    required this.direction,
-    required super.vsync,
+    ScrollPositionWithSingleContext position,
+    this.path, {
     required this.onDispose,
-  }) : super(
-         to: target,
-         duration: const Duration(milliseconds: 180),
-         curve: Curves.easeOutCubic,
-       );
+  }) : super.simulation(position, path, vsync: position.context.vsync);
 
-  final double target;
-  final double direction;
+  final _WheelSimulation path;
+  double get target => path.target;
   final VoidCallback onDispose;
 
   @override
@@ -185,4 +185,54 @@ class _WheelActivity extends DrivenScrollActivity {
     onDispose();
     super.dispose();
   }
+}
+
+// Keep one activity clock across wheel packets. Restarting its ticker on each
+// packet can keep every animation frame at time zero until the wheel stops.
+class _WheelSimulation extends Simulation {
+  _WheelSimulation(double from, this.target) {
+    retarget(from, target, 0);
+  }
+
+  static final _spring = SpringDescription.withDurationAndBounce(
+    duration: const Duration(milliseconds: 120),
+  );
+  late ScrollSpringSimulation _segment;
+  double target;
+  Duration _inputFrame = WidgetsBinding.instance.currentSystemFrameTimeStamp;
+  double _lastTime = 0;
+  double _start = 0;
+
+  void retarget(double from, double to, double velocity) {
+    _start = _lastTime;
+    target = to;
+    _segment = ScrollSpringSimulation(
+      _spring,
+      from,
+      to,
+      velocity,
+      tolerance: const Tolerance(distance: .25, velocity: 12),
+    );
+  }
+
+  @override
+  double x(double time) {
+    // A ticker started between frames reports zero on its first vsync.
+    // Count that frame, but never turn an idle gap into a large jump.
+    if (time == 0) {
+      final frame = WidgetsBinding.instance.currentSystemFrameTimeStamp;
+      final elapsed =
+          (frame - _inputFrame).inMicroseconds / Duration.microsecondsPerSecond;
+      _start -= elapsed.clamp(0.0, 1 / 60);
+      _inputFrame = frame;
+    }
+    _lastTime = time;
+    return _segment.x(time - _start);
+  }
+
+  @override
+  double dx(double time) => _segment.dx(time - _start);
+
+  @override
+  bool isDone(double time) => _segment.isDone(time - _start);
 }

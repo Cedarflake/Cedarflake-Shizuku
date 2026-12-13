@@ -79,10 +79,11 @@ Its scrollAnimation setting controls follow/line navigation, while Flutter point
 immediately. External controller-based wheel packages cannot attach through that public API.
 The shared ShizukuScrollBehavior therefore uses Flutter's public ScrollableDetails controller and
 PointerSignalResolver to add a scoped wheel input adapter. A translucent sibling listener retains
-native pointer dispatch to the lyric view. DrivenScrollActivity owns the short easing animation;
-no lyric renderer, parser, drag physics or global binding is replaced. Repeated wheel input keeps
-its accumulated target, reversal uses the displayed position, and pointer input, invalidated targets,
-hidden views and retirement cancel the adapter's activity. Lazy extent estimates retain valid motion.
+native pointer dispatch to the lyric view. One DrivenScrollActivity keeps its ticker across
+wheel events. Each same-direction update retargets a critically damped ScrollSpringSimulation
+from the displayed position and velocity. Reversal drops the pending distance and velocity.
+Pointer input, invalidated targets, hidden views and retirement cancel the activity.
+Lazy extent estimates retain valid motion.
 Reduced motion uses native immediate wheel movement. Enabling mouse in dragDevices reuses
 Flutter's existing ballistic scrolling.
 

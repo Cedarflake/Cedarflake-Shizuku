@@ -35,7 +35,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      Future<void> wheel(double delta) async {
+      Future<void> wheel(double delta, {Duration? frame}) async {
         await tester.sendEventToBinding(
           PointerScrollEvent(
             kind: PointerDeviceKind.mouse,
@@ -43,7 +43,7 @@ void main() {
             scrollDelta: Offset(0, delta),
           ),
         );
-        await tester.pump();
+        await tester.pump(frame);
       }
 
       await wheel(1200);
@@ -53,8 +53,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(controller.offset, closeTo(1200, .01));
 
-      await wheel(100);
-      await wheel(100);
+      // A wheel packet on every frame must not stall the list until release.
+      for (var i = 0; i < 10; i++) {
+        final before = controller.offset;
+        await wheel(20, frame: const Duration(milliseconds: 8));
+        expect(controller.offset, greaterThan(before));
+      }
+      expect(controller.offset, lessThan(1400));
       await tester.pumpAndSettle();
       expect(controller.offset, closeTo(1400, .01));
       await wheel(200);
