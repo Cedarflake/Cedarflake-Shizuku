@@ -17,16 +17,7 @@ class SettingsPage extends StatelessWidget {
   final ThemeController? theme;
 
   @override
-  Widget build(BuildContext context) => Navigator(
-    routeTraversalEdgeBehavior: TraversalEdgeBehavior.parentScope,
-    onGenerateRoute: (settings) => MaterialPageRoute<void>(
-      settings: settings,
-      requestFocus: false,
-      builder: _content,
-    ),
-  );
-
-  Widget _content(BuildContext context) {
+  Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
     final theme = Theme.of(context);
     return CustomScrollView(

@@ -138,11 +138,24 @@ class _ApplicationShell extends StatelessWidget {
         body: WindowFrame(
           controller: window,
           nativeRegions: nativeRegions,
-          child: library != null && selectFolder != null
-              ? _CloseFeedback(window: window, child: _libraryContent())
-              : _foundationContent(context),
+          child: _windowContent(),
         ),
       ),
+    );
+  }
+
+  Widget _windowContent() {
+    final hasLibrary = library != null && selectFolder != null;
+    Widget home(BuildContext context) => hasLibrary
+        ? _CloseFeedback(window: window, child: _libraryContent())
+        : _foundationContent(context);
+
+    // PlaybackWorkspace already owns the full-window navigator during playback.
+    if (hasLibrary && session != null) return Builder(builder: home);
+    return Navigator(
+      routeTraversalEdgeBehavior: TraversalEdgeBehavior.parentScope,
+      onGenerateRoute: (settings) =>
+          MaterialPageRoute<void>(settings: settings, builder: home),
     );
   }
 

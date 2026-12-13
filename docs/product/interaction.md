@@ -14,7 +14,7 @@ components and verify the actual window against the reference at each affected d
 - Place the Shizuku mark and name outside the rail. Tint the mark with the theme's primary
   color and align its left edge with the content surface. When the full brand and search
   field no longer fit, hide the pair and align the search field with that same edge.
-  Preserve the query and input focus across width changes. Windows and the license page use the full-color icon.
+  Preserve the query and input focus across width changes. Windows uses the full-color icon.
   Center the brand, 44dp search bar, rail menu and window controls on the same axis in the
   64dp application bar. Leave 10dp above and below search and preserve a draggable gap.
   Align the folder-import action with the library tabs.
@@ -53,8 +53,8 @@ components and verify the actual window against the reference at each affected d
   applies immediately and is retained across restarts; System follows Windows appearance. A rejected save keeps the current appearance and offers Retry in a snackbar.
   Theme changes preserve the current browser page and playback session.
   Group theme, playback calibration and application information under Personalization,
-  Playback and About. About displays the version and opens the framework license list
-  within the settings surface. Returning restores the original row and scroll position.
+  Playback and About. About displays the version and opens the full-window Material license page.
+  Keep window controls available and restore the focused row and scroll position on return.
 - Wave sync in Settings shows the current audio output and its saved correction.
   Preview a repeating beat and adjust the wave delay from 0 to 500 ms. The side buttons
   step by 5 ms. Reset sets the draft to zero. Follow beat accepts clicks or Space and

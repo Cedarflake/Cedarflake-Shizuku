@@ -143,17 +143,28 @@ void main() {
       });
     }
     expect(licensesFocused, isTrue);
+    final originalRow = tester.getRect(licenses);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.byType(LicensePage), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('window-maximize')).hitTestable(),
+      findsOneWidget,
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(LicensePage), findsNothing);
+    expect(tester.getRect(licenses), originalRow);
+
+    tester.view.physicalSize = const Size(1100, 760);
+    await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(find.byType(LicensePage), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byType(LicensePage), findsNothing);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    expect(find.byType(LicensePage), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('library-destination')));
     await tester.pumpAndSettle();

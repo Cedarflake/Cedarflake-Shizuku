@@ -3,9 +3,15 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ShizukuScrollBehavior extends MaterialScrollBehavior {
-  const ShizukuScrollBehavior({this.showScrollbars = true});
+  const ShizukuScrollBehavior({
+    this.showScrollbars = true,
+    this.symmetricGutter = false,
+  });
 
   final bool showScrollbars;
+
+  /// Keeps centered headers in place when a loading view becomes a list.
+  final bool symmetricGutter;
 
   // Covers the Material desktop track at its widest, including both margins.
   static const _gutter = 16.0;
@@ -31,7 +37,10 @@ class ShizukuScrollBehavior extends MaterialScrollBehavior {
     final vertical = axisDirectionToAxis(details.direction) == Axis.vertical;
     final content = showScrollbars && vertical
         ? Padding(
-            padding: const EdgeInsetsDirectional.only(end: _gutter),
+            padding: EdgeInsetsDirectional.only(
+              start: symmetricGutter ? _gutter : 0,
+              end: _gutter,
+            ),
             child: child,
           )
         : child;
