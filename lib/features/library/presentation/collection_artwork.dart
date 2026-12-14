@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../application/library_controller.dart';
+import '../application/library_gateway.dart';
 import '../domain/library_snapshot.dart';
 import '../domain/personal_library.dart';
 import '../domain/personal_lists.dart';
@@ -111,9 +112,18 @@ class _PlaylistArtworkState extends State<PlaylistArtwork> {
 
   void _load() {
     final list = widget.playlist;
-    _custom = list != null && list.customCover
-        ? widget.library.collections.playlistCover(list.id, list.revision)
-        : null;
+    _custom = list != null && list.customCover ? _readCover(list) : null;
+  }
+
+  Future<Uint8List?> _readCover(Playlist list) async {
+    try {
+      return await widget.library.collections.playlistCover(
+        list.id,
+        list.revision,
+      );
+    } on LibraryFailure {
+      return null;
+    }
   }
 
   @override

@@ -136,8 +136,14 @@ void main() {
       await _tap(tester, _item('track-48'));
       expect(ids().take(3), [48, 47, 46]);
       expect(_item('playlist-locate'), findsNothing);
-      await tester.drag(_item('track-46'), const Offset(0, -188));
+      final position = Scrollable.of(tester.element(_item('track-48')))
+          .position;
+      position.jumpTo(position.maxScrollExtent);
       await finishTransitions(tester);
+      await _tap(tester, _item('track-choice-1'));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await finishTransitions(tester);
+      expect(_item('track-1').hitTestable(), findsOneWidget);
       await _tap(tester, _item('playlist-locate'));
       expect(_item('track-48').hitTestable(), findsOneWidget);
       expect(opened(), ['song-7.flac', 'song-2.flac', 'song-48.flac']);

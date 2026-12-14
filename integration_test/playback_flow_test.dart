@@ -314,7 +314,17 @@ void main() {
       find.byKey(const ValueKey('now-playing-back')).hitTestable(),
       findsOneWidget,
     );
-    await tester.tap(find.byKey(const ValueKey('play-pause')));
+    // The back control can receive input before the outgoing bar has
+    // retired. Wait for the transport to have one active owner.
+    final transport = find.byKey(const ValueKey('play-pause'));
+    await pumpUntil(
+      tester,
+      () =>
+          transport.evaluate().length == 1 &&
+          transport.hitTestable().evaluate().isNotEmpty &&
+          tester.widget<IconButton>(transport).onPressed != null,
+    );
+    await tester.tap(transport);
     await pumpUntil(
       tester,
       () => playback.snapshot.phase == PlaybackPhase.paused,

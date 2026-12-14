@@ -17,6 +17,7 @@ import 'library_songs_view.dart';
 import 'personal_songs.dart';
 import 'playlist_actions.dart';
 import 'playlist_editor.dart';
+import 'playlist_scroll.dart';
 import 'song_actions.dart';
 import 'song_selection.dart';
 import 'song_tile.dart';
@@ -34,7 +35,9 @@ class PlaylistDetail extends StatefulWidget {
 }
 
 class _PlaylistDetailState extends State<PlaylistDetail> {
-  final _locator = LibrarySongLocator(pinnedExtent: _PlaylistHeader.collapsed);
+  final _locator = LibrarySongLocator(
+    pinnedExtent: PlaylistScrollPhysics.collapsed,
+  );
   List<int>? _pending;
   Playlist? _dragged;
 
@@ -56,10 +59,10 @@ class _PlaylistDetailState extends State<PlaylistDetail> {
   }
 
   void _reorder(int from, int to) {
-    final original = _dragged;
-    if (original == null ||
-        original.revision != widget.playlist.revision ||
-        from == to) {
+    // Accessibility move actions do not start a pointer drag.
+    final original = _dragged ?? widget.playlist;
+    _dragged = null;
+    if (original.revision != widget.playlist.revision || from == to) {
       return;
     }
     final order = original.trackIds.toList();
@@ -104,7 +107,7 @@ class _PlaylistDetailState extends State<PlaylistDetail> {
           CustomScrollView(
             controller: _locator.scroll,
             key: PageStorageKey(('playlist', data.id)),
-            physics: TrackListPhysics(),
+            physics: PlaylistScrollPhysics(),
             scrollCacheExtent: TrackListPhysics.cacheExtent,
             slivers: [
               SliverPersistentHeader(
@@ -133,6 +136,7 @@ class _PlaylistDetailState extends State<PlaylistDetail> {
                     itemCount: tracks.length,
                     onReorderStart: (_) => _dragged = data,
                     onReorderItem: _reorder,
+                    dragBoundaryProvider: playlistDragBoundary,
                     proxyDecorator: (child, _, animation) => actions.wrap(
                       Material(
                         shape: RoundedRectangleBorder(
@@ -155,24 +159,26 @@ class _PlaylistDetailState extends State<PlaylistDetail> {
                         playTrack: (track) => actions.play?.call(
                           results.select(track, origin: data.name),
                         ),
-                        drag: ReorderableDragStartListener(
-                          key: ValueKey('playlist-drag-${track.id}'),
-                          enabled: _pending == null && !selection.active,
-                          index: index,
-                          child: MouseRegion(
-                            cursor: SystemMouseCursors.grab,
-                            child: Tooltip(
-                              message: s.sortByDrag,
-                              child: const SizedBox.square(
-                                dimension: 40,
-                                child: Icon(
-                                  Symbols.drag_indicator_rounded,
-                                  size: 20,
+                        drag: selection.active
+                            ? null
+                            : ReorderableDragStartListener(
+                                key: ValueKey('playlist-drag-${track.id}'),
+                                enabled: _pending == null,
+                                index: index,
+                                child: MouseRegion(
+                                  cursor: SystemMouseCursors.grab,
+                                  child: Tooltip(
+                                    message: s.sortByDrag,
+                                    child: const SizedBox.square(
+                                      dimension: 40,
+                                      child: Icon(
+                                        Symbols.drag_indicator_rounded,
+                                        size: 20,
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
-                          ),
-                        ),
                       );
                     },
                   ),
@@ -195,9 +201,9 @@ class _ToolbarHeader extends SliverPersistentHeaderDelegate {
   _ToolbarHeader(this.bar);
   final Widget bar;
   @override
-  double get minExtent => 56;
+  double get minExtent => PlaylistScrollPhysics.selection;
   @override
-  double get maxExtent => 56;
+  double get maxExtent => PlaylistScrollPhysics.selection;
   @override
   Widget build(
     BuildContext context,
@@ -225,10 +231,9 @@ class _PlaylistHeader extends SliverPersistentHeaderDelegate {
   final Widget locator;
 
   @override
-  double get minExtent => collapsed;
-  static const collapsed = 64.0;
+  double get minExtent => PlaylistScrollPhysics.collapsed;
   @override
-  double get maxExtent => 128;
+  double get maxExtent => PlaylistScrollPhysics.expanded;
 
   @override
   Widget build(
