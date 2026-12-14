@@ -243,11 +243,12 @@ class _LibraryPageState extends State<LibraryPage> {
     return LibrarySongsView(
       locator: _locator,
       controller: controller,
-      listKey: search
+      listKey: browser.searching
           ? ValueKey((
               browser.text,
               browser.searchType,
               browser.searchScope?.key,
+              current?.key,
             ))
           : current != null
           ? PageStorageKey(current.key)

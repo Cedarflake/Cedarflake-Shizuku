@@ -290,7 +290,25 @@ void main() {
       }
 
       Finder byKey(String key) => find.byKey(ValueKey(key));
+      final field = find.byType(EditableText);
+      Future<void> filter(String choice) async {
+        await tap(byKey('library-search-menu'));
+        await tap(byKey('search-$choice'));
+      }
+
       await tap(byKey('folders-destination'));
+      await tester.enterText(field, 'North');
+      await finishTransitions(tester);
+      await filter('all');
+      expect(byKey('track-1'), findsOneWidget);
+      await filter('current');
+      expect(byKey('track-1'), findsOneWidget);
+      expect(byKey('track-2'), findsOneWidget);
+      await filter('albums');
+      await tap(find.text('North').first);
+      await tap(byKey('settings'));
+      await tap(byKey('folders-destination'));
+      expect(tester.widget<EditableText>(field).controller.text, isEmpty);
       await tap(find.text('Music'));
       final subfolders = byKey('collection-subfolders');
       expect(subfolders, findsOneWidget);
@@ -318,7 +336,6 @@ void main() {
       await tap(find.text('North').first);
       await tap(byKey('collection-play'));
       expect(ids(), [3, 1]);
-      final field = find.byType(EditableText);
       await tester.showKeyboard(field);
       tester.testTextInput.updateEditingValue(
         const TextEditingValue(
@@ -358,12 +375,12 @@ void main() {
       expect(byKey('track-2'), findsNothing);
       expect(byKey('collection-back'), findsOneWidget);
       await tap(byKey('folders-destination'));
-      expect(tester.widget<EditableText>(field).controller.text, 'Cold');
-      Future<void> filter(String choice) async {
-        await tap(byKey('library-search-menu'));
-        await tap(byKey('search-$choice'));
-      }
-
+      expect(tester.widget<EditableText>(field).controller.text, isEmpty);
+      expect(byKey('track-2'), findsOneWidget);
+      expect(byKey('track-3'), findsNothing);
+      await tester.enterText(field, 'Cold');
+      await finishTransitions(tester);
+      expect(byKey('track-3'), findsOneWidget);
       await filter('current');
       expect(byKey('track-3'), findsNothing);
       await tester.enterText(field, 'nort');

@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -121,42 +119,38 @@ class _SearchMenu extends StatefulWidget {
 }
 
 class _SearchMenuState extends State<_SearchMenu> {
-  late double _typeWidth;
-  late double _scopedWidth;
+  late double _menuWidth;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final s = AppLocalizations.of(context);
-    // MenuAnchor positions the start edge. Measure each label set only when
-    // the locale, theme or text scale changes, never on each keystroke.
-    double width(Iterable<String> labels) => TextPainter.computeWidth(
-      text: TextSpan(
-        text: labels.join('\n'),
-        style: Theme.of(context).textTheme.labelLarge,
-      ),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-    );
+    final labels = [
+      for (final type in LibrarySection.values) sectionName(s, type),
+      s.searchHere,
+      s.searchLibrary,
+    ];
     // The leading column is 40dp. The two insets and label gap are 8dp each.
-    const insets = 40.0 + 3 * 8;
-    _typeWidth =
-        insets +
-        width(LibrarySection.values.map((type) => sectionName(s, type)));
-    _scopedWidth = math.max(
-      _typeWidth,
-      insets + width([s.searchHere, s.searchLibrary]),
-    );
+    _menuWidth =
+        40 +
+        3 * 8 +
+        TextPainter.computeWidth(
+          text: TextSpan(
+            text: labels.join('\n'),
+            style: Theme.of(context).textTheme.labelLarge,
+          ),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        );
   }
 
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
     final browser = widget.browser;
-    final local = browser.searchScope != null;
+    final local = browser.searchCurrent;
     final selected = sectionName(s, browser.searchType);
-    final scope = browser.searchOrigin;
-    final menuWidth = scope == null ? _typeWidth : _scopedWidth;
+    final scope = browser.searchScope;
 
     Widget choice(
       String key,
@@ -196,9 +190,9 @@ class _SearchMenuState extends State<_SearchMenu> {
       crossAxisUnconstrained: false,
       style: MenuStyle(
         alignment: AlignmentDirectional.bottomEnd,
-        minimumSize: WidgetStatePropertyAll(Size(menuWidth, 0)),
+        minimumSize: WidgetStatePropertyAll(Size(_menuWidth, 0)),
       ),
-      alignmentOffset: Offset(_searchEndPadding - menuWidth, 6),
+      alignmentOffset: Offset(_searchEndPadding - _menuWidth, 6),
       reservedPadding: const EdgeInsets.all(16),
       semanticLabel: s.filterSearch,
       animated:
@@ -219,23 +213,21 @@ class _SearchMenuState extends State<_SearchMenu> {
             type == browser.searchType,
             () => browser.filterSearch(type: type),
           ),
-        if (scope != null) ...[
-          const Divider(height: 1),
-          choice(
-            'search-current',
-            s.searchHere,
-            Symbols.my_location_rounded,
-            local,
-            () => browser.filterSearch(currentOnly: true),
-          ),
-          choice(
-            'search-all',
-            s.searchLibrary,
-            Symbols.library_music_rounded,
-            !local,
-            () => browser.filterSearch(currentOnly: false),
-          ),
-        ],
+        const Divider(height: 1),
+        choice(
+          'search-current',
+          s.searchHere,
+          Symbols.my_location_rounded,
+          local,
+          () => browser.filterSearch(currentOnly: true),
+        ),
+        choice(
+          'search-all',
+          s.searchLibrary,
+          Symbols.library_music_rounded,
+          !local,
+          () => browser.filterSearch(currentOnly: false),
+        ),
       ],
       builder: (context, menu, _) => SizedBox.square(
         dimension: 40,
@@ -243,7 +235,7 @@ class _SearchMenuState extends State<_SearchMenu> {
           key: const ValueKey('library-search-menu'),
           tooltip: s.scopedResults(
             selected,
-            local ? groupName(s, scope!) : s.searchLibrary,
+            scope == null ? s.searchLibrary : groupName(s, scope),
           ),
           onPressed: () => menu.isOpen ? menu.close() : menu.open(),
           icon: const Icon(Symbols.arrow_drop_down_rounded),

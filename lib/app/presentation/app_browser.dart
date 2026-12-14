@@ -73,7 +73,7 @@ class _AppBrowserState extends State<AppBrowser> {
     final destination = BrowseDestination.values[index];
     if (destination != _browser.destination) {
       _browser.navigate(destination);
-      _search.text = _browser.text;
+      _search.clear();
     }
     setState(() => _settings = false);
   }
@@ -133,7 +133,12 @@ class _AppBrowserState extends State<AppBrowser> {
                 selectedIndex: _settings ? null : _browser.destination.index,
                 onDestinationSelected: _navigate,
                 onImport: busy ? null : _import,
-                onSettings: () => setState(() => _settings = true),
+                onSettings: () {
+                  if (_settings) return;
+                  _browser.resetSearch();
+                  _search.clear();
+                  setState(() => _settings = true);
+                },
               ),
               Expanded(
                 child: Column(

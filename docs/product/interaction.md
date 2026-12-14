@@ -183,8 +183,9 @@ list. Tab state layers round the upper corners and meet the divider at the botto
 
 Library subviews share an optically centered empty-state layout with an icon, title and action guidance.
 
-Library and Folders share one catalog and queue. Switching destinations preserves the active
-library tab, directory path, each destination's search context and list position.
+Library and Folders share one catalog and queue. Switching rail destinations, including Settings,
+clears the query, result details and search filters. Keep the active library tab, directory path
+and browsing position. Expanding or collapsing the rail leaves search intact.
 Loading, an empty library, no search results and unavailable sources have separate states and
 actions appropriate to the current operation. Unimplemented capabilities do not appear as working
 controls in a delivered stage.
@@ -207,10 +208,11 @@ controls in a delivered stage.
 - Album identity combines the album name and containing folder. Order by disc, then track
   number, then title by default. Present explicit multiple credits in each matching group.
   Keep the chosen order separately for each Library tab and for Folders.
-- Search defaults to songs across the catalog. The trailing menu selects one result type
-  among songs, albums, artists, genres and folders. Show the selected type and its count
-  in the existing header. Inside an album, artist or directory, the menu can limit results
-  to the starting collection. Include subdirectories and retain the scope in result details.
+- The search menu always offers one result type (songs by default, albums, artists, genres
+  or folders) and one scope (Current or Library). At the top level, select Current by default.
+  Both scopes cover the entire catalog there. Inside a collection, default to Library and
+  let Current limit results to the starting collection, including subdirectories.
+  Retain that scope in result details. Show the selected type and count in the existing header.
   Clearing the query restores the prior tab or directory. Selecting a song uses the ordered
   song results. Changing filters, browsing and catalog updates leave the current queue intact.
 - Update registered folders in the background. Dim missing songs and unavailable sources,

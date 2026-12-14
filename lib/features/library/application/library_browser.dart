@@ -14,14 +14,11 @@ abstract interface class LibrarySortStore {
 
 enum BrowseDestination { library, folders }
 
-class _BrowseView {
-  _BrowseView(this.section);
-
-  LibrarySection section;
+class _SearchState {
   String text = '';
-  final searchRoute = <LibraryGroup>[];
-  LibrarySection searchType = LibrarySection.songs;
-  bool currentOnly = false;
+  final route = <LibraryGroup>[];
+  LibrarySection type = LibrarySection.songs;
+  bool? currentOnly;
 }
 
 class LibraryBrowser extends ChangeNotifier {
@@ -46,13 +43,9 @@ class LibraryBrowser extends ChangeNotifier {
   late LibrarySnapshot _catalog;
   final _orders = <LibrarySection, LibrarySort>{};
   final _locations = <LibrarySection, List<LibraryGroup>>{};
-  final _libraryView = _BrowseView(LibrarySection.songs);
-  final _folderView = _BrowseView(LibrarySection.folders);
+  LibrarySection _libraryTab = LibrarySection.songs;
   BrowseDestination _destination = BrowseDestination.library;
-  _BrowseView get _view => switch (_destination) {
-    BrowseDestination.library => _libraryView,
-    BrowseDestination.folders => _folderView,
-  };
+  _SearchState _search = _SearchState();
   Timer? _typing;
   bool _disposed = false;
   bool _working = false;
@@ -62,36 +55,35 @@ class LibraryBrowser extends ChangeNotifier {
   LibraryResults results = const LibraryResults();
 
   BrowseDestination get destination => _destination;
-  LibrarySection get section => _view.section;
-  String get text => _view.text;
+  LibrarySection get section => _destination == BrowseDestination.folders
+      ? LibrarySection.folders
+      : _libraryTab;
+  String get text => _search.text;
   bool get searching => text.isNotEmpty;
   List<LibraryGroup> get path =>
-      searching ? _view.searchRoute : (_locations[section] ?? const []);
+      searching ? _search.route : (_locations[section] ?? const []);
   LibraryGroup? get current => path.lastOrNull;
-  LibrarySection get searchType => _view.searchType;
-  LibraryGroup? get searchOrigin {
-    final origin = _locations[section]?.lastOrNull;
-    return switch (origin?.key.section) {
-      LibrarySection.albums ||
-      LibrarySection.artists ||
-      LibrarySection.folders => origin,
-      _ => null,
-    };
-  }
+  LibrarySection get searchType => _search.type;
 
-  LibraryGroup? get searchScope => _view.currentOnly ? searchOrigin : null;
+  // At the root both choices query the same catalog, but the menu still
+  // reflects the user's choice. Result details never become the search origin.
+  LibraryGroup? get _searchOrigin => _locations[section]?.lastOrNull;
+  bool get searchCurrent => _search.currentOnly ?? (_searchOrigin == null);
+  LibraryGroup? get searchScope => searchCurrent ? _searchOrigin : null;
   LibrarySection get sortScope =>
       current?.key.section ?? (searching ? searchType : section);
   LibrarySort get sort => _orders[sortScope]!;
 
   void filterSearch({LibrarySection? type, bool? currentOnly}) {
     final next = type ?? searchType;
-    final local = (currentOnly ?? _view.currentOnly) && searchOrigin != null;
-    if (next == searchType && local == _view.currentOnly) return;
-    _view.searchType = next;
-    _view.currentOnly = local;
-    if (searching) {
-      _view.searchRoute.clear();
+    final local = currentOnly ?? searchCurrent;
+    if (next == searchType && local == searchCurrent) return;
+    final previousScope = searchScope;
+    final typeChanged = next != searchType;
+    _search.type = next;
+    _search.currentOnly = local;
+    if (searching && (typeChanged || previousScope != searchScope)) {
+      _search.route.clear();
       _refresh();
     } else {
       notifyListeners();
@@ -117,11 +109,7 @@ class LibraryBrowser extends ChangeNotifier {
     }
     final oldSources = _catalog.sources;
     _catalog = next;
-    for (final route in [
-      _libraryView.searchRoute,
-      _folderView.searchRoute,
-      ..._locations.values,
-    ]) {
+    for (final route in [_search.route, ..._locations.values]) {
       final id = route.firstOrNull?.key.sourceId;
       if (id != null &&
           !next.sources.any(
@@ -138,30 +126,41 @@ class LibraryBrowser extends ChangeNotifier {
   void navigate(BrowseDestination destination) {
     if (_destination == destination) return;
     _destination = destination;
+    _search = _SearchState();
     _refresh();
+  }
+
+  void resetSearch() {
+    final hadQuery = searching;
+    _search = _SearchState();
+    if (hadQuery) {
+      _refresh();
+    } else {
+      notifyListeners();
+    }
   }
 
   void selectTab(LibrarySection tab) {
     assert(_destination == BrowseDestination.library && !searching);
     assert(tab != LibrarySection.folders);
     if (section == tab) return;
-    _libraryView.currentOnly = false;
-    _libraryView.section = tab;
+    _search.currentOnly = null;
+    _libraryTab = tab;
     _refresh();
   }
 
   void search(String value) {
     final next = value.trim();
     if (text == next) return;
-    _view.text = next;
-    _view.searchRoute.clear();
+    _search.text = next;
+    _search.route.clear();
     _refresh(debounce: searching);
   }
 
   void open(LibraryGroup group) {
-    if (!searching) _view.currentOnly = false;
+    if (!searching) _search.currentOnly = null;
     final route = searching
-        ? _view.searchRoute
+        ? _search.route
         : _locations.putIfAbsent(section, () => []);
     route.add(group);
     _refresh();
@@ -211,7 +210,7 @@ class LibraryBrowser extends ChangeNotifier {
   }
 
   void openPlayingFolder(List<LibraryGroup> route) {
-    _view.currentOnly = false;
+    _search.currentOnly = null;
     _locations[LibrarySection.folders] = route;
     _refresh();
   }
@@ -219,7 +218,7 @@ class LibraryBrowser extends ChangeNotifier {
   void backTo(int depth) {
     final route = path;
     if (depth < 0 || depth >= route.length) return;
-    if (!searching) _view.currentOnly = false;
+    if (!searching) _search.currentOnly = null;
     route.removeRange(depth, route.length);
     _refresh();
   }
