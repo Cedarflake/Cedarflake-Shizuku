@@ -21,10 +21,10 @@ domain values. Playback policy stays outside this worker.
 | `audio_metadata_reader` | 1.8.1 with the documented local Buffer patch | MIT | Read-only music tags, duration and embedded images |
 | `image` | 4.13.1 | MIT | Bounded first-frame decoding and preview encoding in the library worker |
 | `sqlite3` | 3.9.2 | MIT wrapper; SQLite public domain | Catalog and retained scan work |
-| `file_selector` | 1.1.0 | BSD-3-Clause | Native folder selection |
+| `file_selector` | 1.1.0 | BSD-3-Clause | Native folder and file selection, including save destinations |
 | `path_provider` | 2.1.6 | BSD-3-Clause | Default application storage |
 | `path` | 1.9.1 | BSD-3-Clause | Platform paths |
-| `ffi` | 2.2.0 | BSD-3-Clause | Read Windows file attributes without hydrating cloud files |
+| `ffi` | 2.2.0 | BSD-3-Clause | Windows file attributes, identity, write leases and verified replacement |
 
 `flutter_taglib` 1.7.0 requires `code_assets` 1.x, while the admitted window stack requires 2.x.
 The chosen Dart parser resolves with the existing dependency graph and can be exercised with small
@@ -66,8 +66,8 @@ retaining transactions, unique constraints and an explicit repository boundary.
   Database failures retain current work and fail the scan instead of becoming file warnings.
 - Stop and shutdown join active work before retiring the worker and database. Interrupted or
   unavailable sources retain their catalog and work; unavailable sources are not reported complete.
-- Reparse points and offline/recall placeholders are skipped. Root overlap is rejected. Source files
-  are opened for reading only, and no tag-writing API is exposed.
+- Scanning skips reparse points and offline/recall placeholders and rejects overlapping roots.
+  It opens source media read-only. Explicit [tag editing](#tag-editing) owns media writes.
 - Derived artwork is stored separately, with 256 MiB and 4,096-file limits enforced before each
   write, including the temporary file. Initialization removes orphaned and partial files;
   cancellation does not postpone the budget. Eviction clears derived references and marks their
@@ -127,7 +127,62 @@ before preview generation, and decoding runs outside the UI isolate.
 The parser originally allocated directly from declared tag lengths. A local copy applies allocation
 and cumulative-read limits at its shared Buffer boundary; the original license is retained. The
 [upstream record](../../third_party/audio_metadata_reader/UPSTREAM.md) owns the patch, limits and
-removal condition. This avoids implementing separate format parsers in the application.
+removal condition.
+
+## Personal collections
+
+The v5 to v6 migration runs inside the startup transaction. It preserves row IDs, tokens and
+legacy lyric-offset keys, makes folder ownership optional and checks foreign keys before commit.
+The pinned SQLite build supports [removing a NOT NULL constraint](https://www.sqlite.org/lang_altertable.html).
+A track stays in the catalog while any registered folder, playlist or favorite refers to it.
+Removing the last reference prunes the catalog entry. A missing file keeps its references.
+A detached recording is checked in batches of up to 128 without enumerating its directory.
+
+Playlist membership stores an ordinal, enforces unique track IDs and checks available Windows
+file keys to detect hard links. A revision guards reorder, removal and editor saves against
+a stale view. Albums use the folded album title and Windows parent directory in both the
+browser and the store. Album membership and individual likes are independent. Custom playlist
+covers live in SQLite. Cache eviction cannot reset one to automatically selected artwork.
+
+The [local playlist adapter](../../lib/features/library/adapters/local_playlist.dart) accepts
+at most 16 MiB and 100,000 entries. Resolve local paths relative to the playlist and exclude
+network locations and streams. M3U8 is UTF-8. Legacy M3U can fall back to the Windows code
+page. Export UTF-8 in list order, protecting relative names that start with a comment marker.
+New detached rows are hidden until the membership transaction commits. Cancellation and
+startup prune unreferenced rows. A verified file move joins the import transaction.
+
+When a folder is explicitly rebound, an independent playlist may already reference the
+destination path. Only reconcile matching file identities, matching copy signatures or
+unresolved path placeholders. Reject conflicting evidence before changing references.
+Keep the folder song's token, combine likes and listening totals, and retain the first
+occurrence in each playlist. Update saved queues in the same transaction. Connection-local
+aliases resolve later events from a still-open session until the worker closes.
+
+## Tag editing
+
+The [tag adapter](../../lib/features/tags/adapters/local_tag_editor.dart) reads semantic
+fields through the existing parser and preserves untouched ID3 frames and FLAC metadata
+blocks. The bundled [ID3 writer](../../third_party/audio_metadata_reader/lib/src/writers/id3v4_writer.dart)
+and [FLAC writer](../../third_party/audio_metadata_reader/lib/src/writers/flac_writer.dart)
+reconstruct metadata from modeled fields. The ID3 writer also changes the tag version.
+The separate edit path retains private data and streams the audio through bounded buffers.
+
+Admit ordinary local MP3 files with ID3v2.3, ID3v2.4 or no tags, and native FLAC files.
+Keep unsupported layouts, unsafe links, read-only files and placeholders out of the writer.
+Limit a source to 2 GiB, the header to 16 MiB and 4,096 fields, and replacement artwork to a
+single JPEG or PNG frame within 8 MiB and 4096 × 4096 pixels.
+
+A draft identifies a catalog token, path, file identity and header revision. The worker
+serializes saves with scans. Recheck each revision under a Windows writer lease and pin
+the source against renames during staging. Verify the requested fields and compare the
+audio byte for byte before calling [ReplaceFileW](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-replacefilew)
+on the same volume. Remove the recovery copy only after checking the installed identity.
+A failed catalog refresh after replacement requires a rescan. Do not write that file twice.
+
+Publish the refreshed track and playback cursor together. Stopping a batch finishes the
+current file and retains unsaved edits with their original numbering. A future metadata
+library must pass the same preservation, locking, concurrent-change and failure checks
+before replacing this adapter.
 
 ## Validation and replacement
 

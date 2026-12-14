@@ -17,6 +17,9 @@ from candidates and link to the relevant integration decisions.
 | R4 follow-up | Tempo-driven wave | BASS 2.4.18.3 + BASS FX 2.4.12.6 offline detection, 40–320 BPM; existing libmpv supplies bounded silent decoding; [ADR 0006](../architecture/0006-playback-tempo.md) owns licensing, estimation limits and retirement |
 | R5 | Catalog browsing | Existing SQLite snapshot, Dart background projections, Material tabs, menus and search bar, native ordering preferences |
 | R5 | Automatic updates | Dart filesystem notifications, catalog reconciliation and Windows file identity through the existing FFI dependency |
+| R6 | Personal collections and exchange | SQLite worker, file_selector 1.1.0, Dart text codecs and Windows path handling in [ADR 0003](../architecture/0003-local-library-storage.md#personal-collections) |
+| R6 | Playback and window restoration | Existing session, [SQLite checkpoint and history](../architecture/0004-basic-playback.md#session-recovery-and-history), window_manager and nativeapi preferences |
+| R6 | Tag editing | Patched audio_metadata_reader, image, crypto and Windows FFI through the [tag adapter](../architecture/0003-local-library-storage.md#tag-editing) |
 
 [ADR 0003](../architecture/0003-local-library-storage.md) owns the library admissions.
 Drift remains an option if later relational/reactive requirements justify migration. Playback
@@ -48,8 +51,6 @@ and [plugin builder](https://github.com/material-foundation/flutter-packages/blo
 | --- | --- | --- | --- |
 | R4 | Layout, color and motion | Material components, theme parameters and existing supporting-panel/Slider extensions; official `material_color_utilities` 0.13.0 supplies image quantization/score and `ColorScheme.fromSeed` generates the scheme; Flutter routes, clipping, Hero and animation primitives compose the container transition | Compose the accepted layout; connect artwork changes, bounded caching and fallback; reject stale results. Reuse the official algorithms with bounded decode/disposal; keep content at its own layout size while the container and shared cover transition; no separate motion engine. |
 | R4 | Lyrics | Existing metadata readers expose lyrics; `flutter_lyric` 4.1.0 supplies parsing and scrolling presentation | Connect bounded source reads and playback time; configure manual browsing/return and persist offsets. Supply Material styling, keyboard/semantics and reduced motion through public APIs; see the [listening boundary](../architecture/0005-listening-presentation.md). |
-| R6 | Collections and restoration | Existing SQLite transactions/migrations, session snapshots and window adapter | Define durable favorites, playlist membership, history and restore policy. Evaluate a local-file M3U/M3U8 codec for exchange; do not introduce a second storage engine by default. |
-| R6 | File tag editing | Check the existing metadata package's writers and maintained TagLib integrations against supported containers | Verify round trips on disposable copies, preservation of audio, artwork and unrelated tags, concurrent changes, read-only files and failed saves before enabling writes per format. |
 | R7 | Windows controls and player forms | Backend media-session API/Windows SMTC, admitted window operations and shared Material presentation; `tray_manager` is the tray candidate | Route media actions through one session owner, retire subscriptions and share state across views. Inspect backend automatic command handling before wiring callbacks to avoid duplicate execution. |
 | R8 | Playback speed | Existing backend `setRate` and `setPitchCorrection` | Use the media clock for seek, lyrics, waveform motion and Windows media position. Check rate changes, pause/resume and track transitions. |
 | R8 | Continuous playback | Backend `setGapless`, prefetch and native playlist capabilities | Adapt native lifetime and upcoming-track handoff while preserving application queue policy. The current one-player-per-source lifecycle must change before gapless can be qualified. |
@@ -78,9 +79,11 @@ and [plugin builder](https://github.com/material-foundation/flutter-packages/blo
   integration surfaces. Current basic-playback acceptance does not qualify these later workflows.
 - [tray_manager](https://pub.dev/packages/tray_manager) and [msix](https://pub.dev/packages/msix)
   remain candidates; check the selected versions against the pinned Windows/native dependency graph.
-- The M3U/M3U8 codec and crossfade path remain unresolved. Check available implementations when
-  R6/R8 starts, including local paths and encodings for playlists and lifecycle/mixing for crossfade.
-  No implementation has been admitted for these gaps.
+- [m3u 1.0.3](https://pub.dev/packages/m3u) and [m3u_nullsafe 1.0.4](https://pub.dev/packages/m3u_nullsafe)
+  document whole-string parsing. The application still needs local file admission, Windows path
+  resolution, text encoding and export. Reuse Dart's line splitter, codecs and the existing path
+  library for this limited format.
+- The crossfade path remains open for R8. Qualify lifecycle and mixing together.
 
 ## Selection boundary
 

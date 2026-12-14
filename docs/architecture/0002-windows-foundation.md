@@ -86,6 +86,12 @@ The native adapter removes its close interceptor before submitting the final clo
 it if submission fails. Removing an interceptor after submission would cancel its queued native
 deferral. A successful submission keeps controls in the closing state until Windows exits.
 
+The window adapter keeps the last normal rectangle and maximized state together in a
+native preference. Moving and sizing coalesce over 400 ms. Closing flushes pending changes.
+Choose the work area with the largest intersection and fit the normal rectangle to it
+before maximizing. Recenter an off-screen rectangle on the first available display.
+An isolated test catalog leaves the normal window preference untouched.
+
 The first supported UI language is Simplified Chinese. ARB resources and Flutter's `gen-l10n`
 generate application messages. The application explicitly supplies the official Material UI
 localization delegates. The selected generator uses the Material UI delegates directly; the old
@@ -133,8 +139,9 @@ only after acknowledgement. Startup and shutdown races have bounded waits and ex
 Retain pending requests until the Dart activation owner is ready. Isolated acceptance catalogs use
 a separate instance namespace so tests do not activate a user's normal player.
 
-The application activation owner resolves local file arguments and calls the existing playback
-controller. The playback controller retains latest-request authority and joined backend retirement.
+The application activation owner resolves local file arguments and captures the regular
+session before [temporary playback](0004-basic-playback.md#session-recovery-and-history).
+The playback controller retains latest-request authority and joined backend retirement.
 External tracks have no catalog identifier; opening them does not register a library source.
 Stop accepting activation before playback shutdown, and retain the process lock until the native
 window has been destroyed.
@@ -143,6 +150,21 @@ The already-transitive `nativeapi` 0.6.3 single-instance API was inspected. Its 
 not distinguish successful secondary delivery from transport failure, and the Windows transport
 has no acknowledgement. Use the narrow runner bridge until an admitted maintained API provides
 bounded, acknowledged forwarding and startup buffering. No additional native dependency is required.
+
+## Playlist interaction
+
+Keep action input, focus and accessibility on Material controls. Only the artwork changes
+faces during selection. Reduced motion presents the new face immediately. The visible order
+owns the selection so scrolling a row offscreen cannot lose it.
+
+Use [SliverReorderableList](https://api.flutter.dev/flutter/widgets/SliverReorderableList-class.html)
+with its drag listeners and automatic edge scrolling. A viewport-only boundary prevents
+dragging past visible rows. Constrain the proxy to the complete sliver extent through
+[dragBoundaryProvider](https://api.flutter.dev/flutter/widgets/SliverReorderableList/dragBoundaryProvider.html).
+Default range maintenance leaves a valid old offset in place when the taller header returns,
+which can move the selected row out of view. The playlist's
+[dimension adjustment](https://api.flutter.dev/flutter/widgets/ScrollPhysics/adjustPositionForNewDimensions.html)
+compensates for this header change and preserves the shared thumb-drag behavior.
 
 ## Supporting-panel motion
 

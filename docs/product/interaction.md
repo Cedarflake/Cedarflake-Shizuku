@@ -184,9 +184,12 @@ generic. Source registration does not move, rename or duplicate the original col
 
 Song information opens from a song row's menu, a queue entry or the Now playing title
 context menu. Show artwork, original tags, duration, file location, size and available audio
-properties in one selectable, read-only dialog. Resolve moved entries at invocation. When
+properties in one selectable, read-only dialog. Include the play count for a catalog song.
+Resolve moved entries at invocation. When
 a file is offline, show the stored details and mark the file unavailable.
 The edit action follows the [tag editing contract](personal-library.md#tag-editing).
+Returning from a single edit refreshes the information dialog. Returning from a batch
+restores keyboard access to the selected rows.
 
 The tab divider spans the content surface. The first tab label aligns with the start of the
 list. Tab state layers round the upper corners and meet the divider at the bottom.

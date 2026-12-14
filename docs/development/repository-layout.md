@@ -11,14 +11,14 @@ The [architecture decision](../architecture/0001-flutter-application-boundaries.
 | `lib/app/activation` | Desktop launch arguments and their application handoff |
 | `lib/app/bootstrap` | Production composition, startup and joined shutdown |
 | `lib/app/*.dart` | Cross-feature playback selections and song details |
-| `lib/audio` | Shared song identity, supported inputs, file access and read-only metadata adapters |
+| `lib/audio` | Shared identity, supported inputs, local file exchange and read-only metadata adapters |
 | `lib/app/presentation` | Feature-independent theme and visual primitives |
 | `lib/app/window` | Desktop window contracts and platform integration, when applicable |
 | `lib/features/<feature>/domain` | Product values and invariants |
 | `lib/features/<feature>/application` | Use cases, state owners and external ports |
 | `lib/features/<feature>/adapters` | Concrete external implementations and type mapping |
 | `lib/features/<feature>/presentation` | Pages, widgets and view-only coordination |
-| `lib/l10n` | Flutter localization resources, when introduced |
+| `lib/l10n` | Flutter ARB resources and generated localizations |
 | `test` | Behavioral tests mirroring their source owners |
 | `integration_test` | Device-backed workflows and private support |
 | `tool` | Recurring contributor and CI command entrypoints |

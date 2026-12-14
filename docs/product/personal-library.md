@@ -20,9 +20,9 @@ tracks delivery. These are the accepted interactions for the personal library.
 
 ## Home and history
 
-Home combines Continue listening, Recently played and Recently added. Follow the wide layout
-when both lists fit and stack them at smaller widths. A selection captures the displayed order
-at click time. Updating history while playing cannot reorder the queue.
+Home places Continue listening above Recently played and Recently added. Show the two sections
+side by side when they fit and switch between tabs in a narrow window. A song starts the
+visible recent list in its displayed order. Later history updates leave that queue intact.
 
 Count actual listening time. Five seconds qualifies a song for Recently played. Reaching
 half the duration or four minutes, whichever comes first, counts one play. A short track
@@ -55,7 +55,9 @@ Preserve visible ordering across multi-song actions regardless of selection orde
   while keeping playback actions available. Drag to reorder. Reject duplicate references to
   the same file within a playlist. Equal titles alone do not establish a duplicate.
 - Import M3U and M3U8 into independent playlists, including local songs outside registered
-  folders. Export M3U8 by default and support relative paths.
+  folders. Keep unavailable local paths in their original slots. Skip nonlocal entries,
+  report duplicates and skipped entries, and allow cancellation during import.
+  Export M3U8 by default and support relative paths.
 - Creation and editing share a dialog. Require a name and allow an optional description.
   Use a music placeholder without artwork, the first available cover until four distinct
   covers exist, then a four-image mosaic. A custom cover stays fixed until reset.
@@ -68,16 +70,18 @@ Preserve visible ordering across multi-song actions regardless of selection orde
 
 ## Tag editing
 
-Enter from the read-only song information dialog. Enable editing only for qualified writable
-formats. Keep file information read-only. Save revalidates the target, preserves audio and
-unrelated tags, then refreshes the library and player. Cancel discards the draft.
+Enter from song information for a single track or from the menu of a multi-selection.
+Enable editing for [supported writable MP3 and FLAC files](../architecture/0003-local-library-storage.md#tag-editing).
+File properties remain read-only. Save revalidates the target, preserves audio and unrelated
+tags, then refreshes the library and player. Cancel discards unsaved changes.
 
 - Single song. Keep the title full width. Pair artist with album artist and album with year.
   Group genre, track and disc below. Center the album action under artwork and put Save as
   and Remove on the next line. The lyrics tab edits, imports or clears embedded lyrics.
 - Batch. Keep mixed values until explicitly replaced. Clearing requires a distinct action.
-  Allow per-field undo and cover reset. Exclude title and lyrics. Preview only differences,
-  including the affected songs and each before/after value.
+  Allow per-field undo and cover reset. Exclude title and lyrics. Preview each affected
+  song's changed fields and before/after values. Identify unchanged and unavailable rows.
+  Stop finishes the current file. Retrying preserves numbering and skips completed files.
 - Numbering. Enable explicitly and default to 1. Number selected songs consecutively in
   playlist order. Allow a different starting value and preview before saving. Write only the
   track tag. Reordering later does not retag or rename files.

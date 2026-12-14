@@ -8,9 +8,9 @@ Shizuku is a local music catalog and playback application for Windows. Functiona
 indexing, browsing, playback sessions, personal collections and operating-system integration.
 Supported Windows versions and processor architectures require technical admission.
 
-Library roots are registered through explicit folder selection. [Personal collections](personal-library.md) also retain songs in the library.
-Catalog data, settings and caches
-use application-scoped storage. Runtime configuration and distribution must be independent of
+Library roots are registered through explicit folder selection. [Personal collections](personal-library.md)
+also retain songs in the library. Catalog data, settings and caches use application-scoped
+storage. Runtime configuration and distribution must be independent of
 development paths, source collections and unbundled developer tools.
 
 The [roadmap](../roadmap.md) owns delivery order. The

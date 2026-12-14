@@ -43,7 +43,7 @@ external-file activation can open audio. Missing or invalid data uses the initia
 Changes take effect immediately and coalesce into a save after 250 ms without another change.
 Controller retirement cancels the timer and saves the latest value before native window close.
 A rejected write retains the current level, reports a diagnostic and retries on the next change
-or retirement; it does not stop playback. Full queue/position restoration remains R6.
+or retirement. Playback continues during a preference write failure.
 
 ## Application-owned playback session
 
@@ -87,15 +87,35 @@ Output, backend startup and other operation errors remain recoverable stopped st
 retry or selection can attempt a failed source again. The [interaction contract](../product/interaction.md#playback-queue-and-feedback)
 owns notice placement, row actions and failure wording/colors.
 
-External-file activation calls `PlaybackSession.playTrack`, replacing the queue with one entry;
-activation without a file preserves it. During shutdown, bootstrap's close callback first rejects
-further native activation, then awaits `session.retire()` and library retirement. `WindowController`
-submits native window close only after that callback completes.
-Session retirement invalidates pending work, removes its playback listener and joins
-`PlaybackController.retire()`. `PlaybackSession.dispose()` only removes session-owned listeners;
-bootstrap retains ownership of disposing the controller. Failed engine retirement remains joined
-and retryable through the existing close workflow. Queue persistence belongs to R6 and changes to
-the single-source lifetime for transitions belong to R8.
+## Session recovery and history
+
+`PlaybackRecovery` serializes writes to the [catalog](0003-local-library-storage.md#personal-collections).
+The worker stores occurrence IDs, song tokens, base and shuffled order separately from the
+cursor. An unchanged order needs only a cursor update. Capture transport transitions, edits
+and a five-second checkpoint during playback. Coalesce pending writes and keep the previous
+transaction intact on interruption. Include a detached current song and its successor slot.
+
+Restore only while the session has no newer selection. Resolve saved tokens against the
+current catalog and restore the transport paused. Defer opening and seeking until Play.
+A verified move keeps the offset. A different physical file at the same path starts at zero.
+An explicit tag save can change the file identifier. Update the stored cursor with the
+catalog row and recognize delayed checkpoints from the edited revision of the same song.
+
+`ListeningMeter` measures elapsed output time independently of media position. Keep progress
+and qualification flags in the cursor. `ListeningHistory` serializes qualification events
+and bounds pending delivery to 256 events. The worker records the counted pass with the
+total so a retried event cannot add a second play. The [history rules](../product/personal-library.md#home-and-history)
+define the thresholds.
+
+External activation captures the regular session before starting temporary playback.
+A later external file replaces the temporary song. The next in-app selection establishes
+a regular queue. Activation without a file preserves playback.
+
+Bootstrap rejects activation before closing. It retires playback observers, flushes the
+checkpoint and history writers, then joins the session and library before native close.
+Session retirement invalidates pending work and joins `PlaybackController.retire()`.
+Bootstrap owns controller disposal. Failed engine retirement remains retryable through
+the window close workflow.
 
 ## Dependency admission
 
