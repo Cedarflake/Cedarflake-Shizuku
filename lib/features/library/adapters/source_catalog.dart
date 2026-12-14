@@ -8,6 +8,7 @@ import '../../../audio/local_file_key.dart';
 import '../application/library_gateway.dart';
 import '../domain/library_snapshot.dart';
 import 'library_schema.dart';
+import 'relocated_songs.dart';
 
 typedef CatalogSource = ({int id, String root});
 
@@ -155,6 +156,7 @@ class SourceCatalog {
     String prefix(String value) =>
         value.endsWith(p.separator) ? value : '$value${p.separator}';
     return () {
+      joinRelocatedSongs(db, id, prefix(key(old)), prefix(key(root)));
       db.execute('DELETE FROM work WHERE source_id=?', [id]);
       if (!sameRoot) {
         // A cross-volume copy cannot keep file IDs from the old volume.
@@ -214,45 +216,64 @@ class SourceCatalog {
 
   /// Reuse an identity only when there is one old location and it is gone.
   /// A hard link or a still readable copy remains an independent song.
-  bool adoptMove(int source, String path, String? identity) {
-    if (identity == null) return false;
+  Row? movedSong(String? identity) {
+    if (identity == null) return null;
     final candidates = db.select(
-      'SELECT id,source_id,path,path_key FROM tracks WHERE file_key=? LIMIT 2',
+      """
+      SELECT id,source_id,path,path_key,file_key,
+             (detached_unplayable OR EXISTS(
+                SELECT 1 FROM issues WHERE source_id=tracks.source_id
+                  AND path_key=tracks.path_key AND code='unplayable')) AS absent
+      FROM tracks WHERE file_key=? LIMIT 2
+      """,
       [identity],
     );
-    if (candidates.length != 1) return false;
+    if (candidates.length != 1) return null;
     final old = candidates.single;
+    return isLocalPathAbsent(old['path'] as String) ? old : null;
+  }
+
+  // The caller publishes the move in the same transaction as its scan
+  // checkpoint or playlist. A move out of watched folders loses that source.
+  void adoptMove(int? source, String path, Row old) {
     final oldPath = old['path'] as String;
-    if (!isLocalPathAbsent(oldPath)) return false;
-    catalogTransaction(db, () {
-      db.execute(
-        '''
-        UPDATE tracks SET source_id=?,origin_path=COALESCE(origin_path,path),
-          path=?, path_key=?, missing=0,
-          title=CASE WHEN title=? THEN ? ELSE title END
-        WHERE id=?
-      ''',
-        [
-          source,
-          path,
-          key(path),
-          p.basename(oldPath),
-          p.basename(path),
-          old['id'],
-        ],
-      );
-      db.execute('DELETE FROM issues WHERE source_id=? AND path_key=?', [
+    db.execute(
+      '''
+      UPDATE tracks SET source_id=?,origin_path=COALESCE(origin_path,path),
+        path=?,path_key=?,missing=0,detached_unplayable=?,
+        title=CASE WHEN title=? THEN ? ELSE title END
+      WHERE id=? AND path_key=? AND file_key=?
+    ''',
+      [
         source,
+        path,
         key(path),
+        old['absent'],
+        p.basename(oldPath),
+        p.basename(path),
+        old['id'],
+        old['path_key'],
+        old['file_key'],
+      ],
+    );
+    if (db.updatedRows != 1) throw LibraryFailure.changed;
+    if (source == null) {
+      db.execute('DELETE FROM issues WHERE source_id=? AND path_key=?', [
+        old['source_id'],
+        old['path_key'],
       ]);
-      db.execute(
-        '''
-        UPDATE issues SET source_id=?,path=?,path_key=?
-          WHERE source_id=? AND path_key=?
-      ''',
-        [source, path, key(path), old['source_id'], old['path_key']],
-      );
-    });
-    return true;
+      return;
+    }
+    db.execute('DELETE FROM issues WHERE source_id=? AND path_key=?', [
+      source,
+      key(path),
+    ]);
+    db.execute(
+      '''
+      UPDATE issues SET source_id=?,path=?,path_key=?
+        WHERE source_id=? AND path_key=?
+    ''',
+      [source, path, key(path), old['source_id'], old['path_key']],
+    );
   }
 }

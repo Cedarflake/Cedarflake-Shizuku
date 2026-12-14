@@ -24,6 +24,13 @@ typedef CollectionKey = ({
   int? sourceId,
 });
 
+CollectionKey albumKey(String? album, String trackPath) => (
+  section: LibrarySection.albums,
+  name: album?.toLowerCase(),
+  directory: p.windows.dirname(trackPath).toLowerCase(),
+  sourceId: null,
+);
+
 class LibraryGroup {
   LibraryGroup(this.key, this.title);
   final CollectionKey key;
@@ -163,14 +170,14 @@ class LibraryQuery {
 
         for (final name in _labels(track, kind)) {
           if (isSearch && !matches(name)) continue;
-          final key = (
-            section: kind,
-            name: name?.toLowerCase(),
-            directory: kind == LibrarySection.albums
-                ? p.windows.dirname(track.path)
-                : null,
-            sourceId: null,
-          );
+          final key = kind == LibrarySection.albums
+              ? albumKey(name, track.path)
+              : (
+                  section: kind,
+                  name: name?.toLowerCase(),
+                  directory: null,
+                  sourceId: null,
+                );
           if (group != null) {
             if (key == group) songs.add(track);
           } else {
@@ -249,9 +256,8 @@ class LibraryQuery {
       );
     }
     return tracks.where((track) {
-      if (key.section == LibrarySection.albums &&
-          p.windows.dirname(track.path) != key.directory) {
-        return false;
+      if (key.section == LibrarySection.albums) {
+        return albumKey(track.album, track.path) == key;
       }
       return _labels(
         track,

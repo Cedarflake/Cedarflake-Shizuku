@@ -118,6 +118,10 @@ void ensureSongIdentities(Database db) {
 
 void ensurePlaybackTables(Database db) {
   db.execute('''
+    -- Only this process can still have queued events using a pre-rebind token.
+    CREATE TEMP TABLE IF NOT EXISTS playback_aliases(
+      previous TEXT PRIMARY KEY, track_id INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS listening_stats(
       track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE,
       last_played INTEGER,

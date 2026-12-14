@@ -1,5 +1,3 @@
-import 'package:path/path.dart' as p;
-
 import 'library_browse.dart';
 import 'library_snapshot.dart';
 import 'personal_library.dart';
@@ -36,12 +34,8 @@ class PersonalLists {
   late final newestAlbums = _groups(added);
   late final savedAlbums = _groups(ordered(snapshot.personal.savedAlbumTracks));
 
-  static CollectionKey albumOf(TrackSummary track) => (
-    section: LibrarySection.albums,
-    name: track.album?.toLowerCase(),
-    directory: p.windows.dirname(track.path),
-    sourceId: null,
-  );
+  static CollectionKey albumOf(TrackSummary track) =>
+      albumKey(track.album, track.path);
 
   static List<LibraryGroup> _groups(Iterable<TrackSummary> tracks) {
     final groups = <CollectionKey, LibraryGroup>{};

@@ -5,6 +5,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../../../audio/inspected_audio.dart';
 import '../../../audio/local_file_access.dart';
+import '../../../audio/local_file_key.dart';
 import '../application/library_gateway.dart';
 import '../domain/personal_library.dart';
 import 'catalog_job.dart';
@@ -20,12 +21,11 @@ extension PlaylistImportJob on CatalogJob {
       var skipped = input.skipped, missing = 0, duplicates = input.duplicates;
       final files = <String>{};
       final tracks = <int>[];
-      for (final path in input.paths) {
+      final moves = <int, ({Row song, String path})>{};
+      for (final (index, path) in input.paths.indexed) {
+        if (index % 32 == 0) await Future<void>.delayed(Duration.zero);
         if (stopped()) throw LibraryFailure.stopped;
-        if ((tracks.length + skipped) % 32 == 0) {
-          await Future<void>.delayed(Duration.zero);
-        }
-        final row = await _resolve(path);
+        final row = await _resolve(path, moves);
         if (row == null) {
           skipped++;
           continue;
@@ -41,15 +41,51 @@ extension PlaylistImportJob on CatalogJob {
       if (stopped()) throw LibraryFailure.stopped;
       if (tracks.isEmpty && skipped > 0) throw LibraryFailure.inspection;
       final name = p.basenameWithoutExtension(file).trim();
-      final saved = PersonalCatalog(db).apply(
-        SavePlaylist(
-          PlaylistDraft(name: name.isEmpty ? p.basename(file) : name),
-          initial: tracks,
-        ),
-      );
+      final sources = moves.isEmpty
+          ? const <Row>[]
+          : db.select('SELECT id,path FROM sources');
+      final owners = <String, int?>{};
+      for (final (i, move) in moves.values.indexed) {
+        if (i % 32 == 0) await Future<void>.delayed(Duration.zero);
+        if (stopped()) throw LibraryFailure.stopped;
+        owners.putIfAbsent(
+          p.windows.dirname(move.path),
+          () =>
+              sources
+                      .where(
+                        (row) => p.windows.isWithin(
+                          row['path'] as String,
+                          move.path,
+                        ),
+                      )
+                      .firstOrNull?['id']
+                  as int?,
+        );
+        if (!isLocalPathAbsent(move.song['path'] as String) ||
+            !isLocalReadablePath(move.path) ||
+            localFileKey(move.path) != move.song['file_key']) {
+          throw LibraryFailure.changed;
+        }
+      }
+      late final int playlist;
+      catalogTransaction(db, () {
+        for (final move in moves.values) {
+          catalog.adoptMove(
+            owners[p.windows.dirname(move.path)],
+            move.path,
+            move.song,
+          );
+        }
+        playlist = PersonalCatalog(db).insertPlaylist(
+          name.isEmpty ? p.basename(file) : name,
+          '',
+          null,
+          tracks,
+        );
+      });
       publish(tracksChanged: true);
       return (
-        playlistId: saved.result,
+        playlistId: playlist,
         added: tracks.length,
         duplicates: duplicates,
         skipped: skipped,
@@ -123,7 +159,10 @@ extension PlaylistImportJob on CatalogJob {
     }
   }
 
-  Future<Row?> _resolve(String path) async {
+  Future<Row?> _resolve(
+    String path,
+    Map<int, ({Row song, String path})> moves,
+  ) async {
     final db = catalog.db;
     final key = catalog.key(path);
     Row? lookup() => db
@@ -141,6 +180,13 @@ extension PlaylistImportJob on CatalogJob {
     if (existing != null) return existing;
     try {
       if (isLocalReadablePath(path) && await File(path).exists()) {
+        // A playlist can beat the folder watcher to a renamed file. Keep
+        // the original token and defer rebinding until membership commits.
+        final old = catalog.movedSong(localFileKey(path));
+        if (old != null) {
+          moves.putIfAbsent(old['id'] as int, () => (song: old, path: path));
+          return old;
+        }
         final commit = await inspector.prepare(null, path, force: true);
         if (stopped()) throw LibraryFailure.stopped;
         if (commit != null) catalogTransaction(db, commit);

@@ -35,7 +35,11 @@ class TrackInspector {
     int? source,
     String path, {
     bool force = false,
+    bool committed = false,
   }) async {
+    // Once a tag replacement has completed, finish indexing that file even
+    // when a cancellation request arrives. Stop before the next one.
+    bool interrupted() => !committed && stopping();
     final stat = await File(path).stat();
     if (stat.type != FileSystemEntityType.file) {
       throw LibraryFailure.unavailable;
@@ -110,6 +114,10 @@ class TrackInspector {
             return;
           }
           catalog.issue(source, path, ScanIssueKind.unplayable);
+          db.execute(
+            'UPDATE tracks SET detached_unplayable=1,missing=0 WHERE path_key=? AND source_id IS NULL',
+            [catalog.key(path)],
+          );
           // Row retries and startup review can also confirm a decode error.
           db.execute(
             'UPDATE issues SET size=?,modified=? WHERE source_id=? AND path_key=?',
@@ -133,22 +141,22 @@ class TrackInspector {
       String? artworkKey;
       var artworkFailed = false;
       if (audio.artworkData case final bytes?) {
-        if (stopping()) return null;
+        if (interrupted()) return null;
         final preview = createLibraryArtworkPreview(
           bytes,
           audio.artworkMimeType,
         );
         await Future<void>.delayed(Duration.zero);
-        if (stopping()) return null;
+        if (interrupted()) return null;
         if (preview == null) {
           artworkFailed = true;
         } else {
           final stored = await artworkCache.store(
             '$trackId-${stat.modified.millisecondsSinceEpoch}-${stat.size}.cover',
             preview,
-            stopping,
+            interrupted,
           );
-          if (stopping()) return null;
+          if (interrupted()) return null;
           art = stored.path;
           if (art != null) artworkKey = sha256.convert(preview).toString();
           artworkFailed = stored.failed;
@@ -163,7 +171,8 @@ class TrackInspector {
         db.execute(
           '''INSERT INTO tracks(id,source_id,path,path_key,title,artist,album,genre,duration_ms,duration_measured,size,modified,artwork,artwork_revision,
                 album_artist,disc_number,track_number,file_key,artwork_key) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-                ON CONFLICT(path_key) DO UPDATE SET title=excluded.title,artist=excluded.artist,album=excluded.album,genre=excluded.genre,duration_ms=excluded.duration_ms,duration_measured=excluded.duration_measured,size=excluded.size,modified=excluded.modified,artwork=excluded.artwork,artwork_revision=excluded.artwork_revision,
+                ON CONFLICT(path_key) DO UPDATE SET source_id=COALESCE(excluded.source_id,tracks.source_id),
+                path=excluded.path,title=excluded.title,artist=excluded.artist,album=excluded.album,genre=excluded.genre,duration_ms=excluded.duration_ms,duration_measured=excluded.duration_measured,size=excluded.size,modified=excluded.modified,artwork=excluded.artwork,artwork_revision=excluded.artwork_revision,
                 album_artist=excluded.album_artist,disc_number=excluded.disc_number,track_number=excluded.track_number,file_key=excluded.file_key,artwork_key=excluded.artwork_key,missing=0,detached_unplayable=0''',
           [
             trackId,

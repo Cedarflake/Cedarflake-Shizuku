@@ -1,9 +1,9 @@
 import 'dart:typed_data';
 
-import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
 import '../application/library_gateway.dart';
+import '../domain/library_browse.dart';
 import '../domain/personal_library.dart';
 import 'library_artwork_preview.dart';
 import 'library_schema.dart';
@@ -67,10 +67,8 @@ class PersonalCatalog {
       SELECT id,path,album FROM tracks WHERE id IN (SELECT track_id FROM favorites WHERE album=1)
     ''');
     if (anchors.isEmpty) return;
-    (String?, String) key(Row row) => (
-      (row['album'] as String?)?.toLowerCase(),
-      p.windows.dirname(row['path'] as String),
-    );
+    CollectionKey key(Row row) =>
+        albumKey(row['album'] as String?, row['path'] as String);
     final albums = anchors.map(key).toSet();
     final additions = <int>[];
     final query = db.prepare('''
@@ -115,12 +113,12 @@ class PersonalCatalog {
           result = _favorite(change);
         case SavePlaylist(:final draft, :final original, :final initial):
           if (original == null) {
-            result = _create(
+            result = insertPlaylist(
               draft.name.trim(),
               draft.description.trim(),
               cover,
+              initial,
             );
-            if (initial.isNotEmpty) _append(result, initial);
           } else {
             db.execute(
               '''
@@ -195,13 +193,20 @@ class PersonalCatalog {
     }
   }
 
-  int _create(String name, String description, Uint8List? cover) {
+  int insertPlaylist(
+    String name,
+    String description,
+    Uint8List? cover,
+    List<int> initial,
+  ) {
     db.execute('INSERT INTO playlists(name,description,cover) VALUES(?,?,?)', [
       name,
       description,
       cover,
     ]);
-    return db.lastInsertRowId;
+    final id = db.lastInsertRowId;
+    if (initial.isNotEmpty) _append(id, initial);
+    return id;
   }
 
   List<int> _ids(int list) => [

@@ -4,7 +4,9 @@ import 'package:cedarflake_shizuku/features/library/adapters/library_schema.dart
 import 'package:cedarflake_shizuku/features/library/adapters/local_playlist.dart';
 import 'package:cedarflake_shizuku/features/library/adapters/sqlite_library_gateway.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_gateway.dart';
+import 'package:cedarflake_shizuku/features/library/domain/library_browse.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
+import 'package:cedarflake_shizuku/features/library/domain/personal_lists.dart';
 import 'package:cedarflake_shizuku/features/library/domain/personal_library.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -28,8 +30,7 @@ void main() {
     await data.delete(recursive: true);
   });
 
-  Future<LibrarySnapshot> scan() async {
-    await library.importFolder(folder.path);
+  Future<LibrarySnapshot> finished() async {
     final clock = Stopwatch()..start();
     while (clock.elapsed < const Duration(seconds: 15)) {
       final state = await library.snapshot();
@@ -37,6 +38,11 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 10));
     }
     throw StateError('Scan did not finish');
+  }
+
+  Future<LibrarySnapshot> scan() async {
+    await library.importFolder(folder.path);
+    return finished();
   }
 
   test('a v5 folder can be removed and reattached without losing personal membership', () async {
@@ -125,6 +131,156 @@ void main() {
       expect((await library.snapshot()).personal.playlist(playlist)!.trackIds, [
         ids.last,
       ]);
+    },
+  );
+
+  test(
+    'playlist imports ahead of a watcher follow a rename and a moved root',
+    () async {
+      final original = await File(p.join(folder.path, 'a.wav'))
+          .writeAsBytes(silentWav());
+      final first = (await scan()).tracks.single;
+      await library.changeCollection(SetFavorites([first.id], save: true));
+      final file = File(p.join(data.path, 'list.m3u8'));
+      final renamed = await original.rename(p.join(folder.path, 'b.wav'));
+      await file.writeAsString(renamed.path);
+      await library.importPlaylist(file.path);
+      final inside = await scan();
+      expect(inside.tracks.single.path, renamed.path);
+      expect(inside.tracks.single.id, first.id);
+      expect(inside.tracks.single.sourceId, first.sourceId);
+      final target = await folder.rename(p.join(data.path, 'moved'));
+      final newPath = p.join(target.path, 'b.wav');
+      await file.writeAsString(newPath);
+      await library.importPlaylist(file.path);
+      final fromList = await library.snapshot();
+      expect(fromList.tracks.single.path, newPath);
+      expect(fromList.tracks.single.identity!.key, first.identity!.key);
+      await library.relocateSource(first.sourceId!, target.path);
+      final rebound = await finished();
+      expect(rebound.tracks.single.sourceId, first.sourceId);
+      expect(rebound.tracks.single.playable, isTrue);
+      expect(rebound.personal.liked.single, first.id);
+      expect(rebound.personal.playlists.map((list) => list.trackIds), [
+        [first.id],
+        [first.id],
+      ]);
+    },
+  );
+
+  test(
+    'dismissed files stay detached until corrected, including a targeted retry',
+    () async {
+      final raw = silentWav();
+      final a = await File(p.join(folder.path, 'a.wav')).writeAsBytes(raw);
+      final b = await a.copy(p.join(folder.path, 'b.wav'));
+      final original = await scan();
+      final ids = original.tracks.map((t) => t.id).toList();
+      await library.changeCollection(SetFavorites(ids, save: true));
+      await a.writeAsBytes([1, 2, 3]);
+      await b.writeAsBytes([4, 5, 6]);
+      final broken = await scan();
+      expect(
+        await library.cleanUnplayable(broken.sources.single, expectedCount: 2),
+        2,
+      );
+      final clean = await scan();
+      expect(
+        clean.tracks.every((t) => t.sourceId == null && !t.playable),
+        isTrue,
+      );
+      expect(clean.sources.single.hasIssues, isFalse);
+      await b.writeAsBytes([4, 5, 6, 7]);
+      final recurring = await scan();
+      expect(recurring.sources.single.hasIssues, isTrue);
+      await b.writeAsBytes(raw);
+      await library.retryScanIssues(recurring.sources.single, path: b.path);
+      await library.changeCollection(SetFavorites(ids, save: false));
+      final remaining = await library.snapshot();
+      expect(remaining.tracks.single.path, b.path);
+      expect(remaining.tracks.single.sourceId, original.sources.single.id);
+      expect(remaining.tracks.single.playable, isTrue);
+      expect(remaining.sources.single.hasIssues, isFalse);
+    },
+  );
+
+  test('album membership uses the same Windows directory key for browsing and favorites', () async {
+    final sample = File(
+      p.join('test', 'fixtures', 'audio_metadata', 'tagged.flac'),
+    );
+    final first = await sample.copy(p.join(folder.path, 'one.flac'));
+    final second = await sample.copy(p.join(folder.path, 'two.flac'));
+    final file = File(p.join(data.path, 'set.m3u8'));
+    await file.writeAsString(first.path);
+    await library.importPlaylist(file.path);
+    final id = (await library.snapshot()).tracks.single.id;
+    await library.changeCollection(SetFavorites([id], save: true, album: true));
+    await file.writeAsString(second.path.toUpperCase());
+    final imported = await library.importPlaylist(file.path);
+    final current = await library.snapshot();
+    await library.changeCollection(
+      DeletePlaylist(current.personal.playlist(imported.playlistId)!),
+    );
+    final saved = await library.snapshot();
+    const query = LibraryQuery(LibrarySection.albums, (
+      order: TrackOrder.title,
+      descending: false,
+    ));
+    expect(query.evaluate(saved).groups.single.count, 2);
+    final lists = PersonalLists(saved);
+    expect(lists.album(lists.savedAlbums.single.key), hasLength(2));
+    expect(saved.personal.savedAlbumTracks, hasLength(2));
+  });
+
+  test(
+    'rebinding a copied folder joins a playlist imported at the destination',
+    () async {
+      final oldFile = await File(p.join(folder.path, 'song.wav'))
+          .writeAsBytes(silentWav());
+      final old = (await scan()).tracks.single;
+      await library.changeCollection(SetFavorites([old.id], save: true));
+      final destination = await Directory(p.join(data.path, 'copied')).create();
+      final target = await oldFile.copy(p.join(destination.path, 'song.wav'));
+      await target.setLastModified(await oldFile.lastModified());
+      final second = await oldFile.copy(p.join(destination.path, 'second.wav'));
+      final input = await File(p.join(data.path, 'mix.m3u8'))
+          .writeAsString([target.path, oldFile.path, second.path].join('\n'));
+      final imported = await library.importPlaylist(input.path);
+      final mixed = await library.snapshot();
+      final before = mixed.personal.playlist(imported.playlistId)!;
+      expect(before.trackIds, hasLength(3));
+      final fresh = mixed.tracks.singleWhere((s) => s.path == target.path);
+      await library.recordListening((
+        token: fresh.identity!.key,
+        path: fresh.path,
+        pass: 1,
+        recentAt: 100,
+        increment: true,
+      ));
+      await oldFile.delete();
+      await folder.delete();
+      await library.relocateSource(old.sourceId!, destination.path);
+      final joined = await finished();
+      final ordered = joined.personal.playlist(before.id)!;
+      expect(ordered.trackIds, [old.id, before.trackIds.last]);
+      expect(joined.total, 2);
+      expect(joined.history[old.id]?.plays, 1);
+      expect(joined.personal.liked, {old.id});
+      expect(
+        joined.tracks.singleWhere((s) => s.id == old.id).path,
+        target.path,
+      );
+      expect(ordered.revision, greaterThan(before.revision));
+      // A live queue can deliver another event for the destination token.
+      await library.recordListening((
+        token: fresh.identity!.key,
+        path: fresh.path,
+        pass: 2,
+        recentAt: 120,
+        increment: true,
+      ));
+      expect((await library.snapshot()).history[old.id]?.plays, 2);
+      expect(await target.readAsBytes(), silentWav());
     },
   );
 

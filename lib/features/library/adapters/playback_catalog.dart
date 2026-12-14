@@ -12,7 +12,12 @@ import 'library_schema.dart';
 
 /// Queue rows resolve by catalog token. The current file's last known path
 /// and file key guard against resuming a replacement at the old offset.
-void savePlayback(Database db, PlaybackCursor cursor, PlaybackOrder? order) {
+void savePlayback(
+  Database db,
+  PlaybackCursor cursor,
+  PlaybackOrder? order, {
+  String? replacementKey,
+}) {
   catalogTransaction(db, () {
     if (order != null) {
       final ranks = {
@@ -20,7 +25,11 @@ void savePlayback(Database db, PlaybackCursor cursor, PlaybackOrder? order) {
       };
       db.execute('DELETE FROM playback_entries');
       final statement = db.prepare(
-        'INSERT INTO playback_entries(slot,entry_id,song_token,base_slot) VALUES(?,?,?,?)',
+        '''INSERT INTO playback_entries(slot,entry_id,song_token,base_slot)
+           VALUES(?1,?2,COALESCE((
+             SELECT token FROM playback_aliases a JOIN song_identity i USING(track_id)
+             WHERE a.previous=?3
+           ),?3),?4)''',
       );
       void insert(int slot, QueueEntry entry) {
         final identity = entry.track.identity;
@@ -61,7 +70,7 @@ void savePlayback(Database db, PlaybackCursor cursor, PlaybackOrder? order) {
       [
         cursor.active?.id,
         cursor.active?.track.path,
-        cursor.active?.track.identity?.fileKey,
+        replacementKey ?? cursor.active?.track.identity?.fileKey,
         cursor.position.inMicroseconds,
         cursor.duration.inMicroseconds,
         cursor.detachedNext,
@@ -193,7 +202,8 @@ bool updateListening(Database db, ListeningEvent event) {
   // Explorer can supply a path before the catalog has finished loading.
   // A catalog selection always uses its durable identity, never a reused path.
   final match = event.token != null
-      ? 'SELECT track_id FROM song_identity WHERE token=?'
+      ? '''SELECT track_id FROM song_identity WHERE token=?1
+            OR track_id=(SELECT track_id FROM playback_aliases WHERE previous=?1)'''
       : 'SELECT id AS track_id FROM tracks WHERE path_key=?';
   final track = db.select(match, [
     event.token ?? SongIdentity.pathKey(event.path),

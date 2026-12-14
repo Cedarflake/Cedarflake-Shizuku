@@ -303,19 +303,32 @@ class SourceScan {
       throw LibraryFailure.changed;
     }
     if (stopping()) return null;
+    final modified = stat.modified.millisecondsSinceEpoch;
+    final issue = db.select(
+      'SELECT code,size,modified FROM issues WHERE source_id=? AND path_key=?',
+      [source, pathKey],
+    ).firstOrNull;
+    final sameIssue =
+        issue != null &&
+        issue['size'] == stat.size &&
+        issue['modified'] == modified;
+    if (sameIssue && issue['code'] == 'dismissed') return null;
     const lookup =
         'SELECT path,missing,size,modified,file_key,source_id FROM tracks WHERE path_key=?';
     var track = db.select(lookup, [pathKey]).firstOrNull;
-    if (!retry &&
-        track == null &&
-        catalog.adoptMove(source, path, localFileKey(path))) {
-      changed = true;
-      track = db.select(lookup, [pathKey]).single;
+    if (!retry && track == null) {
+      final old = catalog.movedSong(localFileKey(path));
+      if (old != null) {
+        catalogTransaction(db, () => catalog.adoptMove(source, path, old));
+        changed = true;
+        track = db.select(lookup, [pathKey]).single;
+      }
     }
     final adopting = track != null && track['source_id'] == null;
     if (!retry &&
         track != null &&
-        (adopting || track['missing'] == 1 || track['path'] != path)) {
+        !adopting &&
+        (track['missing'] == 1 || track['path'] != path)) {
       db.execute(
         '''
         UPDATE tracks SET path=?,missing=0,source_id=?,
@@ -331,18 +344,8 @@ class SourceScan {
       );
       changed = true;
     }
-    final modified = stat.modified.millisecondsSinceEpoch;
     final automatic = mode == _ScanMode.reconcile || mode == _ScanMode.changes;
-    final issue = db.select(
-      'SELECT code,size,modified FROM issues WHERE source_id=? AND path_key=?',
-      [source, pathKey],
-    ).firstOrNull;
-    if (issue != null &&
-        (automatic || issue['code'] == 'dismissed') &&
-        issue['size'] == stat.size &&
-        issue['modified'] == modified) {
-      return null;
-    }
+    if (automatic && sameIssue) return null;
     if (automatic && !adopting) {
       if (issue == null &&
           track != null &&
