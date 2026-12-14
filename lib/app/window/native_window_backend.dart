@@ -1,12 +1,17 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
+import 'package:nativeapi/nativeapi.dart' show DisplayManager;
 import 'package:window_manager/window_manager.dart' as desktop;
 
+import 'native_window_placement_store.dart';
 import 'window_controller.dart';
+import 'window_placement.dart';
 
 class NativeWindowBackend implements WindowBackend {
-  NativeWindowBackend._(this._window) {
+  NativeWindowBackend._(this._window, this._store, this._placement) {
     _attachListener();
   }
 
@@ -15,13 +20,59 @@ class NativeWindowBackend implements WindowBackend {
     if (window == null) throw StateError('The Windows runner has no window.');
     window.title = 'Shizuku';
     window.titleBarStyle = desktop.TitleBarStyle.hidden;
-    window.minimumSize = const Size(720, 560).toNative();
-    window.setSize(const Size(1100, 760).toNative(), false);
-    window.center();
-    return NativeWindowBackend._(window);
+    final isolated =
+        Platform.environment['SHIZUKU_DATA_DIRECTORY']?.isNotEmpty ?? false;
+    final store = isolated ? null : const NativeWindowPlacementStore();
+    final saved = store?.load();
+    final frame = WindowPlacement.restoreBounds(
+      _workAreas(),
+      saved?.normalBounds,
+    );
+    const minimum = WindowPlacement.minimumSize;
+    if (frame == null) {
+      window.minimumSize = minimum.toNative();
+      window.setSize(WindowPlacement.defaultSize.toNative(), false);
+      window.center();
+    } else {
+      window.minimumSize = Size(
+        math.min(minimum.width, frame.width),
+        math.min(minimum.height, frame.height),
+      ).toNative();
+      window.bounds = frame.toNative();
+    }
+    final placement = WindowPlacement(
+      window.bounds.toRect(),
+      maximized: saved?.maximized ?? false,
+    );
+    if (placement.maximized) window.maximize();
+    return NativeWindowBackend._(window, store, placement);
+  }
+
+  static List<Rect> _workAreas() {
+    final displays = DisplayManager.instance.getAll();
+    try {
+      final areas = <Rect>[];
+      for (final display in displays) {
+        final area = display.workArea.toRect();
+        if (!area.isFinite || area.isEmpty) continue;
+        if (display.isPrimary) {
+          areas.insert(0, area);
+        } else {
+          areas.add(area);
+        }
+      }
+      return areas;
+    } finally {
+      for (final display in displays) {
+        display.dispose();
+      }
+    }
   }
 
   final desktop.Window _window;
+  final NativeWindowPlacementStore? _store;
+  WindowPlacement _placement;
+  Timer? _saveTimer;
   desktop.ListenerId? _listener;
   final _maximized = StreamController<bool>.broadcast(sync: true);
   final _closeRequests = StreamController<void>.broadcast(sync: true);
@@ -34,6 +85,10 @@ class NativeWindowBackend implements WindowBackend {
         case desktop.WindowMaximizedEvent():
         case desktop.WindowRestoredEvent():
           _maximized.add(_window.isMaximized);
+          _capturePlacement();
+        case desktop.WindowMovedEvent():
+        case desktop.WindowResizedEvent():
+          _capturePlacement();
         case desktop.WindowCloseRequestedEvent():
           event.request.cancel();
           _closeRequests.add(null);
@@ -41,6 +96,28 @@ class NativeWindowBackend implements WindowBackend {
           break;
       }
     });
+  }
+
+  void _capturePlacement() {
+    if (!_window.isVisible) return;
+    final next = _placement.capture(
+      _window.bounds.toRect(),
+      minimized: _window.isMinimized,
+      maximized: _window.isMaximized,
+    );
+    if (identical(next, _placement)) return;
+    _placement = next;
+    if (_store == null) return;
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 400), _savePlacement);
+  }
+
+  void _savePlacement() {
+    _saveTimer?.cancel();
+    _saveTimer = null;
+    if (_store?.save(_placement) == false) {
+      debugPrint('Could not save window placement.');
+    }
   }
 
   void _detachListener() {
@@ -58,7 +135,9 @@ class NativeWindowBackend implements WindowBackend {
   Stream<void> get closeRequests => _closeRequests.stream;
 
   void show({bool restoreMinimized = false}) {
-    if (_disposed) return;
+    // The runner shows its first frame. Calling show earlier can turn a
+    // deferred maximize into a second, normal-sized show from the runner.
+    if (_disposed || !_window.isVisible) return;
     if (restoreMinimized && _window.isMinimized) _window.restore();
     _window.show();
     _window.focus();
@@ -73,6 +152,8 @@ class NativeWindowBackend implements WindowBackend {
 
   @override
   void close() {
+    _capturePlacement();
+    _savePlacement();
     // Removing an already queued close callback would cancel its native deferral.
     _detachListener();
     try {
@@ -90,6 +171,7 @@ class NativeWindowBackend implements WindowBackend {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
+    if (_saveTimer != null) _savePlacement();
     _detachListener();
     await _maximized.close();
     await _closeRequests.close();
