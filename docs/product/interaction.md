@@ -13,9 +13,10 @@ components and verify the actual window against the reference at each affected d
   Icons use a thin rounded appearance, with filled selected states where the symbol supports them.
 - With navigation collapsed, align the 28dp primary-colored Shizuku mark and name with
   the content surface. Hide the pair when the full search field no longer fits.
-  With navigation expanded, align the brand with the import button's leading edge.
-  Leave 8dp between the brand and the 48dp collapse button. Fit the rail to the widest
-  of this row, the import button and the navigation items, with 20dp on either side.
+  With navigation expanded, center the Shizuku mark on the same vertical axis as the
+  import and navigation icons. Leave 8dp between the name and the 48dp collapse button.
+  Size the rail to the widest of the header row, import button and navigation items,
+  allowing 40dp total for horizontal margins.
   Inline search aligns with the content surface. Modal navigation leaves the underlying
   content in place.
   Preserve the query and input focus across width changes. Windows uses the full-color icon.

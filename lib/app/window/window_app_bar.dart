@@ -124,7 +124,7 @@ class _BrandTitle extends StatelessWidget {
 class WindowBrand extends StatelessWidget {
   const WindowBrand({super.key});
 
-  static const _size = 28.0;
+  static const iconSize = 28.0;
   static const _gap = 8.0;
 
   static TextStyle _style(BuildContext context) {
@@ -137,7 +137,7 @@ class WindowBrand extends StatelessWidget {
   }
 
   static double widthOf(BuildContext context) =>
-      _size +
+      iconSize +
       _gap +
       TextPainter.computeWidth(
         text: TextSpan(
@@ -155,7 +155,7 @@ class WindowBrand extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      ShizukuIcon(size: _size, color: Theme.of(context).colorScheme.primary),
+      ShizukuIcon(size: iconSize, color: Theme.of(context).colorScheme.primary),
       const SizedBox(width: _gap),
       Flexible(
         child: Text(

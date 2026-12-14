@@ -294,10 +294,11 @@ class _RailHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const brandStart = (navigationRailWidth - WindowBrand.iconSize) / 2;
     const collapsedInset = (navigationRailWidth - windowControlSize) / 2;
     final expandedInset =
         layout.expandedWidth -
-        _margin -
+        brandStart -
         layout.brandWidth -
         _menuGap -
         windowControlSize;
@@ -324,7 +325,7 @@ class _RailHeader extends StatelessWidget {
               ),
               if (reveal > 0)
                 PositionedDirectional(
-                  start: _margin,
+                  start: brandStart,
                   end: end + windowControlSize + _menuGap,
                   height: windowAppBarHeight,
                   top: 0,
