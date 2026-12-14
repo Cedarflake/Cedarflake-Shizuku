@@ -4,20 +4,24 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../domain/playback_checkpoint.dart';
 import '../domain/playback_queue.dart';
 import '../domain/playback_state.dart';
 import 'playback_controller.dart';
 
 class PlaybackSession extends ChangeNotifier {
-  PlaybackSession(this.playback, {Random? random, this.resolveTrack})
-    : _random = random ?? Random() {
+  PlaybackSession(
+    this.playback, {
+    Random? random,
+    this.resolveTrack,
+    this.catalogChanges,
+  }) : _random = random ?? Random() {
     playback.addListener(_observePlayback);
   }
 
-  static const _historyLimit = 1000;
-
   final PlaybackController playback;
   final Random _random;
+  final Listenable? catalogChanges;
   final PlaybackTrack Function(PlaybackTrack track)? resolveTrack;
   final _entries = <QueueEntry>[];
   final _baseOrder = <int>[];
@@ -25,7 +29,9 @@ class PlaybackSession extends ChangeNotifier {
   final _failed = <int>{};
   final _priority = <int>{};
   final _history = ListQueue<int>();
-  List<QueueEntry> _entriesView = const [];
+  PlaybackOrder _order = const PlaybackOrder([], []);
+  bool _temporary = false;
+  bool _resuming = false;
   Set<int> _failedView = const {};
   QueueSnapshot _snapshot = const QueueSnapshot();
   QueueEntry? _active;
@@ -43,8 +49,11 @@ class PlaybackSession extends ChangeNotifier {
   _retryCollection;
   int _skippedCount = 0;
   PlaybackTrack? _lastSkipped;
-  bool _shuffle = false;
-  PlaybackRepeatMode _repeat = PlaybackRepeatMode.off;
+  bool _hasQueueState = false;
+  bool? _shuffleChoice;
+  PlaybackRepeatMode? _repeatChoice;
+  bool get _shuffle => _shuffleChoice ?? false;
+  PlaybackRepeatMode get _repeat => _repeatChoice ?? PlaybackRepeatMode.off;
   bool _loading = false;
   QueueFailure? _failure;
   bool _exhausted = false;
@@ -59,6 +68,73 @@ class PlaybackSession extends ChangeNotifier {
   bool get canNext => !isRetiring && _nextEntry() != null;
   bool get canPrevious => !isRetiring && _previous != null;
   int? get currentIndex => _indices[_active?.id];
+
+  PlaybackCheckpoint? checkpoint() {
+    // Mode changes or a pending collection read cannot replace an unread queue.
+    if (_temporary || isRetiring || !_hasQueueState) return null;
+    final state = playback.snapshot;
+    if (!identical(_active?.track, state.track)) return null;
+    return (
+      order: _order,
+      cursor: PlaybackCursor(
+        active: _active,
+        position: state.pendingSeek ?? state.position,
+        duration: state.duration,
+        detachedNext: _upcomingStart,
+        shuffle: _shuffle,
+        repeat: _repeat,
+        history: List.unmodifiable(_history),
+        lastVisited: _lastVisitedId,
+        priority: List.unmodifiable(_priority),
+      ),
+    );
+  }
+
+  /// New queue edits win. Mode changes made during startup apply to the
+  /// restored queue without displacing the current occurrence or its history.
+  bool restore(PlaybackCheckpoint saved) {
+    if (isRetiring || _hasQueueState || playback.snapshot.track != null) {
+      return false;
+    }
+    _hasQueueState = true;
+    final (:order, :cursor) = saved;
+    _entries.addAll(order.entries);
+    _baseOrder.addAll(order.baseOrder);
+    _order = order;
+    _active = cursor.active;
+    _shuffleChoice ??= cursor.shuffle;
+    _repeatChoice ??= cursor.repeat;
+    _detachedNextIndex = cursor.detachedNext;
+    _history.addAll(cursor.history);
+    _lastVisitedId = cursor.lastVisited;
+    _priority.addAll(cursor.priority);
+    _nextId = (_active?.id ?? -1) + 1;
+    for (var i = 0; i < _entries.length; i++) {
+      final id = _entries[i].id;
+      _indices[id] = i;
+      _nextId = max(_nextId, id + 1);
+    }
+    if (_shuffle != cursor.shuffle) {
+      _rearrangeUpcoming();
+      _reindex();
+    }
+    if (_active case final entry?) {
+      _resuming = true;
+      playback.restorePaused(entry.track, cursor.position, cursor.duration);
+    }
+    _publish();
+    return true;
+  }
+
+  Future<void> togglePlaying() {
+    if (isRetiring) return Future<void>.value();
+    if (_resuming &&
+        _active != null &&
+        playback.snapshot.phase == PlaybackPhase.paused) {
+      return _select(_active!, resume: true);
+    }
+    return playback.togglePlaying();
+  }
 
   int get _upcomingStart {
     final index = currentIndex;
@@ -97,7 +173,7 @@ class PlaybackSession extends ChangeNotifier {
       );
       if (index < 0) throw QueueFailure.load;
       _retryCollection = null;
-      if (shuffle != null) _shuffle = shuffle;
+      if (shuffle != null) _shuffleChoice = shuffle;
       _replace(tracks);
       if (shuffle == true) {
         // Include every song in the draw, even entries before the starting track.
@@ -119,10 +195,10 @@ class PlaybackSession extends ChangeNotifier {
     }
   }
 
-  Future<void> playTrack(PlaybackTrack track) {
+  Future<void> playTrack(PlaybackTrack track, {bool temporary = false}) {
     if (isRetiring) return Future<void>.value();
     _cancelLoad();
-    _replace([track]);
+    _replace([track], temporary: temporary);
     return _select(_entries.single);
   }
 
@@ -130,7 +206,7 @@ class PlaybackSession extends ChangeNotifier {
     final entry = _entry(id);
     if (isRetiring || entry == null) return Future<void>.value();
     _cancelLoad();
-    return _select(entry);
+    return _select(entry, resume: _resuming && id == _active?.id);
   }
 
   Future<void> next() {
@@ -170,7 +246,7 @@ class PlaybackSession extends ChangeNotifier {
     if (entry == null) return Future<void>.value();
     _failed.clear();
     _failedView = const {};
-    return _select(entry);
+    return _select(entry, resume: _resuming && entry.id == _active?.id);
   }
 
   void playNext(PlaybackTrack track) => _insert(track, next: true);
@@ -184,6 +260,7 @@ class PlaybackSession extends ChangeNotifier {
       return;
     }
     _edit();
+    _hasQueueState = true;
     final entry = QueueEntry(id: _nextId++, track: track);
     final index = next ? _upcomingStart : _entries.length;
     final before = index < _entries.length ? _entries[index].id : null;
@@ -233,6 +310,7 @@ class PlaybackSession extends ChangeNotifier {
   void clear() {
     if (isRetiring) return;
     _edit();
+    _hasQueueState = true;
     _entries.clear();
     _baseOrder.clear();
     _history.clear();
@@ -248,7 +326,7 @@ class PlaybackSession extends ChangeNotifier {
   void toggleShuffle() {
     if (isRetiring) return;
     _edit();
-    _shuffle = !_shuffle;
+    _shuffleChoice = !_shuffle;
     _rearrangeUpcoming();
     _changedOrder();
   }
@@ -256,7 +334,7 @@ class PlaybackSession extends ChangeNotifier {
   void cycleRepeat() {
     if (isRetiring) return;
     _edit();
-    _repeat = PlaybackRepeatMode
+    _repeatChoice = PlaybackRepeatMode
         .values[(_repeat.index + 1) % PlaybackRepeatMode.values.length];
     _publish();
     _observePlayback();
@@ -269,7 +347,9 @@ class PlaybackSession extends ChangeNotifier {
     _publish();
   }
 
-  void _replace(List<PlaybackTrack> tracks) {
+  void _replace(List<PlaybackTrack> tracks, {bool temporary = false}) {
+    _hasQueueState = true;
+    _temporary = temporary;
     _entries
       ..clear()
       ..addAll(tracks.map((track) => QueueEntry(id: _nextId++, track: track)));
@@ -291,17 +371,25 @@ class PlaybackSession extends ChangeNotifier {
     QueueEntry entry, {
     bool automatic = false,
     bool rearrange = false,
+    bool resume = false,
   }) {
+    _resuming = resume;
     final revision = ++_selectionRevision;
     // Resolve a relocated file only at selection time. The playing source and
     // the order of the user's queue stay independent of catalog refreshes.
     final updated = resolveTrack?.call(entry.track);
     if (updated != null && !identical(updated, entry.track)) {
+      if (resume &&
+          updated.path == entry.track.path &&
+          entry.track.identity?.replacedBy(updated.identity?.fileKey) == true) {
+        resume = false;
+        _resuming = false;
+      }
       entry = QueueEntry(id: entry.id, track: updated);
       final index = _indices[entry.id];
       if (index != null) {
         _entries[index] = entry;
-        _entriesView = List.unmodifiable(_entries);
+        _order = PlaybackOrder(List.unmodifiable(_entries), _order.baseOrder);
       }
     }
     _active = entry;
@@ -321,7 +409,7 @@ class PlaybackSession extends ChangeNotifier {
       _reindex();
     }
     // Submit before notifying queue listeners: a reentrant selection must win.
-    final work = playback.playTrack(entry.track);
+    final work = playback.playTrack(entry.track, resume: resume);
     if (revision == _selectionRevision) _publish();
     return work;
   }
@@ -331,12 +419,15 @@ class PlaybackSession extends ChangeNotifier {
     final state = playback.snapshot;
     if (!identical(state.track, _active!.track)) return;
     if (state.phase == PlaybackPhase.playing && !_visited) {
+      _resuming = false;
       _visited = true;
       final previous = _lastVisitedId;
       if (previous != null &&
           previous != _active!.id &&
           _indices.containsKey(previous)) {
-        if (_history.length == _historyLimit) _history.removeFirst();
+        if (_history.length == PlaybackCursor.historyLimit) {
+          _history.removeFirst();
+        }
         _history.addLast(previous);
       }
       _lastVisitedId = _active!.id;
@@ -363,6 +454,11 @@ class PlaybackSession extends ChangeNotifier {
     if (active == null || !identical(state.track, active.track)) return;
     final failed = phase == PlaybackPhase.failed;
     if (failed) {
+      // A failed attempt to resume must leave the saved song and time intact.
+      if (_resuming) {
+        _publish();
+        return;
+      }
       if (state.failure != PlaybackFailure.missingFile &&
           state.failure != PlaybackFailure.invalidMedia) {
         _publish();
@@ -457,7 +553,10 @@ class PlaybackSession extends ChangeNotifier {
     for (var i = 0; i < _entries.length; i++) {
       _indices[_entries[i].id] = i;
     }
-    _entriesView = List.unmodifiable(_entries);
+    _order = PlaybackOrder(
+      List.unmodifiable(_entries),
+      List.unmodifiable(_baseOrder),
+    );
   }
 
   void _changedOrder() {
@@ -470,7 +569,7 @@ class PlaybackSession extends ChangeNotifier {
   void _publish() {
     if (_disposed) return;
     _snapshot = QueueSnapshot(
-      entries: _entriesView,
+      entries: _order.entries,
       currentId: currentIndex == null ? null : _active?.id,
       shuffle: _shuffle,
       repeat: _repeat,

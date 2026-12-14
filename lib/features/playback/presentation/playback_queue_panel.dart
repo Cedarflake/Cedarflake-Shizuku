@@ -84,7 +84,11 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([session, widget.listening]),
+    listenable: Listenable.merge([
+      session,
+      widget.listening,
+      session.catalogChanges,
+    ]),
     builder: (context, _) {
       final queue = session.snapshot;
       final playback = session.playback.snapshot;
@@ -234,6 +238,16 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                             itemBuilder: (context, index) {
                               final entry = queue.entries[index];
                               final current = queue.currentId == entry.id;
+                              final resolved =
+                                  session.resolveTrack?.call(entry.track) ??
+                                  entry.track;
+                              final dimmed =
+                                  resolved.unavailable &&
+                                  !(current &&
+                                      playback.phase == PlaybackPhase.playing);
+                              final textColor = dimmed
+                                  ? Theme.of(context).disabledColor
+                                  : null;
                               final details =
                                   current &&
                                       identical(playback.track, entry.track)
@@ -253,7 +267,9 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                                 child: ListTile(
                                   selected: current,
                                   selectedTileColor: colors.secondaryContainer,
-                                  selectedColor: colors.onSecondaryContainer,
+                                  textColor: textColor,
+                                  selectedColor:
+                                      textColor ?? colors.onSecondaryContainer,
                                   shape: _rowShape,
                                   contentPadding: _rowPadding,
                                   onTap: session.isRetiring
@@ -279,7 +295,7 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       color: failure == null
-                                          ? colors.onSurfaceVariant
+                                          ? textColor ?? colors.onSurfaceVariant
                                           : playbackFailureColor(
                                               colors,
                                               failure,

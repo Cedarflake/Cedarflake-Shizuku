@@ -11,6 +11,7 @@ import '../features/playback/domain/playback_state.dart';
 PlaybackTrack libraryPlaybackTrack(TrackSummary track) => PlaybackTrack(
   id: track.id,
   identity: track.identity,
+  unavailable: !track.playable,
   path: track.path,
   title: track.title,
   artist: track.artist,
@@ -45,7 +46,10 @@ PlaybackTrack resolveLibraryTrack(
   final id = track.id;
   if (id == null) return track;
   final current = library.trackById(id);
-  if (current == null || !current.playable || current.path == track.path) {
+  if (current == null ||
+      (current.path == track.path &&
+          current.identity?.fileKey == track.identity?.fileKey &&
+          current.playable == !track.unavailable)) {
     return track;
   }
   return libraryPlaybackTrack(current);

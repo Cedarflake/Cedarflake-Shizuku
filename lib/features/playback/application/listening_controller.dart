@@ -53,7 +53,7 @@ class ListeningController extends ChangeNotifier {
     final identity = _identity;
     _offset = identity == null ? Duration.zero : _readOffset(identity);
     _saveFailed = false;
-    _loading = track != null;
+    _loading = track != null && !track.unavailable;
     notifyListeners();
     _schedule();
   }

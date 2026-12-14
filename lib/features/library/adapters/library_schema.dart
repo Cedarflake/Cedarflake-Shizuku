@@ -117,6 +117,31 @@ void ensureSongIdentities(Database db) {
   }
 }
 
+void ensurePlaybackTables(Database db) {
+  db.execute('''
+    CREATE TABLE IF NOT EXISTS playback_entries(
+      slot INTEGER PRIMARY KEY,
+      entry_id INTEGER NOT NULL UNIQUE,
+      song_token TEXT NOT NULL,
+      base_slot INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS playback_cursor(
+      singleton INTEGER PRIMARY KEY CHECK(singleton = 1),
+      active_id INTEGER,
+      active_path TEXT,
+      active_file_key TEXT,
+      elapsed_us INTEGER NOT NULL,
+      duration_us INTEGER NOT NULL,
+      next_slot INTEGER NOT NULL,
+      shuffled INTEGER NOT NULL,
+      repeat_mode TEXT NOT NULL,
+      history TEXT NOT NULL,
+      last_visited INTEGER,
+      priority TEXT NOT NULL
+    );
+  ''');
+}
+
 Database openLibraryDatabase(String path) {
   final db = sqlite3.open(path);
   try {
@@ -130,6 +155,7 @@ Database openLibraryDatabase(String path) {
     catalogTransaction(db, () {
       if (version == 0) db.execute(librarySchema);
       ensureSongIdentities(db);
+      ensurePlaybackTables(db);
       db.execute(
         "UPDATE sources SET state='interrupted' WHERE state='scanning'",
       );

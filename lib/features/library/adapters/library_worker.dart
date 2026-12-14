@@ -14,6 +14,7 @@ import 'catalog_job.dart';
 import 'catalog_reader.dart';
 import 'library_artwork_cache.dart';
 import 'library_schema.dart';
+import 'playback_catalog.dart';
 import 'source_catalog.dart';
 import 'source_scan.dart';
 
@@ -92,6 +93,10 @@ class _LibraryWorker {
           );
           _updateWatches(startup: true);
         }
+      case ReadPlayback():
+        return readPlayback(catalog.db);
+      case SavePlayback():
+        savePlayback(catalog.db, command.cursor, command.order);
       case ReadCatalog():
         return reader.snapshot();
       case ReadIssues():

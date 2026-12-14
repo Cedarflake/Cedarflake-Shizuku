@@ -1,3 +1,4 @@
+import '../../playback/domain/playback_checkpoint.dart';
 import '../domain/library_snapshot.dart';
 import 'catalog_reader.dart';
 
@@ -10,6 +11,16 @@ sealed class CatalogCommand<T> {
 }
 
 enum CatalogControl implements CatalogCommand<void> { watch, stop, close }
+
+final class ReadPlayback extends CatalogCommand<PlaybackCheckpoint?> {
+  const ReadPlayback();
+}
+
+final class SavePlayback extends CatalogCommand<void> {
+  const SavePlayback(this.cursor, this.order);
+  final PlaybackCursor cursor;
+  final PlaybackOrder? order;
+}
 
 final class ReadCatalog extends CatalogCommand<CatalogUpdate> {
   const ReadCatalog();

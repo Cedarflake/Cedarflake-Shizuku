@@ -21,6 +21,7 @@ import '../../features/playback/adapters/local_listening_details_reader.dart';
 import '../../features/playback/adapters/native_lyric_offset_store.dart';
 import '../../features/playback/adapters/native_volume_preference_store.dart';
 import '../../features/playback/application/playback_session.dart';
+import '../../features/playback/application/playback_recovery.dart';
 import '../../features/playback/application/wave_sync_controller.dart';
 import '../../features/playback/adapters/mpv_calibration_audio.dart';
 import '../../features/playback/adapters/native_wave_delay_store.dart';
@@ -69,6 +70,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
   late final LibraryController _library;
   late final PlaybackController _playback;
   late final PlaybackSession _session;
+  late final PlaybackRecovery _recovery;
   late final ListeningController _listening;
   late final PlaybackTempo _tempo;
   late final WaveSyncController _waveSync;
@@ -87,11 +89,13 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     _library = LibraryController(() async {
       final acceptanceDirectory =
           Platform.environment['SHIZUKU_DATA_DIRECTORY'];
-      if (acceptanceDirectory != null && acceptanceDirectory.isNotEmpty) {
-        return SqliteLibraryGateway.open(p.absolute(acceptanceDirectory));
-      }
-      final directory = await getApplicationSupportDirectory();
-      return SqliteLibraryGateway.open(p.join(directory.path, 'Shizuku'));
+      final directory =
+          acceptanceDirectory != null && acceptanceDirectory.isNotEmpty
+          ? p.absolute(acceptanceDirectory)
+          : p.join((await getApplicationSupportDirectory()).path, 'Shizuku');
+      final gateway = await SqliteLibraryGateway.open(directory);
+      await _recovery.connect(gateway);
+      return gateway;
     });
     _playback = PlaybackController(
       MpvPlaybackBackend.create,
@@ -100,7 +104,9 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     _session = PlaybackSession(
       _playback,
       resolveTrack: (track) => resolveLibraryTrack(_library, track),
+      catalogChanges: _library,
     );
+    _recovery = PlaybackRecovery(_session);
     _tempo = PlaybackTempo(_playback, MpvTempoAnalyzer());
     _waveSync = WaveSyncController(
       _playback,
@@ -116,6 +122,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     _libraryPlayback = LibraryPlaybackBinding(_library, _playback, _listening);
     _activation = ActivationController(
       session: _session,
+      beforeExternal: _recovery.capture,
       activateWindow: () => backend.show(restoreMinimized: true),
     );
     _activationSource = NativeActivationSource();
@@ -126,6 +133,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
         await _waveSync.retire();
         await _tempo.retire();
         await _listening.retire();
+        await _recovery.close();
         await _session.retire();
         await _library.retire();
       },
@@ -175,6 +183,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     _tempo.dispose();
     _libraryPlayback.dispose();
     _listening.dispose();
+    unawaited(_recovery.close());
     _session.dispose();
     _playback.dispose();
     _library.dispose();

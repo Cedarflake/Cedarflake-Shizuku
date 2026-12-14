@@ -83,7 +83,7 @@ class PlaybackTransport extends StatelessWidget {
                   : failed
                   ? session.retry
                   : state.canControl
-                  ? session.playback.togglePlaying
+                  ? session.togglePlaying
                   : queue.entries.isNotEmpty
                   ? () => session.playEntry(queue.entries.first.id)
                   : null,

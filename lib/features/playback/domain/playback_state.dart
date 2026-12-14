@@ -28,6 +28,7 @@ class PlaybackTrack {
     this.album,
     this.artworkPath,
     this.measuredDuration,
+    this.unavailable = false,
   });
 
   final int? id;
@@ -38,6 +39,7 @@ class PlaybackTrack {
   final String? album;
   final String? artworkPath;
   final Duration? measuredDuration;
+  final bool unavailable;
 }
 
 class PlaybackSnapshot {

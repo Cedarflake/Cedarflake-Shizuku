@@ -5,6 +5,7 @@ import '../../../l10n/app_localizations.dart';
 import '../application/playback_session.dart';
 import '../application/listening_controller.dart';
 import '../application/playback_tempo.dart';
+import '../domain/playback_state.dart';
 import 'playback_transport.dart';
 import 'playback_progress.dart';
 import 'playback_volume_control.dart';
@@ -47,12 +48,18 @@ class _PlaybackBarState extends State<PlaybackBar> {
     listenable: Listenable.merge([
       widget.session,
       widget.session.playback.controls,
+      widget.session.catalogChanges,
       widget.listening,
     ]),
     builder: (context, _) {
       final state = widget.session.playback.snapshot;
       final track = state.track;
       final details = widget.listening?.details;
+      final dimmed =
+          track != null &&
+          state.phase != PlaybackPhase.playing &&
+          (widget.session.resolveTrack?.call(track) ?? track).unavailable;
+      final dimColor = dimmed ? Theme.of(context).disabledColor : null;
       final strings = AppLocalizations.of(context);
       final colors = Theme.of(context).colorScheme;
       final title = track == null
@@ -129,7 +136,8 @@ class _PlaybackBarState extends State<PlaybackBar> {
                                     overflow: TextOverflow.ellipsis,
                                     style: Theme.of(context)
                                         .textTheme
-                                        .titleSmall,
+                                        .titleSmall
+                                        ?.copyWith(color: dimColor),
                                   ),
                                   if (track != null)
                                     Text(
@@ -140,7 +148,9 @@ class _PlaybackBarState extends State<PlaybackBar> {
                                           .textTheme
                                           .bodySmall
                                           ?.copyWith(
-                                            color: colors.onSurfaceVariant,
+                                            color:
+                                                dimColor ??
+                                                colors.onSurfaceVariant,
                                           ),
                                     ),
                                 ],

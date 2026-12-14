@@ -51,6 +51,7 @@ class PlaybackController extends ChangeNotifier {
   // Acknowledged transport commands are independent of transient output events.
   bool _appliedPlaying = false;
   bool _completed = false;
+  bool _deferred = false;
   final PlaybackVolume _volumeSettings;
   double get previewVolume => _volumeSettings.unmutedLevel;
   double get _volume => _volumeSettings.level;
@@ -80,15 +81,36 @@ class PlaybackController extends ChangeNotifier {
   bool get isRetiring => _retiring;
   bool get _inactive => _retiring || _disposed;
 
-  Future<void> playTrack(PlaybackTrack track) {
+  /// Rebuild the paused controls without opening a file or an output device.
+  void restorePaused(
+    PlaybackTrack track,
+    Duration position,
+    Duration duration,
+  ) {
+    if (_inactive || _track != null) return;
+    _deferred = true;
+    _phase = PlaybackPhase.paused;
+    _track = track;
+    _position = position;
+    _duration = duration;
+    _seekable = duration > Duration.zero;
+    _notify();
+  }
+
+  Future<void> playTrack(PlaybackTrack track, {bool resume = false}) {
     if (_inactive) return Future<void>.value();
+    final start =
+        resume && (_duration == Duration.zero || _position < _duration)
+        ? _position
+        : Duration.zero;
+    _deferred = false;
     _generation++;
     _track = track;
     _phase = PlaybackPhase.loading;
     _failure = null;
-    _position = Duration.zero;
-    _duration = Duration.zero;
-    _seek = null;
+    _position = start;
+    if (!resume) _duration = Duration.zero;
+    _seek = start > Duration.zero ? start : null;
     _seekRevision++;
     _seekable = false;
     _buffering = false;
@@ -101,6 +123,7 @@ class PlaybackController extends ChangeNotifier {
 
   Future<void> togglePlaying() {
     if (_inactive || !snapshot.canControl) return Future<void>.value();
+    if (_deferred) return playTrack(_track!, resume: true);
     if (_phase == PlaybackPhase.completed && _seek == null) {
       _seek = Duration.zero;
       _seekRevision++;
@@ -117,6 +140,10 @@ class PlaybackController extends ChangeNotifier {
     _seek = Duration(
       microseconds: position.inMicroseconds.clamp(0, _duration.inMicroseconds),
     );
+    if (_deferred) {
+      _position = _seek!;
+      _seek = null;
+    }
     _seekRevision++;
     _notify();
     return _schedule();
@@ -138,6 +165,7 @@ class PlaybackController extends ChangeNotifier {
       _track != null && !_inactive ? playTrack(_track!) : Future<void>.value();
 
   Future<void> _schedule() {
+    if (_deferred) return Future<void>.value();
     if (_work case final work?) return work;
     final completion = Completer<void>();
     _work = completion.future;
@@ -217,11 +245,14 @@ class PlaybackController extends ChangeNotifier {
           if (_seek case final target?) {
             final revision = _seekRevision;
             _completed = false;
-            await backend.seek(target);
+            final destination = _duration > Duration.zero && target > _duration
+                ? _duration
+                : target;
+            await backend.seek(destination);
             if (_inactive || generation != _generation) continue;
             if (_failure != null) break;
             if (revision == _seekRevision) {
-              _position = target;
+              _position = destination;
               _seek = null;
               _updateReadyPhase();
             }

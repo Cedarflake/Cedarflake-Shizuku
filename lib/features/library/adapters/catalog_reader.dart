@@ -70,7 +70,7 @@ class CatalogReader {
   List<TrackSummary> _readTracks() {
     final statement = db.prepare(
       'SELECT id,source_id,path,title,artist,album,genre,duration_ms,duration_measured,artwork, '
-      'album_artist,disc_number,track_number,token,legacy_key, '
+      'album_artist,disc_number,track_number,token,legacy_key,file_key, '
       "(missing=1 OR source_id IN (SELECT id FROM sources WHERE state='unavailable')) AS missing, "
       "EXISTS(SELECT 1 FROM issues i WHERE i.source_id=tracks.source_id AND i.path_key=tracks.path_key AND i.code='unplayable') AS unplayable "
       'FROM tracks JOIN song_identity ON track_id=tracks.id',
@@ -100,6 +100,7 @@ TrackSummary _track(Row map) => TrackSummary(
   identity: SongIdentity(
     map['token'] as String,
     legacyKey: map['legacy_key'] as String?,
+    fileKey: map['file_key'] as String?,
   ),
   missing: map['missing'] == 1,
   genre: map['genre'] as String?,

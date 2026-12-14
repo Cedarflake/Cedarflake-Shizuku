@@ -4,12 +4,15 @@ import 'dart:isolate';
 
 import 'package:path/path.dart' as p;
 
+import '../../playback/application/playback_recovery.dart';
+import '../../playback/domain/playback_checkpoint.dart';
 import '../application/library_gateway.dart';
 import '../domain/library_snapshot.dart';
 import 'catalog_command.dart';
 import 'library_worker.dart';
 
-class SqliteLibraryGateway implements SynchronizedLibraryGateway {
+class SqliteLibraryGateway
+    implements SynchronizedLibraryGateway, PlaybackResumeStore {
   SqliteLibraryGateway._(this._lease);
   final RandomAccessFile _lease;
   final _responses = ReceivePort();
@@ -110,6 +113,13 @@ class SqliteLibraryGateway implements SynchronizedLibraryGateway {
     _commands.send((id: id, command: command));
     return (await completer.future) as T;
   }
+
+  @override
+  Future<PlaybackCheckpoint?> readPlayback() => _call(const ReadPlayback());
+
+  @override
+  Future<void> savePlayback(PlaybackCursor cursor, {PlaybackOrder? order}) =>
+      _call(SavePlayback(cursor, order));
 
   @override
   Stream<void> get changes => _changes.stream;
