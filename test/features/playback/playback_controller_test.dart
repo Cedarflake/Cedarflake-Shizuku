@@ -48,11 +48,7 @@ void main() {
       await controller.playTrack(track(1));
       var notifications = 0;
       controller.addListener(() => notifications++);
-      const signal = PlaybackDynamics(
-        levelDb: -12,
-        activity: 0.3,
-        position: Duration.zero,
-      );
+      const signal = PlaybackDynamics(levelDb: -12, position: Duration.zero);
       backend.signals.add(signal);
       expect(controller.dynamics.value, same(signal));
       expect(notifications, 0);
@@ -61,11 +57,7 @@ void main() {
       backend.signals.add(signal);
       expect(controller.dynamics.value, isNull);
       backend.signals.add(
-        const PlaybackDynamics(
-          levelDb: -8,
-          activity: 0.5,
-          position: Duration(seconds: 30),
-        ),
+        const PlaybackDynamics(levelDb: -8, position: Duration(seconds: 30)),
       );
       expect(controller.dynamics.value?.levelDb, -8);
       backend.autoReportPlaying = false;

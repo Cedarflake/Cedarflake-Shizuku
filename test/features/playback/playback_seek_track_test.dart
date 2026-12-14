@@ -41,8 +41,14 @@ void main() {
       if (frame.isEven) {
         dynamics.value = PlaybackDynamics(
           levelDb: frame % 4 == 0 ? -12 : -11,
-          activity: 0.2,
           position: Duration(milliseconds: frame * 16),
+          features: const PlaybackMotionFeatures(
+            energy: 0.7,
+            activity: 0.2,
+            sustain: 0.4,
+            regularity: 0.85,
+            impactDensity: 2,
+          ),
         );
       }
       final previous = wave.value.phase;
@@ -51,10 +57,10 @@ void main() {
     }
     // Continuous signal updates must not restart the clock and lose elapsed time.
     expect(distance, greaterThan(4));
+    expect(wave.value.pulse, greaterThan(0));
     final beforeSeek = wave.value;
     dynamics.value = const PlaybackDynamics(
       levelDb: -6,
-      activity: 0.3,
       position: Duration(seconds: 100),
       generation: 1,
     );
@@ -66,7 +72,6 @@ void main() {
     );
     dynamics.value = const PlaybackDynamics(
       levelDb: -6,
-      activity: 0.3,
       position: Duration(milliseconds: 100033),
       generation: 1,
       accent: PlaybackAccent(strength: 1, low: 1, confidence: 1),
@@ -144,7 +149,6 @@ void main() {
     final beforeSignal = await pixels();
     dynamics.value = const PlaybackDynamics(
       levelDb: -10,
-      activity: 0.4,
       position: Duration(seconds: 1),
     );
     await tester.pump();
@@ -156,7 +160,6 @@ void main() {
     final paused = await pixels();
     dynamics.value = const PlaybackDynamics(
       levelDb: -6,
-      activity: 0.6,
       position: Duration(seconds: 2),
     );
     await tester.pump(const Duration(seconds: 2));

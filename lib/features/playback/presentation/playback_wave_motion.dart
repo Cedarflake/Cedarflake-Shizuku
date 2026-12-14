@@ -141,9 +141,7 @@ class PlaybackWaveMotion {
       kicks: kicks,
     );
     // A scheduled stroke owns its attack, including the delayed live onset.
-    final score = accent == null
-        ? 0.0
-        : accentScore(accent) * (1 - _kick.strength);
+    final score = (accent?.impactScore ?? 0.0) * (1 - _kick.strength);
     final sinceAccent = _time - _lastAccent;
     final threshold = math.max(
       0.14 + 0.42 * math.exp(-sinceAccent / 0.09),
@@ -305,11 +303,6 @@ class PlaybackWaveMotion {
     return _state;
   }
 }
-
-double accentScore(PlaybackAccent accent) =>
-    math.pow(_unit(accent.strength), 0.8) *
-    math.pow(_unit(accent.confidence), 1.5) *
-    (0.3 + 0.7 * _unit(accent.low));
 
 _Mix _mixture(PlaybackMotionFeatures features) {
   final energy = _unit(features.energy);

@@ -1,8 +1,9 @@
+import 'dart:math' as math;
+
 /// Signal measurements for decorative motion, independent of output volume.
 class PlaybackDynamics {
   const PlaybackDynamics({
     required this.levelDb,
-    required this.activity,
     required this.position,
     this.features,
     this.accent,
@@ -10,7 +11,6 @@ class PlaybackDynamics {
   });
 
   final double levelDb;
-  final double activity;
   final Duration position;
   final PlaybackMotionFeatures? features;
   final PlaybackAccent? accent;
@@ -45,6 +45,18 @@ class PlaybackAccent {
   final double strength;
   final double low;
   final double confidence;
+
+  /// Selects a peak within a batch of measurements without favoring bass.
+  double get peakWeight => strength * confidence;
+
+  /// The same low-frequency weighting drives impact density and wave motion.
+  double get impactScore =>
+      math.pow(_unit(strength), 0.8) *
+      math.pow(_unit(confidence), 1.5) *
+      (0.3 + 0.7 * _unit(low));
+
+  static double _unit(double value) =>
+      value.isFinite ? value.clamp(0.0, 1.0) : 0;
 }
 
 /// One measured attack. Time and local spacing are in seconds.

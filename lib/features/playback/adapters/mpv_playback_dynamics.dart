@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:isolate';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
 
@@ -229,8 +228,6 @@ void _analyzeFrames(SendPort output) {
 class _DynamicsAnalyzer {
   mpv.BandProcessor? _processor;
   MpvMotionFeatures _motion = MpvMotionFeatures();
-  Float32List? _previousBands;
-  Duration? _previousPosition;
   Duration? _motionPosition;
   Duration? _lastFramePosition;
   int _generation = -1;
@@ -244,8 +241,6 @@ class _DynamicsAnalyzer {
             (elapsed.isNegative || elapsed > _frameGapLimit(frame)))) {
       _processor = mpv.BandProcessor(_spectrumSettings(frame.sampleRate));
       _motion = MpvMotionFeatures();
-      _previousBands = null;
-      _previousPosition = null;
       _motionPosition = null;
       _generation = request.generation;
     }
@@ -258,7 +253,7 @@ class _DynamicsAnalyzer {
     final levelDb = 10 * math.log(math.max(meanSquare, 1e-12)) / math.ln10;
     PlaybackMotionFeatures? features;
     PlaybackAccent? accent;
-    final spectrum = _processor!.process(
+    _processor!.process(
       frame,
       onSpectrum: (spectrum) {
         final previous = _motionPosition;
@@ -274,35 +269,15 @@ class _DynamicsAnalyzer {
         features = motion.features;
         final next = motion.accent;
         if (next != null &&
-            (accent == null ||
-                next.strength * next.confidence >
-                    accent!.strength * accent!.confidence)) {
+            (accent == null || next.peakWeight > accent!.peakWeight)) {
           accent = next;
         }
       },
     );
-    if (spectrum == null) return null;
-
-    var activity = 0.0;
-    final previousBands = _previousBands;
-    final previousPosition = _previousPosition;
-    if (previousBands != null && previousPosition != null) {
-      final seconds =
-          (frame.timestamp - previousPosition).inMicroseconds /
-          Duration.microsecondsPerSecond;
-      if (seconds > 0 && seconds <= 0.25) {
-        for (var i = 0; i < spectrum.bands.length; i++) {
-          activity += math.max(0.0, spectrum.bands[i] - previousBands[i]);
-        }
-        activity /= spectrum.bands.length * seconds;
-      }
-    }
-    _previousBands = spectrum.bands;
-    _previousPosition = frame.timestamp;
+    if (features == null) return null;
 
     return PlaybackDynamics(
       levelDb: levelDb,
-      activity: activity,
       position: frame.timestamp,
       features: features,
       accent: accent,

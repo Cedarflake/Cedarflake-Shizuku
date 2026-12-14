@@ -126,7 +126,7 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
     if (signal.accent case final accent?) {
       if (_ticker.isActive &&
           (_pendingAccent == null ||
-              accentScore(accent) > accentScore(_pendingAccent!))) {
+              accent.impactScore > _pendingAccent!.impactScore)) {
         _pendingAccent = accent;
       }
     }

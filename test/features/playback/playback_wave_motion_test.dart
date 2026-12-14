@@ -6,6 +6,13 @@ import 'package:cedarflake_shizuku/features/playback/presentation/playback_wave_
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('peak selection and perceived impact weight bass differently', () {
+    const treble = PlaybackAccent(strength: 1, low: 0, confidence: 1);
+    const bass = PlaybackAccent(strength: 0.7, low: 1, confidence: 1);
+    expect(treble.peakWeight, greaterThan(bass.peakWeight));
+    expect(treble.impactScore, lessThan(bass.impactScore));
+  });
+
   test(
     'scheduled kicks survive overlapping windows without doubling or drifting',
     () {

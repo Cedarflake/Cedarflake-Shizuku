@@ -21,18 +21,18 @@ void main() {
     tap.add(_tone(100, amplitude: 0.02));
     final quiet = await quietNext;
     final loudNext = _next(analyzer);
-    tap.add(_tone(150, amplitude: 0.7));
+    // A single FFT hop exposes the rise before a sustained tone settles.
+    tap.add(_tone(150, amplitude: 0.7, sampleCount: 512));
     final loud = await loudNext;
 
     expect(quiet.levelDb.isFinite, isTrue);
     expect(loud.levelDb, greaterThan(quiet.levelDb + 20));
     expect(loud.levelDb, lessThan(0));
-    expect(loud.activity.isFinite, isTrue);
-    expect(loud.activity, greaterThan(0));
     expect(loud.position, const Duration(milliseconds: 150));
-    expect(loud.features, isNotNull);
-    expect(loud.features!.energy, inInclusiveRange(0, 1));
-    expect(loud.features!.sustain, inInclusiveRange(0, 1));
+    final features = loud.features!;
+    expect(features.activity, inOpenClosedRange(0, 1));
+    expect(features.energy, inInclusiveRange(0, 1));
+    expect(features.sustain, inInclusiveRange(0, 1));
     expect(loud.generation, quiet.generation);
 
     final remaining = analyzer.stream.toList();
@@ -57,12 +57,12 @@ void main() {
     tap.add(_tone(150, amplitude: 0.02));
     tap.add(_tone(160, amplitude: 0.02));
     analyzer.reset();
-    tap.add(_tone(175, amplitude: 0.7));
+    tap.add(_tone(175, amplitude: 0.7, sampleCount: 2048));
     final result = await afterSeek;
 
     expect(result.position, const Duration(milliseconds: 175));
     expect(result.levelDb, greaterThan(-10));
-    expect(result.activity, 0);
+    expect(result.features!.activity, 0);
     expect(result.accent, isNull);
     expect(result.features!.impactDensity, 0);
     expect(result.generation, greaterThan(beforeSeek.generation));
@@ -80,10 +80,10 @@ void main() {
     tap.add(_tone(100, amplitude: 0.5));
     final initial = await next;
     next = _next(analyzer);
-    tap.add(_tone(130, amplitude: 0.5, sampleRate: 44100));
+    tap.add(_tone(130, amplitude: 0.5, sampleRate: 44100, sampleCount: 2048));
     final changed = await next;
     expect(changed.generation, greaterThan(initial.generation));
-    expect(changed.activity, 0);
+    expect(changed.features!.activity, 0);
     expect(changed.accent, isNull);
 
     next = _next(analyzer);
@@ -150,8 +150,9 @@ mpv.PcmFrame _tone(
   int milliseconds, {
   required double amplitude,
   int sampleRate = 48000,
+  int sampleCount = 4096,
 }) {
-  final samples = Float32List(4096);
+  final samples = Float32List(sampleCount);
   final first = milliseconds * sampleRate ~/ 1000 - samples.length;
   for (var i = 0; i < samples.length; i++) {
     samples[i] =

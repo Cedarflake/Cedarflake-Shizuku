@@ -91,11 +91,7 @@ class MpvMotionFeatures {
     }
     final accent = _onsets.add(time, activity, candidate);
 
-    final score = accent == null
-        ? 0.0
-        : math.pow(accent.strength, 0.8) *
-              math.pow(accent.confidence, 1.5) *
-              (0.3 + 0.7 * accent.low);
+    final score = accent?.impactScore ?? 0.0;
     final impulse = math.max(0.0, score - 0.2) / 0.8;
     _density = _smooth(_density, impulse / dt, dt, 0.6).clamp(0.0, 16.0);
     final periodicity = _rhythm.add(time, activity);
@@ -199,9 +195,7 @@ class _OnsetPeaks {
           frame.value >= maximum &&
           frame.value >= total / count + 0.1) {
         _lastPeak = frame.time;
-        if (result == null ||
-            accent.strength * accent.confidence >
-                result.strength * result.confidence) {
+        if (result == null || accent.peakWeight > result.peakWeight) {
           result = accent;
         }
       }
