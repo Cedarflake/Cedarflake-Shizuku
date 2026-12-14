@@ -297,6 +297,7 @@ class _SongTileState extends State<SongTile> {
             context,
             multi ? selection.selected : [track],
             remove: selection.remove,
+            onReturn: selection.restoreFocus,
           ),
           if (!multi) ...[
             SongInformation.libraryItem(context, track),

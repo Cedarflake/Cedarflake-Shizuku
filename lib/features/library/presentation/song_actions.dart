@@ -19,6 +19,12 @@ typedef SongAction = Future<void> Function(
   List<TrackSummary> tracks,
 );
 
+typedef EditSongs = Future<void> Function(
+  BuildContext context,
+  List<TrackSummary> tracks, {
+  required bool playlistOrder,
+});
+
 class SongActions extends InheritedWidget {
   SongActions({
     required this.library,
@@ -39,7 +45,7 @@ class SongActions extends InheritedWidget {
   final EnqueueSongs? enqueue;
   final ValueChanged<LibrarySelection>? play;
   final SongAction? addToPlaylist;
-  final SongAction? edit;
+  final EditSongs? edit;
 
   // Drag proxies live in the root overlay, outside the browsing subtree.
   SongActions wrap(Widget child) => SongActions(
@@ -97,6 +103,7 @@ class SongActions extends InheritedWidget {
   List<Widget> menu(
     BuildContext context,
     List<TrackSummary> tracks, {
+    required VoidCallback onReturn,
     ValueChanged<List<TrackSummary>>? remove,
   }) {
     final s = AppLocalizations.of(context);
@@ -124,13 +131,19 @@ class SongActions extends InheritedWidget {
       ),
       if (addToPlaylist != null)
         MenuItemButton(
-          onPressed: () => addToPlaylist!(context, tracks),
+          onPressed: () =>
+              addToPlaylist!(context, tracks).whenComplete(onReturn),
           leadingIcon: const Icon(Symbols.playlist_add_rounded),
           child: Text(s.addToPlaylist),
         ),
       if (edit != null && tracks.length > 1)
         MenuItemButton(
-          onPressed: () => edit!(context, tracks),
+          key: const ValueKey('edit-selected-tags'),
+          onPressed: () => edit!(
+            context,
+            tracks,
+            playlistOrder: remove != null,
+          ).whenComplete(onReturn),
           leadingIcon: const Icon(Symbols.edit_rounded),
           child: Text(s.editTags),
         ),

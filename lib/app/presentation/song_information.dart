@@ -2,26 +2,34 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
+import '../../features/library/application/library_controller.dart';
 import '../../features/library/application/song_file_reader.dart';
 import '../../features/library/domain/library_snapshot.dart';
 import '../../features/playback/domain/playback_state.dart';
 import '../../features/playback/presentation/playback_progress.dart'
     show playbackTime;
 import '../../features/playback/presentation/track_artwork.dart';
+import '../../features/tags/application/tag_edit_controller.dart';
+import '../../features/tags/domain/song_tags.dart';
+import '../../features/tags/presentation/tag_editor_dialog.dart';
+import '../../features/tags/presentation/tag_labels.dart';
 import '../../l10n/app_localizations.dart';
 import '../library_playback.dart';
 import '../song_details.dart';
+import 'app_notifications.dart';
 
 class SongInformation extends InheritedWidget {
   const SongInformation({
     required this.readFile,
-    required this.trackById,
+    required this.library,
+    required this.onEdited,
     required super.child,
     super.key,
   });
 
   final ReadSongFile readFile;
-  final TrackSummary? Function(int) trackById;
+  final LibraryController? library;
+  final TagsChanged onEdited;
 
   static MenuItemButton libraryItem(BuildContext context, TrackSummary track) =>
       item(context, libraryPlaybackTrack(track));
@@ -38,40 +46,159 @@ class SongInformation extends InheritedWidget {
 
   static Future<void> _show(BuildContext context, PlaybackTrack song) {
     final scope = context.getInheritedWidgetOfExactType<SongInformation>()!;
-    final track = song.id == null ? null : scope.trackById(song.id!);
-    final path = track?.path ?? song.path;
-    final file = track?.missing == true ? null : scope.readFile(path);
     return showDialog<void>(
       context: context,
-      builder: (context) => _SongDialog(song: song, track: track, file: file),
+      builder: (_) => _SongDialog(scope: scope, song: song),
     );
+  }
+
+  static Future<void> editSelected(
+    BuildContext context,
+    List<TrackSummary> tracks, {
+    required bool playlistOrder,
+  }) async {
+    final scope = context.getInheritedWidgetOfExactType<SongInformation>()!;
+    final library = scope.library;
+    final store = library?.tagStore;
+    if (library == null || store == null || tracks.length < 2) return;
+    final notices = AppNotifications.of(context);
+    final s = AppLocalizations.of(context);
+    final saved = await showDialog<int>(
+      context: context,
+      builder: (context) => TagEditorDialog(
+        library: library,
+        store: store,
+        tracks: tracks,
+        playlistOrder: playlistOrder,
+        onChanged: scope.onEdited,
+        onClose: (count) => Navigator.pop(context, count),
+      ),
+    );
+    if (saved != null && saved > 0 && notices.mounted) {
+      notices.show(SnackBar(content: Text(s.tagSaved(saved))));
+    }
   }
 
   @override
   bool updateShouldNotify(SongInformation oldWidget) =>
-      readFile != oldWidget.readFile || trackById != oldWidget.trackById;
+      readFile != oldWidget.readFile ||
+      library != oldWidget.library ||
+      onEdited != oldWidget.onEdited;
 }
 
-class _SongDialog extends StatelessWidget {
-  const _SongDialog({
-    required this.song,
-    required this.track,
-    required this.file,
-  });
+class _SongDialog extends StatefulWidget {
+  const _SongDialog({required this.song, required this.scope});
 
   final PlaybackTrack song;
-  final TrackSummary? track;
-  final Future<SongFileDetails?>? file;
+  final SongInformation scope;
+
+  @override
+  State<_SongDialog> createState() => _SongDialogState();
+}
+
+class _SongDialogState extends State<_SongDialog> {
+  late PlaybackTrack song;
+  TrackSummary? track;
+  Future<SongFileDetails?>? file;
+  TagDocument? _editable;
+  TagFailure? _reason;
+  bool _editing = false;
+  int _revision = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  void _load() {
+    final scope = widget.scope;
+    final library = scope.library;
+    final original = widget.song;
+    final entry = original.id == null
+        ? library?.trackByPath(original.path)
+        : library?.trackById(original.id!);
+    track = entry;
+    song = entry == null ? original : libraryPlaybackTrack(entry);
+    file = entry?.missing == true ? null : scope.readFile(song.path);
+    _editable = null;
+    _reason = null;
+    _editing = false;
+    final revision = ++_revision;
+    if (entry != null && entry.playable && library?.tagStore != null) {
+      _checkWritable(entry, revision);
+    }
+  }
+
+  Future<void> _checkWritable(TrackSummary entry, int revision) async {
+    try {
+      await file;
+      if (!mounted || _revision != revision) return;
+      final store = widget.scope.library?.tagStore;
+      if (store == null) return;
+      final doc = await TagEditController.read(store, entry, batch: false);
+      if (mounted && revision == _revision) setState(() => _editable = doc);
+    } catch (error) {
+      if (mounted && revision == _revision) {
+        setState(
+          () => _reason = error is TagFailure ? error : TagFailure.unavailable,
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final library = widget.scope.library;
+    final store = library?.tagStore;
+    final entry = track;
     final strings = AppLocalizations.of(context);
+    if (_editing && library != null && store != null && entry != null) {
+      return TagEditorDialog(
+        library: library,
+        store: store,
+        tracks: [entry],
+        initial: _editable,
+        onChanged: widget.scope.onEdited,
+        onClose: (_) => setState(_load),
+        fileInformation: FutureBuilder<SongFileDetails?>(
+          future: file,
+          builder: (context, state) => SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: SelectionArea(
+              child: _fileInfo(
+                context,
+                state.data,
+                state.connectionState == ConnectionState.waiting,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return AlertDialog(
       constraints: BoxConstraints(
         maxWidth: 560,
         maxHeight: (MediaQuery.sizeOf(context).height * .7).clamp(0.0, 560.0),
       ),
-      title: Text(strings.songInformation),
+      title: Row(
+        children: [
+          Expanded(child: Text(strings.songInformation)),
+          if (entry?.playable == true && store != null)
+            Tooltip(
+              message: _reason == null
+                  ? strings.editTags
+                  : tagError(strings, _reason!),
+              child: IconButton(
+                key: const ValueKey('song-edit'),
+                onPressed: _editable == null
+                    ? null
+                    : () => setState(() => _editing = true),
+                icon: const Icon(Symbols.edit_rounded),
+              ),
+            ),
+        ],
+      ),
       contentPadding: const EdgeInsets.symmetric(vertical: 16),
       content: SizedBox(
         width: 488,
@@ -92,6 +219,7 @@ class _SongDialog extends StatelessWidget {
       ),
       actions: [
         TextButton(
+          autofocus: true,
           onPressed: () => Navigator.pop(context),
           child: Text(MaterialLocalizations.of(context).closeButtonLabel),
         ),
@@ -107,11 +235,6 @@ class _SongDialog extends StatelessWidget {
     final s = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final info = SongDetails(song, track, details);
-    final path = info.path;
-    final duration = info.durationMs;
-    final type = p.windows.extension(path);
-    final rate = details?.bitrate;
-    final average = info.averageBitrateKbps;
     final metadata = <String, Object?>{
       s.orderAlbum: info.album,
       s.albumArtist: info.albumArtist,
@@ -121,18 +244,9 @@ class _SongDialog extends StatelessWidget {
       s.releaseYear: details?.tags?.year,
       s.discNumber: info.discNumber,
       s.trackNumber: info.trackNumber,
-    };
-    final technical = <String, Object?>{
-      if (type.length > 1) s.fileFormat: type.substring(1).toUpperCase(),
-      s.audioCodec: details?.codec?.toUpperCase(),
-      if (duration != null && duration > 0)
-        s.orderDuration: playbackTime(Duration(milliseconds: duration)),
-      if (details != null) s.fileSize: _size(details.size),
-      if (details?.sampleRate case final value?) s.sampleRate: '$value Hz',
-      if (rate != null) s.audioBitrate: '${(rate / 1000).round()} kbps',
-      if (average != null && average > 0) s.averageBitrate: '$average kbps',
-      if (details?.bitDepth case final value?) s.bitDepth: '$value bit',
-      s.audioChannels: details?.channels,
+      if (track != null)
+        s.listenCount:
+            widget.scope.library?.snapshot.history[track!.id]?.plays ?? 0,
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -166,6 +280,39 @@ class _SongDialog extends StatelessWidget {
         _fields(context, metadata),
         _fields(context, numbers, pair: true),
         const Divider(height: 24),
+        _fileInfo(context, details, loading),
+      ],
+    );
+  }
+
+  Widget _fileInfo(
+    BuildContext context,
+    SongFileDetails? details,
+    bool loading,
+  ) {
+    final s = AppLocalizations.of(context);
+    final info = SongDetails(song, track, details);
+    final path = info.path;
+    final duration = info.durationMs;
+    final type = p.windows.extension(path);
+    final rate = details?.bitrate;
+    final average = info.averageBitrateKbps;
+    final technical = <String, Object?>{
+      if (type.length > 1) s.fileFormat: type.substring(1).toUpperCase(),
+      s.audioCodec: details?.codec?.toUpperCase(),
+      if (duration != null && duration > 0)
+        s.orderDuration: playbackTime(Duration(milliseconds: duration)),
+      if (details != null) s.fileSize: _size(details.size),
+      if (details?.sampleRate case final value?) s.sampleRate: '$value Hz',
+      if (rate != null) s.audioBitrate: '${(rate / 1000).round()} kbps',
+      if (average != null && average > 0) s.averageBitrate: '$average kbps',
+      if (details?.bitDepth case final value?) s.bitDepth: '$value bit',
+      s.audioChannels: details?.channels,
+    };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
         if (loading)
           const LinearProgressIndicator()
         else if (details == null)

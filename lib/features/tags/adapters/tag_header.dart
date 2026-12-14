@@ -67,20 +67,7 @@ TagArtwork? validatePatch(TagPatch patch) {
   for (final entry in patch.values.entries) {
     final value = entry.value;
     if (value == null) continue;
-    if (value.length > (entry.key == TagField.lyrics ? 1024 * 1024 : 4096)) {
-      throw TagFailure.tooLarge;
-    }
-    if (value.trim().isEmpty || value.contains('\u0000')) {
-      throw TagFailure.invalid;
-    }
-    if (entry.key == TagField.year &&
-        !RegExp(r'^[1-9][0-9]{3}$').hasMatch(value)) {
-      throw TagFailure.invalid;
-    }
-    if ((entry.key == TagField.track || entry.key == TagField.disc) &&
-        !RegExp(r'^[1-9][0-9]{0,5}$').hasMatch(value)) {
-      throw TagFailure.invalid;
-    }
+    if (entry.key.validate(value) case final error?) throw error;
   }
   final bytes = patch.artwork;
   if (bytes == null) return null;

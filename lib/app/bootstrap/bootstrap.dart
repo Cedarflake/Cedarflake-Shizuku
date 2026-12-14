@@ -32,6 +32,8 @@ import '../../features/playback/adapters/windows_wave_output.dart';
 import '../../features/settings/adapters/native_theme_preference_store.dart';
 import '../../features/settings/application/theme_controller.dart';
 
+import '../../features/tags/adapters/local_tag_editor.dart';
+
 import '../appearance/native_accent_color_source.dart';
 import '../library_playback.dart';
 import '../presentation/shizuku_app.dart';
@@ -40,6 +42,7 @@ import '../activation/native_activation_source.dart';
 import '../window/file_explorer.dart';
 import '../window/native_window_backend.dart';
 import '../window/window_controller.dart';
+import '../window/native_window_placement_store.dart';
 
 void bootstrap() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -52,7 +55,11 @@ void bootstrap() {
   );
   // Native chrome and size changes synchronously dispatch window metrics.
   // Configure the window before the widget tree starts building.
-  final backend = NativeWindowBackend.create();
+  final isolated =
+      Platform.environment['SHIZUKU_DATA_DIRECTORY']?.isNotEmpty ?? false;
+  final backend = NativeWindowBackend.create(
+    store: isolated ? null : const NativeWindowPlacementStore(),
+  );
   runApp(_ApplicationHost(backend: backend));
 }
 
@@ -96,7 +103,10 @@ class _ApplicationHostState extends State<_ApplicationHost> {
           acceptanceDirectory != null && acceptanceDirectory.isNotEmpty
           ? p.absolute(acceptanceDirectory)
           : p.join((await getApplicationSupportDirectory()).path, 'Shizuku');
-      final gateway = await SqliteLibraryGateway.open(directory);
+      final gateway = await SqliteLibraryGateway.open(
+        directory,
+        editor: const LocalTagEditor(),
+      );
       _history.connect(gateway);
       await _recovery.connect(gateway);
       return gateway;

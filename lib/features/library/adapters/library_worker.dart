@@ -5,6 +5,7 @@ import 'dart:isolate';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
+import '../../tags/domain/tag_update.dart';
 import '../application/library_gateway.dart';
 import '../application/library_synchronization.dart';
 import '../domain/library_snapshot.dart';
@@ -12,6 +13,7 @@ import 'catalog_cleanup.dart';
 import 'catalog_command.dart';
 import 'catalog_job.dart';
 import 'catalog_reader.dart';
+import 'catalog_tags.dart';
 import 'library_artwork_cache.dart';
 import 'library_schema.dart';
 import 'personal_catalog.dart';
@@ -55,6 +57,10 @@ class _LibraryWorker {
   int _detachedCursor = 0;
   CatalogJob? _active;
   bool _closing = false;
+  bool _writingTags = false;
+  // A checkpoint can arrive between two files in a batch, before the UI
+  // has refreshed its queue. Only this worker's verified edits may rebind it.
+  final _tagReplacements = <int, EditedFile>{};
   int _stopGeneration = 0;
 
   void listen() {
@@ -115,7 +121,18 @@ class _LibraryWorker {
       case ReadPlayback():
         return readPlayback(catalog.db);
       case SavePlayback():
-        savePlayback(catalog.db, command.cursor, command.order);
+        final track = command.cursor.active?.track;
+        final edit = _tagReplacements[track?.id];
+        final rebind =
+            edit != null &&
+            edit.token == track?.identity?.key &&
+            edit.before == track?.identity?.fileKey;
+        savePlayback(
+          catalog.db,
+          command.cursor,
+          command.order,
+          replacementKey: rebind ? edit.after : null,
+        );
       case ReadCatalog():
         return reader.snapshot();
       case ReadIssues():
@@ -123,8 +140,21 @@ class _LibraryWorker {
       case CatalogControl.stop:
         _stopGeneration++;
         await _active?.cancel();
+      case CatalogControl.stopTags:
+        if (_writingTags) {
+          _stopGeneration++;
+          await _active?.cancel();
+        }
       case CatalogControl.close:
         await _close();
+      case WriteTags():
+        if (_writingTags) throw LibraryFailure.busy;
+        _writingTags = true;
+        try {
+          return await _mutate(command);
+        } finally {
+          _writingTags = false;
+        }
       case CatalogMutation():
         return _mutate(command);
     }
@@ -175,6 +205,15 @@ class _LibraryWorker {
       if (_active != null) throw LibraryFailure.busy;
     }
     switch (command) {
+      case WriteTags():
+        return _run(
+          (job) => job.writeTags(
+            command.editor,
+            command.edits,
+            command.progress.send,
+            _tagReplacements..clear(),
+          ),
+        );
       case ChangeCollection():
         final updated = PersonalCatalog(catalog.db).apply(command.change);
         reader.invalidateCollections();

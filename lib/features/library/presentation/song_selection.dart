@@ -61,6 +61,12 @@ class SongSelectionState extends State<SongSelection> {
     }
   }
 
+  void restoreFocus() {
+    if (mounted && active && ModalRoute.of(context)?.isCurrent != false) {
+      _focus.requestFocus();
+    }
+  }
+
   void clear() {
     _ordered = null;
     if (active) setState(_ids.clear);
@@ -181,13 +187,19 @@ class SongSelectionState extends State<SongSelection> {
                 ),
                 if (actions.addToPlaylist != null)
                   IconButton(
-                    onPressed: () => actions.addToPlaylist!(context, songs),
+                    onPressed: () => actions.addToPlaylist!(context, songs)
+                        .whenComplete(restoreFocus),
                     tooltip: s.addToPlaylist,
                     icon: const Icon(Symbols.playlist_add_rounded),
                   ),
                 ActionMenuButton(
                   tooltip: s.trackActions,
-                  children: actions.menu(context, songs, remove: widget.remove),
+                  children: actions.menu(
+                    context,
+                    songs,
+                    remove: widget.remove,
+                    onReturn: restoreFocus,
+                  ),
                 ),
               ],
             ),

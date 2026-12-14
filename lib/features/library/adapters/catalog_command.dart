@@ -1,7 +1,10 @@
+import 'dart:isolate' show SendPort;
 import 'dart:typed_data';
 
 import '../../playback/domain/listening_progress.dart';
 import '../../playback/domain/playback_checkpoint.dart';
+import '../../tags/application/tag_editor.dart';
+import '../../tags/domain/tag_update.dart';
 import '../domain/library_snapshot.dart';
 import '../domain/personal_library.dart';
 import 'catalog_reader.dart';
@@ -14,7 +17,12 @@ sealed class CatalogCommand<T> {
   const CatalogCommand();
 }
 
-enum CatalogControl implements CatalogCommand<void> { watch, stop, close }
+enum CatalogControl implements CatalogCommand<void> {
+  watch,
+  stop,
+  stopTags,
+  close,
+}
 
 final class RecordListening extends CatalogCommand<void> {
   const RecordListening(this.event);
@@ -50,6 +58,13 @@ final class ReadIssues extends CatalogCommand<ScanIssuePage> {
 /// A foreground write must preempt and requeue background synchronization.
 sealed class CatalogMutation<T> extends CatalogCommand<T> {
   const CatalogMutation();
+}
+
+final class WriteTags extends CatalogMutation<TagResult> {
+  const WriteTags(this.editor, this.edits, this.progress);
+  final TagEditor editor;
+  final List<TagUpdate> edits;
+  final SendPort progress;
 }
 
 final class ChangeCollection extends CatalogMutation<int> {

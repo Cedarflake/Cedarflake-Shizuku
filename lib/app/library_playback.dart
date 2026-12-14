@@ -5,8 +5,10 @@ import '../features/library/domain/library_browse.dart';
 import '../features/library/domain/library_snapshot.dart';
 import '../features/playback/application/listening_controller.dart';
 import '../features/playback/application/playback_controller.dart';
+import '../features/playback/application/playback_session.dart';
 import '../features/playback/domain/playback_queue.dart';
 import '../features/playback/domain/playback_state.dart';
+import '../features/tags/domain/tag_update.dart';
 
 PlaybackTrack libraryPlaybackTrack(TrackSummary track) => PlaybackTrack(
   id: track.id,
@@ -53,6 +55,31 @@ PlaybackTrack resolveLibraryTrack(
     return track;
   }
   return libraryPlaybackTrack(current);
+}
+
+Future<void> refreshEditedTracks(
+  LibraryController library,
+  PlaybackSession? session,
+  Map<int, EditedFile> edited,
+) async {
+  if (edited.isEmpty || library.isRetiring) return;
+  await library.refresh();
+  if (session == null || session.isRetiring) return;
+  final changes = <String, ({String previousKey, PlaybackTrack track})>{};
+  for (final entry in edited.entries) {
+    final track = library.trackById(entry.key);
+    final file = entry.value;
+    if (track == null ||
+        track.identity?.key != file.token ||
+        track.identity?.fileKey != file.after) {
+      continue;
+    }
+    changes[file.token] = (
+      previousKey: file.before,
+      track: libraryPlaybackTrack(track),
+    );
+  }
+  session.refreshMetadata(changes);
 }
 
 /// Connects the active song to the catalog without blocking an Explorer open

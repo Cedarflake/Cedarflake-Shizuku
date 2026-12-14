@@ -2047,24 +2047,6 @@ abstract class AppLocalizations {
   /// **'起始编号'**
   String get tagStart;
 
-  /// No description provided for @tagNumberHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'按当前列表顺序连续编号'**
-  String get tagNumberHint;
-
-  /// No description provided for @tagNoChanges.
-  ///
-  /// In zh, this message translates to:
-  /// **'暂无修改'**
-  String get tagNoChanges;
-
-  /// No description provided for @tagCount.
-  ///
-  /// In zh, this message translates to:
-  /// **'将修改 {count} 首'**
-  String tagCount(int count);
-
   /// No description provided for @tagSaving.
   ///
   /// In zh, this message translates to:
@@ -2149,18 +2131,6 @@ abstract class AppLocalizations {
   /// **'请输入 1 至 999999 的整数'**
   String get tagNumberError;
 
-  /// No description provided for @tagFieldBefore.
-  ///
-  /// In zh, this message translates to:
-  /// **'修改前'**
-  String get tagFieldBefore;
-
-  /// No description provided for @tagFieldAfter.
-  ///
-  /// In zh, this message translates to:
-  /// **'修改后'**
-  String get tagFieldAfter;
-
   /// No description provided for @tagEmpty.
   ///
   /// In zh, this message translates to:
@@ -2179,29 +2149,11 @@ abstract class AppLocalizations {
   /// **'封面'**
   String get tagArtwork;
 
-  /// No description provided for @tagReload.
-  ///
-  /// In zh, this message translates to:
-  /// **'重新读取'**
-  String get tagReload;
-
   /// No description provided for @tagNotEditable.
   ///
   /// In zh, this message translates to:
   /// **'{count} 首无法编辑'**
   String tagNotEditable(int count);
-
-  /// No description provided for @tagRetry.
-  ///
-  /// In zh, this message translates to:
-  /// **'重试未保存的歌曲'**
-  String get tagRetry;
-
-  /// No description provided for @tagReadOnlyHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'仅编辑可写的 MP3 和 FLAC 文件'**
-  String get tagReadOnlyHint;
 
   /// No description provided for @tagRefreshFailed.
   ///
@@ -2220,6 +2172,78 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'收藏顺序'**
   String get favoriteOrder;
+
+  /// No description provided for @tagInOrder.
+  ///
+  /// In zh, this message translates to:
+  /// **'按歌单顺序编号'**
+  String get tagInOrder;
+
+  /// No description provided for @tagInList.
+  ///
+  /// In zh, this message translates to:
+  /// **'按列表顺序编号'**
+  String get tagInList;
+
+  /// No description provided for @tagUnchanged.
+  ///
+  /// In zh, this message translates to:
+  /// **'未修改'**
+  String get tagUnchanged;
+
+  /// No description provided for @tagSame.
+  ///
+  /// In zh, this message translates to:
+  /// **'不变'**
+  String get tagSame;
+
+  /// No description provided for @tagChangeCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 项'**
+  String tagChangeCount(int count);
+
+  /// No description provided for @tagPlanned.
+  ///
+  /// In zh, this message translates to:
+  /// **'将修改 {count} 首 · {fields} 项'**
+  String tagPlanned(int count, int fields);
+
+  /// No description provided for @tagDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'已保存'**
+  String get tagDone;
+
+  /// No description provided for @tagOriginalCover.
+  ///
+  /// In zh, this message translates to:
+  /// **'原封面'**
+  String get tagOriginalCover;
+
+  /// No description provided for @tagInvalidField.
+  ///
+  /// In zh, this message translates to:
+  /// **'请检查{field}'**
+  String tagInvalidField(String field);
+
+  /// No description provided for @tagValueTooLong.
+  ///
+  /// In zh, this message translates to:
+  /// **'{field}内容过长'**
+  String tagValueTooLong(String field);
+
+  /// No description provided for @tagSkippedOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有可编辑的歌曲'**
+  String get tagSkippedOnly;
+
+  /// No description provided for @tagNumberLimit.
+  ///
+  /// In zh, this message translates to:
+  /// **'最后一首的编号不能超过 999999'**
+  String get tagNumberLimit;
 }
 
 class _AppLocalizationsDelegate

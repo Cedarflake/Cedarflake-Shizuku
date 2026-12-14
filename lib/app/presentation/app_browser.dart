@@ -18,6 +18,7 @@ import '../window/window_app_bar.dart';
 import 'app_navigation.dart';
 import 'app_notifications.dart';
 import 'shizuku_layout.dart';
+import 'song_information.dart';
 import 'supporting_layout.dart';
 
 class AppBrowser extends StatefulWidget {
@@ -234,6 +235,7 @@ class _AppBrowserState extends State<AppBrowser> {
     play: widget.playCollection,
     enqueue: widget.enqueue,
     addToPlaylist: choosePlaylist,
+    edit: widget.library.tagStore == null ? null : SongInformation.editSelected,
     child: ListenableBuilder(
       listenable: _browser,
       child: LibraryPage(

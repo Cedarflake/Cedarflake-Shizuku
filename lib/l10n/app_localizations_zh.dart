@@ -1058,17 +1058,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tagStart => '起始编号';
 
   @override
-  String get tagNumberHint => '按当前列表顺序连续编号';
-
-  @override
-  String get tagNoChanges => '暂无修改';
-
-  @override
-  String tagCount(int count) {
-    return '将修改 $count 首';
-  }
-
-  @override
   String tagSaving(int current, int total) {
     return '正在保存 $current / $total';
   }
@@ -1119,12 +1108,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tagNumberError => '请输入 1 至 999999 的整数';
 
   @override
-  String get tagFieldBefore => '修改前';
-
-  @override
-  String get tagFieldAfter => '修改后';
-
-  @override
   String get tagEmpty => '无';
 
   @override
@@ -1134,18 +1117,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tagArtwork => '封面';
 
   @override
-  String get tagReload => '重新读取';
-
-  @override
   String tagNotEditable(int count) {
     return '$count 首无法编辑';
   }
-
-  @override
-  String get tagRetry => '重试未保存的歌曲';
-
-  @override
-  String get tagReadOnlyHint => '仅编辑可写的 MP3 和 FLAC 文件';
 
   @override
   String get tagRefreshFailed => '文件已保存，曲库需要重新扫描';
@@ -1155,4 +1129,48 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get favoriteOrder => '收藏顺序';
+
+  @override
+  String get tagInOrder => '按歌单顺序编号';
+
+  @override
+  String get tagInList => '按列表顺序编号';
+
+  @override
+  String get tagUnchanged => '未修改';
+
+  @override
+  String get tagSame => '不变';
+
+  @override
+  String tagChangeCount(int count) {
+    return '$count 项';
+  }
+
+  @override
+  String tagPlanned(int count, int fields) {
+    return '将修改 $count 首 · $fields 项';
+  }
+
+  @override
+  String get tagDone => '已保存';
+
+  @override
+  String get tagOriginalCover => '原封面';
+
+  @override
+  String tagInvalidField(String field) {
+    return '请检查$field';
+  }
+
+  @override
+  String tagValueTooLong(String field) {
+    return '$field内容过长';
+  }
+
+  @override
+  String get tagSkippedOnly => '没有可编辑的歌曲';
+
+  @override
+  String get tagNumberLimit => '最后一首的编号不能超过 999999';
 }

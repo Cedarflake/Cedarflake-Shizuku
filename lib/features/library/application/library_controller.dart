@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../../audio/song_identity.dart';
 import '../domain/library_snapshot.dart';
 import '../domain/personal_lists.dart';
+import '../../tags/application/tag_store.dart';
 import 'personal_files.dart';
 import 'collection_store.dart';
 import 'library_activity.dart';
@@ -20,6 +21,12 @@ class LibraryController extends ChangeNotifier {
   final Future<LibraryGateway> Function() _open;
   final _activity = LibraryActivity();
   LibraryGateway? _gateway;
+
+  TagStore? get tagStore {
+    final gateway = _gateway;
+    if (gateway is! TagStore || blocked || isRetiring) return null;
+    return gateway as TagStore;
+  }
 
   CollectionStore get collections {
     final gateway = _gateway;

@@ -81,6 +81,17 @@ class PlaybackController extends ChangeNotifier {
   bool get isRetiring => _retiring;
   bool get _inactive => _retiring || _disposed;
 
+  // A verified metadata-only edit leaves the loaded file and its clock intact.
+  void updateMetadata(PlaybackTrack previous, PlaybackTrack current) {
+    if (_inactive ||
+        !identical(_track, previous) ||
+        current.path != previous.path) {
+      return;
+    }
+    _track = current;
+    _notify();
+  }
+
   /// Rebuild the paused controls without opening a file or an output device.
   void restorePaused(
     PlaybackTrack track,

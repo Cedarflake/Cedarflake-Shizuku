@@ -271,6 +271,44 @@ class PlaybackSession extends ChangeNotifier {
     return _select(entry, resume: _resuming && entry.id == _active?.id);
   }
 
+  /// Update all occurrences, including a song removed from the queue that is
+  /// still playing. Never redirect playback to a different file at this path.
+  void refreshMetadata(
+    Map<String, ({String previousKey, PlaybackTrack track})> changes,
+  ) {
+    if (isRetiring || changes.isEmpty) return;
+    QueueEntry updated(QueueEntry entry) {
+      final identity = entry.track.identity;
+      final change = changes[identity?.key];
+      if (change == null ||
+          identity?.fileKey != change.previousKey ||
+          change.track.path != entry.track.path) {
+        return entry;
+      }
+      return QueueEntry(id: entry.id, track: change.track);
+    }
+
+    var changed = false;
+    for (var i = 0; i < _entries.length; i++) {
+      final entry = updated(_entries[i]);
+      if (identical(entry, _entries[i])) continue;
+      _entries[i] = entry;
+      changed = true;
+    }
+    if (changed) {
+      _order = PlaybackOrder(List.unmodifiable(_entries), _order.baseOrder);
+    }
+    if (_active case final active?) {
+      final replacement = _entry(active.id) ?? updated(active);
+      if (!identical(replacement, active)) {
+        _active = replacement;
+        playback.updateMetadata(active.track, replacement.track);
+        changed = true;
+      }
+    }
+    if (changed) _publish();
+  }
+
   void playNext(PlaybackTrack track) => enqueue([track], next: true);
   void append(PlaybackTrack track) => enqueue([track], next: false);
 

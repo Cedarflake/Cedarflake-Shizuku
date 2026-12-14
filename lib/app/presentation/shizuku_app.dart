@@ -89,7 +89,8 @@ class ShizukuApp extends StatelessWidget {
         trackPath: (id) => library?.trackById(id)?.path,
         child: SongInformation(
           readFile: readSongFile,
-          trackById: (id) => library?.trackById(id),
+          library: library,
+          onEdited: (edited) => refreshEditedTracks(library!, session, edited),
           child: InputFocusPolicy(child: child!),
         ),
       ),

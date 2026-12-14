@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
@@ -15,14 +14,11 @@ class NativeWindowBackend implements WindowBackend {
     _attachListener();
   }
 
-  static NativeWindowBackend create() {
+  static NativeWindowBackend create({NativeWindowPlacementStore? store}) {
     final window = desktop.WindowManager.instance.getCurrent();
     if (window == null) throw StateError('The Windows runner has no window.');
     window.title = 'Shizuku';
     window.titleBarStyle = desktop.TitleBarStyle.hidden;
-    final isolated =
-        Platform.environment['SHIZUKU_DATA_DIRECTORY']?.isNotEmpty ?? false;
-    final store = isolated ? null : const NativeWindowPlacementStore();
     final saved = store?.load();
     final frame = WindowPlacement.restoreBounds(
       _workAreas(),

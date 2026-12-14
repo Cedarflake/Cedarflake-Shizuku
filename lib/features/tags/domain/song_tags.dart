@@ -9,7 +9,22 @@ enum TagField {
   genre,
   track,
   disc,
-  lyrics,
+  lyrics;
+
+  TagFailure? validate(String value) {
+    if (value.length > (this == TagField.lyrics ? 1024 * 1024 : 4096)) {
+      return TagFailure.tooLarge;
+    }
+    if (value.trim().isEmpty || value.contains('\u0000')) {
+      return TagFailure.invalid;
+    }
+    final valid = switch (this) {
+      year => RegExp(r'^[1-9][0-9]{3}$').hasMatch(value),
+      track || disc => RegExp(r'^[1-9][0-9]{0,5}$').hasMatch(value),
+      _ => true,
+    };
+    return valid ? null : TagFailure.invalid;
+  }
 }
 
 enum TagFailure implements Exception {
@@ -48,6 +63,18 @@ class TagDocument {
   final Uint8List? artwork;
 
   String? operator [](TagField field) => values[field];
+
+  // A batch needs neither the lyrics nor the original cover payload.
+  TagDocument compact() => TagDocument(
+    path: path,
+    fileKey: fileKey,
+    size: size,
+    modifiedMs: modifiedMs,
+    revision: revision,
+    values: Map.unmodifiable({...values}..remove(TagField.lyrics)),
+    artworkKey: artworkKey,
+    artworkMimeType: artworkMimeType,
+  );
 }
 
 /// Missing keys keep the original bytes, including multi-valued tags.
