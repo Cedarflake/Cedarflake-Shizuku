@@ -46,7 +46,7 @@ void main() {
           (s) => s.tracks.any((t) => t.path == moved.path),
         );
         expect(renamed.tracks.single.id, first.id);
-        expect(renamed.tracks.single.originPath, first.path);
+        expect(renamed.tracks.single.identity!.key, first.identity!.key);
         final extra = await File(p.join(root.path, 'second.wav'))
             .writeAsBytes(waveBytes());
         await _until(controller, (s) => s.total == 2);
@@ -56,6 +56,7 @@ void main() {
           (s) => s.tracks.any((t) => t.id == first.id && t.missing),
         );
         expect(missing.total, 2);
+        expect(missing.sources.single.missingCount, 1);
         expect(
           missing.tracks.singleWhere((t) => t.id == first.id).playable,
           isFalse,
@@ -104,9 +105,7 @@ void main() {
           .create();
       await expectLater(
         library.relocateSource(first.sourceId, unrelated.path),
-        throwsA(
-          isA<LibraryFailure>().having((e) => e.code, 'code', 'mismatch'),
-        ),
+        throwsA(LibraryFailure.mismatch),
       );
       expect((await library.snapshot()).sources.single.path, root.path);
       await library.relocateSource(first.sourceId, moved.path);
@@ -114,10 +113,53 @@ void main() {
       expect(after.sourceId, first.sourceId);
       expect(after.id, first.id);
       expect(after.path, p.join(moved.path, 'first.wav'));
-      expect(after.originPath, first.path);
+      expect(after.identity!.key, first.identity!.key);
       expect(after.playable, isTrue);
+
+      await root.create();
+      await File(first.path).writeAsBytes(waveBytes());
+      await library.importFolder(root.path);
+      final both = (await finished(library)).tracks;
+      final replacement = both.singleWhere((track) => track.path == first.path);
+      expect(replacement.identity!.key, isNot(after.identity!.key));
+      expect(replacement.identity!.legacyKey, isNull);
+      expect(
+        both.singleWhere((track) => track.id == first.id).identity!.key,
+        first.identity!.key,
+      );
     } finally {
       await library.close();
+    }
+  });
+
+  test('a failed scan checkpoint rolls back a folder relocation', () async {
+    final gateway = await SqliteLibraryGateway.open(catalog);
+    final db = sqlite3.open(p.join(catalog, 'library.sqlite'));
+    try {
+      await gateway.importFolder(root.path);
+      final original = (await finished(gateway)).tracks.single;
+      final target = await root.rename(p.join(scratch.path, 'moved'));
+      db.execute('''
+        CREATE TRIGGER reject_checkpoint BEFORE INSERT ON work
+        BEGIN SELECT RAISE(ABORT, 'Injected checkpoint failure'); END;
+      ''');
+      await expectLater(
+        gateway.relocateSource(original.sourceId, target.path),
+        throwsA(LibraryFailure.storage),
+      );
+      expect((await gateway.snapshot()).sources.single.path, root.path);
+      expect(
+        db.select('SELECT path FROM tracks').single['path'],
+        original.path,
+      );
+      db.execute('DROP TRIGGER reject_checkpoint');
+      await gateway.relocateSource(original.sourceId, target.path);
+      final rebound = (await finished(gateway)).tracks.single;
+      expect(rebound.identity!.key, original.identity!.key);
+      expect(rebound.path, p.join(target.path, 'first.wav'));
+    } finally {
+      db.close();
+      await gateway.close();
     }
   });
 
@@ -152,7 +194,7 @@ void main() {
       await controller.importFolder(other.path);
       await _until(controller, (s) => s.sources.length == 2 && !s.scanning);
       await controller.relocateSource(sourceId, other.path);
-      expect(controller.failure, 'mismatch');
+      expect(controller.failure, LibraryFailure.mismatch);
       expect(controller.snapshot.sources.first.path, root.path);
       await controller.refresh();
 
@@ -258,7 +300,7 @@ Future<LibrarySnapshot> _until(
   void observe() {
     if (result.isCompleted) return;
     if (controller.failure case final error?) {
-      result.completeError(StateError(error));
+      result.completeError(StateError(error.name));
     } else if (ready(controller.snapshot)) {
       result.complete(controller.snapshot);
     }

@@ -59,26 +59,3 @@ String? libraryFileKey(String path) {
     }
   });
 }
-
-final _attributes = _kernel
-    .lookupFunction<
-      Uint32 Function(Pointer<Utf16>),
-      int Function(Pointer<Utf16>)
-    >('GetFileAttributesW');
-final _lastError = _kernel.lookupFunction<Uint32 Function(), int Function()>(
-  'GetLastError',
-);
-
-/// File.exists() alone cannot distinguish absence from denied access.
-bool libraryPathAbsent(String path) {
-  if (!Platform.isWindows) return false;
-  final native = path.toNativeUtf16();
-  try {
-    final lastError = _lastError;
-    if (_attributes(native) != 0xffffffff) return false;
-    final code = lastError();
-    return code == 2 || code == 3;
-  } finally {
-    calloc.free(native);
-  }
-}

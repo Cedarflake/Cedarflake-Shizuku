@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:cedarflake_shizuku/features/library/adapters/dart_audio_metadata_reader.dart';
+import 'package:cedarflake_shizuku/audio/dart_audio_metadata_reader.dart';
+import 'package:cedarflake_shizuku/audio/inspected_audio.dart';
 import 'package:cedarflake_shizuku/features/library/adapters/local_song_file_reader.dart';
-import 'package:cedarflake_shizuku/features/library/domain/inspected_audio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as paths;
 

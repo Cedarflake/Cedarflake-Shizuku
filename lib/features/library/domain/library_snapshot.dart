@@ -1,3 +1,5 @@
+import '../../../audio/song_identity.dart';
+
 enum SourceScanState {
   interrupted,
   scanning,
@@ -17,16 +19,8 @@ class SourceSummary {
     this.visited = 0,
     this.hasIssues = false,
     this.unplayableCount = 0,
+    this.missingCount = 0,
   });
-
-  factory SourceSummary.fromMap(Map<Object?, Object?> map) => SourceSummary(
-    id: map['id'] as int,
-    path: map['path'] as String,
-    state: SourceScanState.values.byName(map['state'] as String),
-    visited: map['visited'] as int,
-    hasIssues: map['has_issues'] == 1,
-    unplayableCount: map['unplayable_count'] as int,
-  );
 
   final int id;
   final String path;
@@ -34,6 +28,11 @@ class SourceSummary {
   final int visited;
   final bool hasIssues;
   final int unplayableCount;
+  final int missingCount;
+
+  bool get hasProblems =>
+      state != SourceScanState.scanning &&
+      (hasIssues || (state != SourceScanState.unavailable && missingCount > 0));
 }
 
 class TrackSummary {
@@ -47,7 +46,7 @@ class TrackSummary {
     this.albumArtist,
     this.discNumber,
     this.trackNumber,
-    this.originPath,
+    this.identity,
     this.missing = false,
     this.genre,
     this.durationMs,
@@ -55,25 +54,6 @@ class TrackSummary {
     this.artworkPath,
     this.unplayable = false,
   });
-
-  factory TrackSummary.fromMap(Map<Object?, Object?> map) => TrackSummary(
-    id: map['id'] as int,
-    sourceId: map['source_id'] as int,
-    path: map['path'] as String,
-    title: map['title'] as String,
-    artist: map['artist'] as String?,
-    album: map['album'] as String?,
-    albumArtist: map['album_artist'] as String?,
-    discNumber: map['disc_number'] as int?,
-    trackNumber: map['track_number'] as int?,
-    originPath: map['origin_path'] as String?,
-    missing: map['missing'] == 1,
-    genre: map['genre'] as String?,
-    durationMs: map['duration_ms'] as int?,
-    durationMeasured: map['duration_measured'] == 1,
-    artworkPath: map['artwork'] as String?,
-    unplayable: map['unplayable'] == 1,
-  );
 
   final int id;
   final int sourceId;
@@ -84,7 +64,7 @@ class TrackSummary {
   final String? albumArtist;
   final int? discNumber;
   final int? trackNumber;
-  final String? originPath;
+  final SongIdentity? identity;
   final bool missing;
   bool get playable => !unplayable && !missing;
   final String? genre;
@@ -114,12 +94,6 @@ class ScanIssue {
     required this.path,
     required this.kind,
   });
-
-  factory ScanIssue.fromMap(Map<Object?, Object?> map) => ScanIssue(
-    sourceId: map['source_id'] as int,
-    path: map['path'] as String,
-    kind: ScanIssueKind.values.byName(map['code'] as String),
-  );
 
   final int sourceId;
   final String path;

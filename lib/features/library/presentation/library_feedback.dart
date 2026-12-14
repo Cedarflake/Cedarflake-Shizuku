@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:path/path.dart' as p;
 
 import '../../../app/presentation/app_notifications.dart';
 import '../../../l10n/app_localizations.dart';
+import '../application/library_activity.dart';
 import '../application/library_controller.dart';
+import '../application/library_gateway.dart';
 import '../domain/library_snapshot.dart';
 import 'scan_issues_dialog.dart';
 
@@ -26,12 +27,7 @@ class LibraryFeedback extends StatefulWidget {
 class _LibraryFeedbackState extends State<LibraryFeedback> {
   AppNotice? _progress;
   AppNotice? _result;
-  int? _scanningSourceId;
-  String? _reported;
-  bool _active = false;
-  bool _reviewing = false;
   bool _scheduled = false;
-  SourceSummary? _completed;
 
   @override
   void initState() {
@@ -51,10 +47,8 @@ class _LibraryFeedbackState extends State<LibraryFeedback> {
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.removeListener(_observe);
       widget.controller.addListener(_observe);
-      _active = false;
-      _completed = null;
-      _scanningSourceId = null;
       _result?.close();
+      _result = null;
       _progress?.close();
       _progress = null;
     }
@@ -62,46 +56,10 @@ class _LibraryFeedbackState extends State<LibraryFeedback> {
   }
 
   void _observe() {
-    final controller = widget.controller;
-    if (controller.failure == null) _reported = null;
-    final sources = controller.snapshot.sources;
-    final active =
-        !controller.isRetiring &&
-        (controller.reviewing ||
-            controller.importing ||
-            controller.stopping ||
-            controller.snapshot.scanning);
-    if (active && !_active) {
-      _completed = null;
-      _scanningSourceId = null;
-    }
-    if (active || controller.removing || controller.isRetiring) {
+    if (widget.controller.dismissResult) {
       _result?.close();
       _result = null;
     }
-    if (active) {
-      _scanningSourceId ??= sources
-          .where((s) => s.state == SourceScanState.scanning)
-          .firstOrNull
-          ?.id;
-    }
-    if (!_reviewing &&
-        _active &&
-        !active &&
-        !controller.isRetiring &&
-        controller.failure == null) {
-      // A short scan may finish before its first progress snapshot arrives.
-      final path = controller.importPath;
-      _completed = sources
-          .where(
-            (s) => _scanningSourceId != null
-                ? s.id == _scanningSourceId
-                : path != null && p.windows.equals(s.path, path),
-          )
-          .firstOrNull;
-    }
-    _reviewing = controller.reviewing;
-    _active = active;
     if (_scheduled) return;
     _scheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -112,7 +70,7 @@ class _LibraryFeedbackState extends State<LibraryFeedback> {
 
   void _updateNotice() {
     final notifications = AppNotifications.of(context);
-    if (_active) {
+    if (widget.controller.progress != null) {
       _progress ??= notifications.show(
         SnackBar(
           key: const ValueKey('library-scan-notice'),
@@ -129,20 +87,18 @@ class _LibraryFeedbackState extends State<LibraryFeedback> {
     _progress?.close();
     _progress = null;
     final controller = widget.controller;
-    final error = controller.failure;
-    if (controller.isRetiring) return;
-    if (error != null && _reported != error) {
-      _reported = error;
+    final notice = controller.takeNotice();
+    if (notice case LibraryProblem(failure: final error)) {
       final s = AppLocalizations.of(context);
       final message = switch (error) {
-        'overlap' => s.overlappingSource,
-        'mismatch' => s.sourceMismatch,
-        'changed' => s.cleanupChanged,
-        'unavailable' => s.sourceUnavailable,
-        'selection' => s.folderSelectionFailed,
-        'busy' => s.scanBusy,
-        'sourceLimit' => s.sourceLimit,
-        'storage'
+        LibraryFailure.overlap => s.overlappingSource,
+        LibraryFailure.mismatch => s.sourceMismatch,
+        LibraryFailure.changed => s.cleanupChanged,
+        LibraryFailure.unavailable => s.sourceUnavailable,
+        LibraryFailure.selection => s.folderSelectionFailed,
+        LibraryFailure.busy => s.scanBusy,
+        LibraryFailure.sourceLimit => s.sourceLimit,
+        LibraryFailure.storage
             when controller.snapshot.sources.isNotEmpty ||
                 controller.snapshot.tracks.isNotEmpty =>
           s.libraryUnavailable,
@@ -156,13 +112,14 @@ class _LibraryFeedbackState extends State<LibraryFeedback> {
             hitTestBehavior: HitTestBehavior.deferToChild,
             content: Text(message),
             action: switch (error) {
-              'selection' || 'overlap' => SnackBarAction(
+              LibraryFailure.selection ||
+              LibraryFailure.overlap => SnackBarAction(
                 label: s.chooseAgain,
                 onPressed: () {
                   if (mounted) widget.onImport();
                 },
               ),
-              'storage' => SnackBarAction(
+              LibraryFailure.storage => SnackBarAction(
                 label: s.retry,
                 onPressed: controller.retry,
               ),
@@ -173,8 +130,7 @@ class _LibraryFeedbackState extends State<LibraryFeedback> {
       }
       return;
     }
-    final recovered = widget.controller.takeRecoveredCount();
-    if (recovered != null && !widget.controller.isRetiring) {
+    if (notice case ReviewFinished(:final recovered)) {
       final strings = AppLocalizations.of(context);
       _result = notifications.show(
         SnackBar(
@@ -189,9 +145,8 @@ class _LibraryFeedbackState extends State<LibraryFeedback> {
       );
       return;
     }
-    final completed = _completed;
-    _completed = null;
-    if (completed == null) return;
+    if (notice is! ScanFinished) return;
+    final completed = notice.source;
     final strings = AppLocalizations.of(context);
     final text = switch (completed.state) {
       SourceScanState.complete when completed.hasIssues =>
@@ -240,19 +195,16 @@ class _ScanProgress extends StatelessWidget {
     listenable: controller,
     builder: (context, _) {
       final strings = AppLocalizations.of(context);
-      final count = controller.snapshot.sources
-          .where((s) => s.state == SourceScanState.scanning)
-          .fold(0, (sum, source) => sum + source.visited);
+      final progress = controller.progress;
+      if (progress == null) return const SizedBox.shrink();
       return Row(
         children: [
           Expanded(
-            child: Text(
-              controller.stopping
-                  ? strings.stoppingScan
-                  : controller.reviewing
-                  ? strings.reviewingIssues(controller.snapshot.pendingReviews)
-                  : strings.scanningFiles(count),
-            ),
+            child: Text(switch (progress.phase) {
+              ScanPhase.stopping => strings.stoppingScan,
+              ScanPhase.reviewing => strings.reviewingIssues(progress.count),
+              ScanPhase.scanning => strings.scanningFiles(progress.count),
+            }),
           ),
           const SizedBox(width: 12),
           TextButton(

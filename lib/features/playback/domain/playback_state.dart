@@ -1,3 +1,5 @@
+import '../../../audio/song_identity.dart';
+
 enum PlaybackPhase {
   idle,
   loading,
@@ -19,7 +21,7 @@ enum PlaybackFailure {
 class PlaybackTrack {
   const PlaybackTrack({
     this.id,
-    this.originPath,
+    this.identity,
     required this.path,
     required this.title,
     this.artist,
@@ -29,7 +31,7 @@ class PlaybackTrack {
   });
 
   final int? id;
-  final String? originPath;
+  final SongIdentity? identity;
   final String path;
   final String title;
   final String? artist;

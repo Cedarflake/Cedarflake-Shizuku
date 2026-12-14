@@ -5,22 +5,25 @@ Status: accepted implementation boundary
 ## Ownership
 
 PlaybackSession and PlaybackController retain queue and engine ownership. ListeningController
-observes track replacement and owns media-detail loading plus per-file lyric offset state.
+observes track replacement and owns media-detail loading plus per-song lyric offset state.
 It permits one read in flight and coalesces subsequent selections to the latest request.
 Retirement detaches playback observations and joins the outstanding read; stale results
 cannot publish to a new track or a disposed owner.
 
-LocalListeningDetailsReader runs the admitted read-only metadata adapter on a separate
-isolate. It reuses catalog artwork paths where available and reads embedded artwork for
-external files. Same-basename UTF-8 LRC takes precedence over embedded lyrics. Sidecars
-are bounded to 256 KiB and lyric documents to 5,000 source lines; file attributes reject
-reparse/cloud-only inputs. Errors in optional details do not stop the audio session.
+LocalListeningDetailsReader runs the shared read-only audio adapter on a separate isolate.
+It reads embedded artwork independently of the catalog preview cache. A UTF-8 LRC file with
+the same basename takes precedence over embedded lyrics. Sidecars are bounded to 256 KiB
+and lyric documents to 5,000 source lines. File checks exclude reparse points and cloud-only
+inputs. Errors in optional details do not stop the audio session.
 The media sources and their tags remain unchanged.
 
-NativeLyricOffsetStore uses the admitted nativeapi Preferences capability. Keys hash a
-normalized Windows file path; values are bounded to +/-60 seconds. This is durable user
-state, separate from artwork caches. R5 move reconciliation must transfer these keys when
-a source identity is proven to move. Save failure retains the active offset and permits retry.
+NativeLyricOffsetStore hashes the stable [catalog identity](0003-local-library-storage.md)
+for nativeapi Preferences. Explorer playback can start before the catalog is ready.
+Only the current file adopts a matching catalog identity. An offset edited while waiting
+takes precedence. Unindexed files use a separate normalized Windows path key. The original path setting is
+a read-only fallback for eligible entries, including when a folder has moved. A saved zero
+takes precedence over the fallback. Values remain bounded to +/-60 seconds. Save failure
+retains the active offset and permits retry.
 
 ## Artwork color
 

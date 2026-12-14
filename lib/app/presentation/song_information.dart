@@ -10,6 +10,7 @@ import '../../features/playback/presentation/playback_progress.dart'
 import '../../features/playback/presentation/track_artwork.dart';
 import '../../l10n/app_localizations.dart';
 import '../library_playback.dart';
+import '../song_details.dart';
 
 class SongInformation extends InheritedWidget {
   const SongInformation({
@@ -105,35 +106,21 @@ class _SongDialog extends StatelessWidget {
   ) {
     final s = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final path = track?.path ?? song.path;
-    final tags = details?.tags;
-    final artist =
-        tags?.artist ?? track?.artist ?? song.artist ?? s.unknownArtist;
-    final title = tags == null || tags.title == p.windows.basename(path)
-        ? track?.title ?? song.title
-        : tags.title;
-    final duration =
-        track?.durationMs ??
-        song.measuredDuration?.inMilliseconds ??
-        details?.durationMs;
+    final info = SongDetails(song, track, details);
+    final path = info.path;
+    final duration = info.durationMs;
     final type = p.windows.extension(path);
     final rate = details?.bitrate;
-    final average =
-        rate == null &&
-            details?.codec != null &&
-            duration != null &&
-            duration > 0
-        ? (details!.size * 8 / duration).round()
-        : null;
+    final average = info.averageBitrateKbps;
     final metadata = <String, Object?>{
-      s.orderAlbum: tags?.album ?? track?.album ?? song.album,
-      s.albumArtist: tags?.albumArtist ?? track?.albumArtist,
+      s.orderAlbum: info.album,
+      s.albumArtist: info.albumArtist,
     };
     final numbers = <String, Object?>{
-      s.songGenre: tags?.genre ?? track?.genre,
-      s.releaseYear: tags?.year,
-      s.discNumber: tags?.discNumber ?? track?.discNumber,
-      s.trackNumber: tags?.trackNumber ?? track?.trackNumber,
+      s.songGenre: info.genre,
+      s.releaseYear: details?.tags?.year,
+      s.discNumber: info.discNumber,
+      s.trackNumber: info.trackNumber,
     };
     final technical = <String, Object?>{
       if (type.length > 1) s.fileFormat: type.substring(1).toUpperCase(),
@@ -153,8 +140,8 @@ class _SongDialog extends StatelessWidget {
         Row(
           children: [
             TrackArtwork(
-              path: track?.artworkPath ?? song.artworkPath,
-              bytes: tags?.artworkData,
+              path: info.artworkPath,
+              bytes: details?.tags?.artworkData,
               size: 72,
             ),
             const SizedBox(width: 16),
@@ -162,10 +149,10 @@ class _SongDialog extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: theme.textTheme.titleMedium),
+                  Text(info.title, style: theme.textTheme.titleMedium),
                   const SizedBox(height: 4),
                   Text(
-                    artist,
+                    info.artist ?? s.unknownArtist,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),

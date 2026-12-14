@@ -1,5 +1,6 @@
 import 'package:path/path.dart' as p;
 
+import '../../audio/audio_file.dart';
 import '../../features/playback/application/playback_session.dart';
 import '../../features/playback/domain/playback_state.dart';
 
@@ -10,15 +11,6 @@ class ActivationRequest {
   final String workingDirectory;
 
   String? get audioPath {
-    const extensions = {
-      '.mp3',
-      '.flac',
-      '.wav',
-      '.aac',
-      '.m4a',
-      '.opus',
-      '.ogg',
-    };
     for (final argument in arguments.reversed) {
       if (argument.isEmpty ||
           argument.length > 32767 ||
@@ -38,7 +30,7 @@ class ActivationRequest {
       } else if (argument.contains('://')) {
         continue;
       }
-      if (!extensions.contains(p.windows.extension(path).toLowerCase())) {
+      if (!isAudioPath(path)) {
         continue;
       }
       if (!p.windows.isAbsolute(path)) {

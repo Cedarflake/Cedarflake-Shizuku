@@ -19,7 +19,13 @@ void main() {
         await controller.retire();
         controller.dispose();
       });
-      await tester.pumpWidget(ShizukuApp(window: controller));
+      await tester.pumpWidget(
+        ShizukuApp(
+          window: controller,
+          explorer: (_, {required select}) async => false,
+          readSongFile: (_) async => null,
+        ),
+      );
       backend.show();
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('window-maximize')));

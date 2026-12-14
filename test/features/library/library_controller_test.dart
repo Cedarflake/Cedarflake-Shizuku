@@ -37,7 +37,7 @@ void main() {
       await controller.initialize();
       gateway.snapshotFailure = StateError('Read failed');
       await controller.refresh();
-      expect(controller.failure, 'storage');
+      expect(controller.failure, LibraryFailure.storage);
       expect(controller.snapshot.tracks, hasLength(201));
       gateway.snapshotFailure = null;
       gateway.onSnapshot = () async => _collection(302);
@@ -51,7 +51,7 @@ void main() {
     var attempts = 0;
     final gateway = _Gateway();
     final controller = LibraryController(() async {
-      if (attempts++ == 0) throw const LibraryFailure('inUse');
+      if (attempts++ == 0) throw LibraryFailure.inUse;
       return gateway;
     });
     addTearDown(() async {
@@ -59,7 +59,7 @@ void main() {
       controller.dispose();
     });
     await controller.initialize();
-    expect(controller.failure, 'inUse');
+    expect(controller.failure, LibraryFailure.inUse);
     expect(controller.isReady, isFalse);
     await controller.retry();
     expect(controller.failure, isNull);
@@ -121,7 +121,7 @@ void main() {
       await controller.initialize();
       gateway.snapshotFailure = StateError('Catalog read failed');
       await controller.refresh();
-      expect(controller.failure, 'storage');
+      expect(controller.failure, LibraryFailure.storage);
 
       final recovery = controller.retry();
       await closeStarted.future;

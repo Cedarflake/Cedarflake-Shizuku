@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
-import 'local_file_access.dart';
+import '../../../audio/local_file_access.dart';
 
 class LibraryArtworkCache {
   LibraryArtworkCache(

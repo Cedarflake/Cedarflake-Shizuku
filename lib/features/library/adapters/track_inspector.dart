@@ -1,17 +1,26 @@
-part of 'sqlite_library_gateway.dart';
+import 'dart:io';
 
-class _TrackInspector {
-  _TrackInspector(
-    this.db,
-    this.artworkCache,
-    this.key,
-    this.issue,
-    this.stopping,
-  );
-  final Database db;
+import 'package:mpv_audio_kit/library_probe.dart';
+import 'package:path/path.dart' as p;
+import 'package:sqlite3/sqlite3.dart';
+
+import '../../../audio/audio_metadata_reader.dart';
+import '../../../audio/ima_wave.dart';
+import '../../../audio/inspected_audio.dart';
+import '../application/library_gateway.dart';
+import '../domain/library_snapshot.dart';
+import 'library_artwork_cache.dart';
+import 'library_artwork_preview.dart';
+import 'library_file_key.dart';
+import 'source_catalog.dart';
+
+class TrackInspector {
+  TrackInspector(this.catalog, this.artworkCache, this.reader, this.stopping);
+
+  final SourceCatalog catalog;
+  Database get db => catalog.db;
   final LibraryArtworkCache artworkCache;
-  final String Function(String) key;
-  final void Function(int, String, String) issue;
+  final AudioMetadataReader reader;
   final bool Function() stopping;
   final _probe = LibraryProbe();
   final _measurement = LibraryProbe.measureDuration();
@@ -21,8 +30,6 @@ class _TrackInspector {
     _measurement.close();
   }
 
-  final reader = const DartAudioMetadataReader();
-
   Future<void Function()?> prepare(
     int source,
     String path, {
@@ -30,11 +37,11 @@ class _TrackInspector {
   }) async {
     final stat = await File(path).stat();
     if (stat.type != FileSystemEntityType.file) {
-      throw const LibraryFailure('unavailable');
+      throw LibraryFailure.unavailable;
     }
     final previous = db.select(
       'SELECT id,size,modified,artwork,artwork_revision,duration_measured FROM tracks WHERE path_key=?',
-      [key(path)],
+      [catalog.key(path)],
     );
     final previousArtwork = previous.isEmpty
         ? null
@@ -55,22 +62,14 @@ class _TrackInspector {
         previous.first['modified'] != stat.modified.millisecondsSinceEpoch ||
         db.select(
           'SELECT 1 FROM issues WHERE source_id=? AND path_key=? LIMIT 1',
-          [source, key(path)],
+          [source, catalog.key(path)],
         ).isNotEmpty) {
       final wave = extension == '.wav' ? imaWaveDurationMs(path) : null;
       final check = wave == null
           ? _probe.inspect(path)
           : (playable: true, durationMs: wave);
-      if (check == null) throw const LibraryFailure('inspection');
-      InspectedAudio? metadata;
-      if (check.playable) {
-        try {
-          metadata = reader.read(path);
-        } on AudioInspectionException catch (error) {
-          if (error.reason == AudioInspectionFailure.unavailable) rethrow;
-          metadata = recoverId3v1(File(path));
-        }
-      }
+      if (check == null) throw LibraryFailure.inspection;
+      final metadata = check.playable ? reader.readWithRecovery(path) : null;
       final audio =
           metadata ??
           InspectedAudio(
@@ -94,11 +93,11 @@ class _TrackInspector {
       }
       final after = await File(path).stat();
       if (after.size != stat.size || after.modified != stat.modified) {
-        throw const LibraryFailure('changed');
+        throw LibraryFailure.changed;
       }
       if (!check.playable) {
         return () {
-          issue(source, path, 'unplayable');
+          catalog.issue(source, path, ScanIssueKind.unplayable);
           // Row retries and startup review can also confirm a decode error.
           db.execute(
             'UPDATE issues SET size=?,modified=? WHERE source_id=? AND path_key=?',
@@ -106,7 +105,7 @@ class _TrackInspector {
               stat.size,
               stat.modified.millisecondsSinceEpoch,
               source,
-              key(path),
+              catalog.key(path),
             ],
           );
         };
@@ -145,7 +144,7 @@ class _TrackInspector {
       return () {
         db.execute('DELETE FROM issues WHERE source_id=? AND path_key=?', [
           source,
-          key(path),
+          catalog.key(path),
         ]);
         db.execute(
           '''INSERT INTO tracks(id,source_id,path,path_key,title,artist,album,genre,duration_ms,duration_measured,size,modified,artwork,artwork_revision,
@@ -156,7 +155,7 @@ class _TrackInspector {
             trackId,
             source,
             path,
-            key(path),
+            catalog.key(path),
             audio.title,
             audio.artist,
             audio.album,
@@ -176,7 +175,7 @@ class _TrackInspector {
           ],
         );
         if (audio.warnings.isNotEmpty || artworkFailed) {
-          issue(source, path, 'metadata');
+          catalog.issue(source, path, ScanIssueKind.metadata);
         }
       };
     }

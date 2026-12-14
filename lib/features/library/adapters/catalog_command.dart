@@ -1,0 +1,61 @@
+import '../domain/library_snapshot.dart';
+import 'catalog_reader.dart';
+
+typedef CatalogRequest = ({int id, CatalogCommand<Object?> command});
+
+enum CatalogEvent { changed }
+
+sealed class CatalogCommand<T> {
+  const CatalogCommand();
+}
+
+enum CatalogControl implements CatalogCommand<void> { watch, stop, close }
+
+final class ReadCatalog extends CatalogCommand<CatalogUpdate> {
+  const ReadCatalog();
+}
+
+final class ReadIssues extends CatalogCommand<ScanIssuePage> {
+  const ReadIssues(this.source, this.page);
+  final int source;
+  final int page;
+}
+
+/// A foreground write must preempt and requeue background synchronization.
+sealed class CatalogMutation<T> extends CatalogCommand<T> {
+  const CatalogMutation();
+}
+
+final class ScanFolder extends CatalogMutation<void> {
+  const ScanFolder(this.path, {this.replacing});
+  final String path;
+  final int? replacing;
+}
+
+final class RemoveSource extends CatalogMutation<void> {
+  const RemoveSource(this.id);
+  final int id;
+}
+
+final class CleanMissing extends CatalogMutation<void> {
+  const CleanMissing(this.id, this.expectedCount);
+  final int id;
+  final int? expectedCount;
+}
+
+final class CleanUnplayable extends CatalogMutation<int> {
+  const CleanUnplayable(this.source, this.expectedCount);
+  final SourceSummary source;
+  final int expectedCount;
+}
+
+final class RetryIssues extends CatalogMutation<int> {
+  const RetryIssues(this.source, this.path);
+  final SourceSummary source;
+  final String? path;
+}
+
+final class ReviewTracks extends CatalogMutation<int?> {
+  const ReviewTracks({this.trackId});
+  final int? trackId;
+}

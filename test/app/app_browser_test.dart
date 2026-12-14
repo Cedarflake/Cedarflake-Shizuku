@@ -792,6 +792,7 @@ Future<LibraryController> _pumpLibrary(
       window: window,
       theme: theme,
       explorer: explorer,
+      readSongFile: (_) async => null,
       library: controller,
       nativeRegions: false,
       selectFolder: selectFolder ?? () async => null,

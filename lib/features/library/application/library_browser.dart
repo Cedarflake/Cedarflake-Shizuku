@@ -73,6 +73,11 @@ class LibraryBrowser extends ChangeNotifier {
   LibrarySection get sortScope =>
       current?.key.section ?? (searching ? searchType : section);
   LibrarySort get sort => _orders[sortScope]!;
+  List<SourceSummary> get sources =>
+      [..._library.snapshot.sources]..sort(sort.compareSources);
+
+  LibrarySelection? selectAll({required bool shuffle}) =>
+      loading || failed ? null : results.selectAll(shuffle: shuffle);
 
   void filterSearch({LibrarySection? type, bool? currentOnly}) {
     final next = type ?? searchType;
@@ -176,9 +181,7 @@ class LibraryBrowser extends ChangeNotifier {
     }
     final id = song.id;
     final track = id == null
-        ? _catalog.tracks
-              .where((t) => p.windows.equals(t.path, song.path))
-              .firstOrNull
+        ? _library.trackByPath(song.path)
         : _library.trackById(id);
     if (track == null) return null;
     final source = _catalog.sources

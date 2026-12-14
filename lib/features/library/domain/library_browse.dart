@@ -55,6 +55,18 @@ class LibraryResults {
   final List<TrackSummary> descendants;
   final List<LibraryGroup> groups;
   bool get empty => songs.isEmpty && groups.isEmpty;
+
+  LibrarySelection select(TrackSummary song) =>
+      (tracks: songs, selected: song, shuffle: null);
+
+  // A row starts its visible list. Only the collection actions recurse.
+  LibrarySelection? selectAll({required bool shuffle}) {
+    final tracks = descendants.isEmpty ? songs : descendants;
+    final first = tracks.where((track) => track.playable).firstOrNull;
+    return first == null
+        ? null
+        : (tracks: tracks, selected: first, shuffle: shuffle);
+  }
 }
 
 class LibraryQuery {
@@ -175,8 +187,8 @@ class LibraryQuery {
       final result = name != 0 ? name : _text(a.key.directory, b.key.directory);
       return sort.descending ? -result : result;
     });
-    songs.sort(_compare);
-    descendants.sort(_compare);
+    songs.sort(sort.compareTracks);
+    descendants.sort(sort.compareTracks);
     return LibraryResults(
       songs: songs,
       groups: listing,
@@ -253,18 +265,30 @@ class LibraryQuery {
         LibrarySection.genres => _credits(track.genre),
         LibrarySection.songs || LibrarySection.folders => const [],
       };
+}
 
-  int _compare(TrackSummary a, TrackSummary b) {
-    final value = switch (sort.order) {
+int compareTrackTitles(TrackSummary a, TrackSummary b) {
+  final name = _text(a.title, b.title);
+  return name != 0 ? name : a.id.compareTo(b.id);
+}
+
+extension LibraryOrdering on LibrarySort {
+  int compareSources(SourceSummary a, SourceSummary b) {
+    final name = _text(p.windows.basename(a.path), p.windows.basename(b.path));
+    final stable = name != 0 ? name : _text(a.path, b.path);
+    return descending ? -stable : stable;
+  }
+
+  int compareTracks(TrackSummary a, TrackSummary b) {
+    final value = switch (order) {
       TrackOrder.title => 0,
       TrackOrder.artist => _text(a.artist, b.artist),
       TrackOrder.album => _text(a.album, b.album),
       TrackOrder.duration => (a.durationMs ?? 0).compareTo(b.durationMs ?? 0),
       TrackOrder.sequence => _sequence(a, b),
     };
-    final byTitle = value != 0 ? value : _text(a.title, b.title);
-    final stable = byTitle != 0 ? byTitle : a.id.compareTo(b.id);
-    return sort.descending ? -stable : stable;
+    final stable = value != 0 ? value : compareTrackTitles(a, b);
+    return descending ? -stable : stable;
   }
 }
 

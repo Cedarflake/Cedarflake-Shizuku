@@ -1670,6 +1670,7 @@ Future<PlaybackController> pumpPlayer(
       library: library,
       session: session,
       listening: listening,
+      explorer: (_, {required select}) async => false,
       readSongFile: readSongFile ?? (_) async => null,
       nativeRegions: false,
       selectFolder: () async => null,

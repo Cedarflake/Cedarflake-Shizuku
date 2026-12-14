@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:cedarflake_shizuku/app/presentation/shizuku_app.dart';
+import 'package:cedarflake_shizuku/app/window/file_explorer.dart';
 import 'package:cedarflake_shizuku/app/window/native_window_backend.dart';
 import 'package:cedarflake_shizuku/app/window/window_controller.dart';
+import 'package:cedarflake_shizuku/features/library/adapters/local_song_file_reader.dart';
 import 'package:cedarflake_shizuku/features/library/adapters/sqlite_library_gateway.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/adapters/mpv_playback_backend.dart';
@@ -152,6 +154,8 @@ void main() {
     await library.initialize();
     await tester.pumpWidget(
       ShizukuApp(
+        explorer: openInExplorer,
+        readSongFile: readLocalSongFile,
         window: window,
         library: library,
         session: session,

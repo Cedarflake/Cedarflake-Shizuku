@@ -4,9 +4,9 @@ import 'dart:isolate';
 
 import 'package:path/path.dart' as p;
 
-import '../../library/adapters/dart_audio_metadata_reader.dart';
-import '../../library/adapters/local_file_access.dart';
-import '../../library/domain/inspected_audio.dart';
+import '../../../audio/dart_audio_metadata_reader.dart';
+import '../../../audio/inspected_audio.dart';
+import '../../../audio/local_file_access.dart';
 import '../application/listening_controller.dart';
 import '../domain/listening_details.dart';
 import '../domain/playback_state.dart';

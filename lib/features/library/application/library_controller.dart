@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../audio/song_identity.dart';
 import '../domain/library_snapshot.dart';
+import 'library_activity.dart';
 import 'library_gateway.dart';
 
 enum SourceCleanup { missing, unplayable }
@@ -10,52 +12,52 @@ enum SourceCleanup { missing, unplayable }
 class LibraryController extends ChangeNotifier {
   LibraryController(this._open);
   final Future<LibraryGateway> Function() _open;
+  final _activity = LibraryActivity();
   LibraryGateway? _gateway;
   StreamSubscription<void>? _subscription;
-  LibrarySnapshot snapshot = const LibrarySnapshot();
-  List<TrackSummary>? _indexedTracks;
-  Map<int, TrackSummary> _byId = const {};
-  TrackSummary? trackById(int id) {
-    if (!identical(_indexedTracks, snapshot.tracks)) {
-      _indexedTracks = snapshot.tracks;
-      _byId = {for (final track in snapshot.tracks) track.id: track};
-    }
-    return _byId[id];
-  }
-
-  String? failure;
-  bool loading = true;
-  bool stopping = false;
-  bool importing = false;
-  bool removing = false;
-  bool reviewing = false;
-  bool _retryingIssues = false;
-  int? retryingId;
-  int? _recovered;
-
-  int? takeRecoveredCount() {
-    final n = _recovered;
-    _recovered = null;
-    return n;
-  }
+  LibrarySnapshot _snapshot = const LibrarySnapshot();
+  LibrarySnapshot get snapshot => _snapshot;
+  Map<int, TrackSummary>? _byId;
+  Map<String, TrackSummary>? _byPath;
+  TrackSummary? trackById(int id) =>
+      (_byId ??= {for (final track in snapshot.tracks) track.id: track})[id];
+  TrackSummary? trackByPath(String path) => (_byPath ??= {
+    for (final track in snapshot.tracks)
+      SongIdentity.pathKey(track.path): track,
+  })[SongIdentity.pathKey(path)];
 
   bool _disposed = false;
   bool _retiring = false;
-  bool get isRetiring => _retiring;
-  bool get isReady =>
-      _gateway != null &&
-      !loading &&
-      !removing &&
-      !reviewing &&
-      !_retryingIssues &&
-      retryingId == null &&
-      !_retiring &&
-      failure != 'storage';
-  String? _lastImport;
-  String? get importPath => _lastImport;
+  bool _loading = true;
   int _revision = 0;
   Future<void>? _initializing;
   Future<void>? _retirement;
+
+  LibraryFailure? get failure => _activity.failure;
+  bool get blocked => switch (failure) {
+    LibraryFailure.storage ||
+    LibraryFailure.inUse ||
+    LibraryFailure.schema => true,
+    _ => false,
+  };
+  bool get loading => _loading;
+  bool get isRetiring => _retiring;
+  bool get stopping => _activity.stopping;
+  bool get importing => _activity.work == LibraryWork.importing;
+  bool get isReady =>
+      !_disposed &&
+      !_retiring &&
+      !loading &&
+      !blocked &&
+      _gateway != null &&
+      _activity.work == LibraryWork.idle;
+  bool get canMutate => isReady && !snapshot.scanning && !stopping;
+  ScanProgress? get progress => _retiring ? null : _activity.progress;
+  bool get dismissResult =>
+      _retiring ||
+      progress != null ||
+      _activity.work == LibraryWork.editingSource;
+  LibraryNotice? takeNotice() => _retiring ? null : _activity.takeNotice();
 
   Future<void> initialize() {
     if (_disposed || _retiring || _gateway != null) return Future<void>.value();
@@ -63,8 +65,8 @@ class LibraryController extends ChangeNotifier {
   }
 
   Future<void> _initialize() async {
-    loading = true;
-    failure = null;
+    _loading = true;
+    _activity.failure = null;
     _notify();
     try {
       final gateway = await _open();
@@ -85,261 +87,234 @@ class LibraryController extends ChangeNotifier {
         unawaited(_reviewIssues(gateway));
       }
     } catch (error) {
-      failure = error is LibraryFailure ? error.code : 'storage';
+      _activity.fail(LibraryFailure.from(error));
     } finally {
-      loading = false;
+      _loading = false;
       _initializing = null;
       _notify();
     }
   }
 
+  Future<void> refresh() async {
+    final gateway = _gateway;
+    if (_disposed || _retiring || gateway == null) return;
+    final revision = ++_revision;
+    bool current() => !_disposed && !_retiring && revision == _revision;
+    try {
+      final value = await gateway.snapshot();
+      if (!current()) return;
+      if (!identical(_snapshot.tracks, value.tracks)) {
+        _byId = null;
+        _byPath = null;
+      }
+      _snapshot = value;
+      _activity.failure = null;
+    } catch (error) {
+      if (!current()) return;
+      _activity.fail(LibraryFailure.from(error));
+    }
+    _notify();
+  }
+
   Future<void> _reviewIssues(LibraryGateway gateway) async {
-    reviewing = true;
+    _activity.begin(LibraryWork.reviewing);
     _notify();
     try {
       final recovered = await gateway.reviewIssues();
       if (!_retiring && !_disposed && gateway == _gateway) {
-        if (recovered != null) _recovered = recovered;
         await refresh();
+        if (recovered != null && failure == null) {
+          _activity.recovered(recovered);
+        }
       }
-    } catch (_) {
-      if (!_retiring && !_disposed) failure = 'storage';
+    } catch (error) {
+      if (!_retiring && !_disposed) _activity.fail(LibraryFailure.from(error));
     } finally {
-      reviewing = false;
-      _notify();
+      _finish();
     }
   }
 
   Future<TrackSummary?> retryTrack(int id) async {
-    if (!isReady || importing || snapshot.scanning || _disposed) return null;
-    retryingId = id;
-    _notify();
-    try {
-      await _gateway!.retryTrack(id);
-      await refresh();
-      if (_disposed || _retiring || failure != null) return null;
-      return snapshot.tracks.where((t) => t.id == id && t.playable).firstOrNull;
-    } catch (error) {
-      if (!_disposed && !_retiring) {
-        failure = error is LibraryFailure ? error.code : 'storage';
-      }
-      return null;
-    } finally {
-      retryingId = null;
-      _notify();
-    }
+    if (!canMutate) return null;
+    await _write(
+      LibraryWork.retryingTrack,
+      (gateway) => gateway.retryTrack(id),
+    );
+    if (_disposed || _retiring || failure != null) return null;
+    final track = trackById(id);
+    return track != null && track.playable ? track : null;
   }
 
-  Future<void> refresh() async {
-    if (_disposed || _retiring) return;
-    final revision = ++_revision;
-    try {
-      final value = await _gateway?.snapshot();
-      if (!_disposed && !_retiring && revision == _revision && value != null) {
-        snapshot = value;
-        failure = null;
-      }
-    } catch (_) {
-      if (!_disposed && !_retiring && revision == _revision) {
-        failure = 'storage';
-      }
-    } finally {
-      _notify();
-    }
-  }
+  bool _contains(SourceSummary source) =>
+      snapshot.sources.any((s) => s.id == source.id && s.path == source.path);
 
   Future<ScanIssuePage> scanIssues(SourceSummary source, {int page = 0}) async {
-    if (_disposed || !isReady) throw const LibraryFailure('storage');
-    if (!snapshot.sources.any(
-      (s) => s.id == source.id && s.path == source.path,
-    )) {
-      return const ScanIssuePage.empty();
-    }
+    if (!isReady) throw LibraryFailure.storage;
+    if (!_contains(source)) return const ScanIssuePage.empty();
     return _gateway!.scanIssues(source.id, page: page);
   }
 
   Future<int> retryScanIssues(SourceSummary source, {ScanIssue? issue}) async {
-    if (!isReady || _disposed || importing || snapshot.scanning || stopping) {
-      throw const LibraryFailure('busy');
+    if (!canMutate) throw LibraryFailure.busy;
+    if ((issue != null && issue.sourceId != source.id) || !_contains(source)) {
+      throw LibraryFailure.unavailable;
     }
-    if ((issue != null && issue.sourceId != source.id) ||
-        !snapshot.sources.any(
-          (s) => s.id == source.id && s.path == source.path,
-        )) {
-      throw const LibraryFailure('unavailable');
-    }
-    final gateway = _gateway!;
-    _retryingIssues = true;
+    _activity.begin(LibraryWork.retryingIssues);
     _notify();
     try {
-      final remaining = await gateway.retryScanIssues(
+      final remaining = await _gateway!.retryScanIssues(
         source,
         path: issue?.path,
       );
-      if (_disposed || _retiring) throw const LibraryFailure('stopped');
+      if (_disposed || _retiring) throw LibraryFailure.stopped;
       return remaining;
     } finally {
       await refresh();
-      _retryingIssues = false;
-      _notify();
+      _finish();
     }
   }
 
   Future<void> stopIssueRetry() async {
-    if (_retryingIssues && !_disposed && !_retiring) await _gateway?.stop();
+    if (_activity.work == LibraryWork.retryingIssues &&
+        !_disposed &&
+        !_retiring) {
+      await _gateway?.stop();
+    }
   }
 
-  Future<void> importFolder(String path) async {
-    if (_gateway == null ||
-        importing ||
-        removing ||
-        reviewing ||
-        _retryingIssues ||
-        retryingId != null ||
-        snapshot.scanning ||
-        _retiring ||
-        _disposed) {
-      return;
-    }
-    importing = true;
-    _lastImport = path;
-    failure = null;
-    _notify();
-    try {
-      await _gateway!.importFolder(path);
-      await refresh();
-    } catch (error) {
-      failure = error is LibraryFailure ? error.code : 'storage';
-    } finally {
-      importing = false;
-      _notify();
-    }
-  }
+  Future<void> importFolder(String path) => _write(
+    LibraryWork.importing,
+    (gateway) => gateway.importFolder(path),
+    path: path,
+  );
 
   void selectionFailed() {
-    failure = 'selection';
+    _activity.fail(LibraryFailure.selection);
     _notify();
   }
 
-  Future<void> relocateSource(int sourceId, String path) =>
-      _mutateSource(sourceId, replacement: path);
+  Future<void> relocateSource(int sourceId, String path) => _write(
+    LibraryWork.importing,
+    (gateway) async {
+      try {
+        await _sync(gateway).relocateSource(sourceId, path);
+      } on LibraryFailure catch (error) {
+        // Choosing a different import folder cannot retry a failed relocation.
+        if (error == LibraryFailure.overlap) throw LibraryFailure.mismatch;
+        rethrow;
+      }
+    },
+    path: path,
+    sourceId: sourceId,
+  );
 
-  Future<void> cleanMissing(int sourceId) =>
-      _mutateSource(sourceId, cleanup: SourceCleanup.missing);
+  Future<void> cleanMissing(int sourceId) => _write(
+    LibraryWork.editingSource,
+    (gateway) => _sync(gateway).cleanMissing(sourceId),
+    sourceId: sourceId,
+  );
 
   Future<void> cleanIssues(
     SourceSummary source,
     SourceCleanup kind,
     int count,
-  ) => _mutateSource(
-    source.id,
-    cleanup: kind,
-    expectedCount: count,
-    expectedPath: source.path,
+  ) => _write(LibraryWork.editingSource, (gateway) async {
+    if (!_contains(source)) throw LibraryFailure.changed;
+    final sync = _sync(gateway);
+    if (kind == SourceCleanup.missing) {
+      await sync.cleanMissing(source.id, expectedCount: count);
+    } else {
+      final cleaned = await sync.cleanUnplayable(source, expectedCount: count);
+      if (cleaned != count) throw LibraryFailure.changed;
+    }
+  }, sourceId: source.id);
+
+  Future<void> removeSource(int sourceId) => _write(
+    LibraryWork.editingSource,
+    (gateway) => gateway.removeSource(sourceId),
+    sourceId: sourceId,
   );
 
-  Future<void> removeSource(int sourceId) => _mutateSource(sourceId);
+  SynchronizedLibraryGateway _sync(LibraryGateway gateway) {
+    if (gateway is SynchronizedLibraryGateway) return gateway;
+    throw LibraryFailure.operation;
+  }
 
-  Future<void> _mutateSource(
-    int sourceId, {
-    String? replacement,
-    SourceCleanup? cleanup,
-    int? expectedCount,
-    String? expectedPath,
+  Future<void> _write(
+    LibraryWork operation,
+    Future<void> Function(LibraryGateway) perform, {
+    String? path,
+    int? sourceId,
   }) async {
-    if (!isReady || importing || snapshot.scanning || _disposed) return;
-    final source = snapshot.sources.where((source) => source.id == sourceId);
-    if (source.isEmpty) return;
-    final path = source.single.path;
-    if (expectedPath != null && expectedPath != path) {
-      failure = 'changed';
-      _notify();
+    if (!canMutate) return;
+    if (sourceId != null && !snapshot.sources.any((s) => s.id == sourceId)) {
       return;
     }
-    removing = true;
-    failure = null;
+    final gateway = _gateway!;
+    _activity.begin(
+      operation,
+      path: path,
+      sourceId: operation == LibraryWork.importing ? sourceId : null,
+    );
     _notify();
     try {
-      final gateway = _gateway!;
-      if (replacement == null && cleanup == null) {
-        await gateway.removeSource(sourceId);
-        if (_lastImport == path) _lastImport = null;
-      } else if (gateway is SynchronizedLibraryGateway) {
-        if (replacement != null) {
-          await gateway.relocateSource(sourceId, replacement);
-          if (_lastImport == path) _lastImport = replacement;
-        } else if (cleanup == SourceCleanup.unplayable) {
-          final cleared = await gateway.cleanUnplayable(
-            source.single,
-            expectedCount: expectedCount!,
-          );
-          if (cleared != expectedCount) {
-            await refresh();
-            failure = 'changed';
-            return;
-          }
-        } else {
-          await gateway.cleanMissing(sourceId, expectedCount: expectedCount);
-        }
-      } else {
-        throw const LibraryFailure('operation');
-      }
+      await perform(gateway);
       await refresh();
     } catch (error) {
-      final code = error is LibraryFailure ? error.code : 'storage';
-      if (cleanup != null && (code == 'unavailable' || code == 'changed')) {
+      final issue = LibraryFailure.from(error);
+      if (operation == LibraryWork.editingSource &&
+          (issue == LibraryFailure.unavailable ||
+              issue == LibraryFailure.changed)) {
         await refresh();
       }
-      // The regular overlap action starts an import, which is never a retry
-      // for a failed relocation.
-      failure = replacement != null && code == 'overlap' ? 'mismatch' : code;
+      _activity.fail(issue);
     } finally {
-      removing = false;
-      _notify();
+      _finish();
     }
+  }
+
+  void _finish() {
+    _activity.work = LibraryWork.idle;
+    _notify();
   }
 
   Future<void> retry() async {
     if (_disposed ||
         _retiring ||
         loading ||
-        importing ||
-        removing ||
-        _retryingIssues) {
+        _activity.work != LibraryWork.idle) {
       return;
     }
-    if (failure == 'storage') {
-      loading = true;
-      ++_revision;
-      _notify();
-      try {
-        await _subscription?.cancel();
-        await _gateway?.close();
-        _gateway = null;
-        await initialize();
-      } catch (_) {
-        failure = 'storage';
-        loading = false;
-        _notify();
-      }
-    } else if (_lastImport case final path?) {
-      await importFolder(path);
-    } else {
+    if (failure != LibraryFailure.storage) {
       await initialize();
+      return;
+    }
+    _loading = true;
+    ++_revision;
+    _notify();
+    try {
+      await _subscription?.cancel();
+      await _gateway?.close();
+      _gateway = null;
+      await initialize();
+    } catch (_) {
+      _activity.fail(LibraryFailure.storage);
+      _loading = false;
+      _notify();
     }
   }
 
   Future<void> stop() async {
-    if (stopping || _disposed || _retiring) return;
-    stopping = true;
+    if (stopping || _disposed || _retiring || progress == null) return;
+    _activity.stopping = true;
     _notify();
     try {
       await _gateway?.stop();
       await refresh();
-    } catch (_) {
-      failure = 'storage';
+    } catch (error) {
+      _activity.fail(LibraryFailure.from(error));
     } finally {
-      stopping = false;
+      _activity.stopping = false;
       _notify();
     }
   }
@@ -360,7 +335,9 @@ class LibraryController extends ChangeNotifier {
   }
 
   void _notify() {
-    if (!_disposed) notifyListeners();
+    if (_disposed) return;
+    _activity.update(snapshot);
+    notifyListeners();
   }
 
   @override

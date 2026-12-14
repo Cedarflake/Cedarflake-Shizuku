@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import '../features/library/application/library_controller.dart';
 import '../features/library/domain/library_browse.dart';
 import '../features/library/domain/library_snapshot.dart';
+import '../features/playback/application/listening_controller.dart';
+import '../features/playback/application/playback_controller.dart';
 import '../features/playback/domain/playback_queue.dart';
 import '../features/playback/domain/playback_state.dart';
 
 PlaybackTrack libraryPlaybackTrack(TrackSummary track) => PlaybackTrack(
   id: track.id,
-  originPath: track.originPath,
+  identity: track.identity,
   path: track.path,
   title: track.title,
   artist: track.artist,
@@ -21,15 +25,17 @@ Future<List<PlaybackTrack>> readPlaybackTracks(
   LibraryController library,
   LibrarySelection selection,
 ) async {
-  if (library.isRetiring || library.failure == 'storage') {
+  if (library.isRetiring || library.blocked) {
     throw QueueFailure.load;
   }
-  final tracks = selection.tracks
-      .map((track) => library.trackById(track.id))
-      .whereType<TrackSummary>()
-      .where((t) => t.playable);
-  if (tracks.length > QueueSnapshot.maxEntries) throw QueueFailure.limit;
-  return tracks.map(libraryPlaybackTrack).toList(growable: false);
+  final tracks = <PlaybackTrack>[];
+  for (final selected in selection.tracks) {
+    final track = library.trackById(selected.id);
+    if (track == null || !track.playable) continue;
+    if (tracks.length == QueueSnapshot.maxEntries) throw QueueFailure.limit;
+    tracks.add(libraryPlaybackTrack(track));
+  }
+  return tracks;
 }
 
 PlaybackTrack resolveLibraryTrack(
@@ -43,4 +49,71 @@ PlaybackTrack resolveLibraryTrack(
     return track;
   }
   return libraryPlaybackTrack(current);
+}
+
+/// Connects the active song to the catalog without blocking an Explorer open
+/// on startup scans or changing a queue in response to synchronization.
+class LibraryPlaybackBinding {
+  LibraryPlaybackBinding(this._library, this._playback, this._listening) {
+    _playback.addListener(_onPlayback);
+    _library.addListener(_onCatalog);
+    _onPlayback();
+  }
+
+  final LibraryController _library;
+  final PlaybackController _playback;
+  final ListeningController _listening;
+  PlaybackTrack? _selected;
+  PlaybackTrack? _lastFailure;
+  bool _awaitingIdentity = false;
+
+  void _onPlayback() {
+    final track = _playback.snapshot.track;
+    if (!identical(track, _selected)) {
+      _selected = track;
+      _awaitingIdentity =
+          track != null && track.id == null && track.identity == null;
+      _onCatalog();
+    } else {
+      _checkFailedTrack();
+    }
+  }
+
+  void _onCatalog() {
+    if (_library.isRetiring || _playback.isRetiring) return;
+    final track = _selected;
+    if (_awaitingIdentity && track != null) {
+      final identity = _library.trackByPath(track.path)?.identity;
+      if (identity != null) {
+        _awaitingIdentity = false;
+        _listening.bindIdentity(track, identity);
+      }
+    }
+    _checkFailedTrack();
+  }
+
+  void _checkFailedTrack() {
+    final track = _selected;
+    if (_playback.snapshot.failure != PlaybackFailure.invalidMedia) {
+      _lastFailure = null;
+      return;
+    }
+    if (track == null ||
+        track.id == null ||
+        identical(track, _lastFailure) ||
+        !_library.canMutate ||
+        _playback.isRetiring) {
+      return;
+    }
+    _lastFailure = track;
+    final current = _library.trackById(track.id!);
+    if (current != null && current.path == track.path && current.playable) {
+      unawaited(_library.retryTrack(track.id!));
+    }
+  }
+
+  void dispose() {
+    _library.removeListener(_onCatalog);
+    _playback.removeListener(_onPlayback);
+  }
 }

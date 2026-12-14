@@ -2,8 +2,10 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:cedarflake_shizuku/features/library/adapters/library_artwork_preview.dart';
+import 'package:cedarflake_shizuku/features/library/adapters/library_schema.dart';
 import 'package:cedarflake_shizuku/features/library/adapters/sqlite_library_gateway.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_gateway.dart';
+import 'package:cedarflake_shizuku/features/library/domain/library_browse.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -29,13 +31,7 @@ void main() {
       try {
         await expectLater(
           SqliteLibraryGateway.open(catalog),
-          throwsA(
-            isA<LibraryFailure>().having(
-              (error) => error.code,
-              'code',
-              'inUse',
-            ),
-          ),
+          throwsA(LibraryFailure.inUse),
         );
         expect((await first.snapshot()).total, 0);
       } finally {
@@ -61,13 +57,7 @@ void main() {
       for (var attempt = 0; attempt < 2; attempt++) {
         await expectLater(
           SqliteLibraryGateway.open(catalog),
-          throwsA(
-            isA<LibraryFailure>().having(
-              (error) => error.code,
-              'code',
-              'schema',
-            ),
-          ),
+          throwsA(LibraryFailure.schema),
         );
       }
       final untouched = sqlite3.open(databasePath);
@@ -84,6 +74,95 @@ void main() {
         untouched.close();
       }
     },
+  );
+
+  test('old catalogs assign a reused offset path once and retain the owner on reopen', () async {
+    await Directory(catalog).create();
+    final db = sqlite3.open(p.join(catalog, 'library.sqlite'));
+    final initial = p.join(music.path, 'FIRST.wav');
+    final later = p.join(music.path, 'moved.wav');
+    try {
+      db.execute(librarySchema);
+      db.execute('INSERT INTO sources(id,path,path_key) VALUES(1,?,?)', [
+        music.path,
+        music.path.toLowerCase(),
+      ]);
+      for (final (id, path, origin) in [
+        (1, later, initial),
+        (2, initial, null),
+      ]) {
+        db.execute(
+          '''
+          INSERT INTO tracks(id,source_id,path,path_key,title,size,modified,origin_path)
+          VALUES(?,1,?,?,?,1,1,?)
+        ''',
+          [id, path, path.toLowerCase(), p.basename(path), origin],
+        );
+      }
+    } finally {
+      db.close();
+    }
+
+    Future<Map<int, String>> identities() async {
+      final gateway = await SqliteLibraryGateway.open(catalog);
+      try {
+        final snapshots = await Future.wait([
+          gateway.snapshot(),
+          gateway.snapshot(),
+        ]);
+        final entries = snapshots.first.tracks;
+        expect(snapshots.last.tracks, same(entries));
+        final original = entries.singleWhere((t) => t.id == 1);
+        final replacement = entries.singleWhere((t) => t.id == 2);
+        expect(original.identity!.legacyKey, initial.toLowerCase());
+        expect(replacement.identity!.legacyKey, isNull);
+        expect(original.identity!.key, isNot(replacement.identity!.key));
+        return {for (final t in entries) t.id: t.identity!.key};
+      } finally {
+        await gateway.close();
+      }
+    }
+
+    final first = await identities();
+    expect(await identities(), first);
+  });
+
+  test(
+    'root, search and directory sort the same multilingual titles identically',
+    () async {
+      const titles = [
+        'Ära.wav',
+        'ärger.wav',
+        'Été.wav',
+        'αlpha.wav',
+        'Ωmega.wav',
+      ];
+      for (final title in titles.reversed) {
+        await File(p.join(music.path, title)).writeAsBytes(waveBytes());
+      }
+      final library = await SqliteLibraryGateway.open(catalog);
+      try {
+        await library.importFolder(music.path);
+        final data = await finished(library);
+        final folder = folderKey(data.sources.single.id, music.path);
+        for (final descending in [false, true]) {
+          final sort = (order: TrackOrder.title, descending: descending);
+          for (final query in [
+            LibraryQuery(LibrarySection.songs, sort),
+            LibraryQuery(LibrarySection.songs, sort, search: 'wav'),
+            LibraryQuery(LibrarySection.folders, sort, group: folder),
+          ]) {
+            expect(
+              query.evaluate(data).songs.map((t) => t.title),
+              descending ? titles.reversed : titles,
+            );
+          }
+        }
+      } finally {
+        await library.close();
+      }
+    },
+    skip: !Platform.isWindows,
   );
 
   test('Missing covers recover through rescan without re-reading known empty artwork', () async {
@@ -448,9 +527,7 @@ void main() {
         await music.rename(p.join(scratch.path, 'offline'));
         await expectLater(
           library.cleanUnplayable(confirmed, expectedCount: 1),
-          throwsA(
-            isA<LibraryFailure>().having((e) => e.code, 'code', 'unavailable'),
-          ),
+          throwsA(LibraryFailure.unavailable),
         );
         expect((await library.snapshot()).total, 2);
         expect(
@@ -516,9 +593,7 @@ void main() {
         await music.rename(p.join(scratch.path, 'offline'));
         await expectLater(
           library.retryScanIssues(source),
-          throwsA(
-            isA<LibraryFailure>().having((e) => e.code, 'code', 'unavailable'),
-          ),
+          throwsA(LibraryFailure.unavailable),
         );
       } finally {
         await library.close();
@@ -610,9 +685,7 @@ void main() {
         for (final cancel in [library.stop, library.close]) {
           final retry = expectLater(
             library.retryScanIssues(source),
-            throwsA(
-              isA<LibraryFailure>().having((e) => e.code, 'code', 'stopped'),
-            ),
+            throwsA(LibraryFailure.stopped),
           );
           await cancel();
           await retry;

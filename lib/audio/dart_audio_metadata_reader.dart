@@ -4,8 +4,9 @@ import 'dart:typed_data';
 import 'package:audio_metadata_reader/audio_metadata_reader.dart' as metadata;
 import 'package:path/path.dart' as paths;
 
-import '../application/audio_metadata_reader.dart';
-import '../domain/inspected_audio.dart';
+import 'audio_metadata_reader.dart';
+import 'inspected_audio.dart';
+import 'legacy_id3.dart';
 
 class DartAudioMetadataReader implements AudioMetadataReader {
   const DartAudioMetadataReader({this.maxArtworkBytes = 8 * 1024 * 1024})
@@ -24,6 +25,16 @@ class DartAudioMetadataReader implements AudioMetadataReader {
     '.ogg',
     '.opus',
   };
+
+  @override
+  InspectedAudio? readWithRecovery(String path) {
+    try {
+      return read(path);
+    } on AudioInspectionException catch (error) {
+      if (error.reason == AudioInspectionFailure.unavailable) rethrow;
+      return recoverId3v1(File(path));
+    }
+  }
 
   @override
   InspectedAudio read(String path) {

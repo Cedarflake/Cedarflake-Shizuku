@@ -114,15 +114,6 @@ class CollectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
     final path = browser.path;
-    final results = browser.results;
-    final tracks = browser.current?.key.section == LibrarySection.folders
-        ? results.descendants
-        : results.songs;
-    final enabled =
-        onPlay != null &&
-        !browser.loading &&
-        !browser.failed &&
-        tracks.any((t) => t.playable);
     return LayoutBuilder(
       builder: (context, box) {
         final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
@@ -134,10 +125,9 @@ class CollectionHeader extends StatelessWidget {
             shuffle ? Symbols.shuffle_rounded : Symbols.play_arrow_rounded,
           );
           final label = shuffle ? s.shufflePlayback : s.playAll;
-          void start() {
-            final first = tracks.firstWhere((t) => t.playable);
-            onPlay!((tracks: tracks, selected: first, shuffle: shuffle));
-          }
+          final selection = browser.selectAll(shuffle: shuffle);
+          final enabled = onPlay != null && selection != null;
+          void start() => onPlay!(selection!);
 
           final key = ValueKey(
             shuffle ? 'collection-shuffle' : 'collection-play',

@@ -6,10 +6,15 @@
 ## Context and decision
 
 Library import needs persistent identity, bounded background inspection and recovery without changing
-source media. Use a Dart-owned local catalog capability through `LibraryGateway`; presentation
-consumes typed source, track and issue summaries. `LibraryController` owns user operations and
-shutdown. The gateway's isolated worker owns file traversal, parser execution, its SQLite connection
-and transactional publication. Keep playback and later session policy outside this worker.
+source media. `LibraryController` owns user operations and shutdown. `LibraryActivity` resolves
+scan progress and one-time results, including scans that end before their first progress update.
+Presentation consumes these results and the typed source, track and issue summaries.
+
+`SqliteLibraryGateway` owns the catalog lease and a single worker connection. The worker
+schedules typed commands and interrupts background work for foreground writes. Each
+`CatalogJob` owns its cancellation and decoder lifetime. `SourceCatalog` owns source changes,
+`SourceScan` handles enumeration and checkpoints, and `CatalogReader` maps SQLite rows to
+domain values. Playback policy stays outside this worker.
 
 | Dependency | Selected version | License | Responsibility |
 | --- | --- | --- | --- |
@@ -37,8 +42,10 @@ retaining transactions, unique constraints and an explicit repository boundary.
   worker before releasing the lock; failed startup also releases it. Incompatible schemas are refused
   with a distinct startup failure and are not rewritten.
 - One import runs at a time. Durable work is held in SQLite. Publish the complete ordered
-  track metadata snapshot on catalog changes and reuse it for playback. Rows and artwork load
-  on demand. Progress-only updates reuse the previous track list.
+  track metadata snapshot once per change over the gateway's ordered reply port. Concurrent
+  reads and progress updates reuse the list. Fetch missing counts with source summaries.
+  The catalog and projections share the domain comparator, including case normalization
+  and stable track-ID ties. Collection actions use the displayed query's selection rules.
   Each of the up to 128 sources reports whether it has issues. For the selected source, the worker
   returns the unresolved count and up to 100 records in path-key order per read. The dialog
   caches at most three batches and refreshes the visible range after a retry.
@@ -75,8 +82,12 @@ retaining transactions, unique constraints and an explicit repository boundary.
   The current track's listening reader independently reads the original embedded artwork, so
   preview sizing does not reduce now-playing artwork or theme-color quality.
 - The Alpha application creates the current schema for a new catalog and refuses incompatible
-  versions without modifying them. Conversion of an existing local catalog is an offline operation
-  with an independent SQLite backup, a transaction, identity comparison and integrity checks.
+  versions without modifying them. Incompatible conversions require an independent offline
+  SQLite backup, a transaction, identity comparison and integrity checks.
+  The additive v5 `song_identity` table is initialized in the exclusive startup transaction.
+  A trigger assigns a unique token to every new track. Moves and rescans keep the token.
+  Each legacy offset key belongs to the oldest surviving track that used its original path.
+  The association is fixed before scans resume and expires when that track is removed.
   Album artist, disc and track numbers come from the existing metadata reader when available.
 - The catalog worker starts [Dart directory watches](https://api.dart.dev/dart-io/FileSystemEntity/watch.html)
   before reconciling registered sources. A short per-source batch collects up to 256 changed
@@ -93,9 +104,9 @@ retaining transactions, unique constraints and an explicit repository boundary.
   sources remain stopped. Shutdown cancels observers, timers and work before closing SQLite.
 - The Windows adapter reads [FILE_ID_INFO](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-file_id_info)
   with a read-only handle. A unique volume and file identifier plus an absent old path can
-  establish a move. Ambiguous candidates remain separate. Preserve the original lyric-offset
-  key when a song moves. Explicit root rebinding checks identity or evidence from existing tracks
-  and updates the source and related paths atomically.
+  establish a move. Confirm absence using a metadata operation that returns its own error code.
+  Inaccessible and ambiguous candidates remain separate. Explicit root rebinding checks identity
+  or evidence from existing tracks before atomically updating paths and the scan checkpoint.
 - LibraryBrowser evaluates the requested view over the catalog snapshot. Large projections run
   off the UI isolate with at most one running job and one pending query. A newer request retires
   the previous result. Per-tab ordering uses the same scoped preference API as the theme.

@@ -23,9 +23,21 @@ abstract interface class SynchronizedLibraryGateway implements LibraryGateway {
   });
 }
 
-class LibraryFailure implements Exception {
-  const LibraryFailure(this.code);
-  final String code;
-  @override
-  String toString() => code;
+enum LibraryFailure implements Exception {
+  storage,
+  inUse,
+  schema,
+  overlap,
+  sourceLimit,
+  unavailable,
+  mismatch,
+  changed,
+  stopped,
+  busy,
+  inspection,
+  operation,
+  selection;
+
+  static LibraryFailure from(Object error) =>
+      error is LibraryFailure ? error : LibraryFailure.storage;
 }

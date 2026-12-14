@@ -130,9 +130,9 @@ class _ScanIssuesDialogState extends State<_ScanIssuesDialog> {
           : strings.issueUnresolved;
     } catch (error) {
       message = switch (error) {
-        LibraryFailure(code: 'stopped') => strings.retryStopped,
-        LibraryFailure(code: 'unavailable') => strings.folderUnavailable,
-        LibraryFailure(code: 'busy') => strings.scanRunning,
+        LibraryFailure.stopped => strings.retryStopped,
+        LibraryFailure.unavailable => strings.folderUnavailable,
+        LibraryFailure.busy => strings.scanRunning,
         _ => strings.retryIssuesUnavailable,
       };
     }

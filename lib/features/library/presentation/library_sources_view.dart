@@ -12,7 +12,6 @@ import 'library_item_shape.dart';
 
 class LibrarySourcesView extends StatelessWidget {
   const LibrarySourcesView({
-    required this.snapshot,
     required this.onViewIssues,
     required this.onOpen,
     required this.sources,
@@ -24,7 +23,6 @@ class LibrarySourcesView extends StatelessWidget {
     super.key,
   });
 
-  final LibrarySnapshot snapshot;
   final List<SourceSummary> sources;
   final ValueChanged<SourceSummary> onOpen;
   final ValueChanged<int>? onLocate;
@@ -37,18 +35,12 @@ class LibrarySourcesView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
-    if (snapshot.sources.isEmpty) {
+    if (sources.isEmpty) {
       return LibraryEmptyState(
         icon: Symbols.folder_rounded,
         title: strings.emptySourcesTitle,
         description: strings.emptySources,
       );
-    }
-    final missing = <int, int>{};
-    for (final t in snapshot.tracks) {
-      if (t.missing) {
-        missing.update(t.sourceId, (n) => n + 1, ifAbsent: () => 1);
-      }
     }
     return ListView(
       key: const PageStorageKey('library-folders'),
@@ -59,7 +51,7 @@ class LibrarySourcesView extends StatelessWidget {
             margin: EdgeInsets.zero,
             elevation: 0,
             color: Theme.of(context).colorScheme.surfaceContainerLow,
-            shape: libraryItemShape(index, snapshot.sources.length),
+            shape: libraryItemShape(index, sources.length),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: () => onOpen(source),
@@ -116,11 +108,8 @@ class LibrarySourcesView extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    if (source.state != SourceScanState.scanning &&
-                        (source.hasIssues ||
-                            (source.state != SourceScanState.unavailable &&
-                                missing.containsKey(source.id))))
-                      _issuesMenu(context, source, missing[source.id] ?? 0),
+                    if (source.hasProblems)
+                      _issuesMenu(context, source, source.missingCount),
                     ActionMenuButton(
                       key: ValueKey('source-menu-${source.id}'),
                       tooltip: strings.sourceActions,

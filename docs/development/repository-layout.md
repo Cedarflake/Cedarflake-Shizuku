@@ -10,6 +10,8 @@ The [architecture decision](../architecture/0001-flutter-application-boundaries.
 | `lib/main.dart` | Application entrypoint |
 | `lib/app/activation` | Desktop launch arguments and their application handoff |
 | `lib/app/bootstrap` | Production composition, startup and joined shutdown |
+| `lib/app/*.dart` | Cross-feature playback selections and song details |
+| `lib/audio` | Shared song identity, supported inputs, file access and read-only metadata adapters |
 | `lib/app/presentation` | Feature-independent theme and visual primitives |
 | `lib/app/window` | Desktop window contracts and platform integration, when applicable |
 | `lib/features/<feature>/domain` | Product values and invariants |

@@ -142,10 +142,7 @@ class LibrarySongsView extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final count = tracks.length;
     final track = tracks[index];
-    final canRetry =
-        controller.isReady &&
-        !controller.importing &&
-        !controller.snapshot.scanning;
+    final canRetry = controller.canMutate;
     Future<void> retry() async {
       final recovered = await controller.retryTrack(track.id);
       if (!context.mounted || controller.isRetiring) return;

@@ -9,11 +9,11 @@ import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 
 import '../../features/library/application/library_controller.dart';
+import '../../features/library/adapters/local_song_file_reader.dart';
 import '../../features/library/adapters/sqlite_library_gateway.dart';
 import '../../features/library/adapters/native_library_sort_store.dart';
 import '../../features/playback/adapters/mpv_playback_backend.dart';
 import '../../features/playback/application/playback_controller.dart';
-import '../../features/playback/domain/playback_state.dart';
 import '../../features/playback/application/listening_controller.dart';
 import '../../features/playback/application/playback_tempo.dart';
 import '../../features/playback/adapters/mpv_tempo_analyzer.dart';
@@ -34,6 +34,7 @@ import '../library_playback.dart';
 import '../presentation/shizuku_app.dart';
 import '../activation/activation_controller.dart';
 import '../activation/native_activation_source.dart';
+import '../window/file_explorer.dart';
 import '../window/native_window_backend.dart';
 import '../window/window_controller.dart';
 
@@ -74,25 +75,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
   late final ActivationController _activation;
   late final NativeActivationSource _activationSource;
 
-  PlaybackTrack? _lastFailure;
-
-  void _checkFailedTrack() {
-    final state = _playback.snapshot;
-    if (state.failure != PlaybackFailure.invalidMedia) {
-      _lastFailure = null;
-      return;
-    }
-    final track = state.track;
-    if (track == null || track.id == null || identical(track, _lastFailure)) {
-      return;
-    }
-    _lastFailure = track;
-    if (_library.snapshot.tracks.any(
-      (t) => t.id == track.id && t.path == track.path && t.playable,
-    )) {
-      unawaited(_library.retryTrack(track.id!));
-    }
-  }
+  late final LibraryPlaybackBinding _libraryPlayback;
 
   @override
   void initState() {
@@ -114,7 +97,6 @@ class _ApplicationHostState extends State<_ApplicationHost> {
       MpvPlaybackBackend.create,
       volumeStore: const NativeVolumePreferenceStore(),
     );
-    _playback.addListener(_checkFailedTrack);
     _session = PlaybackSession(
       _playback,
       resolveTrack: (track) => resolveLibraryTrack(_library, track),
@@ -131,6 +113,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
       const LocalListeningDetailsReader(),
       const NativeLyricOffsetStore(),
     );
+    _libraryPlayback = LibraryPlaybackBinding(_library, _playback, _listening);
     _activation = ActivationController(
       session: _session,
       activateWindow: () => backend.show(restoreMinimized: true),
@@ -147,7 +130,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
         await _library.retire();
       },
     );
-    _library.initialize();
+    unawaited(_library.initialize());
     unawaited(
       _activationSource.start(_activation.open).catchError((
         Object error,
@@ -170,6 +153,8 @@ class _ApplicationHostState extends State<_ApplicationHost> {
   @override
   Widget build(BuildContext context) => ShizukuApp(
     window: _window,
+    readSongFile: readLocalSongFile,
+    explorer: openInExplorer,
     theme: _theme,
     sortStore: const NativeLibrarySortStore(),
     accentColor: _accentColor,
@@ -188,9 +173,9 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     _window.dispose();
     _waveSync.dispose();
     _tempo.dispose();
+    _libraryPlayback.dispose();
     _listening.dispose();
     _session.dispose();
-    _playback.removeListener(_checkFailedTrack);
     _playback.dispose();
     _library.dispose();
     _theme.dispose();

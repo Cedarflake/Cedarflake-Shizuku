@@ -1,19 +1,18 @@
-part of 'sqlite_library_gateway.dart';
+import 'dart:io';
 
-const _audioExtensions = {
-  '.mp3',
-  '.flac',
-  '.wav',
-  '.aac',
-  '.m4a',
-  '.opus',
-  '.ogg',
-};
+import 'package:path/path.dart' as p;
+import 'package:sqlite3/sqlite3.dart';
 
-bool _audioPath(String path) =>
-    _audioExtensions.contains(p.extension(path).toLowerCase());
+import '../../../audio/audio_file.dart';
+import '../../../audio/local_file_access.dart';
+import '../application/library_gateway.dart';
+import '../domain/library_snapshot.dart';
+import 'library_file_key.dart';
+import 'library_schema.dart';
+import 'source_catalog.dart';
+import 'track_inspector.dart';
 
-Stream<String?> _watchSource(String root, String dataDirectory) =>
+Stream<String?> watchSource(String root, String dataDirectory) =>
     Directory(root)
         .watch(recursive: true)
         .where((event) {
@@ -22,13 +21,13 @@ Stream<String?> _watchSource(String root, String dataDirectory) =>
               p.isWithin(dataDirectory, event.path)) {
             return false;
           }
-          return event is! FileSystemModifyEvent || _audioPath(event.path);
+          return event is! FileSystemModifyEvent || isAudioPath(event.path);
         })
         .map((event) {
           if (event is FileSystemDeleteEvent ||
               event is FileSystemMoveEvent ||
               event.isDirectory ||
-              !_audioPath(event.path)) {
+              !isAudioPath(event.path)) {
             return null;
           }
           return event.path;
@@ -38,11 +37,11 @@ enum _ScanMode { manual, reconcile, changes, retry }
 
 /// Manual scans retain their durable work queue. Background checks share the
 /// same inspection and publication path but never overwrite a user checkpoint.
-class _SourceScan {
-  _SourceScan(this.catalog, this.inspector, this.stopping, this.progress);
+class SourceScan {
+  SourceScan(this.catalog, this.inspector, this.stopping, this.progress);
 
-  final _SourceCatalog catalog;
-  final _TrackInspector inspector;
+  final SourceCatalog catalog;
+  final TrackInspector inspector;
   final bool Function() stopping;
   final void Function() progress;
   Database get db => catalog.db;
@@ -52,7 +51,7 @@ class _SourceScan {
 
   void _prepare(int source, String root) {
     if (!catalog.available(source, root)) {
-      throw const LibraryFailure('unavailable');
+      throw LibraryFailure.unavailable;
     }
     final originalKey = libraryFileKey(root);
     if (originalKey != null) {
@@ -86,7 +85,7 @@ class _SourceScan {
         ]);
       } else {
         for (final path in paths) {
-          if (p.isWithin(root, path) && _audioPath(path)) {
+          if (p.isWithin(root, path) && isAudioPath(path)) {
             db.execute("INSERT OR IGNORE INTO pending VALUES(?,?,'file')", [
               source,
               path,
@@ -117,7 +116,7 @@ class _SourceScan {
       return;
     }
     if (_complete && paths == null) {
-      _transaction(db, () {
+      catalogTransaction(db, () {
         db.execute(
           '''
           UPDATE tracks SET missing=1 WHERE source_id=? AND missing=0
@@ -147,7 +146,7 @@ class _SourceScan {
       "SELECT 1 FROM sources WHERE id=? AND path=? AND state<>'unavailable'",
       [source, root],
     ).isEmpty) {
-      throw const LibraryFailure('unavailable');
+      throw LibraryFailure.unavailable;
     }
     _prepare(source, root);
     const visible = "source_id=? AND code<>'dismissed'";
@@ -159,7 +158,7 @@ class _SourceScan {
       args,
     );
     await _drain(source, root, _ScanMode.retry);
-    if (stopping()) throw const LibraryFailure('stopped');
+    if (stopping()) throw LibraryFailure.stopped;
     // A directory remains retryable if interrupted while processing its children.
     db.execute(
       'DELETE FROM issues WHERE source_id=? AND path_key IN (SELECT path_key FROM seen)',
@@ -195,7 +194,7 @@ class _SourceScan {
       void Function()? publish;
       try {
         if (recorded && !p.isWithin(root, path)) {
-          throw const LibraryFailure('unavailable');
+          throw LibraryFailure.unavailable;
         }
         final readable = isLocalReadablePath(path);
         if (recorded && readable) {
@@ -207,13 +206,13 @@ class _SourceScan {
         if (!readable) {
           if (directory) _complete = false;
           if (!recorded) {
-            publish = () => inspector.issue(source, path, 'skipped');
+            publish = () => catalog.issue(source, path, ScanIssueKind.skipped);
           }
         } else if (directory) {
           await for (final entry in Directory(path).list(followLinks: false)) {
             if (stopping()) break;
             if (entry is Directory ||
-                (entry is File && _audioPath(entry.path))) {
+                (entry is File && isAudioPath(entry.path))) {
               db.execute('INSERT OR IGNORE INTO $table VALUES(?,?,?)', [
                 source,
                 entry.path,
@@ -238,24 +237,24 @@ class _SourceScan {
               if (db.updatedRows > 0) changed = true;
             };
           }
-        } else if (!recorded || _audioPath(path)) {
+        } else if (!recorded || isAudioPath(path)) {
           publish = await _file(source, path, mode);
         }
       } on SqliteException {
         rethrow;
       } catch (_) {
         if (!catalog.available(source, root)) {
-          throw const LibraryFailure('unavailable');
+          throw LibraryFailure.unavailable;
         }
         if (path == root && !retry) rethrow;
         if (directory) _complete = false;
         if (!recorded) {
-          publish = () => inspector.issue(source, path, 'inspection');
+          publish = () => catalog.issue(source, path, ScanIssueKind.inspection);
         }
       }
       if (stopping()) break;
       if (retry && publish != null && !catalog.available(source, root)) {
-        throw const LibraryFailure('unavailable');
+        throw LibraryFailure.unavailable;
       }
       if (!background || mode == _ScanMode.reconcile) {
         db.execute('INSERT OR IGNORE INTO seen VALUES(?)', [key(path)]);
@@ -276,7 +275,7 @@ class _SourceScan {
       if (publish == null && background) {
         retire();
       } else {
-        _transaction(db, retire);
+        catalogTransaction(db, retire);
         if (publish != null && (!directory || !_complete)) changed = true;
       }
       if (!background) progress();
@@ -288,7 +287,7 @@ class _SourceScan {
 
     if (stopping()) return;
     if (!catalog.available(source, root)) {
-      throw const LibraryFailure('unavailable');
+      throw LibraryFailure.unavailable;
     }
   }
 
@@ -301,7 +300,7 @@ class _SourceScan {
     final pathKey = key(path);
     final stat = await File(path).stat();
     if (stat.type != FileSystemEntityType.file) {
-      throw const LibraryFailure('changed');
+      throw LibraryFailure.changed;
     }
     if (stopping()) return null;
     const lookup =

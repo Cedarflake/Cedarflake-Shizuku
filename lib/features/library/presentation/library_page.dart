@@ -7,6 +7,7 @@ import '../../../app/presentation/shizuku_scroll_behavior.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/library_browser.dart';
 import '../application/library_controller.dart';
+import '../application/library_gateway.dart';
 import '../domain/library_browse.dart';
 import '../domain/library_snapshot.dart';
 import 'collection_header.dart';
@@ -78,11 +79,7 @@ class _LibraryPageState extends State<LibraryPage> {
       builder: (context, _) {
         final data = controller.snapshot;
         final empty = data.tracks.isEmpty && data.sources.isEmpty;
-        final blocked = const {
-          'storage',
-          'inUse',
-          'schema',
-        }.contains(controller.failure);
+        final blocked = controller.blocked;
         final waiting = empty && controller.loading;
         final detail = browser.current?.key.section;
         final loaded = !waiting && !(empty && blocked);
@@ -153,14 +150,14 @@ class _LibraryPageState extends State<LibraryPage> {
         children: [
           Text(
             switch (controller.failure) {
-              'inUse' => s.libraryInUse,
-              'schema' => s.newerLibrarySchema,
+              LibraryFailure.inUse => s.libraryInUse,
+              LibraryFailure.schema => s.newerLibrarySchema,
               _ => s.libraryUnavailable,
             },
             style: Theme.of(context).textTheme.titleMedium,
             textAlign: TextAlign.center,
           ),
-          if (controller.failure != 'schema') ...[
+          if (controller.failure != LibraryFailure.schema) ...[
             const SizedBox(height: 12),
             TextButton(
               onPressed: controller.isRetiring
@@ -183,22 +180,9 @@ class _LibraryPageState extends State<LibraryPage> {
     if (!search &&
         current == null &&
         browser.section == LibrarySection.folders) {
-      final busy =
-          widget.selectingFolder ||
-          !controller.isReady ||
-          controller.importing ||
-          data.scanning;
-      final sources = [...data.sources]
-        ..sort((a, b) {
-          final cmp = p.windows
-              .basename(a.path)
-              .toLowerCase()
-              .compareTo(p.windows.basename(b.path).toLowerCase());
-          return browser.sort.descending ? -cmp : cmp;
-        });
+      final busy = widget.selectingFolder || !controller.canMutate;
       return LibrarySourcesView(
-        snapshot: data,
-        sources: sources,
+        sources: browser.sources,
         onOpen: (source) => browser.open(
           LibraryGroup(
             folderKey(source.id, source.path),
@@ -256,11 +240,7 @@ class _LibraryPageState extends State<LibraryPage> {
       tracks: tracks,
       playTrack: widget.playCollection == null
           ? null
-          : (track) => widget.playCollection!((
-              tracks: tracks,
-              selected: track,
-              shuffle: null,
-            )),
+          : (track) => widget.playCollection!(results.select(track)),
       playNext: widget.playNext,
       addToQueue: widget.addToQueue,
       prefix: [

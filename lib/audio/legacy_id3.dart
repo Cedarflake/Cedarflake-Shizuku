@@ -6,7 +6,7 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 import 'package:path/path.dart' as p;
 
-import '../domain/inspected_audio.dart';
+import 'inspected_audio.dart';
 
 // ID3v1 has no charset field. Only consider an alternative to UTF-8 when
 // the file name corroborates it or a single Windows code page is plausible.

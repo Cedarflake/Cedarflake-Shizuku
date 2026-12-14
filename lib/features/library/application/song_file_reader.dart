@@ -1,4 +1,4 @@
-import '../domain/inspected_audio.dart';
+import '../../../audio/inspected_audio.dart';
 
 typedef ReadSongFile = Future<SongFileDetails?> Function(String path);
 

@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:nativeapi/nativeapi.dart' show Preferences;
-import 'package:path/path.dart' as p;
 
 import '../application/listening_controller.dart';
 
@@ -10,18 +9,18 @@ class NativeLyricOffsetStore implements LyricOffsetStore {
   const NativeLyricOffsetStore({this.scope = 'Cedarflake.Shizuku'});
   final String scope;
 
-  String _key(String path) =>
-      'lyricOffset.${sha256.convert(utf8.encode(p.windows.normalize(path).toLowerCase()))}';
+  String _key(String key) => 'lyricOffset.${sha256.convert(utf8.encode(key))}';
 
   @override
-  Duration read(String path) {
+  Duration? read(String key) {
     try {
       final preferences = Preferences.createWithScope(scope);
-      if (preferences == null) return Duration.zero;
+      if (preferences == null) return null;
       try {
-        final value =
-            int.tryParse(preferences.get(_key(path), '0') ?? '0') ?? 0;
-        return Duration(milliseconds: value.clamp(-60000, 60000));
+        final value = int.tryParse(preferences.get(_key(key), '') ?? '');
+        return value == null
+            ? null
+            : Duration(milliseconds: value.clamp(-60000, 60000));
       } finally {
         preferences.dispose();
       }
@@ -31,12 +30,12 @@ class NativeLyricOffsetStore implements LyricOffsetStore {
   }
 
   @override
-  bool save(String path, Duration offset) {
+  bool save(String key, Duration offset) {
     try {
       final preferences = Preferences.createWithScope(scope);
       if (preferences == null) return false;
       try {
-        return preferences.set(_key(path), offset.inMilliseconds.toString());
+        return preferences.set(_key(key), offset.inMilliseconds.toString());
       } finally {
         preferences.dispose();
       }

@@ -9,7 +9,7 @@ import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
 import 'package:path/path.dart' as p;
 
 import '../../../audio/ima_wave.dart';
-import '../../library/adapters/local_file_access.dart';
+import '../../../audio/local_file_access.dart';
 import '../application/playback_tempo.dart';
 import 'kick_detector.dart';
 import 'phrase_detector.dart';

@@ -4,11 +4,10 @@ import 'dart:isolate';
 import 'package:mpv_audio_kit/library_probe.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../audio/dart_audio_metadata_reader.dart';
+import '../../../audio/inspected_audio.dart';
+import '../../../audio/local_file_access.dart';
 import '../application/song_file_reader.dart';
-import '../domain/inspected_audio.dart';
-import 'dart_audio_metadata_reader.dart';
-import 'legacy_id3.dart';
-import 'local_file_access.dart';
 
 Future<SongFileDetails?> readLocalSongFile(String path) =>
     Isolate.run(() => _inspect(path), debugName: 'song-information');
@@ -20,13 +19,7 @@ SongFileDetails? _inspect(String path) {
     final before = file.statSync();
     if (before.type != FileSystemEntityType.file) return null;
 
-    InspectedAudio? tags;
-    try {
-      tags = const DartAudioMetadataReader().read(path);
-    } on AudioInspectionException catch (error) {
-      if (error.reason == AudioInspectionFailure.unavailable) return null;
-      tags = recoverId3v1(file);
-    }
+    final tags = const DartAudioMetadataReader().readWithRecovery(path);
 
     final stream = LibraryProbe.describe(path);
     final after = file.statSync();
@@ -48,6 +41,8 @@ SongFileDetails? _inspect(String path) {
       bitDepth: tags?.bitDepth ?? (pcm == null ? null : int.tryParse(pcm[1]!)),
       durationMs: stream?.durationMs ?? tags?.durationMs,
     );
+  } on AudioInspectionException {
+    return null;
   } on FileSystemException {
     return null;
   }

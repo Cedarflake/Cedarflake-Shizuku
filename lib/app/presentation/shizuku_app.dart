@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../features/library/application/library_controller.dart';
-import '../../features/library/adapters/local_song_file_reader.dart';
 import '../../features/library/application/song_file_reader.dart';
 import '../../features/library/application/library_browser.dart';
 import '../../features/playback/application/playback_session.dart';
@@ -16,7 +15,6 @@ import '../../features/settings/application/theme_controller.dart';
 import '../../features/settings/domain/app_theme_mode.dart';
 import '../../features/settings/presentation/wave_sync_reminder.dart';
 import '../library_playback.dart';
-import '../window/file_explorer.dart';
 import '../window/window_controller.dart';
 import '../window/window_frame.dart';
 import 'app_browser.dart';
@@ -32,8 +30,8 @@ class ShizukuApp extends StatelessWidget {
   const ShizukuApp({
     required this.window,
     this.nativeRegions = true,
-    this.explorer = openInExplorer,
-    this.readSongFile = readLocalSongFile,
+    required this.explorer,
+    required this.readSongFile,
     this.library,
     this.sortStore,
     this.selectFolder,

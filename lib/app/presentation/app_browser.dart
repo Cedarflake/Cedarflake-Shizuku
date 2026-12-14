@@ -121,13 +121,7 @@ class _AppBrowserState extends State<AppBrowser> {
     listenable: widget.library,
     builder: (context, _) {
       final library = widget.library;
-      final busy =
-          _picking ||
-          !library.isReady ||
-          library.loading ||
-          library.importing ||
-          library.isRetiring ||
-          library.snapshot.scanning;
+      final busy = _picking || !library.canMutate;
       return LibraryFeedback(
         onImport: _import,
         controller: library,
