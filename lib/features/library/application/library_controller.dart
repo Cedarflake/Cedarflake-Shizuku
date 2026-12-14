@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../audio/song_identity.dart';
 import '../domain/library_snapshot.dart';
+import 'collection_store.dart';
 import 'library_activity.dart';
 import 'library_gateway.dart';
 
@@ -14,6 +15,15 @@ class LibraryController extends ChangeNotifier {
   final Future<LibraryGateway> Function() _open;
   final _activity = LibraryActivity();
   LibraryGateway? _gateway;
+
+  CollectionStore get collections {
+    final gateway = _gateway;
+    if (gateway is! CollectionStore || blocked || _retiring || _disposed) {
+      throw LibraryFailure.unavailable;
+    }
+    return gateway as CollectionStore;
+  }
+
   StreamSubscription<void>? _subscription;
   LibrarySnapshot _snapshot = const LibrarySnapshot();
   LibrarySnapshot get snapshot => _snapshot;

@@ -47,6 +47,10 @@ extension CatalogCleanup on SourceCatalog {
       catalogTransaction(db, () {
         const selected =
             'source_id=? AND path_key IN (SELECT path_key FROM cleanup)';
+        detachRetained(
+          id,
+          'missing=0 AND path_key IN (SELECT path_key FROM cleanup)',
+        );
         db.execute('DELETE FROM tracks WHERE missing=0 AND $selected', [id]);
         db.execute('DELETE FROM issue_review WHERE $selected', [id]);
         db.execute("UPDATE issues SET code='dismissed' WHERE $selected", [id]);
@@ -86,6 +90,7 @@ extension CatalogCleanup on SourceCatalog {
           'DELETE FROM issues WHERE source_id=? AND path_key IN (SELECT path_key FROM tracks WHERE $selected)',
           [id, id],
         );
+        detachRetained(id, 'missing=1 AND id IN (SELECT id FROM cleanup)');
         db.execute('DELETE FROM tracks WHERE $selected', [id]);
       });
     } finally {

@@ -304,7 +304,7 @@ class SourceScan {
     }
     if (stopping()) return null;
     const lookup =
-        'SELECT path,missing,size,modified,file_key FROM tracks WHERE path_key=?';
+        'SELECT path,missing,size,modified,file_key,source_id FROM tracks WHERE path_key=?';
     var track = db.select(lookup, [pathKey]).firstOrNull;
     if (!retry &&
         track == null &&
@@ -312,15 +312,22 @@ class SourceScan {
       changed = true;
       track = db.select(lookup, [pathKey]).single;
     }
+    final adopting = track != null && track['source_id'] == null;
     if (!retry &&
         track != null &&
-        (track['missing'] == 1 || track['path'] != path)) {
+        (adopting || track['missing'] == 1 || track['path'] != path)) {
       db.execute(
         '''
-        UPDATE tracks SET path=?,missing=0,
+        UPDATE tracks SET path=?,missing=0,source_id=?,
           title=CASE WHEN title=? THEN ? ELSE title END WHERE path_key=?
       ''',
-        [path, p.basename(track['path'] as String), p.basename(path), pathKey],
+        [
+          path,
+          source,
+          p.basename(track['path'] as String),
+          p.basename(path),
+          pathKey,
+        ],
       );
       changed = true;
     }
@@ -336,7 +343,7 @@ class SourceScan {
         issue['modified'] == modified) {
       return null;
     }
-    if (automatic) {
+    if (automatic && !adopting) {
       if (issue == null &&
           track != null &&
           track['size'] == stat.size &&
@@ -348,7 +355,9 @@ class SourceScan {
     final publish = await inspector.prepare(
       source,
       path,
-      force: track != null && track['file_key'] == null && Platform.isWindows,
+      force:
+          adopting ||
+          track != null && track['file_key'] == null && Platform.isWindows,
     );
     if (publish == null) return null;
     return () {

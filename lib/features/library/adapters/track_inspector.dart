@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:mpv_audio_kit/library_probe.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
@@ -31,7 +32,7 @@ class TrackInspector {
   }
 
   Future<void Function()?> prepare(
-    int source,
+    int? source,
     String path, {
     bool force = false,
   }) async {
@@ -97,6 +98,17 @@ class TrackInspector {
       }
       if (!check.playable) {
         return () {
+          if (source == null) {
+            db.execute(
+              'UPDATE tracks SET detached_unplayable=1,missing=0,size=?,modified=? WHERE path_key=? AND source_id IS NULL',
+              [
+                stat.size,
+                stat.modified.millisecondsSinceEpoch,
+                catalog.key(path),
+              ],
+            );
+            return;
+          }
           catalog.issue(source, path, ScanIssueKind.unplayable);
           // Row retries and startup review can also confirm a decode error.
           db.execute(
@@ -118,6 +130,7 @@ class TrackInspector {
                 .first['id']
           : previous.first['id'];
       String? art;
+      String? artworkKey;
       var artworkFailed = false;
       if (audio.artworkData case final bytes?) {
         if (stopping()) return null;
@@ -137,6 +150,7 @@ class TrackInspector {
           );
           if (stopping()) return null;
           art = stored.path;
+          if (art != null) artworkKey = sha256.convert(preview).toString();
           artworkFailed = stored.failed;
         }
       }
@@ -148,9 +162,9 @@ class TrackInspector {
         ]);
         db.execute(
           '''INSERT INTO tracks(id,source_id,path,path_key,title,artist,album,genre,duration_ms,duration_measured,size,modified,artwork,artwork_revision,
-                album_artist,disc_number,track_number,file_key) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                album_artist,disc_number,track_number,file_key,artwork_key) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 ON CONFLICT(path_key) DO UPDATE SET title=excluded.title,artist=excluded.artist,album=excluded.album,genre=excluded.genre,duration_ms=excluded.duration_ms,duration_measured=excluded.duration_measured,size=excluded.size,modified=excluded.modified,artwork=excluded.artwork,artwork_revision=excluded.artwork_revision,
-                album_artist=excluded.album_artist,disc_number=excluded.disc_number,track_number=excluded.track_number,file_key=excluded.file_key,missing=0''',
+                album_artist=excluded.album_artist,disc_number=excluded.disc_number,track_number=excluded.track_number,file_key=excluded.file_key,artwork_key=excluded.artwork_key,missing=0,detached_unplayable=0''',
           [
             trackId,
             source,
@@ -172,9 +186,10 @@ class TrackInspector {
             audio.discNumber,
             audio.trackNumber,
             fileKey,
+            artworkKey,
           ],
         );
-        if (audio.warnings.isNotEmpty || artworkFailed) {
+        if (source != null && (audio.warnings.isNotEmpty || artworkFailed)) {
           catalog.issue(source, path, ScanIssueKind.metadata);
         }
       };

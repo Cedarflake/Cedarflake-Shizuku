@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
@@ -8,13 +9,19 @@ import '../../playback/application/listening_history.dart';
 import '../../playback/application/playback_recovery.dart';
 import '../../playback/domain/listening_progress.dart';
 import '../../playback/domain/playback_checkpoint.dart';
+import '../application/collection_store.dart';
 import '../application/library_gateway.dart';
+import '../domain/personal_library.dart';
 import '../domain/library_snapshot.dart';
 import 'catalog_command.dart';
 import 'library_worker.dart';
 
 class SqliteLibraryGateway
-    implements SynchronizedLibraryGateway, PlaybackResumeStore, ListeningStore {
+    implements
+        SynchronizedLibraryGateway,
+        PlaybackResumeStore,
+        ListeningStore,
+        CollectionStore {
   SqliteLibraryGateway._(this._lease);
   final RandomAccessFile _lease;
   final _responses = ReceivePort();
@@ -28,6 +35,7 @@ class SqliteLibraryGateway
   var _nextId = 0;
   List<TrackSummary> _tracks = const [];
   Map<int, ListeningStats> _history = const {};
+  PersonalLibrary _personal = const PersonalLibrary();
   bool _closing = false;
   bool _dead = false;
   bool _closed = false;
@@ -129,6 +137,18 @@ class SqliteLibraryGateway
       _call(RecordListening(event));
 
   @override
+  Future<int> changeCollection(CollectionChange change) =>
+      _call(ChangeCollection(change));
+
+  @override
+  Future<Uint8List?> playlistCover(int id, int revision) =>
+      _call(ReadPlaylistCover(id, revision));
+
+  @override
+  Future<PlaylistImport> importPlaylist(String path) =>
+      _call(ImportPlaylist(path));
+
+  @override
   Stream<void> get changes => _changes.stream;
   @override
   Future<LibrarySnapshot> snapshot() async {
@@ -137,8 +157,10 @@ class SqliteLibraryGateway
       _tracks = tracks;
     }
     _history = result.history ?? _history;
+    _personal = result.personal ?? _personal;
     return LibrarySnapshot(
       history: _history,
+      personal: _personal,
       sources: result.sources,
       tracks: _tracks,
       pendingReviews: result.pendingReviews,

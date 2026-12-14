@@ -89,14 +89,14 @@ PlaybackCheckpoint? readPlayback(Database db) {
   final rows = db.prepare('''
     SELECT q.slot,q.entry_id,q.base_slot,t.id,t.path,t.title,t.artist,t.album,t.artwork,
            t.duration_ms,t.duration_measured,t.file_key,i.token,i.legacy_key,
-           (t.missing=1 OR s.state='unavailable' OR EXISTS(
+           (t.missing=1 OR t.detached_unplayable=1 OR s.state='unavailable' OR EXISTS(
              SELECT 1 FROM issues WHERE source_id=t.source_id
                AND path_key=t.path_key AND code='unplayable'
            )) AS unavailable
       FROM playback_entries q
       JOIN song_identity i ON i.token=q.song_token
       JOIN tracks t ON t.id=i.track_id
-      JOIN sources s ON s.id=t.source_id
+      LEFT JOIN sources s ON s.id=t.source_id
       ORDER BY q.slot LIMIT ?
   ''');
   try {

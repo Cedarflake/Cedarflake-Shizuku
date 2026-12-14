@@ -1,6 +1,9 @@
+import 'dart:typed_data';
+
 import '../../playback/domain/listening_progress.dart';
 import '../../playback/domain/playback_checkpoint.dart';
 import '../domain/library_snapshot.dart';
+import '../domain/personal_library.dart';
 import 'catalog_reader.dart';
 
 typedef CatalogRequest = ({int id, CatalogCommand<Object?> command});
@@ -16,6 +19,12 @@ enum CatalogControl implements CatalogCommand<void> { watch, stop, close }
 final class RecordListening extends CatalogCommand<void> {
   const RecordListening(this.event);
   final ListeningEvent event;
+}
+
+final class ReadPlaylistCover extends CatalogCommand<Uint8List?> {
+  const ReadPlaylistCover(this.id, this.revision);
+  final int id;
+  final int revision;
 }
 
 final class ReadPlayback extends CatalogCommand<PlaybackCheckpoint?> {
@@ -41,6 +50,16 @@ final class ReadIssues extends CatalogCommand<ScanIssuePage> {
 /// A foreground write must preempt and requeue background synchronization.
 sealed class CatalogMutation<T> extends CatalogCommand<T> {
   const CatalogMutation();
+}
+
+final class ChangeCollection extends CatalogMutation<int> {
+  const ChangeCollection(this.change);
+  final CollectionChange change;
+}
+
+final class ImportPlaylist extends CatalogMutation<PlaylistImport> {
+  const ImportPlaylist(this.path);
+  final String path;
 }
 
 final class ScanFolder extends CatalogMutation<void> {

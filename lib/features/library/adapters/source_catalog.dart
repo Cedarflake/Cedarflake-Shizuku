@@ -79,11 +79,26 @@ class SourceCatalog {
 
   void remove(int id) {
     catalogTransaction(db, () {
+      detachRetained(id, '1');
       db.execute('DELETE FROM work WHERE source_id=?', [id]);
       db.execute('DELETE FROM issues WHERE source_id=?', [id]);
       db.execute('DELETE FROM tracks WHERE source_id=?', [id]);
       db.execute('DELETE FROM sources WHERE id=?', [id]);
     });
+  }
+
+  void detachRetained(int source, String filter) {
+    db.execute(
+      """
+      UPDATE tracks SET
+        missing=missing OR EXISTS(SELECT 1 FROM sources WHERE id=tracks.source_id AND state='unavailable'),
+        detached_unplayable=EXISTS(SELECT 1 FROM issues WHERE source_id=tracks.source_id
+          AND path_key=tracks.path_key AND code='unplayable'),
+        source_id=NULL
+      WHERE source_id=? AND ($filter) AND $retainedTrack
+      """,
+      [source],
+    );
   }
 
   bool available(int source, String root) {

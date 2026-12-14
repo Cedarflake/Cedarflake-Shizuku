@@ -14,7 +14,9 @@ import 'catalog_job.dart';
 import 'catalog_reader.dart';
 import 'library_artwork_cache.dart';
 import 'library_schema.dart';
+import 'personal_catalog.dart';
 import 'playback_catalog.dart';
+import 'playlist_import.dart';
 import 'source_catalog.dart';
 import 'source_scan.dart';
 
@@ -49,6 +51,8 @@ class _LibraryWorker {
   final _commands = ReceivePort();
   final _clock = Stopwatch()..start();
   LibrarySynchronization? _sync;
+  Timer? _detachedTimer;
+  int _detachedCursor = 0;
   CatalogJob? _active;
   bool _closing = false;
   int _stopGeneration = 0;
@@ -68,7 +72,10 @@ class _LibraryWorker {
   }
 
   void _publish({required bool tracksChanged}) {
-    if (tracksChanged) reader.invalidateTracks();
+    if (tracksChanged) {
+      PersonalCatalog(catalog.db).extendSavedAlbums();
+      reader.invalidateTracks();
+    }
     if (!_closing) reply.send(CatalogEvent.changed);
     _clock.reset();
   }
@@ -92,12 +99,19 @@ class _LibraryWorker {
             tryStart: _synchronize,
           );
           _updateWatches(startup: true);
+          _detachedTimer = Timer.periodic(
+            const Duration(seconds: 10),
+            (_) => _checkDetached(),
+          );
+          _checkDetached();
         }
       case RecordListening():
         if (updateListening(catalog.db, command.event)) {
           reader.invalidateHistory();
           _publish(tracksChanged: false);
         }
+      case ReadPlaylistCover():
+        return PersonalCatalog(catalog.db).cover(command.id, command.revision);
       case ReadPlayback():
         return readPlayback(catalog.db);
       case SavePlayback():
@@ -117,8 +131,22 @@ class _LibraryWorker {
     return null;
   }
 
+  void _checkDetached() {
+    if (_active != null || _closing) return;
+    unawaited(
+      _run((job) => job.checkDetached(_detachedCursor), backgroundSource: -1)
+          .then<void>((cursor) => _detachedCursor = cursor)
+          .catchError((Object error) async {
+            if (_closing) return;
+            reply.send(LibraryFailure.from(error));
+            await _close();
+          }),
+    );
+  }
+
   Future<void> _close() async {
     _closing = true;
+    _detachedTimer?.cancel();
     try {
       await Future.wait([
         if (_active case final task?) task.cancel(closing: true),
@@ -147,6 +175,13 @@ class _LibraryWorker {
       if (_active != null) throw LibraryFailure.busy;
     }
     switch (command) {
+      case ChangeCollection():
+        final updated = PersonalCatalog(catalog.db).apply(command.change);
+        reader.invalidateCollections();
+        _publish(tracksChanged: updated.removed);
+        return updated.result;
+      case ImportPlaylist():
+        return _run((job) => job.importPlaylist(command.path));
       case ScanFolder():
         final source = catalog.beginScan(
           command.path,

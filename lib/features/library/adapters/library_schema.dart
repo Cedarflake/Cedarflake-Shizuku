@@ -3,8 +3,7 @@ import 'package:sqlite3/sqlite3.dart';
 import '../../../audio/song_identity.dart';
 import '../application/library_gateway.dart';
 
-/// Alpha catalogs are converted offline. Only this schema is writable.
-const librarySchemaVersion = 5;
+const librarySchemaVersion = 6;
 
 const librarySchema = '''
 CREATE TABLE sources(
@@ -156,11 +155,59 @@ void ensurePlaybackTables(Database db) {
   ''');
 }
 
+// A song may outlive its registered folder. Existing track IDs and tokens
+// stay in place, including playback references and lyric preferences.
+void _installCollections(Database db) {
+  db.execute('''
+    ALTER TABLE tracks ALTER COLUMN source_id DROP NOT NULL;
+    ALTER TABLE tracks ADD COLUMN detached_unplayable INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE tracks ADD COLUMN artwork_key TEXT;
+    CREATE TABLE favorites(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
+      album INTEGER NOT NULL CHECK(album IN (0,1)),
+      UNIQUE(track_id, album)
+    );
+    CREATE TABLE playlists(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL,
+      cover BLOB,
+      revision INTEGER NOT NULL DEFAULT 1
+    );
+    CREATE TABLE playlist_songs(
+      playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+      track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE RESTRICT,
+      ordinal INTEGER NOT NULL,
+      PRIMARY KEY(playlist_id, track_id),
+      UNIQUE(playlist_id, ordinal)
+    );
+    CREATE INDEX playlist_membership ON playlist_songs(track_id);
+    CREATE INDEX tracks_detached ON tracks(id) WHERE source_id IS NULL;
+    PRAGMA user_version=6;
+  ''');
+  if (db.select('PRAGMA foreign_key_check').isNotEmpty) {
+    throw LibraryFailure.schema;
+  }
+}
+
+const retainedTrack = '''
+  (EXISTS(SELECT 1 FROM favorites f WHERE f.track_id=tracks.id)
+   OR EXISTS(SELECT 1 FROM playlist_songs s WHERE s.track_id=tracks.id))
+''';
+
+bool pruneUnreferenced(Database db) {
+  db.execute(
+    'DELETE FROM tracks WHERE source_id IS NULL AND NOT $retainedTrack',
+  );
+  return db.updatedRows > 0;
+}
+
 Database openLibraryDatabase(String path) {
   final db = sqlite3.open(path);
   try {
     final version = db.userVersion;
-    if (version != 0 && version != librarySchemaVersion) {
+    if (version != 0 && version != 5 && version != librarySchemaVersion) {
       throw LibraryFailure.schema;
     }
     db.execute(
@@ -170,6 +217,8 @@ Database openLibraryDatabase(String path) {
       if (version == 0) db.execute(librarySchema);
       ensureSongIdentities(db);
       ensurePlaybackTables(db);
+      if (version < 6) _installCollections(db);
+      pruneUnreferenced(db);
       db.execute(
         "UPDATE sources SET state='interrupted' WHERE state='scanning'",
       );

@@ -3,11 +3,14 @@ import 'package:sqlite3/sqlite3.dart';
 import '../../../audio/song_identity.dart';
 import '../domain/library_browse.dart';
 import '../domain/library_snapshot.dart';
+import '../domain/personal_library.dart';
 import 'library_schema.dart';
+import 'personal_catalog.dart';
 
 typedef CatalogUpdate = ({
   int pendingReviews,
   Map<int, ListeningStats>? history,
+  PersonalLibrary? personal,
   List<SourceSummary> sources,
   List<TrackSummary>? tracks,
 });
@@ -18,11 +21,14 @@ class CatalogReader {
   final Database db;
 
   bool _tracksChanged = true;
+  bool _collectionsChanged = true;
+  void invalidateCollections() => _collectionsChanged = true;
   bool _historyChanged = true;
   void invalidateHistory() => _historyChanged = true;
   void invalidateTracks() {
     _tracksChanged = true;
     _historyChanged = true;
+    _collectionsChanged = true;
   }
 
   Map<int, ListeningStats> _history() => Map.unmodifiable({
@@ -45,8 +51,10 @@ class CatalogReader {
       sources: sources(),
       tracks: _tracksChanged ? _readTracks() : null,
       history: _historyChanged ? _history() : null,
+      personal: _collectionsChanged ? PersonalCatalog(db).read() : null,
     );
     _tracksChanged = false;
+    _collectionsChanged = false;
     _historyChanged = false;
     return update;
   }
@@ -87,11 +95,11 @@ class CatalogReader {
 
   List<TrackSummary> _readTracks() {
     final statement = db.prepare(
-      'SELECT id,source_id,path,title,artist,album,genre,duration_ms,duration_measured,artwork, '
+      'SELECT id,source_id,path,title,artist,album,genre,duration_ms,duration_measured,artwork,artwork_key, '
       'album_artist,disc_number,track_number,token,legacy_key,file_key, '
       "(missing=1 OR source_id IN (SELECT id FROM sources WHERE state='unavailable')) AS missing, "
-      "EXISTS(SELECT 1 FROM issues i WHERE i.source_id=tracks.source_id AND i.path_key=tracks.path_key AND i.code='unplayable') AS unplayable "
-      'FROM tracks JOIN song_identity ON track_id=tracks.id',
+      "(detached_unplayable=1 OR EXISTS(SELECT 1 FROM issues i WHERE i.source_id=tracks.source_id AND i.path_key=tracks.path_key AND i.code='unplayable')) AS unplayable "
+      'FROM tracks JOIN song_identity ON track_id=tracks.id WHERE source_id IS NOT NULL OR $retainedTrack',
     );
     try {
       final rows = statement.selectCursor();
@@ -107,7 +115,7 @@ class CatalogReader {
 
 TrackSummary _track(Row map) => TrackSummary(
   id: map['id'] as int,
-  sourceId: map['source_id'] as int,
+  sourceId: map['source_id'] as int?,
   path: map['path'] as String,
   title: map['title'] as String,
   artist: map['artist'] as String?,
@@ -125,6 +133,7 @@ TrackSummary _track(Row map) => TrackSummary(
   durationMs: map['duration_ms'] as int?,
   durationMeasured: map['duration_measured'] == 1,
   artworkPath: map['artwork'] as String?,
+  artworkKey: map['artwork_key'] as String?,
   unplayable: map['unplayable'] == 1,
 );
 

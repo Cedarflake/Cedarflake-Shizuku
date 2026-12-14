@@ -135,7 +135,7 @@ class LibraryQuery {
             songs.add(track);
           } else {
             final path = track.path.substring(0, separator);
-            final key = folderKey(track.sourceId, path);
+            final key = folderKey(group!.sourceId!, path);
             (groups[key] ??= LibraryGroup(
               key,
               p.windows.basename(path),
@@ -220,6 +220,7 @@ class LibraryQuery {
     // A scoped search must not expose parent paths above its starting folder.
     for (final track in tracks) {
       final id = track.sourceId;
+      if (id == null) continue;
       final inDirectory = scope?.section == LibrarySection.folders;
       final root = inDirectory ? scope!.directory : roots[id]?.path;
       if (root == null) continue;
