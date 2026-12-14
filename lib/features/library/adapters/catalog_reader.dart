@@ -7,6 +7,7 @@ import 'library_schema.dart';
 
 typedef CatalogUpdate = ({
   int pendingReviews,
+  Map<int, ListeningStats>? history,
   List<SourceSummary> sources,
   List<TrackSummary>? tracks,
 });
@@ -17,7 +18,22 @@ class CatalogReader {
   final Database db;
 
   bool _tracksChanged = true;
-  void invalidateTracks() => _tracksChanged = true;
+  bool _historyChanged = true;
+  void invalidateHistory() => _historyChanged = true;
+  void invalidateTracks() {
+    _tracksChanged = true;
+    _historyChanged = true;
+  }
+
+  Map<int, ListeningStats> _history() => Map.unmodifiable({
+    for (final row in db.select(
+      'SELECT track_id,last_played,plays FROM listening_stats',
+    ))
+      row['track_id'] as int: (
+        lastPlayed: row['last_played'] as int?,
+        plays: row['plays'] as int,
+      ),
+  });
 
   // This worker publishes to one ordered reply port. Even overlapping reads
   // need just one copy of the full list between track mutations.
@@ -28,8 +44,10 @@ class CatalogReader {
               as int,
       sources: sources(),
       tracks: _tracksChanged ? _readTracks() : null,
+      history: _historyChanged ? _history() : null,
     );
     _tracksChanged = false;
+    _historyChanged = false;
     return update;
   }
 

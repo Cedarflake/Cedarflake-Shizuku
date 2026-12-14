@@ -119,6 +119,20 @@ void ensureSongIdentities(Database db) {
 
 void ensurePlaybackTables(Database db) {
   db.execute('''
+    CREATE TABLE IF NOT EXISTS listening_stats(
+      track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE,
+      last_played INTEGER,
+      plays INTEGER NOT NULL DEFAULT 0,
+      counted_pass INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS listening_cursor(
+      singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+      pass INTEGER NOT NULL,
+      listened_us INTEGER NOT NULL,
+      recent INTEGER NOT NULL,
+      counted INTEGER NOT NULL,
+      skipped INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS playback_entries(
       slot INTEGER PRIMARY KEY,
       entry_id INTEGER NOT NULL UNIQUE,

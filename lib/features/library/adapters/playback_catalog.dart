@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../../../audio/song_identity.dart';
+import '../../playback/domain/listening_progress.dart';
 import '../../playback/domain/playback_checkpoint.dart';
 import '../../playback/domain/playback_queue.dart';
 import '../../playback/domain/playback_state.dart';
@@ -41,6 +42,16 @@ void savePlayback(Database db, PlaybackCursor cursor, PlaybackOrder? order) {
       } finally {
         statement.close();
       }
+    }
+    db.execute('DELETE FROM listening_cursor');
+    if (cursor.listening case final progress?) {
+      db.execute('INSERT INTO listening_cursor VALUES(1,?,?,?,?,?)', [
+        progress.pass,
+        progress.elapsed.inMicroseconds,
+        progress.recent ? 1 : 0,
+        progress.counted ? 1 : 0,
+        progress.skipped ? 1 : 0,
+      ]);
     }
     db.execute(
       '''INSERT OR REPLACE INTO playback_cursor
@@ -151,6 +162,7 @@ PlaybackCheckpoint? readPlayback(Database db) {
     ),
     cursor: PlaybackCursor(
       active: active,
+      listening: keepTime ? _readListening(db) : null,
       position: keepTime ? position : Duration.zero,
       duration: keepTime ? duration : Duration.zero,
       detachedNext: detachedNext,
@@ -161,6 +173,48 @@ PlaybackCheckpoint? readPlayback(Database db) {
       priority: retained('priority', QueueSnapshot.maxEntries),
     ),
   );
+}
+
+ListeningProgress? _readListening(Database db) {
+  final row = db.select('SELECT * FROM listening_cursor').singleOrNull;
+  if (row == null) return null;
+  return ListeningProgress(
+    pass: row['pass'] as int,
+    elapsed: Duration(microseconds: row['listened_us'] as int),
+    recent: row['recent'] == 1,
+    counted: row['counted'] == 1,
+    skipped: row['skipped'] == 1,
+  );
+}
+
+bool updateListening(Database db, ListeningEvent event) {
+  // Explorer can supply a path before the catalog has finished loading.
+  // A catalog selection always uses its durable identity, never a reused path.
+  final match = event.token != null
+      ? 'SELECT track_id FROM song_identity WHERE token=?'
+      : 'SELECT id AS track_id FROM tracks WHERE path_key=?';
+  final track = db.select(match, [
+    event.token ?? SongIdentity.pathKey(event.path),
+  ]).firstOrNull;
+  if (track == null) return false;
+  db.execute(
+    '''
+    INSERT INTO listening_stats(track_id,last_played,plays,counted_pass)
+    VALUES(?,?,?,?)
+    ON CONFLICT(track_id) DO UPDATE SET
+      last_played=coalesce(excluded.last_played,listening_stats.last_played),
+      plays=listening_stats.plays + CASE WHEN excluded.counted_pass IS NOT NULL
+        AND excluded.counted_pass IS NOT listening_stats.counted_pass THEN 1 ELSE 0 END,
+      counted_pass=coalesce(excluded.counted_pass,listening_stats.counted_pass)
+    ''',
+    [
+      track['track_id'],
+      event.recentAt,
+      event.increment ? 1 : 0,
+      event.increment ? event.pass : null,
+    ],
+  );
+  return true;
 }
 
 bool _replaced(PlaybackTrack track, Row saved) {

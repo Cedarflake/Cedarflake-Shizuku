@@ -4,7 +4,9 @@ import 'dart:isolate';
 
 import 'package:path/path.dart' as p;
 
+import '../../playback/application/listening_history.dart';
 import '../../playback/application/playback_recovery.dart';
+import '../../playback/domain/listening_progress.dart';
 import '../../playback/domain/playback_checkpoint.dart';
 import '../application/library_gateway.dart';
 import '../domain/library_snapshot.dart';
@@ -12,7 +14,7 @@ import 'catalog_command.dart';
 import 'library_worker.dart';
 
 class SqliteLibraryGateway
-    implements SynchronizedLibraryGateway, PlaybackResumeStore {
+    implements SynchronizedLibraryGateway, PlaybackResumeStore, ListeningStore {
   SqliteLibraryGateway._(this._lease);
   final RandomAccessFile _lease;
   final _responses = ReceivePort();
@@ -25,6 +27,7 @@ class SqliteLibraryGateway
   late SendPort _commands;
   var _nextId = 0;
   List<TrackSummary> _tracks = const [];
+  Map<int, ListeningStats> _history = const {};
   bool _closing = false;
   bool _dead = false;
   bool _closed = false;
@@ -122,6 +125,10 @@ class SqliteLibraryGateway
       _call(SavePlayback(cursor, order));
 
   @override
+  Future<void> recordListening(ListeningEvent event) =>
+      _call(RecordListening(event));
+
+  @override
   Stream<void> get changes => _changes.stream;
   @override
   Future<LibrarySnapshot> snapshot() async {
@@ -129,7 +136,9 @@ class SqliteLibraryGateway
     if (result.tracks case final tracks?) {
       _tracks = tracks;
     }
+    _history = result.history ?? _history;
     return LibrarySnapshot(
+      history: _history,
       sources: result.sources,
       tracks: _tracks,
       pendingReviews: result.pendingReviews,

@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../domain/listening_progress.dart';
 import '../domain/playback_checkpoint.dart';
 import '../domain/playback_queue.dart';
 import '../domain/playback_state.dart';
@@ -15,12 +16,17 @@ class PlaybackSession extends ChangeNotifier {
     Random? random,
     this.resolveTrack,
     this.catalogChanges,
-  }) : _random = random ?? Random() {
+    this.onListened,
+    Duration Function()? listeningClock,
+  }) : _meter = ListeningMeter(now: listeningClock),
+       _random = random ?? Random() {
     playback.addListener(_observePlayback);
   }
 
   final PlaybackController playback;
   final Random _random;
+  final ListeningMeter _meter;
+  final ValueChanged<ListeningEvent>? onListened;
   final Listenable? catalogChanges;
   final PlaybackTrack Function(PlaybackTrack track)? resolveTrack;
   final _entries = <QueueEntry>[];
@@ -86,6 +92,7 @@ class PlaybackSession extends ChangeNotifier {
         history: List.unmodifiable(_history),
         lastVisited: _lastVisitedId,
         priority: List.unmodifiable(_priority),
+        listening: _meter.progress,
       ),
     );
   }
@@ -120,6 +127,7 @@ class PlaybackSession extends ChangeNotifier {
     }
     if (_active case final entry?) {
       _resuming = true;
+      _meter.start(cursor.listening);
       playback.restorePaused(entry.track, cursor.position, cursor.duration);
     }
     _publish();
@@ -409,6 +417,11 @@ class PlaybackSession extends ChangeNotifier {
       _reindex();
     }
     // Submit before notifying queue listeners: a reentrant selection must win.
+    final old = playback.snapshot;
+    if (!resume ||
+        old.duration > Duration.zero && old.position >= old.duration) {
+      _meter.start();
+    }
     final work = playback.playTrack(entry.track, resume: resume);
     if (revision == _selectionRevision) _publish();
     return work;
@@ -418,6 +431,7 @@ class PlaybackSession extends ChangeNotifier {
     if (isRetiring || _active == null) return;
     final state = playback.snapshot;
     if (!identical(state.track, _active!.track)) return;
+    if (_meter.observe(state) case final event?) onListened?.call(event);
     if (state.phase == PlaybackPhase.playing && !_visited) {
       _resuming = false;
       _visited = true;

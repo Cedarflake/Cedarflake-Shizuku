@@ -93,6 +93,11 @@ class _LibraryWorker {
           );
           _updateWatches(startup: true);
         }
+      case RecordListening():
+        if (updateListening(catalog.db, command.event)) {
+          reader.invalidateHistory();
+          _publish(tracksChanged: false);
+        }
       case ReadPlayback():
         return readPlayback(catalog.db);
       case SavePlayback():

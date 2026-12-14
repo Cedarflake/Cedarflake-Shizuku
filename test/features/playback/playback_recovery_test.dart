@@ -5,6 +5,7 @@ import 'package:cedarflake_shizuku/app/activation/activation_controller.dart';
 import 'package:cedarflake_shizuku/app/library_playback.dart';
 import 'package:cedarflake_shizuku/features/library/adapters/library_schema.dart';
 import 'package:cedarflake_shizuku/features/library/adapters/sqlite_library_gateway.dart';
+import 'package:cedarflake_shizuku/features/playback/application/listening_history.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_backend.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_recovery.dart';
@@ -29,11 +30,17 @@ class _Player {
       };
       return engine;
     });
-    session = PlaybackSession(playback);
+    session = PlaybackSession(
+      playback,
+      listeningClock: () => now,
+      onListened: history.record,
+    );
     recovery = PlaybackRecovery(session);
     addTearDown(close);
   }
 
+  Duration now = Duration.zero;
+  final history = ListeningHistory();
   late final PlaybackController playback;
   late final PlaybackSession session;
   late final PlaybackRecovery recovery;
@@ -44,6 +51,7 @@ class _Player {
 
   Future<void> open(String path) async {
     gateway = await SqliteLibraryGateway.open(path);
+    history.connect(gateway!);
     await recovery.connect(gateway!);
   }
 
@@ -51,6 +59,7 @@ class _Player {
     if (closed) return;
     closed = true;
     await recovery.close();
+    await history.close();
     await session.retire();
     session.dispose();
     playback.dispose();
@@ -111,6 +120,79 @@ void main() {
     } finally {
       db.close();
     }
+  });
+
+  test('listen time excludes pauses, stalls and seeks, then survives a paused restart', () async {
+    final first = _Player();
+    await first.open(directory.path);
+    final song = (await first.gateway!.snapshot()).tracks.first;
+    await first.session.playTrack(libraryPlaybackTrack(song));
+    first.now += const Duration(seconds: 2);
+    await first.session.togglePlaying();
+    first.now += const Duration(minutes: 10);
+    await first.session.togglePlaying();
+    first.now += const Duration(seconds: 2);
+    first.engines.last.events.add(const PlaybackUpdate(buffering: true));
+    first.now += const Duration(minutes: 5);
+    first.engines.last.events.add(const PlaybackUpdate(buffering: false));
+    await first.playback.seek(const Duration(seconds: 120));
+    expect((await first.gateway!.snapshot()).history, isEmpty);
+    first.now += const Duration(seconds: 1);
+    await first.session.togglePlaying();
+    await first.close();
+
+    final second = _Player();
+    await second.open(directory.path);
+    final recent = (await second.gateway!.snapshot()).history[song.id]!;
+    expect(recent.lastPlayed, isNotNull);
+    expect(recent.plays, 0);
+    await second.session.togglePlaying();
+    await second.playback.seek(Duration.zero);
+    second.now += const Duration(seconds: 85);
+    await second.session.togglePlaying();
+    await second.close();
+
+    final third = _Player();
+    await third.open(directory.path);
+    await third.session.togglePlaying();
+    third.now += const Duration(seconds: 95);
+    await third.session.togglePlaying();
+    await third.close();
+
+    final last = _Player();
+    await last.open(directory.path);
+    final stats = (await last.gateway!.snapshot()).history[song.id]!;
+    expect(stats.plays, 1);
+    expect(stats.lastPlayed, recent.lastPlayed);
+  });
+
+  test('long songs qualify at four minutes and completed short songs count once per pass', () async {
+    final player = _Player();
+    await player.open(directory.path);
+    final songs = (await player.gateway!.snapshot()).tracks;
+    await player.session.playTrack(libraryPlaybackTrack(songs.first));
+    final events = player.engines.last.events;
+    events.add(const PlaybackUpdate(duration: Duration(minutes: 20)));
+    player.now += const Duration(minutes: 4);
+    events.add(const PlaybackUpdate(position: Duration(minutes: 4)));
+    await player.session.playTrack(libraryPlaybackTrack(songs.last));
+    final short = player.engines.last.events;
+    short.add(
+      const PlaybackUpdate(
+        duration: Duration(milliseconds: 300),
+        completed: true,
+      ),
+    );
+    short.add(const PlaybackUpdate(completed: true));
+    await player.session.togglePlaying();
+    short.add(const PlaybackUpdate(completed: true));
+    await player.close();
+    final restored = _Player();
+    await restored.open(directory.path);
+    final stats = (await restored.gateway!.snapshot()).history;
+    expect(stats[songs.first.id]!.plays, 1);
+    expect(stats[songs.last.id]!.plays, 2);
+    expect(stats[songs.last.id]!.lastPlayed, isNull);
   });
 
   test('paused restore keeps queue occurrences, history, shuffle and the last position before external opens', () async {

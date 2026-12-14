@@ -100,12 +100,16 @@ class ScanIssue {
   final ScanIssueKind kind;
 }
 
+typedef ListeningStats = ({int? lastPlayed, int plays});
+
 class LibrarySnapshot {
   const LibrarySnapshot({
     this.sources = const [],
     this.tracks = const [],
     this.pendingReviews = 0,
+    this.history = const {},
   });
+  final Map<int, ListeningStats> history;
   final int pendingReviews;
   bool get needsReview => pendingReviews > 0;
 

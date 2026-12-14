@@ -15,6 +15,7 @@ import '../../features/library/adapters/native_library_sort_store.dart';
 import '../../features/playback/adapters/mpv_playback_backend.dart';
 import '../../features/playback/application/playback_controller.dart';
 import '../../features/playback/application/listening_controller.dart';
+import '../../features/playback/application/listening_history.dart';
 import '../../features/playback/application/playback_tempo.dart';
 import '../../features/playback/adapters/mpv_tempo_analyzer.dart';
 import '../../features/playback/adapters/local_listening_details_reader.dart';
@@ -71,6 +72,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
   late final PlaybackController _playback;
   late final PlaybackSession _session;
   late final PlaybackRecovery _recovery;
+  final _history = ListeningHistory();
   late final ListeningController _listening;
   late final PlaybackTempo _tempo;
   late final WaveSyncController _waveSync;
@@ -94,6 +96,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
           ? p.absolute(acceptanceDirectory)
           : p.join((await getApplicationSupportDirectory()).path, 'Shizuku');
       final gateway = await SqliteLibraryGateway.open(directory);
+      _history.connect(gateway);
       await _recovery.connect(gateway);
       return gateway;
     });
@@ -105,6 +108,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
       _playback,
       resolveTrack: (track) => resolveLibraryTrack(_library, track),
       catalogChanges: _library,
+      onListened: _history.record,
     );
     _recovery = PlaybackRecovery(_session);
     _tempo = PlaybackTempo(_playback, MpvTempoAnalyzer());
@@ -134,6 +138,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
         await _tempo.retire();
         await _listening.retire();
         await _recovery.close();
+        await _history.close();
         await _session.retire();
         await _library.retire();
       },
@@ -184,6 +189,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     _libraryPlayback.dispose();
     _listening.dispose();
     unawaited(_recovery.close());
+    unawaited(_history.close());
     _session.dispose();
     _playback.dispose();
     _library.dispose();

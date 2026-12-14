@@ -1,3 +1,4 @@
+import 'listening_progress.dart';
 import 'playback_queue.dart';
 
 /// Immutable queue membership. Reuse it across clock and selection changes.
@@ -20,6 +21,7 @@ class PlaybackCursor {
     required this.history,
     required this.lastVisited,
     required this.priority,
+    this.listening,
   });
 
   static const historyLimit = 1000;
@@ -33,6 +35,7 @@ class PlaybackCursor {
   final List<int> history;
   final int? lastVisited;
   final List<int> priority;
+  final ListeningProgress? listening;
 }
 
 typedef PlaybackCheckpoint = ({PlaybackOrder order, PlaybackCursor cursor});
