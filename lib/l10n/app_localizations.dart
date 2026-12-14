@@ -244,7 +244,7 @@ abstract class AppLocalizations {
   /// No description provided for @waveBluetoothHint.
   ///
   /// In zh, this message translates to:
-  /// **'蓝牙耳机的延迟可能影响波浪同步'**
+  /// **'蓝牙耳机可能有延迟，校准后波浪与音乐更同步'**
   String get waveBluetoothHint;
 
   /// No description provided for @waveCalibrate.

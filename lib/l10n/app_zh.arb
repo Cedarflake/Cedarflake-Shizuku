@@ -25,7 +25,7 @@
   "themeDark": "深色",
   "themeSaveFailed": "无法保存主题",
   "waveSync": "波浪同步",
-  "waveBluetoothHint": "蓝牙耳机的延迟可能影响波浪同步",
+  "waveBluetoothHint": "蓝牙耳机可能有延迟，校准后波浪与音乐更同步",
   "waveCalibrate": "去校准",
   "waveNoOutput": "暂无输出设备",
   "waveNoDelay": "无延迟补偿",

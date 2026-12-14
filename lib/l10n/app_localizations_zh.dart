@@ -85,7 +85,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get waveSync => '波浪同步';
 
   @override
-  String get waveBluetoothHint => '蓝牙耳机的延迟可能影响波浪同步';
+  String get waveBluetoothHint => '蓝牙耳机可能有延迟，校准后波浪与音乐更同步';
 
   @override
   String get waveCalibrate => '去校准';
