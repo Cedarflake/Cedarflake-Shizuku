@@ -57,4 +57,4 @@ point this setting at a source music folder. Synthetic test audio lives under `t
 
 ## Development blog
 
-- [我只是想给 Shizuku 的进度条加条波浪](docs/blog/shizuku-wave/README.md)
+- [如果让进度条跟着音乐动起来呢？](docs/blog/shizuku-wave/README.md)
