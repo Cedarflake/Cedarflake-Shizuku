@@ -13,7 +13,8 @@ R3 playback-session implementation and its final desktop pointer review are comp
 R4 regular listening and its final desktop qualification are complete;
 [R4 acceptance](acceptance/r4-regular-listening.md) owns the qualification boundary.
 R5 browsing, synchronization, scan issue recovery and read-only song information are complete.
-R6 through R9 remain planned.
+[R6](plans/r6-personal-library.md) is in progress, starting with playback restoration.
+R7 through R9 remain planned.
 The [tempo-driven wave follow-up](plans/playback-tempo.md) extends the delivered per-track
 estimate to local tempo and current-audio strength/activity without reopening R4.
 These updates pass native continuous-playback and desktop interaction checks. The wider-range

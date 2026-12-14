@@ -32,15 +32,15 @@ components and verify the actual window against the reference at each affected d
   Rescan and Remove live in the trailing overflow menu
   with Material icons, without a separate action row. Scan progress, Stop and the terminal
   result appear in an application notification centered above the playback bar, independent of the active tab.
-  Remove unregisters the source and its catalog entries. Files on disk are preserved.
+  Remove unregisters the folder. Keep songs with another library source and preserve files on disk.
   The File Explorer action opens a source or subfolder directly. On a song or queue row
   it selects the audio file in its containing directory.
   Import remains the rail action.
   Use a single Library header row with Songs, Albums, Artists and Genres on the left and
   the active count and sort menu on the right. Add a navigation and playback row inside
   albums, artists and genres. Omit a separate Library heading and subtitle.
-  Song and folder rows use the settings card surface with joined groups: rounded outer corners
-  on the first and last rows, square corners between rows. The complete ordered song list is available
+  Folder rows use the settings card surface with joined outer corners. Song rows follow the
+  [personal library layouts](personal-library.md#song-lists). The complete ordered song list is available
   before scrolling. Build rows and load artwork on demand. During a scan, keep the previous
   list usable and refresh it when the scan completes, stops or fails.
 - The rail has a menu control and a prominent folder-import action below it, followed by a 24dp
@@ -148,6 +148,8 @@ window and restores it if minimized. An accepted local audio file replaces the q
 single file; the previous player retires before the new file starts. Repeated requests select the
 last accepted audio file. Launching without an audio file preserves playback.
 
+The external queue lasts for this run. [Session recovery](personal-library.md#session-recovery)
+retains the listening position from before the first external request.
 Opening an external file does not import its directory or modify the source. A file outside the
 catalog uses its original filename when catalog metadata is unavailable. Missing or invalid files
 use the existing playback error and retry flow. File associations are registered by installation;
@@ -184,9 +186,7 @@ Song information opens from a song row's menu, a queue entry or the Now playing 
 context menu. Show artwork, original tags, duration, file location, size and available audio
 properties in one selectable, read-only dialog. Resolve moved entries at invocation. When
 a file is offline, show the stored details and mark the file unavailable.
-In R6, enable editing for supported writable files. Only an explicit Save writes tags.
-Revalidate the file before saving, preserve the audio and unrelated fields, then refresh
-the catalog. Cancel leaves the file unchanged.
+The edit action follows the [tag editing contract](personal-library.md#tag-editing).
 
 The tab divider spans the content surface. The first tab label aligns with the start of the
 list. Tab state layers round the upper corners and meet the divider at the bottom.
