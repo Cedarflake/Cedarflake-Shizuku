@@ -7,6 +7,7 @@ import '../../../app/presentation/shizuku_scroll_behavior.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/library_browser.dart';
 import '../domain/library_browse.dart';
+import 'song_actions.dart';
 
 String sectionName(AppLocalizations s, LibrarySection section) =>
     switch (section) {
@@ -46,6 +47,30 @@ class LibrarySortMenu extends StatelessWidget {
       }
     }
 
+    return SongSortMenu(
+      current: current,
+      orderOptions: orderOptions,
+      select: select,
+    );
+  }
+}
+
+class SongSortMenu extends StatelessWidget {
+  const SongSortMenu({
+    super.key,
+    required this.current,
+    required this.select,
+    this.orderOptions = true,
+    this.restoreFavoriteOrder,
+  });
+  final VoidCallback? restoreFavoriteOrder;
+  final LibrarySort? current;
+  final ValueChanged<LibrarySort> select;
+  final bool orderOptions;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppLocalizations.of(context);
     Widget option(String label, bool checked, VoidCallback pressed) =>
         MenuItemButton(
           leadingIcon: checked
@@ -64,6 +89,8 @@ class LibrarySortMenu extends StatelessWidget {
           !MediaQuery.disableAnimationsOf(context) &&
           !MediaQuery.reduceMotionOf(context),
       menuChildren: [
+        if (restoreFavoriteOrder case final restore?)
+          option(s.favoriteOrder, current == null, restore),
         if (orderOptions) ...[
           for (final order in TrackOrder.values)
             option(
@@ -74,17 +101,21 @@ class LibrarySortMenu extends StatelessWidget {
                 TrackOrder.duration => s.orderDuration,
                 TrackOrder.sequence => s.orderSequence,
               },
-              current.order == order,
-              () => select((order: order, descending: current.descending)),
+              current?.order == order,
+              () => select((
+                order: order,
+                descending: current?.descending ?? false,
+              )),
             ),
-          const Divider(height: 1),
+          if (current != null) const Divider(height: 1),
         ],
-        for (final desc in [false, true])
-          option(
-            desc ? s.descending : s.ascending,
-            current.descending == desc,
-            () => select((order: current.order, descending: desc)),
-          ),
+        if (current case final sort?)
+          for (final desc in [false, true])
+            option(
+              desc ? s.descending : s.ascending,
+              sort.descending == desc,
+              () => select((order: sort.order, descending: desc)),
+            ),
       ],
       builder: (context, menu, _) => IconButton(
         key: const ValueKey('library-sort'),
@@ -116,10 +147,20 @@ class CollectionHeader extends StatelessWidget {
     final path = browser.path;
     return LayoutBuilder(
       builder: (context, box) {
+        final actions = SongActions.of(context);
+        final tracks = browser.results.descendants.isEmpty
+            ? browser.results.songs
+            : browser.results.descendants;
+        final album = browser.current?.key.section == LibrarySection.albums;
+        final saved =
+            tracks.isNotEmpty &&
+            actions.library.snapshot.personal.savedAlbumTracks.contains(
+              tracks.first.id,
+            );
         final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
         // Keep space for the path after the rail, queue and trailing actions.
         final showCount = count != null && box.maxWidth >= 320 + 180 * scale;
-        final full = box.maxWidth >= (count == null ? 560 : 680) * scale;
+        final full = box.maxWidth >= (count == null ? 640 : 750) * scale;
         Widget play(bool shuffle) {
           final icon = Icon(
             shuffle ? Symbols.shuffle_rounded : Symbols.play_arrow_rounded,
@@ -159,6 +200,18 @@ class CollectionHeader extends StatelessWidget {
             if (showCount) ?count,
             play(false),
             play(true),
+            if (album && tracks.isNotEmpty)
+              IconButton(
+                tooltip: saved ? s.unsaveAlbum : s.saveAlbum,
+                onPressed: () => actions.favorite(context, tracks, album: true),
+                icon: Icon(Symbols.favorite_rounded, fill: saved ? 1 : 0),
+              ),
+            if (tracks.isNotEmpty && actions.addToPlaylist != null)
+              IconButton(
+                tooltip: s.addToPlaylist,
+                onPressed: () => actions.addToPlaylist!(context, tracks),
+                icon: const Icon(Symbols.playlist_add_rounded),
+              ),
           ],
         );
       },

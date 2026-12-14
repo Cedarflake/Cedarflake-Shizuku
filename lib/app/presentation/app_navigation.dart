@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../../features/library/application/library_browser.dart';
 import '../../l10n/app_localizations.dart';
 import '../window/window_app_bar.dart';
 import 'shizuku_layout.dart';
@@ -28,32 +29,32 @@ class AppNavigationLayout {
 
   factory AppNavigationLayout.of(BuildContext context) {
     final strings = AppLocalizations.of(context);
-    final destinations = [
-      nav.NavigationDestination(
-        icon: const Icon(
+    nav.NavigationDestination item(BrowseDestination destination) {
+      final (symbol, label) = switch (destination) {
+        BrowseDestination.home => (Symbols.home_rounded, strings.home),
+        BrowseDestination.library => (
           Symbols.library_music_rounded,
-          key: ValueKey('library-destination'),
+          strings.library,
         ),
-        selectedIcon: const Icon(
-          Symbols.library_music_rounded,
-          fill: 1,
-          key: ValueKey('library-destination'),
+        BrowseDestination.folders => (Symbols.folder_rounded, strings.folders),
+        BrowseDestination.favorites => (
+          Symbols.favorite_rounded,
+          strings.favorites,
         ),
-        label: strings.library,
-      ),
-      nav.NavigationDestination(
-        icon: const Icon(
-          Symbols.folder_rounded,
-          key: ValueKey('folders-destination'),
+        BrowseDestination.playlists => (
+          Symbols.queue_music_rounded,
+          strings.playlists,
         ),
-        selectedIcon: const Icon(
-          Symbols.folder_rounded,
-          fill: 1,
-          key: ValueKey('folders-destination'),
-        ),
-        label: strings.folders,
-      ),
-    ];
+      };
+      final key = ValueKey('${destination.name}-destination');
+      return nav.NavigationDestination(
+        icon: Icon(symbol, key: key),
+        selectedIcon: Icon(symbol, fill: 1, key: key),
+        label: label,
+      );
+    }
+
+    final destinations = BrowseDestination.values.map(item).toList();
     final brandWidth = WindowBrand.widthOf(context);
     final headerWidth = brandWidth + _menuGap + windowControlSize;
     final fab = FloatingActionButtonTheme.of(context);

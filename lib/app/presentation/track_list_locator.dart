@@ -8,10 +8,11 @@ typedef TrackBounds = ({double start, double end});
 /// A list supplies the current row's bounds in scroll coordinates. The row
 /// itself need not be mounted, even when it is thousands of items away.
 class TrackListLocator {
-  TrackListLocator() {
+  TrackListLocator({this.pinnedExtent = 0}) {
     scroll.addListener(_schedule);
   }
 
+  final double pinnedExtent;
   final scroll = ScrollController();
   final _offscreen = ValueNotifier(false);
   TrackBounds? Function(ScrollPosition)? _target;
@@ -48,7 +49,8 @@ class TrackListLocator {
     _offscreen.value =
         position != null &&
         row != null &&
-        (row.end <= position.pixels ||
+        ((pinnedExtent > 0 ? (row.start + row.end) / 2 : row.end) <=
+                position.pixels + pinnedExtent ||
             row.start >= position.pixels + position.viewportDimension);
   }
 
@@ -57,7 +59,8 @@ class TrackListLocator {
     if (position == null) return;
     final row = _target?.call(position);
     if (row == null) return;
-    final offset = (row.start + row.end - position.viewportDimension) / 2;
+    final offset =
+        (row.start + row.end - position.viewportDimension - pinnedExtent) / 2;
     position.jumpTo(
       offset.clamp(position.minScrollExtent, position.maxScrollExtent),
     );

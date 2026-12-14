@@ -12,7 +12,15 @@ abstract interface class LibrarySortStore {
   bool save(LibrarySection section, LibrarySort sort);
 }
 
-enum BrowseDestination { library, folders }
+enum BrowseDestination {
+  home,
+  library,
+  folders,
+  favorites,
+  playlists;
+
+  bool get personal => this == home || this == favorites || this == playlists;
+}
 
 class _SearchState {
   String text = '';
@@ -55,19 +63,25 @@ class LibraryBrowser extends ChangeNotifier {
   LibraryResults results = const LibraryResults();
 
   BrowseDestination get destination => _destination;
-  LibrarySection get section => _destination == BrowseDestination.folders
-      ? LibrarySection.folders
-      : _libraryTab;
+  LibrarySection get section => switch (_destination) {
+    BrowseDestination.folders => LibrarySection.folders,
+    BrowseDestination.library => _libraryTab,
+    _ => LibrarySection.songs,
+  };
   String get text => _search.text;
   bool get searching => text.isNotEmpty;
-  List<LibraryGroup> get path =>
-      searching ? _search.route : (_locations[section] ?? const []);
+  List<LibraryGroup> get path => searching
+      ? _search.route
+      : _destination.personal
+      ? const []
+      : (_locations[section] ?? const []);
   LibraryGroup? get current => path.lastOrNull;
   LibrarySection get searchType => _search.type;
 
   // At the root both choices query the same catalog, but the menu still
   // reflects the user's choice. Result details never become the search origin.
-  LibraryGroup? get _searchOrigin => _locations[section]?.lastOrNull;
+  LibraryGroup? get _searchOrigin =>
+      _destination.personal ? null : _locations[section]?.lastOrNull;
   bool get searchCurrent => _search.currentOnly ?? (_searchOrigin == null);
   LibraryGroup? get searchScope => searchCurrent ? _searchOrigin : null;
   LibrarySection get sortScope =>
@@ -76,8 +90,9 @@ class LibraryBrowser extends ChangeNotifier {
   List<SourceSummary> get sources =>
       [..._library.snapshot.sources]..sort(sort.compareSources);
 
-  LibrarySelection? selectAll({required bool shuffle}) =>
-      loading || failed ? null : results.selectAll(shuffle: shuffle);
+  LibrarySelection? selectAll({required bool shuffle}) => loading || failed
+      ? null
+      : results.selectAll(shuffle: shuffle, origin: current?.title);
 
   void filterSearch({LibrarySection? type, bool? currentOnly}) {
     final next = type ?? searchType;
@@ -241,6 +256,12 @@ class LibraryBrowser extends ChangeNotifier {
     _typing = null;
     _revision++;
     failed = false;
+    if (_destination.personal && !searching) {
+      results = const LibraryResults();
+      loading = false;
+      notifyListeners();
+      return;
+    }
     final simple =
         !searching &&
         current == null &&

@@ -185,13 +185,18 @@ class _ApplicationShell extends StatelessWidget {
               () => readPlaybackTracks(library!, selection),
               selected: libraryPlaybackTrack(selection.selected),
               shuffle: selection.shuffle,
+              origin: selection.origin,
             ),
-      playNext: session == null
+      session: session,
+      enqueue: session == null
           ? null
-          : (track) => session!.playNext(libraryPlaybackTrack(track)),
-      addToQueue: session == null
-          ? null
-          : (track) => session!.append(libraryPlaybackTrack(track)),
+          : (tracks, {required next}) => session!.enqueue(
+              tracks
+                  .where((track) => track.playable)
+                  .map(libraryPlaybackTrack)
+                  .toList(),
+              next: next,
+            ),
     );
     return session == null
         ? page(null, null, null)

@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 
 import '../../features/library/application/library_controller.dart';
 import '../../features/library/adapters/local_song_file_reader.dart';
+import '../../features/library/adapters/local_personal_files.dart';
 import '../../features/library/adapters/sqlite_library_gateway.dart';
 import '../../features/library/adapters/native_library_sort_store.dart';
 import '../../features/playback/adapters/mpv_playback_backend.dart';
@@ -99,7 +100,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
       _history.connect(gateway);
       await _recovery.connect(gateway);
       return gateway;
-    });
+    }, files: const LocalPersonalFiles());
     _playback = PlaybackController(
       MpvPlaybackBackend.create,
       volumeStore: const NativeVolumePreferenceStore(),

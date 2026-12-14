@@ -37,6 +37,8 @@ class PlaybackSession extends ChangeNotifier {
   final _history = ListQueue<int>();
   PlaybackOrder _order = const PlaybackOrder([], []);
   bool _temporary = false;
+  String? _origin;
+  String? get origin => _origin;
   bool _resuming = false;
   Set<int> _failedView = const {};
   QueueSnapshot _snapshot = const QueueSnapshot();
@@ -51,6 +53,7 @@ class PlaybackSession extends ChangeNotifier {
     Future<List<PlaybackTrack>> Function() load,
     PlaybackTrack selected,
     bool? shuffle,
+    String? origin,
   })?
   _retryCollection;
   int _skippedCount = 0;
@@ -93,6 +96,7 @@ class PlaybackSession extends ChangeNotifier {
         lastVisited: _lastVisitedId,
         priority: List.unmodifiable(_priority),
         listening: _meter.progress,
+        origin: _origin,
       ),
     );
   }
@@ -109,6 +113,7 @@ class PlaybackSession extends ChangeNotifier {
     _baseOrder.addAll(order.baseOrder);
     _order = order;
     _active = cursor.active;
+    _origin = cursor.origin;
     _shuffleChoice ??= cursor.shuffle;
     _repeatChoice ??= cursor.repeat;
     _detachedNextIndex = cursor.detachedNext;
@@ -160,10 +165,16 @@ class PlaybackSession extends ChangeNotifier {
     Future<List<PlaybackTrack>> Function() load, {
     required PlaybackTrack selected,
     bool? shuffle,
+    String? origin,
   }) async {
     if (isRetiring) return;
     final revision = ++_loadRevision;
-    _retryCollection = (load: load, selected: selected, shuffle: shuffle);
+    _retryCollection = (
+      load: load,
+      selected: selected,
+      shuffle: shuffle,
+      origin: origin,
+    );
     _selectionRevision++;
     _terminalHandled = false;
     _loading = true;
@@ -183,6 +194,7 @@ class PlaybackSession extends ChangeNotifier {
       _retryCollection = null;
       if (shuffle != null) _shuffleChoice = shuffle;
       _replace(tracks);
+      _origin = origin;
       if (shuffle == true) {
         // Include every song in the draw, even entries before the starting track.
         _entries.shuffle(_random);
@@ -206,6 +218,7 @@ class PlaybackSession extends ChangeNotifier {
   Future<void> playTrack(PlaybackTrack track, {bool temporary = false}) {
     if (isRetiring) return Future<void>.value();
     _cancelLoad();
+    _origin = null;
     _replace([track], temporary: temporary);
     return _select(_entries.single);
   }
@@ -247,6 +260,7 @@ class PlaybackSession extends ChangeNotifier {
         collection.load,
         selected: collection.selected,
         shuffle: collection.shuffle,
+        origin: collection.origin,
       );
     }
     _cancelLoad();
@@ -257,25 +271,30 @@ class PlaybackSession extends ChangeNotifier {
     return _select(entry, resume: _resuming && entry.id == _active?.id);
   }
 
-  void playNext(PlaybackTrack track) => _insert(track, next: true);
-  void append(PlaybackTrack track) => _insert(track, next: false);
+  void playNext(PlaybackTrack track) => enqueue([track], next: true);
+  void append(PlaybackTrack track) => enqueue([track], next: false);
 
-  void _insert(PlaybackTrack track, {required bool next}) {
-    if (isRetiring) return;
-    if (_entries.length == QueueSnapshot.maxEntries) {
+  /// Admit a multi-selection as a unit. Inserting songs one by one would
+  /// reverse Play Next and rebuild the entire queue for each song.
+  void enqueue(List<PlaybackTrack> tracks, {required bool next}) {
+    if (isRetiring || tracks.isEmpty) return;
+    if (_entries.length + tracks.length > QueueSnapshot.maxEntries) {
       _failure = QueueFailure.limit;
       _publish();
       return;
     }
     _edit();
     _hasQueueState = true;
-    final entry = QueueEntry(id: _nextId++, track: track);
+    final added = [
+      for (final track in tracks) QueueEntry(id: _nextId++, track: track),
+    ];
     final index = next ? _upcomingStart : _entries.length;
     final before = index < _entries.length ? _entries[index].id : null;
     final baseIndex = before == null ? -1 : _baseOrder.indexOf(before);
-    _baseOrder.insert(baseIndex < 0 ? _baseOrder.length : baseIndex, entry.id);
-    _entries.insert(index, entry);
-    if (next) _priority.add(entry.id);
+    final ids = added.map((entry) => entry.id);
+    _baseOrder.insertAll(baseIndex < 0 ? _baseOrder.length : baseIndex, ids);
+    _entries.insertAll(index, added);
+    if (next) _priority.addAll(ids);
     _changedOrder();
   }
 

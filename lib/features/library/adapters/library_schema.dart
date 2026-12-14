@@ -159,6 +159,7 @@ void ensurePlaybackTables(Database db) {
 // stay in place, including playback references and lyric preferences.
 void _installCollections(Database db) {
   db.execute('''
+    ALTER TABLE playback_cursor ADD COLUMN origin TEXT;
     ALTER TABLE tracks ALTER COLUMN source_id DROP NOT NULL;
     ALTER TABLE tracks ADD COLUMN detached_unplayable INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE tracks ADD COLUMN artwork_key TEXT;

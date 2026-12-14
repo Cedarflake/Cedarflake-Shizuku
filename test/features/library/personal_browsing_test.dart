@@ -1,0 +1,146 @@
+import 'package:cedarflake_shizuku/app/presentation/shizuku_app.dart';
+import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
+import 'package:cedarflake_shizuku/features/library/domain/personal_library.dart';
+import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../support/fake_playback_backend.dart';
+import '../playback/playback_workspace_test.dart'
+    show finishPlayback, finishTransitions, pumpPlayer;
+
+Finder _item(String name) => find.byKey(ValueKey(name));
+
+LibrarySnapshot _catalog() => LibrarySnapshot(
+  tracks: [
+    for (int id = 1; id <= 48; id++)
+      TrackSummary(
+        id: id,
+        sourceId: 1,
+        path: 'song-$id.flac',
+        title: 'Track $id',
+        missing: id == 5,
+      ),
+  ],
+  history: {
+    for (final id in [9, 3, 7, 2, 4, 8].indexed)
+      id.$2: (lastPlayed: 100 - id.$1, plays: 1),
+  },
+  personal: PersonalLibrary(
+    liked: const {9, 2, 7},
+    playlists: [
+      Playlist(
+        id: 1,
+        revision: 1,
+        name: 'Mix',
+        description: '',
+        customCover: false,
+        trackIds: [for (int i = 48; i > 0; i--) i],
+      ),
+    ],
+  ),
+);
+
+Future<void> _tap(WidgetTester tester, Finder finder) async {
+  await tester.tap(finder);
+  await finishTransitions(tester);
+  final session = tester.widget<ShizukuApp>(find.byType(ShizukuApp)).session!;
+  await finishPlayback(tester, session.playback);
+}
+
+Future<List<FakePlaybackBackend>> _pump(WidgetTester tester, Size size) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetDevicePixelRatio);
+  addTearDown(tester.view.resetPhysicalSize);
+  final players = <FakePlaybackBackend>[];
+  await pumpPlayer(
+    tester,
+    null,
+    catalog: _catalog(),
+    factory: () async {
+      final next = FakePlaybackBackend();
+      players.add(next);
+      return next;
+    },
+  );
+  return players;
+}
+
+void main() {
+  testWidgets(
+    'artwork and keyboard selection play next in visible order, skipping unavailable songs',
+    (tester) async {
+      final players = await _pump(tester, const Size(1080, 860));
+      Iterable<String> opened() => players.expand((p) => p.opened);
+      final session = tester
+          .widget<ShizukuApp>(find.byType(ShizukuApp))
+          .session!;
+      final s = AppLocalizations.of(tester.element(_item('track-1')));
+      await _tap(tester, _item('track-2'));
+      await _tap(tester, _item('track-choice-6'));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await _tap(tester, _item('track-3'));
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await _tap(tester, _item('track-1'));
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      expect(find.text(s.songsSelected(5)), findsOneWidget);
+      expect(opened(), ['song-2.flac']);
+      await _tap(tester, _item('track-menu-4'));
+      await _tap(tester, find.text(s.playNext).hitTestable());
+      expect(session.snapshot.entries.take(7).map((e) => e.track.id), [
+        1,
+        2,
+        1,
+        3,
+        4,
+        6,
+        3,
+      ]);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pump();
+      expect(find.text(s.songsSelected(48)), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await finishTransitions(tester);
+      expect(find.text(s.songsSelected(48)), findsNothing);
+      await _tap(tester, _item('track-4'));
+      expect(opened().last, 'song-4.flac');
+      expect(session.snapshot.entries.length, 47);
+    },
+  );
+
+  testWidgets(
+    'Home, Favorites and playlist details capture their own order and locate the current song under the pinned header',
+    (tester) async {
+      final players = await _pump(tester, const Size(840, 680));
+      Iterable<String> opened() => players.expand((p) => p.opened);
+      final session = tester
+          .widget<ShizukuApp>(find.byType(ShizukuApp))
+          .session!;
+      Iterable<int?> ids() => session.snapshot.entries.map((e) => e.track.id);
+      await _tap(tester, _item('home-destination'));
+      await _tap(tester, _item('track-7'));
+      expect(ids(), [9, 3, 7, 2, 4]);
+      await _tap(tester, _item('home-resume'));
+      expect(session.playback.snapshot.playWhenReady, isFalse);
+      await _tap(tester, _item('favorites-destination'));
+      expect(ids(), [9, 3, 7, 2, 4]);
+      await _tap(tester, _item('track-2'));
+      expect(ids(), [9, 2, 7]);
+      await _tap(tester, _item('playlists-destination'));
+      await _tap(tester, _item('playlist-1'));
+      await _tap(tester, _item('track-48'));
+      expect(ids().take(3), [48, 47, 46]);
+      expect(_item('playlist-locate'), findsNothing);
+      await tester.drag(_item('track-46'), const Offset(0, -188));
+      await finishTransitions(tester);
+      await _tap(tester, _item('playlist-locate'));
+      expect(_item('track-48').hitTestable(), findsOneWidget);
+      expect(opened(), ['song-7.flac', 'song-2.flac', 'song-48.flac']);
+    },
+  );
+}

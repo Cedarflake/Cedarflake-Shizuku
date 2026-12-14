@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 
 import '../../../audio/song_identity.dart';
 import '../domain/library_snapshot.dart';
+import '../domain/personal_lists.dart';
+import 'personal_files.dart';
 import 'collection_store.dart';
 import 'library_activity.dart';
 import 'library_gateway.dart';
@@ -11,7 +13,10 @@ import 'library_gateway.dart';
 enum SourceCleanup { missing, unplayable }
 
 class LibraryController extends ChangeNotifier {
-  LibraryController(this._open);
+  LibraryController(this._open, {this.files});
+  final PersonalFiles? files;
+  PersonalLists? _personal;
+  PersonalLists get lists => _personal ??= PersonalLists(_snapshot);
   final Future<LibraryGateway> Function() _open;
   final _activity = LibraryActivity();
   LibraryGateway? _gateway;
@@ -116,6 +121,11 @@ class LibraryController extends ChangeNotifier {
       if (!identical(_snapshot.tracks, value.tracks)) {
         _byId = null;
         _byPath = null;
+      }
+      if (!identical(_snapshot.tracks, value.tracks) ||
+          !identical(_snapshot.history, value.history) ||
+          !identical(_snapshot.personal, value.personal)) {
+        _personal = null;
       }
       _snapshot = value;
       _activity.failure = null;

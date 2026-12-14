@@ -8,6 +8,7 @@ typedef LibrarySelection = ({
   List<TrackSummary> tracks,
   TrackSummary selected,
   bool? shuffle,
+  String? origin,
 });
 
 enum LibrarySection { songs, albums, artists, genres, folders }
@@ -56,16 +57,16 @@ class LibraryResults {
   final List<LibraryGroup> groups;
   bool get empty => songs.isEmpty && groups.isEmpty;
 
-  LibrarySelection select(TrackSummary song) =>
-      (tracks: songs, selected: song, shuffle: null);
+  LibrarySelection select(TrackSummary song, {String? origin}) =>
+      (tracks: songs, selected: song, shuffle: null, origin: origin);
 
   // A row starts its visible list. Only the collection actions recurse.
-  LibrarySelection? selectAll({required bool shuffle}) {
+  LibrarySelection? selectAll({required bool shuffle, String? origin}) {
     final tracks = descendants.isEmpty ? songs : descendants;
     final first = tracks.where((track) => track.playable).firstOrNull;
     return first == null
         ? null
-        : (tracks: tracks, selected: first, shuffle: shuffle);
+        : (tracks: tracks, selected: first, shuffle: shuffle, origin: origin);
   }
 }
 

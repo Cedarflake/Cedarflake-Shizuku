@@ -22,6 +22,7 @@ class PlaybackCursor {
     required this.lastVisited,
     required this.priority,
     this.listening,
+    this.origin,
   });
 
   static const historyLimit = 1000;
@@ -36,6 +37,7 @@ class PlaybackCursor {
   final int? lastVisited;
   final List<int> priority;
   final ListeningProgress? listening;
+  final String? origin;
 }
 
 typedef PlaybackCheckpoint = ({PlaybackOrder order, PlaybackCursor cursor});

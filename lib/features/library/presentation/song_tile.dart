@@ -1,0 +1,393 @@
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../app/presentation/action_menu_button.dart';
+import '../../../app/presentation/app_notifications.dart';
+import '../../../app/presentation/explorer_actions.dart';
+import '../../../app/presentation/song_information.dart';
+import '../../../l10n/app_localizations.dart';
+import '../../playback/domain/playback_state.dart';
+import '../../playback/presentation/playback_activity_indicator.dart';
+import '../../playback/presentation/playback_progress.dart' show playbackTime;
+import '../domain/library_snapshot.dart';
+import 'song_actions.dart';
+import 'song_selection.dart';
+
+class SongTile extends StatefulWidget {
+  const SongTile({
+    required this.track,
+    required this.index,
+    required this.selection,
+    required this.playTrack,
+    this.compact = false,
+    this.drag,
+    super.key,
+  });
+
+  final TrackSummary track;
+  final int index;
+  final SongSelectionState selection;
+  final ValueChanged<TrackSummary>? playTrack;
+  final bool compact;
+  final Widget? drag;
+
+  static Widget prototype({bool compact = false}) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 1),
+    child: ListTile(
+      minTileHeight: compact ? 60 : 64,
+      title: const Text(' '),
+      subtitle: const Text(' '),
+    ),
+  );
+
+  @override
+  State<SongTile> createState() => _SongTileState();
+}
+
+class _SongTileState extends State<SongTile> {
+  bool _hover = false;
+  bool _focus = false;
+  final _menu = MenuController();
+  final _anchor = GlobalKey();
+
+  Future<void> _retry() async {
+    final controller = SongActions.of(context).library;
+    final recovered = await controller.retryTrack(widget.track.id);
+    if (!mounted || controller.isRetiring) return;
+    if (recovered != null) {
+      widget.playTrack?.call(recovered);
+    } else if (controller.failure == null) {
+      AppNotifications.of(context).show(
+        SnackBar(
+          content: Text(AppLocalizations.of(context).audioPlaybackFailed),
+        ),
+      );
+    }
+  }
+
+  void _openMenu(TapUpDetails event) {
+    final box = _anchor.currentContext?.findRenderObject() as RenderBox?;
+    if (box != null) {
+      _menu.open(position: box.globalToLocal(event.globalPosition));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 1),
+      child: Focus(
+        canRequestFocus: false,
+        onFocusChange: (value) => setState(() => _focus = value),
+        child: MouseRegion(
+          onEnter: (_) => setState(() => _hover = true),
+          onExit: (_) => setState(() => _hover = false),
+          child: Material(
+            type: MaterialType.transparency,
+            child: GestureDetector(
+              onSecondaryTapUp: _openMenu,
+              child: LayoutBuilder(builder: _tile),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _tile(BuildContext context, BoxConstraints bounds) {
+    final track = widget.track;
+    final selection = widget.selection;
+    final actions = SongActions.of(context);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final s = AppLocalizations.of(context);
+    final cramped =
+        bounds.maxWidth < 404 ||
+        MediaQuery.textScalerOf(context).scale(14) > 22;
+    final current = actions.isCurrent(track);
+    final selected = selection.contains(track.id);
+    final textColor = !track.playable
+        ? colors.onSurfaceVariant.withValues(alpha: 0.65)
+        : current
+        ? colors.primary
+        : colors.onSurface;
+    final canRetry =
+        actions.library.canMutate &&
+        (track.unplayable || track.missing && track.sourceId == null);
+    final canPlay =
+        track.playable &&
+        widget.playTrack != null &&
+        !actions.library.isRetiring;
+    return ListTile(
+      key: ValueKey('track-${track.id}'),
+      minTileHeight: widget.compact ? 60 : 64,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      selected: selected || (current && !selection.active),
+      selectedTileColor: colors.secondaryContainer,
+      selectedColor: colors.onSecondaryContainer,
+      horizontalTitleGap: cramped ? 8 : 14,
+      contentPadding: const EdgeInsetsDirectional.only(end: 4),
+      onTap: () => selection.choose(
+        widget.index,
+        play: canPlay
+            ? () => widget.playTrack!(track)
+            : canRetry
+            ? _retry
+            : null,
+      ),
+      leading: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: cramped
+                ? 32
+                : widget.compact
+                ? 38
+                : 46,
+            child: Center(child: _number(actions, current, theme)),
+          ),
+          _ArtworkChoice(
+            key: ValueKey('track-choice-${track.id}'),
+            size: widget.compact || cramped ? 42 : 48,
+            track: track,
+            selected: selected,
+            onTap: () => selection.choose(widget.index, artwork: true),
+          ),
+        ],
+      ),
+      title: Text(
+        track.title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: theme.textTheme.titleMedium?.copyWith(color: textColor),
+      ),
+      subtitle: Text(
+        [
+          if (track.missing)
+            s.songMissing
+          else if (track.unplayable)
+            s.audioPlaybackFailed,
+          track.artist ?? s.unknownArtist,
+          track.album,
+        ].whereType<String>().join(' · '),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: track.playable ? colors.onSurfaceVariant : textColor,
+        ),
+      ),
+
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (bounds.maxWidth >= 360) _heart(actions, colors, s),
+          if (bounds.maxWidth >= 350)
+            SizedBox(
+              width: cramped ? 52 : 60,
+              child: Center(child: _status(canRetry, theme, s)),
+            ),
+          _more(actions, s),
+          ?widget.drag,
+        ],
+      ),
+    );
+  }
+
+  Widget _number(SongActions actions, bool current, ThemeData theme) {
+    final playback = actions.playback;
+    if (current && playback != null) {
+      return SizedBox.square(
+        dimension: 20,
+        child: FittedBox(
+          child: ListenableBuilder(
+            listenable: playback.controls,
+            builder: (context, _) => PlaybackActivityIndicator(
+              playing: playback.snapshot.phase == PlaybackPhase.playing,
+              color: theme.colorScheme.primary,
+            ),
+          ),
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          (widget.index + 1).toString(),
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _heart(SongActions actions, ColorScheme colors, AppLocalizations s) {
+    final track = widget.track;
+    final liked = actions.library.snapshot.personal.liked.contains(track.id);
+    final visible = _hover || _focus || liked;
+    return IgnorePointer(
+      ignoring: !visible,
+      child: Opacity(
+        opacity: visible ? 1 : 0,
+        alwaysIncludeSemantics: true,
+        child: IconButton(
+          key: ValueKey('track-favorite-${track.id}'),
+          tooltip: liked ? s.unlikeSong : s.likeSong,
+          isSelected: liked,
+          icon: Icon(
+            Symbols.favorite_rounded,
+            size: 19,
+            fill: liked ? 1 : 0,
+            color: liked ? colors.primary : colors.onSurfaceVariant,
+          ),
+          onPressed: () => actions.favorite(context, [track]),
+        ),
+      ),
+    );
+  }
+
+  Widget _status(bool canRetry, ThemeData theme, AppLocalizations s) {
+    final track = widget.track;
+    if (!track.playable && canRetry) {
+      return TextButton(
+        style: TextButton.styleFrom(
+          minimumSize: const Size(0, 40),
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+        ),
+        onPressed: _retry,
+        child: FittedBox(fit: BoxFit.scaleDown, child: Text(s.retry)),
+      );
+    }
+    if (track.missing) {
+      return IconButton(
+        tooltip: s.songInformation,
+        icon: const Icon(Symbols.link_off_rounded),
+        onPressed: () => SongInformation.showMissing(context, track),
+      );
+    }
+    final seconds = track.durationMs;
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        seconds == null ? '—' : playbackTime(Duration(milliseconds: seconds)),
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+
+  Widget _more(SongActions actions, AppLocalizations s) {
+    final selection = widget.selection;
+    final track = widget.track;
+    final multi = selection.contains(track.id) && selection.count > 1;
+    return KeyedSubtree(
+      key: ValueKey('track-menu-${track.id}'),
+      child: ActionMenuButton(
+        key: _anchor,
+        controller: _menu,
+        tooltip: s.trackActions,
+        children: [
+          ...actions.menu(
+            context,
+            multi ? selection.selected : [track],
+            remove: selection.remove,
+          ),
+          if (!multi) ...[
+            SongInformation.libraryItem(context, track),
+            if (!track.missing)
+              ExplorerActions.item(context, track.path, trackId: track.id),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ArtworkChoice extends StatelessWidget {
+  const _ArtworkChoice({
+    super.key,
+    required this.track,
+    required this.selected,
+    required this.size,
+    required this.onTap,
+  });
+  final TrackSummary track;
+  final bool selected;
+  final double size;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final s = AppLocalizations.of(context);
+    final reduce =
+        MediaQuery.disableAnimationsOf(context) ||
+        MediaQuery.reduceMotionOf(context);
+    final fallback = ColoredBox(
+      color: colors.surfaceContainerHighest,
+      child: Center(
+        child: Icon(Symbols.music_note_rounded, color: colors.onSurfaceVariant),
+      ),
+    );
+    final path = track.artworkPath;
+    final front = ClipRRect(
+      borderRadius: BorderRadius.circular(10),
+      child: path == null
+          ? fallback
+          : Image.file(
+              File(path),
+              cacheWidth: 104,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => fallback,
+            ),
+    );
+    final back = Center(
+      child: CircleAvatar(
+        radius: 16,
+        backgroundColor: colors.primary,
+        child: Icon(Symbols.check_rounded, color: colors.onPrimary, size: 20),
+      ),
+    );
+    return Semantics(
+      checked: selected,
+      label: selected ? s.deselectSong(track.title) : s.selectSong(track.title),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: SizedBox.square(
+          dimension: size,
+          child: ExcludeSemantics(
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: selected ? 1 : 0),
+              curve: Curves.easeOutCubic,
+              duration: reduce
+                  ? Duration.zero
+                  : const Duration(milliseconds: 220),
+              builder: (context, value, child) {
+                final flipped = value >= 0.5;
+                return Transform(
+                  alignment: Alignment.center,
+                  transformHitTests: false,
+                  transform: Matrix4.identity()
+                    ..setEntry(3, 2, 1 / (size * 8))
+                    ..rotateY(math.pi * (flipped ? value - 1 : value)),
+                  child: IndexedStack(
+                    index: flipped ? 1 : 0,
+                    sizing: StackFit.expand,
+                    children: [front, back],
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

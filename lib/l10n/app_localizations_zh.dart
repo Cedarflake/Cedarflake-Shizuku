@@ -749,4 +749,410 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get lyrics => '歌词';
+
+  @override
+  String get home => '首页';
+
+  @override
+  String get favorites => '收藏';
+
+  @override
+  String get playlists => '歌单';
+
+  @override
+  String get likedSongs => '喜欢的歌曲';
+
+  @override
+  String get recentPlayed => '最近播放';
+
+  @override
+  String get recentAdded => '最近添加';
+
+  @override
+  String listenedTo(String time) {
+    return '听至 $time';
+  }
+
+  @override
+  String get continueListening => '继续播放';
+
+  @override
+  String get viewAll => '查看全部';
+
+  @override
+  String get noHistory => '还没有播放记录';
+
+  @override
+  String get historyHint => '从音乐库选择一首歌开始播放';
+
+  @override
+  String get listenCount => '播放次数';
+
+  @override
+  String selectSong(String song) {
+    return '选择「$song」';
+  }
+
+  @override
+  String deselectSong(String song) {
+    return '取消选择「$song」';
+  }
+
+  @override
+  String songsSelected(int count) {
+    return '已选 $count 首';
+  }
+
+  @override
+  String get closeSelection => '取消选择';
+
+  @override
+  String get selectAllSongs => '全选';
+
+  @override
+  String get likeSong => '喜欢';
+
+  @override
+  String get unlikeSong => '取消喜欢';
+
+  @override
+  String get saveAlbum => '收藏专辑';
+
+  @override
+  String get unsaveAlbum => '取消收藏专辑';
+
+  @override
+  String get addToPlaylist => '添加到歌单';
+
+  @override
+  String get choosePlaylist => '选择歌单';
+
+  @override
+  String get newPlaylist => '新建歌单';
+
+  @override
+  String get editPlaylist => '编辑歌单';
+
+  @override
+  String get deletePlaylist => '删除歌单';
+
+  @override
+  String get playlistName => '歌单名称';
+
+  @override
+  String get playlistDescription => '简介';
+
+  @override
+  String get optionalText => '选填';
+
+  @override
+  String get playlistCreate => '创建';
+
+  @override
+  String get saveChanges => '保存';
+
+  @override
+  String get playlistActions => '歌单操作';
+
+  @override
+  String get removeFromPlaylist => '移出歌单';
+
+  @override
+  String get sortByDrag => '拖动排序';
+
+  @override
+  String playlistMinutes(int count) {
+    return '$count 分钟';
+  }
+
+  @override
+  String deletePlaylistConfirm(String name) {
+    return '删除「$name」？仅由这张歌单收录的歌曲会移出音乐库，原文件保留。';
+  }
+
+  @override
+  String playlistAdded(int count) {
+    return '已添加 $count 首';
+  }
+
+  @override
+  String playlistDuplicates(int count, int duplicates) {
+    return '已添加 $count 首，跳过 $duplicates 首重复歌曲';
+  }
+
+  @override
+  String get alreadyInPlaylist => '已在歌单中';
+
+  @override
+  String get playlistError => '无法更新歌单，请重试';
+
+  @override
+  String get collectionError => '无法更新收藏，请重试';
+
+  @override
+  String get listChanged => '列表已更新，请重新选择';
+
+  @override
+  String get noFavoriteSongs => '还没有喜欢的歌曲';
+
+  @override
+  String get noFavoriteSongsHint => '点击歌曲旁的爱心即可收藏';
+
+  @override
+  String get noFavoriteAlbums => '还没有收藏专辑';
+
+  @override
+  String get noFavoriteAlbumsHint => '打开专辑，点击爱心即可收藏';
+
+  @override
+  String get noPlaylists => '还没有歌单';
+
+  @override
+  String get noPlaylistsHint => '新建歌单或导入 M3U、M3U8 文件';
+
+  @override
+  String get emptyPlaylist => '歌单为空';
+
+  @override
+  String get emptyPlaylistHint => '从歌曲菜单中选择「添加到歌单」';
+
+  @override
+  String get importPlaylist => '导入歌单';
+
+  @override
+  String get exportPlaylist => '导出歌单';
+
+  @override
+  String get playlistExported => '歌单已导出';
+
+  @override
+  String get relativePaths => '使用相对路径';
+
+  @override
+  String get playlistImporting => '正在导入歌单';
+
+  @override
+  String get playlistImportError => '无法导入歌单，请检查文件';
+
+  @override
+  String get playlistExportError => '无法导出歌单，请重新选择保存位置';
+
+  @override
+  String playlistImported(int count) {
+    return '已导入 $count 首';
+  }
+
+  @override
+  String playlistUnavailable(int count) {
+    return '$count 首暂不可用';
+  }
+
+  @override
+  String playlistSkipped(int count) {
+    return '跳过 $count 项';
+  }
+
+  @override
+  String playlistRepeated(int count) {
+    return '$count 首重复';
+  }
+
+  @override
+  String get playlistOrder => '歌单顺序';
+
+  @override
+  String get coverPick => '从专辑选择';
+
+  @override
+  String get coverChoose => '选择封面';
+
+  @override
+  String get coverReset => '恢复自动封面';
+
+  @override
+  String get coverRemove => '移除';
+
+  @override
+  String get coverSaveAs => '另存为';
+
+  @override
+  String get coverFromPlaylist => '本歌单';
+
+  @override
+  String get allAlbums => '全部专辑';
+
+  @override
+  String get noArtwork => '暂无可选封面';
+
+  @override
+  String get coverLoadError => '无法读取封面，请选择 PNG 或 JPEG 图片';
+
+  @override
+  String get coverSaveError => '无法保存封面，请重新选择位置';
+
+  @override
+  String get coverSaved => '封面已保存';
+
+  @override
+  String get editTags => '编辑歌曲信息';
+
+  @override
+  String get editBatch => '批量编辑';
+
+  @override
+  String get tagTitle => '歌名';
+
+  @override
+  String get tagArtist => '艺人';
+
+  @override
+  String get tagAlbum => '专辑';
+
+  @override
+  String get tagBasics => '基本信息';
+
+  @override
+  String get tagFile => '文件信息';
+
+  @override
+  String get tagLyrics => '歌词';
+
+  @override
+  String get tagNumbering => '自动编号';
+
+  @override
+  String get tagPreview => '修改预览';
+
+  @override
+  String get tagMixed => '多个值';
+
+  @override
+  String get tagKeep => '保持原值';
+
+  @override
+  String tagUndo(String field) {
+    return '撤销$field的修改';
+  }
+
+  @override
+  String tagClear(String field) {
+    return '清空$field';
+  }
+
+  @override
+  String get tagCleared => '清空';
+
+  @override
+  String get tagImportLyrics => '导入歌词';
+
+  @override
+  String get tagClearLyrics => '清空歌词';
+
+  @override
+  String get tagEmbeddedLyrics => '内嵌歌词';
+
+  @override
+  String get tagLyricsError => '无法读取歌词，请选择 LRC 或 TXT 文件';
+
+  @override
+  String get tagStart => '起始编号';
+
+  @override
+  String get tagNumberHint => '按当前列表顺序连续编号';
+
+  @override
+  String get tagNoChanges => '暂无修改';
+
+  @override
+  String tagCount(int count) {
+    return '将修改 $count 首';
+  }
+
+  @override
+  String tagSaving(int current, int total) {
+    return '正在保存 $current / $total';
+  }
+
+  @override
+  String tagSaved(int count) {
+    return '已更新 $count 首歌曲';
+  }
+
+  @override
+  String tagOpening(int current, int total) {
+    return '正在读取 $current / $total';
+  }
+
+  @override
+  String get tagUnsupported => '此文件暂不支持编辑';
+
+  @override
+  String get tagReadOnly => '文件为只读';
+
+  @override
+  String get tagChanged => '文件已变化，请重新打开';
+
+  @override
+  String get tagLocked => '文件被占用，请稍后重试';
+
+  @override
+  String get tagTooLarge => '文件过大，暂不支持编辑';
+
+  @override
+  String get tagInvalid => '请检查标签内容';
+
+  @override
+  String get tagFailed => '无法保存，请重试';
+
+  @override
+  String get tagLoadFailure => '无法读取文件';
+
+  @override
+  String tagPartial(int count) {
+    return '有 $count 首未保存';
+  }
+
+  @override
+  String get tagYearHint => '四位年份';
+
+  @override
+  String get tagNumberError => '请输入 1 至 999999 的整数';
+
+  @override
+  String get tagFieldBefore => '修改前';
+
+  @override
+  String get tagFieldAfter => '修改后';
+
+  @override
+  String get tagEmpty => '无';
+
+  @override
+  String get tagNewCover => '新封面';
+
+  @override
+  String get tagArtwork => '封面';
+
+  @override
+  String get tagReload => '重新读取';
+
+  @override
+  String tagNotEditable(int count) {
+    return '$count 首无法编辑';
+  }
+
+  @override
+  String get tagRetry => '重试未保存的歌曲';
+
+  @override
+  String get tagReadOnlyHint => '仅编辑可写的 MP3 和 FLAC 文件';
+
+  @override
+  String get tagRefreshFailed => '文件已保存，曲库需要重新扫描';
+
+  @override
+  String get tagStopAfterCurrent => '保存当前歌曲后停止';
+
+  @override
+  String get favoriteOrder => '收藏顺序';
 }

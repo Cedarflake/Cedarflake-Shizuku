@@ -4,6 +4,7 @@ import 'package:cedarflake_shizuku/app/presentation/shizuku_app.dart';
 import 'package:cedarflake_shizuku/app/presentation/explorer_actions.dart';
 import 'package:cedarflake_shizuku/app/window/file_explorer.dart';
 import 'package:cedarflake_shizuku/app/window/window_controller.dart';
+import 'package:cedarflake_shizuku/features/library/application/library_browser.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_controller.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_gateway.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
@@ -114,7 +115,7 @@ void main() {
       tester
           .widget<nav.NavigationRail>(find.byType(nav.NavigationRail))
           .selectedIndex,
-      1,
+      BrowseDestination.folders.index,
     );
     expect(find.byType(TabBar), findsNothing);
     expect(tester.takeException(), isNull);
@@ -238,7 +239,10 @@ void main() {
     expect(navigation.isModal, isTrue);
     expect(FocusManager.instance.highlightMode, FocusHighlightMode.touch);
     expect(menu.hitTestable(), findsOneWidget);
-    expect(tester.widget<nav.NavigationRail>(rail).selectedIndex, 0);
+    expect(
+      tester.widget<nav.NavigationRail>(rail).selectedIndex,
+      BrowseDestination.library.index,
+    );
     expect(tester.getTopLeft(find.text('星の航路')), trackPosition);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();

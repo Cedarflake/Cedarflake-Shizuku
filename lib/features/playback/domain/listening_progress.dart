@@ -43,6 +43,7 @@ class ListeningMeter {
   bool _skipped = false;
   bool _ended = false;
   int _pass = 0;
+  int _lastPass = 0;
 
   ListeningProgress? get progress => _pass == 0
       ? null
@@ -56,6 +57,7 @@ class ListeningMeter {
 
   void start([ListeningProgress? saved]) {
     _pass = saved?.pass ?? 0;
+    if (_pass > _lastPass) _lastPass = _pass;
     _elapsed = saved?.elapsed ?? Duration.zero;
     _recent = saved?.recent ?? false;
     _counted = saved?.counted ?? false;
@@ -81,7 +83,11 @@ class ListeningMeter {
       _elapsed += tick - previous;
     }
     _lastTick = playing ? tick : null;
-    if (playing && _pass == 0) _pass = DateTime.now().microsecondsSinceEpoch;
+    if (playing && _pass == 0) {
+      final timestamp = DateTime.now().microsecondsSinceEpoch;
+      _pass = timestamp > _lastPass ? timestamp : _lastPass + 1;
+      _lastPass = _pass;
+    }
     if (state.pendingSeek != null && state.pendingSeek != Duration.zero) {
       _skipped = true;
     }

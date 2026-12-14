@@ -3,7 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../features/library/application/library_controller.dart';
 import '../../features/library/application/library_browser.dart';
 import '../../features/library/domain/library_browse.dart';
-import '../../features/library/domain/library_snapshot.dart';
+import '../../features/library/presentation/favorites_page.dart';
+import '../../features/library/presentation/home_page.dart';
+import '../../features/library/presentation/playlist_actions.dart';
+import '../../features/library/presentation/playlist_page.dart';
+import '../../features/library/presentation/song_actions.dart';
+import '../../features/playback/application/playback_session.dart';
 import '../../features/library/presentation/library_page.dart';
 import '../../features/library/presentation/library_search_bar.dart';
 import '../../features/library/presentation/library_feedback.dart';
@@ -22,8 +27,8 @@ class AppBrowser extends StatefulWidget {
     this.playCollection,
     this.playingSong,
     this.sortStore,
-    this.playNext,
-    this.addToQueue,
+    this.session,
+    this.enqueue,
     this.supportingPanel,
     this.onCloseSupportingPanel,
     this.footer,
@@ -41,8 +46,8 @@ class AppBrowser extends StatefulWidget {
   final Widget? footer;
   final Widget? supportingPanel;
   final VoidCallback? onCloseSupportingPanel;
-  final void Function(TrackSummary)? playNext;
-  final void Function(TrackSummary)? addToQueue;
+  final PlaybackSession? session;
+  final EnqueueSongs? enqueue;
   final bool nativeRegions;
 
   @override
@@ -182,6 +187,7 @@ class _AppBrowserState extends State<AppBrowser> {
                             active: widget.footer == null,
                             above: false,
                             child: Card.filled(
+                              clipBehavior: Clip.antiAlias,
                               margin: EdgeInsets.zero,
                               color: Theme.of(context)
                                   .colorScheme
@@ -195,16 +201,7 @@ class _AppBrowserState extends State<AppBrowser> {
                                   Visibility(
                                     visible: !_settings,
                                     maintainState: true,
-                                    child: LibraryPage(
-                                      controller: library,
-                                      playingSong: widget.playingSong,
-                                      selectingFolder: _picking,
-                                      browser: _browser,
-                                      onLocate: _pickFolder,
-                                      playCollection: widget.playCollection,
-                                      playNext: widget.playNext,
-                                      addToQueue: widget.addToQueue,
-                                    ),
+                                    child: _contents(),
                                   ),
                                   if (_settings)
                                     SettingsPage(theme: widget.theme),
@@ -228,6 +225,47 @@ class _AppBrowserState extends State<AppBrowser> {
         ),
       );
     },
+  );
+
+  Widget _contents() => SongActions(
+    library: widget.library,
+    current: widget.playingSong,
+    playback: widget.session?.playback,
+    play: widget.playCollection,
+    enqueue: widget.enqueue,
+    addToPlaylist: choosePlaylist,
+    child: ListenableBuilder(
+      listenable: _browser,
+      child: LibraryPage(
+        controller: widget.library,
+        playingSong: widget.playingSong,
+        selectingFolder: _picking,
+        browser: _browser,
+        onLocate: _pickFolder,
+        playCollection: widget.playCollection,
+      ),
+      builder: (context, library) {
+        final destination = _browser.destination;
+        if (!destination.personal || widget.library.blocked) return library!;
+        final page = switch (destination) {
+          BrowseDestination.home => HomePage(session: widget.session),
+          BrowseDestination.favorites => const FavoritesPage(),
+          BrowseDestination.playlists => const PlaylistPage(),
+          _ => throw StateError('Expected a personal page'),
+        };
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Visibility(
+              visible: !_browser.searching,
+              maintainState: true,
+              child: page,
+            ),
+            if (_browser.searching) library!,
+          ],
+        );
+      },
+    ),
   );
 
   @override

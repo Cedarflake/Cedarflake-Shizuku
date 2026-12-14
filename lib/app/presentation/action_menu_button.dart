@@ -5,12 +5,14 @@ class ActionMenuButton extends StatefulWidget {
   const ActionMenuButton({
     required this.tooltip,
     required this.children,
+    this.controller,
     this.icon = const Icon(Symbols.more_vert_rounded),
     super.key,
   });
   static const double extent = 48;
 
   final String tooltip;
+  final MenuController? controller;
   final Widget icon;
   final List<Widget> children;
 
@@ -24,6 +26,7 @@ class _ActionMenuButtonState extends State<ActionMenuButton> {
   @override
   Widget build(BuildContext context) => MenuAnchor(
     childFocusNode: _focus,
+    controller: widget.controller,
     alignmentOffset: Offset(-MediaQuery.textScalerOf(context).scale(128), 0),
     animated:
         !MediaQuery.disableAnimationsOf(context) &&

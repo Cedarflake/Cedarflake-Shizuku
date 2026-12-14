@@ -1,0 +1,240 @@
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../app/presentation/panel_header.dart';
+import '../../../app/presentation/scroll_tooltip_dismissal.dart';
+import '../../../app/presentation/shizuku_scroll_behavior.dart';
+import '../../../l10n/app_localizations.dart';
+import '../domain/library_browse.dart';
+import '../domain/library_snapshot.dart';
+import 'collection_header.dart';
+import 'library_songs_view.dart';
+import 'song_actions.dart';
+import 'song_selection.dart';
+
+class PersonalSongs extends StatefulWidget {
+  const PersonalSongs({
+    required this.title,
+    required this.tracks,
+    this.leading,
+    this.onBack,
+    this.trailing,
+    this.album = false,
+    this.empty,
+    this.sortable = false,
+    super.key,
+  });
+
+  final String title;
+  final List<TrackSummary> tracks;
+  final Widget? leading;
+  final VoidCallback? onBack;
+  final Widget Function(List<TrackSummary>)? trailing;
+  final bool album;
+  final bool sortable;
+  final Widget? empty;
+
+  @override
+  State<PersonalSongs> createState() => _PersonalSongsState();
+}
+
+class _PersonalSongsState extends State<PersonalSongs> {
+  final _locator = LibrarySongLocator();
+  LibrarySort? _sort;
+  late List<TrackSummary> _ordered;
+
+  @override
+  void initState() {
+    super.initState();
+    _order();
+  }
+
+  void _order() {
+    _ordered = widget.tracks;
+    if (_sort case final sort?) {
+      _ordered = widget.tracks.toList()..sort(sort.compareTracks);
+    }
+  }
+
+  @override
+  void didUpdateWidget(PersonalSongs oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.tracks != widget.tracks) _order();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final actions = SongActions.of(context);
+    final s = AppLocalizations.of(context);
+    final songs = _ordered;
+    final results = LibraryResults(songs: songs);
+    _locator.select(songs, actions.current);
+    final liked =
+        songs.isNotEmpty &&
+        actions.library.snapshot.personal.savedAlbumTracks.contains(
+          songs.first.id,
+        );
+    return SongSelection(
+      tracks: songs,
+      builder: (selection, toolbar) => Column(
+        children: [
+          toolbar ??
+              PanelHeader(
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 12),
+                  child: Row(
+                    children: [
+                      if (widget.onBack != null)
+                        IconButton(
+                          onPressed: widget.onBack,
+                          tooltip: s.goBack,
+                          icon: const Icon(Symbols.arrow_back_rounded),
+                        ),
+                      Expanded(
+                        child:
+                            widget.leading ??
+                            Text(
+                              widget.title,
+                              style: Theme.of(context).textTheme.titleMedium,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                      ),
+                      if (songs.isNotEmpty) ...[
+                        _locator.button(const ValueKey('personal-locate')),
+                        CollectionPlayButtons(
+                          tracks: songs,
+                          title: widget.title,
+                        ),
+                        if (widget.album)
+                          IconButton(
+                            onPressed: () =>
+                                actions.favorite(context, songs, album: true),
+                            tooltip: liked ? s.unsaveAlbum : s.saveAlbum,
+                            icon: Icon(
+                              Symbols.favorite_rounded,
+                              fill: liked ? 1 : 0,
+                            ),
+                          ),
+                        if (actions.addToPlaylist != null)
+                          IconButton(
+                            onPressed: () =>
+                                actions.addToPlaylist!(context, songs),
+                            tooltip: s.addToPlaylist,
+                            icon: const Icon(Symbols.playlist_add_rounded),
+                          ),
+                        if (widget.sortable)
+                          SongSortMenu(
+                            current: _sort,
+                            restoreFavoriteOrder: () => setState(() {
+                              _sort = null;
+                              _order();
+                            }),
+                            select: (sort) => setState(() {
+                              _sort = sort;
+                              _order();
+                            }),
+                          ),
+                        ?widget.trailing?.call(songs),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+          Expanded(
+            child: songs.isEmpty && widget.empty != null
+                ? widget.empty!
+                : Padding(
+                    padding: ShizukuScrollBehavior.contentPadding(
+                      horizontal: 12,
+                      top: 12,
+                      bottom: 16,
+                    ),
+                    child: ScrollTooltipDismissal(
+                      child: LibrarySongsView(
+                        listKey: PageStorageKey(('personal', widget.title)),
+                        tracks: songs,
+                        locator: _locator,
+                        selection: selection,
+                        playTrack: (song) => actions.play?.call(
+                          results.select(song, origin: widget.title),
+                        ),
+                      ),
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _locator.dispose();
+    super.dispose();
+  }
+}
+
+class CollectionPlayButtons extends StatelessWidget {
+  const CollectionPlayButtons({
+    required this.tracks,
+    required this.title,
+    this.extended = false,
+    this.tonal = false,
+    super.key,
+  });
+  final List<TrackSummary> tracks;
+  final String title;
+  final bool extended;
+  final bool tonal;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppLocalizations.of(context);
+    final play = SongActions.of(context).play;
+    VoidCallback? action(bool shuffle) {
+      final selection = LibraryResults(songs: tracks)
+          .selectAll(shuffle: shuffle, origin: title);
+      return play == null || selection == null ? null : () => play(selection);
+    }
+
+    final playIcon = const Icon(Symbols.play_arrow_rounded, fill: 1);
+    final shuffle = const Icon(Symbols.shuffle_rounded);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (extended)
+          FilledButton.icon(
+            onPressed: action(false),
+            icon: playIcon,
+            label: Text(s.playAll),
+          )
+        else if (tonal)
+          IconButton.filled(
+            tooltip: s.playAll,
+            onPressed: action(false),
+            icon: playIcon,
+          )
+        else
+          IconButton(
+            tooltip: s.playAll,
+            onPressed: action(false),
+            icon: playIcon,
+          ),
+        if (tonal) ...[
+          const SizedBox(width: 6),
+          IconButton.filledTonal(
+            tooltip: s.shufflePlayback,
+            onPressed: action(true),
+            icon: shuffle,
+          ),
+        ] else
+          IconButton(
+            tooltip: s.shufflePlayback,
+            onPressed: action(true),
+            icon: shuffle,
+          ),
+      ],
+    );
+  }
+}

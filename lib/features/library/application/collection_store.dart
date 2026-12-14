@@ -6,4 +6,5 @@ abstract interface class CollectionStore {
   Future<int> changeCollection(CollectionChange change);
   Future<Uint8List?> playlistCover(int id, int revision);
   Future<PlaylistImport> importPlaylist(String path);
+  Future<void> stop();
 }

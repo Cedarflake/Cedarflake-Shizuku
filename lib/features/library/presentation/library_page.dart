@@ -17,6 +17,7 @@ import 'library_header.dart';
 import 'library_sources_view.dart';
 import 'scan_issues_dialog.dart';
 import 'library_songs_view.dart';
+import 'song_selection.dart';
 
 class LibraryPage extends StatefulWidget {
   const LibraryPage({
@@ -26,8 +27,6 @@ class LibraryPage extends StatefulWidget {
     this.selectingFolder = false,
     this.playCollection,
     this.playingSong,
-    this.playNext,
-    this.addToQueue,
     super.key,
   });
 
@@ -37,8 +36,6 @@ class LibraryPage extends StatefulWidget {
   final ValueChanged<int> onLocate;
   final bool selectingFolder;
   final ValueChanged<LibrarySelection>? playCollection;
-  final ValueChanged<TrackSummary>? playNext;
-  final ValueChanged<TrackSummary>? addToQueue;
 
   @override
   State<LibraryPage> createState() => _LibraryPageState();
@@ -100,43 +97,63 @@ class _LibraryPageState extends State<LibraryPage> {
             });
           }
         }
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              LibraryHeader(
-                browser: browser,
-                sourceCount: data.sources.length,
-                locateButton: _locateButton(s),
-                enabled: loaded && !empty,
-                playCollection: widget.playCollection,
-              ),
-              if (detail != null && detail != LibrarySection.folders)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 12, end: 16),
-                  child: CollectionHeader(
-                    browser: browser,
-                    onPlay: widget.playCollection,
-                  ),
-                )
-              else
-                const SizedBox(height: 12),
-              Expanded(
-                child: Padding(
-                  padding: waiting || browser.loading
-                      ? const EdgeInsets.symmetric(horizontal: 24)
-                      : ShizukuScrollBehavior.contentPadding(horizontal: 24),
-                  child: ScrollTooltipDismissal(
-                    child: waiting || browser.loading
-                        ? const Center(child: CircularProgressIndicator())
-                        : !loaded || browser.failed
-                        ? _error(context, s)
-                        : _body(context, s, data),
+        return SongSelection(
+          key: ValueKey((
+            browser.destination,
+            browser.section,
+            browser.text,
+            browser.searchType,
+            browser.current?.key,
+          )),
+          tracks: browser.loading ? const [] : browser.results.songs,
+          builder: (selection, toolbar) => Padding(
+            padding: const EdgeInsets.only(bottom: 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                toolbar ??
+                    LibraryHeader(
+                      browser: browser,
+                      sourceCount: data.sources.length,
+                      locateButton: _locateButton(s),
+                      enabled: loaded && !empty,
+                      playCollection: widget.playCollection,
+                    ),
+                if (toolbar == null &&
+                    detail != null &&
+                    detail != LibrarySection.folders)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: 12,
+                      end: 16,
+                    ),
+                    child: CollectionHeader(
+                      browser: browser,
+                      onPlay: widget.playCollection,
+                    ),
+                  )
+                else
+                  const SizedBox(height: 12),
+                Expanded(
+                  child: Padding(
+                    padding: waiting || browser.loading
+                        ? const EdgeInsets.symmetric(horizontal: 24)
+                        : ShizukuScrollBehavior.contentPadding(
+                            horizontal: browser.results.songs.isNotEmpty
+                                ? 12
+                                : 24,
+                          ),
+                    child: ScrollTooltipDismissal(
+                      child: waiting || browser.loading
+                          ? const Center(child: CircularProgressIndicator())
+                          : !loaded || browser.failed
+                          ? _error(context, s)
+                          : _body(context, s, data, selection),
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
@@ -173,7 +190,12 @@ class _LibraryPageState extends State<LibraryPage> {
     ),
   );
 
-  Widget _body(BuildContext context, AppLocalizations s, LibrarySnapshot data) {
+  Widget _body(
+    BuildContext context,
+    AppLocalizations s,
+    LibrarySnapshot data,
+    SongSelectionState selection,
+  ) {
     final current = browser.current;
     final results = browser.results;
     final search = browser.searching && current == null;
@@ -226,7 +248,7 @@ class _LibraryPageState extends State<LibraryPage> {
     final tracks = results.songs;
     return LibrarySongsView(
       locator: _locator,
-      controller: controller,
+      selection: selection,
       listKey: browser.searching
           ? ValueKey((
               browser.text,
@@ -240,9 +262,13 @@ class _LibraryPageState extends State<LibraryPage> {
       tracks: tracks,
       playTrack: widget.playCollection == null
           ? null
-          : (track) => widget.playCollection!(results.select(track)),
-      playNext: widget.playNext,
-      addToQueue: widget.addToQueue,
+          : (track) => widget.playCollection!(
+              results.select(
+                track,
+                origin:
+                    current?.title ?? (search ? s.searchResults : s.library),
+              ),
+            ),
       prefix: [
         if (results.groups.isNotEmpty && tracks.isEmpty)
           GroupSliver(groups: results.groups, onOpen: browser.open),

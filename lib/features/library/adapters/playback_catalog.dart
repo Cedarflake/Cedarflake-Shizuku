@@ -56,8 +56,8 @@ void savePlayback(Database db, PlaybackCursor cursor, PlaybackOrder? order) {
     db.execute(
       '''INSERT OR REPLACE INTO playback_cursor
       (singleton, active_id, active_path, active_file_key, elapsed_us, duration_us, next_slot, shuffled,
-       repeat_mode, history, last_visited, priority)
-      VALUES(1,?,?,?,?,?,?,?,?,?,?,?)''',
+       repeat_mode, history, last_visited, priority, origin)
+      VALUES(1,?,?,?,?,?,?,?,?,?,?,?,?)''',
       [
         cursor.active?.id,
         cursor.active?.track.path,
@@ -70,6 +70,7 @@ void savePlayback(Database db, PlaybackCursor cursor, PlaybackOrder? order) {
         jsonEncode(cursor.history),
         cursor.lastVisited,
         jsonEncode(cursor.priority),
+        cursor.origin,
       ],
     );
   });
@@ -163,6 +164,7 @@ PlaybackCheckpoint? readPlayback(Database db) {
     cursor: PlaybackCursor(
       active: active,
       listening: keepTime ? _readListening(db) : null,
+      origin: state['origin'] as String?,
       position: keepTime ? position : Duration.zero,
       duration: keepTime ? duration : Duration.zero,
       detachedNext: detachedNext,
