@@ -8,7 +8,8 @@ import 'wave_calibration_session.dart';
 import 'wave_output.dart';
 
 abstract interface class WaveDelayStore {
-  int read(String endpoint);
+  /// Null means no saved calibration. Zero is a valid user choice.
+  int? read(String endpoint);
   bool save(String endpoint, int delayMs);
 }
 
@@ -35,6 +36,11 @@ class WaveSyncController extends ChangeNotifier {
   WaveOutput? get output => _output;
   int _delayMs = 0;
   int get delayMs => _delayMs;
+  bool _canSuggest = false;
+  String? get calibrationTarget =>
+      _canSuggest && _current == null && _output?.isBluetoothHeadset == true
+      ? _output?.id
+      : null;
   WaveCalibrationSession? _current;
   Future<void>? _retirement;
 
@@ -44,9 +50,12 @@ class WaveSyncController extends ChangeNotifier {
       final current = _current;
       if (current != null) unawaited(current.finish());
       _delayMs = 0;
+      _canSuggest = false;
       if (value != null) {
         try {
-          _delayMs = _store.read(value.id).clamp(0, maxWaveDelayMs);
+          final saved = _store.read(value.id);
+          _delayMs = (saved ?? 0).clamp(0, maxWaveDelayMs);
+          _canSuggest = saved == null;
         } catch (_) {
           // Unavailable preferences must not affect audio output.
         }
@@ -59,12 +68,17 @@ class WaveSyncController extends ChangeNotifier {
   WaveCalibrationSession? begin() {
     final device = _output;
     if (device == null || _retirement != null || _current != null) return null;
-    return _current = WaveCalibrationSession(
+    final session = _current = WaveCalibrationSession(
       _playback,
       _audio,
       device,
       _delayMs,
     );
+    if (_canSuggest) {
+      _canSuggest = false;
+      notifyListeners();
+    }
+    return session;
   }
 
   bool save(WaveCalibrationSession session) {
@@ -85,7 +99,10 @@ class WaveSyncController extends ChangeNotifier {
 
   Future<void> end(WaveCalibrationSession session) async {
     await session.finish();
-    if (_current == session) _current = null;
+    if (_current != session) return;
+    _current = null;
+    // A newly selected headset must wait until the old preview has released audio.
+    if (_retirement == null && calibrationTarget != null) notifyListeners();
   }
 
   Future<void> retire() => _retirement ??= _close();

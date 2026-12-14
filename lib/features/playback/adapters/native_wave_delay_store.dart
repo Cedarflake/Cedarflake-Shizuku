@@ -14,10 +14,13 @@ class NativeWaveDelayStore implements WaveDelayStore {
       'waveDelayMs.${sha256.convert(utf8.encode(endpoint))}';
 
   @override
-  int read(String endpoint) {
+  int? read(String endpoint) {
     final preferences = Preferences.createWithScope(scope);
     try {
-      return int.tryParse(preferences?.get(_key(endpoint), '0') ?? '') ?? 0;
+      // nativeapi converts an empty C string to null, just like a failed read.
+      final raw = preferences?.get(_key(endpoint), 'unset');
+      if (raw == null) throw StateError('Wave preferences unavailable');
+      return int.tryParse(raw);
     } finally {
       preferences?.dispose();
     }

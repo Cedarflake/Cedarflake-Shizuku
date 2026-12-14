@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:cedarflake_shizuku/app/presentation/app_notifications.dart';
 import 'package:cedarflake_shizuku/app/presentation/shizuku_theme.dart';
+import 'package:cedarflake_shizuku/features/playback/adapters/native_wave_delay_store.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/application/wave_calibration_session.dart';
 import 'package:cedarflake_shizuku/features/playback/application/wave_output.dart';
@@ -10,14 +13,34 @@ import 'package:cedarflake_shizuku/features/playback/domain/wave_calibration.dar
 import 'package:cedarflake_shizuku/features/playback/presentation/wave_sync_scope.dart';
 import 'package:cedarflake_shizuku/features/settings/presentation/settings_page.dart';
 import 'package:cedarflake_shizuku/features/settings/presentation/wave_sync_dialog.dart';
+import 'package:cedarflake_shizuku/features/settings/presentation/wave_sync_reminder.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nativeapi/nativeapi.dart' show Preferences;
 
 import '../../support/fake_playback_backend.dart';
 
 void main() {
+  test('native preferences distinguish missing and saved zero delays', () {
+    final scope =
+        'Cedarflake.Shizuku.Tests.Wave.$pid.${DateTime.now().microsecondsSinceEpoch}';
+    final store = NativeWaveDelayStore(scope: scope);
+    addTearDown(() {
+      final preferences = Preferences.createWithScope(scope);
+      try {
+        preferences?.clear();
+      } finally {
+        preferences?.dispose();
+      }
+    });
+    expect(store.read('headset'), isNull);
+    expect(store.save('headset', 0), isTrue);
+    expect(NativeWaveDelayStore(scope: scope).read('headset'), 0);
+    expect(store.read('other'), isNull);
+  }, skip: !Platform.isWindows);
+
   test('one sample per beat, large delays, outliers and inconsistent taps', () {
     final beats = BeatSamples();
     void play(List<int> offsets) {
@@ -39,6 +62,8 @@ void main() {
   late FakePlaybackBackend backend;
   late PlaybackController playback;
   late WaveSyncController sync;
+  const wired = (id: 'a', name: 'Headphones', isBluetoothHeadset: false);
+  const wireless = (id: 'b', name: 'Headphones', isBluetoothHeadset: true);
   void initialize() {
     backend = FakePlaybackBackend();
     playback = PlaybackController(
@@ -46,7 +71,7 @@ void main() {
     );
     ports = _Ports();
     sync = WaveSyncController(playback, ports, () => ports, ports);
-    ports.outputs.add((id: 'a', name: 'Headphones'));
+    ports.outputs.add(wired);
   }
 
   Future<void> shutdown() async {
@@ -67,12 +92,12 @@ void main() {
       expect(sync.delayMs, 0);
       expect(sync.save(session), isTrue);
       session.adjust(235);
-      ports.outputs.add((id: 'b', name: 'Headphones'));
+      ports.outputs.add(wireless);
       expect(sync.delayMs, 0);
       expect(sync.save(session), isFalse);
       await sync.end(session);
       session.dispose();
-      ports.outputs.add((id: 'a', name: 'Renamed'));
+      ports.outputs.add((id: 'a', name: 'Renamed', isBluetoothHeadset: false));
       expect(sync.delayMs, 160);
     },
   );
@@ -121,29 +146,112 @@ void main() {
       next.dispose();
     },
   );
+  Future<AppLocalizations> pumpSettings(WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: shizukuTheme(Brightness.dark),
+        home: WaveSyncScope(
+          notifier: sync,
+          child: const AppNotifications(
+            child: Scaffold(body: WaveSyncReminder(child: SettingsPage())),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return AppLocalizations.of(tester.element(find.byType(SettingsPage)));
+  }
+
+  testWidgets(
+    'an active Bluetooth headset offers calibration until a correction, even zero, is saved',
+    (tester) async {
+      initialize();
+      addTearDown(shutdown);
+      ports.outputs.add(wireless);
+      final strings = await pumpSettings(tester);
+      final action = find.widgetWithText(SnackBarAction, strings.waveCalibrate);
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      expect(find.byType(WaveSyncDialog), findsOneWidget);
+      expect(ports.previewLevel, isNull);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(ports.saved, isEmpty);
+      ports.outputs.add((id: 'b', name: 'Renamed', isBluetoothHeadset: true));
+      await tester.pumpAndSettle();
+      expect(action, findsNothing);
+      ports.outputs.add(wired);
+      await tester.pumpAndSettle();
+      expect(action, findsNothing);
+      ports.outputs.add(wireless);
+      await tester.pumpAndSettle();
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(strings.waveSave));
+      await tester.pumpAndSettle();
+      expect(ports.saved, {'b': 0});
+      ports.outputs.add(null);
+      await tester.pumpAndSettle();
+      ports.outputs.add(wireless);
+      await tester.pumpAndSettle();
+      expect(action, findsNothing);
+    },
+  );
+
+  testWidgets(
+    'calibration waits for existing notices and drops stale outputs',
+    (tester) async {
+      initialize();
+      addTearDown(shutdown);
+      final strings = await pumpSettings(tester);
+      final action = find.widgetWithText(SnackBarAction, strings.waveCalibrate);
+      expect(action, findsNothing);
+      final notifications = AppNotifications.of(
+        tester.element(find.byType(SettingsPage)),
+      );
+      final scan = notifications.show(
+        const SnackBar(content: Text('Scanning'), persist: true),
+        kind: AppNoticeKind.ongoing,
+      );
+      ports.outputs.add(wireless);
+      await tester.pumpAndSettle();
+      expect(action, findsNothing);
+      scan.close();
+      await tester.pumpAndSettle();
+      expect(action.hitTestable(), findsOneWidget);
+      ports.outputs.add(wired);
+      await tester.pumpAndSettle();
+      expect(action, findsNothing);
+      ports.outputs.add(wireless);
+      await tester.pumpAndSettle();
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      ports.outputs.add((id: 'c', name: 'Other', isBluetoothHeadset: true));
+      await tester.pumpAndSettle();
+      expect(find.byType(WaveSyncDialog), findsNothing);
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      final dialog = tester.widget<WaveSyncDialog>(find.byType(WaveSyncDialog));
+      expect(dialog.session.device.id, 'c');
+      await tester.tap(find.text(strings.waveCancel));
+      await tester.pumpAndSettle();
+      expect(ports.saved, isEmpty);
+    },
+  );
+
   testWidgets(
     'settings accepts keyboard and pointer beats together, saves and restores the track',
     (tester) async {
       initialize();
       addTearDown(shutdown);
       await playback.playTrack(const PlaybackTrack(path: 'a', title: 'A'));
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: const Locale('zh'),
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            ...GlobalMaterialLocalizations.delegates,
-          ],
-          supportedLocales: AppLocalizations.supportedLocales,
-          theme: shizukuTheme(Brightness.dark),
-          home: WaveSyncScope(
-            notifier: sync,
-            child: const Scaffold(body: SettingsPage()),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      final s = AppLocalizations.of(tester.element(find.byType(SettingsPage)));
+      final s = await pumpSettings(tester);
       await tester.tap(find.text(s.waveSync));
       await tester.pumpAndSettle();
       await tester.tap(find.text(s.waveFollow));
@@ -206,7 +314,7 @@ class _Ports implements WaveDelayStore, WaveOutputSource, CalibrationAudio {
   @override
   Stream<WaveOutput?> watch() => outputs.stream;
   @override
-  int read(String endpoint) => saved[endpoint] ?? 0;
+  int? read(String endpoint) => saved[endpoint];
   @override
   bool save(String endpoint, int delayMs) {
     if (reject) return false;

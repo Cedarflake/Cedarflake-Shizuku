@@ -14,6 +14,7 @@ import '../../features/playback/presentation/wave_sync_scope.dart';
 import '../../features/playback/presentation/playback_workspace.dart';
 import '../../features/settings/application/theme_controller.dart';
 import '../../features/settings/domain/app_theme_mode.dart';
+import '../../features/settings/presentation/wave_sync_reminder.dart';
 import '../library_playback.dart';
 import '../window/file_explorer.dart';
 import '../window/window_controller.dart';
@@ -147,7 +148,10 @@ class _ApplicationShell extends StatelessWidget {
   Widget _windowContent() {
     final hasLibrary = library != null && selectFolder != null;
     Widget home(BuildContext context) => hasLibrary
-        ? _CloseFeedback(window: window, child: _libraryContent())
+        ? _CloseFeedback(
+            window: window,
+            child: WaveSyncReminder(child: _libraryContent()),
+          )
         : _foundationContent(context);
 
     // PlaybackWorkspace already owns the full-window navigator during playback.
@@ -303,7 +307,7 @@ class _CloseFeedbackState extends State<_CloseFeedback> {
           onPressed: widget.window.requestClose,
         ),
       ),
-      ongoing: true,
+      kind: AppNoticeKind.ongoing,
     );
   }
 

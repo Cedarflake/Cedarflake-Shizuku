@@ -7,8 +7,11 @@
 
 #include <initguid.h>
 #include <mmdeviceapi.h>
+#include <cfgmgr32.h>
+#include <devpkey.h>
 #include <functiondiscoverykeys_devpkey.h>
 
+#include <string>
 #include <utility>
 
 #include "utils.h"
@@ -47,10 +50,64 @@ class EndpointChanges final
   }
   HRESULT STDMETHODCALLTYPE OnPropertyValueChanged(LPCWSTR,
                                                     const PROPERTYKEY key) override {
-    if (key == PKEY_Device_FriendlyName) SetEvent(changed.Get());
+    if (key == PKEY_Device_FriendlyName || key == PKEY_AudioEndpoint_FormFactor ||
+        key == PKEY_Device_InstanceId) {
+      SetEvent(changed.Get());
+    }
     return S_OK;
   }
 };
+
+std::wstring DeviceProperty(DEVINST node, const DEVPROPKEY& key) {
+  wchar_t value[128]{};
+  ULONG size = sizeof(value);
+  DEVPROPTYPE type = 0;
+  if (CM_Get_DevNode_PropertyW(node, &key, &type,
+                              reinterpret_cast<PBYTE>(value), &size, 0) !=
+          CR_SUCCESS ||
+      type != DEVPROP_TYPE_STRING) {
+    return {};
+  }
+  return std::wstring(value, wcsnlen(value, _countof(value)));
+}
+
+bool IsBluetoothHeadset(IPropertyStore* properties,
+                        const std::wstring& endpoint) {
+  PROPVARIANT value{};
+  const bool headphones =
+      SUCCEEDED(properties->GetValue(PKEY_AudioEndpoint_FormFactor, &value)) &&
+      value.vt == VT_UI4 &&
+      (value.ulVal == Headphones || value.ulVal == Headset);
+  PropVariantClear(&value);
+  if (!headphones) return false;
+
+  // The render endpoint is a software node. Its parent identifies the
+  // transport even when the user has renamed the headphones.
+  std::wstring instance;
+  if (SUCCEEDED(properties->GetValue(PKEY_Device_InstanceId, &value)) &&
+      value.vt == VT_LPWSTR && value.pwszVal) {
+    instance = value.pwszVal;
+  }
+  PropVariantClear(&value);
+  // Some property stores omit the instance ID. Use the complete, opaque
+  // endpoint ID under the Windows software audio enumerator in that case.
+  if (instance.empty()) instance = L"SWD\\MMDEVAPI\\" + endpoint;
+  DEVINST node = 0, parent = 0;
+  if (CM_Locate_DevNodeW(&node, instance.data(), CM_LOCATE_DEVNODE_NORMAL) !=
+          CR_SUCCESS ||
+      CM_Get_Parent(&parent, node, 0) != CR_SUCCESS) {
+    return false;
+  }
+
+  const auto bus = DeviceProperty(parent, DEVPKEY_Device_EnumeratorName);
+  return _wcsicmp(bus.c_str(), L"BTHENUM") == 0 ||
+         _wcsicmp(bus.c_str(), L"BTHHFENUM") == 0 ||
+         _wcsicmp(bus.c_str(), L"BTHLEAUDIO") == 0 ||
+         _wcsicmp(bus.c_str(), L"BTHLE") == 0 ||
+         _wcsicmp(bus.c_str(), L"BTHLEDEVICE") == 0 ||
+         _wcsicmp(DeviceProperty(parent, DEVPKEY_Device_Service).c_str(),
+                  L"BthLEAudio") == 0;
+}
 
 EncodableValue ReadOutput(IMMDeviceEnumerator* enumerator) {
   // Match mpv's automatic WASAPI selection, including Windows app preferences.
@@ -61,8 +118,9 @@ EncodableValue ReadOutput(IMMDeviceEnumerator* enumerator) {
   }
   LPWSTR endpoint = nullptr;
   if (FAILED(device->GetId(&endpoint))) return EncodableValue();
-  const auto id = Utf8FromUtf16(endpoint);
+  const std::wstring endpoint_id(endpoint);
   CoTaskMemFree(endpoint);
+  const auto id = Utf8FromUtf16(endpoint_id.c_str());
 
   ComPtr<IPropertyStore> properties;
   if (id.empty() || FAILED(device->OpenPropertyStore(STGM_READ, &properties))) {
@@ -78,7 +136,9 @@ EncodableValue ReadOutput(IMMDeviceEnumerator* enumerator) {
   if (name.empty()) return EncodableValue();
   return EncodableValue(flutter::EncodableMap{
       {EncodableValue("id"), EncodableValue(id)},
-      {EncodableValue("name"), EncodableValue(name)}});
+      {EncodableValue("name"), EncodableValue(name)},
+      {EncodableValue("isBluetoothHeadset"),
+       EncodableValue(IsBluetoothHeadset(properties.Get(), endpoint_id))}});
 }
 
 }  // namespace

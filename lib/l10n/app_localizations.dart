@@ -241,6 +241,18 @@ abstract class AppLocalizations {
   /// **'波浪同步'**
   String get waveSync;
 
+  /// No description provided for @waveBluetoothHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'蓝牙耳机可能有延迟，校准后跟着节拍蹦迪'**
+  String get waveBluetoothHint;
+
+  /// No description provided for @waveCalibrate.
+  ///
+  /// In zh, this message translates to:
+  /// **'去校准'**
+  String get waveCalibrate;
+
   /// No description provided for @waveNoOutput.
   ///
   /// In zh, this message translates to:

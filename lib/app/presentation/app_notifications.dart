@@ -15,6 +15,8 @@ class AppNotifications extends StatefulWidget {
   AppNotificationsState createState() => AppNotificationsState();
 }
 
+enum AppNoticeKind { message, ongoing, suggestion }
+
 class AppNotice {
   AppNotice._(this._owner, this._bar);
 
@@ -34,8 +36,7 @@ class AppNotice {
 
 class AppNotificationsState extends State<AppNotifications> {
   ScaffoldMessengerState? _messenger;
-  AppNotice? _ongoing;
-  AppNotice? _transient;
+  final _notices = <AppNoticeKind, AppNotice>{};
   AppNotice? _rendered;
   VoidCallback? _removeShown;
   int _generation = 0;
@@ -56,26 +57,20 @@ class AppNotificationsState extends State<AppNotifications> {
     if (insets != _insets) setState(() => _insets = insets);
   }
 
-  AppNotice show(SnackBar bar, {bool ongoing = false}) {
+  AppNotice show(SnackBar bar, {AppNoticeKind kind = AppNoticeKind.message}) {
     final notice = AppNotice._(this, bar);
     if (_retired) {
       notice._complete(SnackBarClosedReason.remove);
       return notice;
     }
-    if (ongoing) {
-      _ongoing?._complete(SnackBarClosedReason.remove);
-      _ongoing = notice;
-    } else {
-      _transient?._complete(SnackBarClosedReason.remove);
-      _transient = notice;
-    }
+    _notices[kind]?._complete(SnackBarClosedReason.remove);
+    _notices[kind] = notice;
     _schedule();
     return notice;
   }
 
   void _finish(AppNotice notice, SnackBarClosedReason reason) {
-    if (identical(_ongoing, notice)) _ongoing = null;
-    if (identical(_transient, notice)) _transient = null;
+    _notices.removeWhere((_, item) => identical(item, notice));
     notice._complete(reason);
     _schedule();
   }
@@ -102,8 +97,17 @@ class AppNotificationsState extends State<AppNotifications> {
   }
 
   void _render() {
-    final notice = _transient ?? _ongoing;
+    final notice =
+        _notices[AppNoticeKind.message] ??
+        _notices[AppNoticeKind.ongoing] ??
+        _notices[AppNoticeKind.suggestion];
     if (identical(notice, _rendered)) return;
+    // A suggestion waits for other notices but never replays after interruption.
+    if (_rendered != null && _rendered == _notices[AppNoticeKind.suggestion]) {
+      _notices
+          .remove(AppNoticeKind.suggestion)!
+          ._complete(SnackBarClosedReason.remove);
+    }
     final generation = ++_generation;
     _removeShown?.call();
     _removeShown = null;
@@ -148,8 +152,10 @@ class AppNotificationsState extends State<AppNotifications> {
   void dispose() {
     _retired = true;
     _generation++;
-    _ongoing?._complete(SnackBarClosedReason.remove);
-    _transient?._complete(SnackBarClosedReason.remove);
+    for (final notice in _notices.values) {
+      notice._complete(SnackBarClosedReason.remove);
+    }
+    _notices.clear();
     final removeShown = _removeShown;
     WidgetsBinding.instance.addPostFrameCallback((_) => removeShown?.call());
     WidgetsBinding.instance.ensureVisualUpdate();

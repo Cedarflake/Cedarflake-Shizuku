@@ -61,6 +61,10 @@ components and verify the actual window against the reference at each affected d
   Playback and About. About displays the version and opens the full-window Material license page.
   Keep window controls available and restore the focused row and scroll position on return.
 - Wave sync in Settings shows the current audio output and its saved correction.
+  At startup or when the active output changes to a Bluetooth headset without a saved
+  correction, show a brief reminder above the playback bar with a direct action to
+  open the same manual calibration dialog. Offer it once per activation of that
+  output, including before playback starts. A saved zero counts as calibrated.
   Preview a repeating beat and adjust the wave delay from 0 to 500 ms. The side buttons
   step by 5 ms. Reset sets the draft to zero. Follow beat accepts clicks or Space and
   hides the wave while collecting eight taps. A consistent result returns to fine tuning

@@ -25,6 +25,8 @@
   "themeDark": "深色",
   "themeSaveFailed": "无法保存主题",
   "waveSync": "波浪同步",
+  "waveBluetoothHint": "蓝牙耳机可能有延迟，校准后跟着节拍蹦迪",
+  "waveCalibrate": "去校准",
   "waveNoOutput": "暂无输出设备",
   "waveNoDelay": "无延迟补偿",
   "waveDelay": "延后 {ms} ms",

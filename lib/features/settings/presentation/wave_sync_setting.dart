@@ -11,21 +11,6 @@ class WaveSyncSetting extends StatelessWidget {
 
   final WaveSyncController sync;
 
-  Future<void> _open(BuildContext context) async {
-    final session = sync.begin();
-    if (session == null) return;
-    try {
-      await showDialog<void>(
-        context: context,
-        builder: (_) =>
-            WaveSyncDialog(session: session, save: () => sync.save(session)),
-      );
-    } finally {
-      await sync.end(session);
-      session.dispose();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -57,7 +42,7 @@ class WaveSyncSetting extends StatelessWidget {
               ],
             ),
       enabled: device != null,
-      onTap: device == null ? null : () => _open(context),
+      onTap: device == null ? null : () => showWaveSyncDialog(context, sync),
     );
   }
 }

@@ -13,7 +13,11 @@ class WindowsWaveOutput implements WaveOutputSource {
       _channel.receiveBroadcastStream().map<WaveOutput?>((Object? event) {
         if (event case {'id': String id, 'name': String name}
             when id.isNotEmpty && name.isNotEmpty) {
-          return (id: id, name: name);
+          return (
+            id: id,
+            name: name,
+            isBluetoothHeadset: event['isBluetoothHeadset'] == true,
+          );
         }
         return null;
       }).distinct();

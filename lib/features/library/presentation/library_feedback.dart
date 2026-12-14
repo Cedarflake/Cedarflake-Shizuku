@@ -122,7 +122,7 @@ class _LibraryFeedbackState extends State<LibraryFeedback> {
           persist: true,
           content: _ScanProgress(controller: widget.controller),
         ),
-        ongoing: true,
+        kind: AppNoticeKind.ongoing,
       );
       return;
     }
