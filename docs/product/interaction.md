@@ -11,9 +11,13 @@ components and verify the actual window against the reference at each affected d
 
 - Use Flutter Material 3 components, shared color/type/shape roles and Material Symbols Rounded.
   Icons use a thin rounded appearance, with filled selected states where the symbol supports them.
-- Place the Shizuku mark and name outside the rail. Tint the mark with the theme's primary
-  color and align its left edge with the content surface. When the full brand and search
-  field no longer fit, hide the pair and align the search field with that same edge.
+- With navigation collapsed, align the 28dp primary-colored Shizuku mark and name with
+  the content surface. Hide the pair when the full search field no longer fits.
+  With navigation expanded, align the brand with the import button's leading edge.
+  Leave 8dp between the brand and the 48dp collapse button. Fit the rail to the widest
+  of this row, the import button and the navigation items, with 20dp on either side.
+  Inline search aligns with the content surface. Modal navigation leaves the underlying
+  content in place.
   Preserve the query and input focus across width changes. Windows uses the full-color icon.
   Center the brand, 44dp search bar, rail menu and window controls on the same axis in the
   64dp application bar. Leave 10dp above and below search and preserve a draggable gap.
@@ -40,8 +44,8 @@ components and verify the actual window against the reference at each affected d
   list usable and refresh it when the scan completes, stops or fails.
 - The rail has a menu control and a prominent folder-import action below it, followed by a 24dp
   gap before primary destinations. A collapsed rail displays labels below icons; expanded
-  navigation uses a selection pill fitted to its icon and label. The menu and import icon
-  keep the same horizontal and vertical anchors while the rail expands. The import button
+  navigation uses a selection pill fitted to its icon and label. The menu moves beside
+  the brand while the import icon stays anchored. The import button
   expands to fit its icon and label. At constrained widths, expanded navigation overlays
   content with a scrim, closes on
   selection/Escape and restores focus.

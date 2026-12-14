@@ -1,14 +1,99 @@
+import 'dart:math' as math;
+
 import 'package:material_navigation/material_navigation.dart' as nav;
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:window_manager/window_manager.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../window/window_app_bar.dart';
 import 'shizuku_layout.dart';
 import 'shizuku_scroll_behavior.dart';
 
+const _margin = 20.0;
+const _menuGap = 8.0;
+const _importPadding = EdgeInsetsDirectional.only(start: 16, end: 20);
+const _importGap = 8.0;
+
+class AppNavigationLayout {
+  const AppNavigationLayout._(
+    this.destinations,
+    this.brandWidth,
+    this.expandedWidth,
+  );
+
+  final List<nav.NavigationDestination> destinations;
+  final double brandWidth;
+  final double expandedWidth;
+
+  factory AppNavigationLayout.of(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final destinations = [
+      nav.NavigationDestination(
+        icon: const Icon(
+          Symbols.library_music_rounded,
+          key: ValueKey('library-destination'),
+        ),
+        selectedIcon: const Icon(
+          Symbols.library_music_rounded,
+          fill: 1,
+          key: ValueKey('library-destination'),
+        ),
+        label: strings.library,
+      ),
+      nav.NavigationDestination(
+        icon: const Icon(
+          Symbols.folder_rounded,
+          key: ValueKey('folders-destination'),
+        ),
+        selectedIcon: const Icon(
+          Symbols.folder_rounded,
+          fill: 1,
+          key: ValueKey('folders-destination'),
+        ),
+        label: strings.folders,
+      ),
+    ];
+    final brandWidth = WindowBrand.widthOf(context);
+    final headerWidth = brandWidth + _menuGap + windowControlSize;
+    final fab = FloatingActionButtonTheme.of(context);
+    final labelStyle =
+        fab.extendedTextStyle ?? Theme.of(context).textTheme.labelLarge!;
+    final labelWidth = TextPainter.computeWidth(
+      text: TextSpan(
+        text: strings.importFolder,
+        style: MediaQuery.boldTextOf(context)
+            ? labelStyle.copyWith(fontWeight: FontWeight.bold)
+            : labelStyle,
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.maybeLocaleOf(context),
+    );
+    final importWidth =
+        _importPadding.horizontal +
+        (fab.iconSize ?? 24) +
+        _importGap +
+        labelWidth;
+    final style = nav.NavigationRailStyle.of(
+      context,
+      nav.NavigationRailStyle(
+        expandedMinWidth: 2 * _margin + math.max(headerWidth, importWidth),
+        expandedPillHorizontalMargin: _margin,
+      ),
+    );
+    final width = style
+        .widthForDestinations(context, destinations)
+        .ceilToDouble();
+    return AppNavigationLayout._(destinations, brandWidth, width);
+  }
+}
+
 class AppNavigation extends StatefulWidget {
   const AppNavigation({
+    required this.layout,
     required this.wide,
+    required this.nativeRegions,
     required this.selectedIndex,
     required this.onDestinationSelected,
     required this.onImport,
@@ -18,7 +103,9 @@ class AppNavigation extends StatefulWidget {
     super.key,
   });
 
+  final AppNavigationLayout layout;
   final bool wide;
+  final bool nativeRegions;
   final int? selectedIndex;
   final ValueChanged<int> onDestinationSelected;
   final VoidCallback? onImport;
@@ -64,7 +151,7 @@ class _AppNavigationState extends State<AppNavigation> {
       selectedIndex: widget.selectedIndex,
       onDestinationSelected: widget.onDestinationSelected,
       minWidth: navigationRailWidth,
-      expandedWidth: expandedNavigationWidth,
+      expandedWidth: widget.layout.expandedWidth,
       expandedIndicatorSize: nav.NavigationIndicatorSize.label,
       motion: motion,
       modalMotion: reducedMotion
@@ -76,40 +163,36 @@ class _AppNavigationState extends State<AppNavigation> {
         topSpace: 0,
         fabSpace: 0,
         headerSpace: 24,
+        expandedPillHorizontalMargin: _margin,
       ),
+      pinLeading: false,
       leading: Builder(
         builder: (context) {
           final rail = _rail = nav.NavigationRail.of(context);
-          return ValueListenableBuilder<bool>(
-            valueListenable: rail.openListenable,
-            builder: (context, open, _) => SizedBox(
-              height: windowAppBarHeight + 4,
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: windowAppBarTopPadding),
-                  child: IconButton(
-                    key: const ValueKey('navigation-menu'),
-                    focusNode: widget.menuFocus,
-                    tooltip: open
-                        ? strings.collapseNavigation
-                        : strings.navigation,
-                    style: IconButton.styleFrom(
-                      fixedSize: const Size.square(windowControlSize),
-                    ),
-                    onPressed: () {
-                      widget.menuFocus?.requestFocus();
-                      FocusManager.instance.applyFocusChangesIfNeeded();
-                      if (widget.wide) {
-                        rail.toggle();
-                      } else {
-                        rail.toggleModal();
-                      }
-                    },
-                    icon: Icon(
-                      open ? Symbols.menu_open_rounded : Symbols.menu_rounded,
-                    ),
-                  ),
+          return _RailHeader(
+            rail: rail,
+            layout: widget.layout,
+            nativeRegions: widget.nativeRegions,
+            menu: ValueListenableBuilder<bool>(
+              valueListenable: rail.openListenable,
+              builder: (context, open, _) => IconButton(
+                key: const ValueKey('navigation-menu'),
+                focusNode: widget.menuFocus,
+                tooltip: open ? strings.collapseNavigation : strings.navigation,
+                style: IconButton.styleFrom(
+                  fixedSize: const Size.square(windowControlSize),
+                ),
+                onPressed: () {
+                  widget.menuFocus?.requestFocus();
+                  FocusManager.instance.applyFocusChangesIfNeeded();
+                  if (widget.wide) {
+                    rail.toggle();
+                  } else {
+                    rail.toggleModal();
+                  }
+                },
+                icon: Icon(
+                  open ? Symbols.menu_open_rounded : Symbols.menu_rounded,
                 ),
               ),
             ),
@@ -143,10 +226,12 @@ class _AppNavigationState extends State<AppNavigation> {
                         widget.onImport!();
                       },
                 extendedPadding: EdgeInsetsDirectional.only(
-                  start: 16,
-                  end: 16 + 4 * progress,
+                  start: _importPadding.start,
+                  end:
+                      _importPadding.start +
+                      (_importPadding.end - _importPadding.start) * progress,
                 ),
-                extendedIconLabelSpacing: 8 * progress,
+                extendedIconLabelSpacing: _importGap * progress,
                 icon: const Icon(Symbols.create_new_folder_rounded),
                 label: ClipRect(
                   child: Align(
@@ -163,32 +248,7 @@ class _AppNavigationState extends State<AppNavigation> {
           );
         },
       ),
-      destinations: [
-        nav.NavigationDestination(
-          icon: const Icon(
-            Symbols.library_music_rounded,
-            key: ValueKey('library-destination'),
-          ),
-          selectedIcon: const Icon(
-            Symbols.library_music_rounded,
-            fill: 1,
-            key: ValueKey('library-destination'),
-          ),
-          label: strings.library,
-        ),
-        nav.NavigationDestination(
-          icon: const Icon(
-            Symbols.folder_rounded,
-            key: ValueKey('folders-destination'),
-          ),
-          selectedIcon: const Icon(
-            Symbols.folder_rounded,
-            fill: 1,
-            key: ValueKey('folders-destination'),
-          ),
-          label: strings.folders,
-        ),
-      ],
+      destinations: widget.layout.destinations,
       trailing: Align(
         alignment: AlignmentDirectional.centerStart,
         child: SizedBox(
@@ -215,6 +275,77 @@ class _AppNavigationState extends State<AppNavigation> {
     return ScrollConfiguration(
       behavior: const ShizukuScrollBehavior(showScrollbars: false),
       child: FocusTraversalGroup(child: navigationRail),
+    );
+  }
+}
+
+class _RailHeader extends StatelessWidget {
+  const _RailHeader({
+    required this.rail,
+    required this.layout,
+    required this.menu,
+    required this.nativeRegions,
+  });
+
+  final nav.NavigationRailHandle rail;
+  final AppNavigationLayout layout;
+  final Widget menu;
+  final bool nativeRegions;
+
+  @override
+  Widget build(BuildContext context) {
+    const collapsedInset = (navigationRailWidth - windowControlSize) / 2;
+    final expandedInset =
+        layout.expandedWidth -
+        _margin -
+        layout.brandWidth -
+        _menuGap -
+        windowControlSize;
+    return SizedBox(
+      height: windowAppBarHeight + 4,
+      child: AnimatedBuilder(
+        animation: rail.expandAnimation,
+        child: menu,
+        builder: (context, button) {
+          final t = rail.expandAnimation.value;
+          final end = collapsedInset + (expandedInset - collapsedInset) * t;
+          final reveal = const Interval(.45, 1).transform(t);
+          return Stack(
+            children: [
+              if (nativeRegions)
+                Positioned.fill(
+                  bottom: 4,
+                  child: DragToMoveArea(child: const SizedBox.expand()),
+                ),
+              PositionedDirectional(
+                top: windowAppBarTopPadding,
+                end: end,
+                child: button!,
+              ),
+              if (reveal > 0)
+                PositionedDirectional(
+                  start: _margin,
+                  end: end + windowControlSize + _menuGap,
+                  height: windowAppBarHeight,
+                  top: 0,
+                  child: IgnorePointer(
+                    child: Opacity(
+                      opacity: reveal,
+                      child: ClipRect(
+                        child: OverflowBox(
+                          alignment: AlignmentDirectional.centerStart,
+                          minWidth: 0,
+                          maxWidth: layout.brandWidth,
+                          child: const WindowBrand(),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
     );
   }
 }

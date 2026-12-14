@@ -60,6 +60,14 @@ class _AppBrowserState extends State<AppBrowser> {
   );
   late final _search = TextEditingController()..addListener(_updateSearch);
 
+  late AppNavigationLayout _navigation;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _navigation = AppNavigationLayout.of(context);
+  }
+
   void _updateSearch() {
     // A Windows IME can insert separators into the pre-edit string.
     // Committing may change only the composing range, leaving the text intact.
@@ -127,7 +135,9 @@ class _AppBrowserState extends State<AppBrowser> {
           builder: (context, constraints) => Row(
             children: [
               AppNavigation(
+                layout: _navigation,
                 wide: constraints.maxWidth >= 1000,
+                nativeRegions: widget.nativeRegions,
                 menuFocus: _menuFocus,
                 importFocus: _importFocus,
                 selectedIndex: _settings ? null : _browser.destination.index,
@@ -144,6 +154,10 @@ class _AppBrowserState extends State<AppBrowser> {
                 child: Column(
                   children: [
                     WindowAppBar(
+                      browser: (
+                        width: constraints.maxWidth,
+                        railWidth: _navigation.expandedWidth,
+                      ),
                       nativeRegions: widget.nativeRegions,
                       search: _settings
                           ? null
@@ -159,7 +173,7 @@ class _AppBrowserState extends State<AppBrowser> {
                           breakpointConstraints: BoxConstraints(
                             minWidth:
                                 (constraints.maxWidth -
-                                        expandedNavigationWidth -
+                                        _navigation.expandedWidth -
                                         16)
                                     .clamp(0.0, double.infinity),
                             maxWidth:

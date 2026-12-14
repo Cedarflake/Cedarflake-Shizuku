@@ -1097,7 +1097,7 @@ void main() {
   testWidgets('navigation overshoot keeps an inline queue interactive', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(1157, 800);
+    tester.view.physicalSize = const Size(1300, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -1107,6 +1107,16 @@ void main() {
     final track = find.byKey(const ValueKey('track-0'));
     final menu = find.byKey(const ValueKey('navigation-menu'));
     final rail = find.byKey(const ValueKey('navigation-rail'));
+    // Measure at rest, then exercise the breakpoint on both sides of the spring.
+    await tester.tap(menu);
+    await finishTransitions(tester);
+    final expanded = tester.getSize(rail).width.roundToDouble();
+    await tester.tap(menu);
+    await finishTransitions(tester);
+    const contentWithQueue = 504 + 376 + 16;
+    final breakpoint = expanded + contentWithQueue;
+    tester.view.physicalSize = Size(breakpoint + 1, 800);
+    await finishTransitions(tester);
     final modalFrames = <int>[];
     var widestRail = 0.0;
     expect(track.hitTestable(), findsOneWidget);
@@ -1122,14 +1132,14 @@ void main() {
         modalFrames.add(frame);
       }
     }
-    expect(widestRail, greaterThan(260));
+    expect(widestRail, greaterThan(tester.getSize(rail).width));
     expect(modalFrames, isEmpty, reason: 'Rail peaked at $widestRail px');
     expect(track.hitTestable(), findsOneWidget);
     expect(tester.widget<IconButton>(menu).focusNode?.hasFocus, isTrue);
-    tester.view.physicalSize = const Size(1155, 800);
+    tester.view.physicalSize = Size(breakpoint - 1, 800);
     await finishTransitions(tester);
     expect(track.hitTestable(), findsNothing);
-    tester.view.physicalSize = const Size(1157, 800);
+    tester.view.physicalSize = Size(breakpoint + 1, 800);
     await finishTransitions(tester);
     expect(track.hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);

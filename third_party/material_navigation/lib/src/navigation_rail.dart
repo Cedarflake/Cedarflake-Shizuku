@@ -139,6 +139,7 @@ class NavigationRail extends StatefulWidget {
     this.groupAlignment,
     this.labelBehavior = NavigationLabelBehavior.all,
     this.leading,
+    this.pinLeading = true,
     this.floatingActionButton,
     this.trailing,
     this.expandedBody,
@@ -247,6 +248,10 @@ class NavigationRail extends StatefulWidget {
   /// A widget pinned at the very top of the rail, such as a menu button that
   /// toggles the rail open, or a custom header.
   final Widget? leading;
+
+  /// Whether [leading] stays centered within the collapsed rail width.
+  /// Set to false to give the header the current rail width instead.
+  final bool pinLeading;
 
   /// A widget shown just below the [leading] widget. Usually a [FloatingActionButton].
   final Widget? floatingActionButton;
@@ -563,30 +568,7 @@ class _NavigationRailState extends State<NavigationRail>
   double _expandedWidth(BuildContext context, NavigationRailStyle style) {
     final fixed = widget.expandedWidth ?? style.expandedWidth;
     if (fixed != null) return fixed;
-    final labelStyle = style.horizontalLabelStyle!
-        .copyWith(fontWeight: style.activeLabelWeight);
-    final textDirection = Directionality.of(context);
-    final textScaler = MediaQuery.textScalerOf(context);
-    final locale = Localizations.maybeLocaleOf(context);
-    final boldText = MediaQuery.boldTextOf(context);
-    var widest = 0.0;
-    for (final destination in widget.destinations) {
-      widest = math.max(
-          widest,
-          measureLabel(destination.label,
-                  style: labelStyle,
-                  textDirection: textDirection,
-                  textScaler: textScaler,
-                  locale: locale,
-                  boldText: boldText)
-              .width);
-    }
-    final fit = 2 * style.expandedPillHorizontalMargin! +
-        _besideLabelStart(style) +
-        widest +
-        style.horizontalTrailingSpace!;
-    final min = style.expandedMinWidth!;
-    return fit.clamp(min, math.max(min, style.expandedMaxWidth!));
+    return style.widthForDestinations(context, widget.destinations);
   }
 
   // Pins a top widget to a collapsed-width box at the rail's start, centered — so
@@ -712,7 +694,11 @@ class _NavigationRailState extends State<NavigationRail>
               mainAxisSize: MainAxisSize.min,
               children: [
                 SizedBox(height: style.topSpace),
-                if (widget.leading != null) _pinned(widget.leading!, minWidth),
+                if (widget.leading != null)
+                  if (widget.pinLeading)
+                    _pinned(widget.leading!, minWidth)
+                  else
+                    widget.leading!,
                 if (widget.floatingActionButton != null) ...[
                   if (widget.leading != null) SizedBox(height: style.fabSpace),
                   Align(
@@ -1135,6 +1121,36 @@ class NavigationRailStyle extends ThemeExtension<NavigationRailStyle>
     this.labelTextStyle,
     this.selectionDuration,
   });
+
+  /// Measures the expanded destination list using this resolved style.
+  /// Use [NavigationRailStyle.of] to resolve defaults before calling this.
+  double widthForDestinations(
+      BuildContext context, List<NavigationDestination> destinations) {
+    final labelStyle = horizontalLabelStyle!
+        .copyWith(fontWeight: activeLabelWeight);
+    final textDirection = Directionality.of(context);
+    final textScaler = MediaQuery.textScalerOf(context);
+    final locale = Localizations.maybeLocaleOf(context);
+    final boldText = MediaQuery.boldTextOf(context);
+    var widest = 0.0;
+    for (final destination in destinations) {
+      widest = math.max(
+          widest,
+          measureLabel(destination.label,
+                  style: labelStyle,
+                  textDirection: textDirection,
+                  textScaler: textScaler,
+                  locale: locale,
+                  boldText: boldText)
+              .width);
+    }
+    final fit = 2 * expandedPillHorizontalMargin! +
+        _besideLabelStart(this) +
+        widest +
+        horizontalTrailingSpace!;
+    final min = expandedMinWidth!;
+    return fit.clamp(min, math.max(min, expandedMaxWidth!));
+  }
 
   /// The complete Material 3 Expressive rail.
   ///

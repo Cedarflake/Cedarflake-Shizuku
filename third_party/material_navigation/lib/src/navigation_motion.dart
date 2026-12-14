@@ -122,7 +122,8 @@ class _SpringMotion extends NavigationMotion {
   @override
   TickerFuture animateTo(AnimationController controller, double target) =>
       controller.animateWith(
-        SpringSimulation(spring, controller.value, target, controller.velocity),
+        SpringSimulation(spring, controller.value, target, controller.velocity,
+            snapToEnd: true),
       );
 
   @override

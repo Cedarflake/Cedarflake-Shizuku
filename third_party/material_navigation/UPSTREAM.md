@@ -11,7 +11,11 @@ modal dismissal and focus lifecycle.
 
 ## Local patch
 
-Only `lib/src/navigation_rail.dart` differs from the published source:
+Local changes in `lib/src/navigation_rail.dart` and `lib/src/navigation_motion.dart`:
+
+- The spring uses Flutter's `snapToEnd` to finish at the exact target. This preserves
+  overshoot during motion and prevents residual rail width from affecting layout
+  after a window resize.
 
 - Inline rail width follows the existing raw spring instead of the monotonically settled
   animation. Width stays non-negative, including when a closing spring undershoots.
@@ -20,12 +24,18 @@ Only `lib/src/navigation_rail.dart` differs from the published source:
 - `NavigationRailHandle.spatialAnimation` exposes the existing controller's read-only
   animation for slot geometry. The existing `expandAnimation` contract stays bounded and
   settled for opacity, curves and destination reveals.
+- `NavigationRailStyle.widthForDestinations` exposes the existing automatic fit
+  calculation on a resolved style. The title bar and queue can share the rail's target
+  width before its animation starts.
 - The unused settled inline-width animation is removed.
+- `pinLeading` defaults to the upstream pinned header. Disabling it gives the leading
+  widget the current rail width so an end-aligned button stays inside the hit-test
+  bounds of both the inline rail and the modal overlay.
 
 Upstream 0.1.1 filters spring overshoot from the inline width and public expansion progress.
 Its public motion/style configuration cannot opt into unfiltered spatial progress. This patch
 keeps that change at the component boundary rather than adding another application controller.
 
-Remove this copy when an upstream release exposes equivalent spatial geometry support.
+Remove this copy when an upstream release supports equivalent spatial geometry and full-width headers.
 Restore the hosted dependency and verify inline/modal expansion, reversal, slot layout,
 keyboard focus and reduced motion before removing the patch.

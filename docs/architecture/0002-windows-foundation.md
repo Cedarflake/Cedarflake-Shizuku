@@ -61,9 +61,13 @@ Expressive rail. Inspect the pub.dev 0.1.1 archive rather than assuming its olde
 is equivalent: the release includes modal keyboard dismissal, focus restoration and semantics.
 Application composition supplies the menu, standard FAB and bottom settings icon button through
 its slots, using the rail's own animation. Pass zero-duration motion when reduced animation is requested.
-Keep the menu in the fixed-width `leading` slot and the standard extended FAB in its own
-`floatingActionButton` slot. The menu and import icon retain their anchors during expansion;
-the FAB label reveals with the rail's animation and its width follows the content.
+Keep the menu in the `leading` slot and the standard extended FAB in its own
+`floatingActionButton` slot. The local `pinLeading: false` option gives the header real layout
+and hit-test bounds across the rail. Upstream pins this slot to the collapsed width, which
+prevents an end-aligned collapse action. Use the same menu button and focus node throughout
+the transition. The import icon stays anchored while its label reveals with the rail.
+Use the component's destination measurement with the brand and import widths as the
+minimum. Share the resolved width with the search bar and queue breakpoint calculation.
 Validate the package's modal and scaled-text behavior in the integrated application before
 accepting an upgrade.
 
