@@ -10,6 +10,7 @@ import '../../../app/presentation/shizuku_scroll_behavior.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/library_controller.dart';
 import '../application/library_gateway.dart';
+import '../application/scan_issue_window.dart';
 import '../domain/library_snapshot.dart';
 
 Future<void> showScanIssues(
@@ -18,7 +19,7 @@ Future<void> showScanIssues(
   SourceSummary source, {
   bool retryAll = false,
 }) async {
-  final List<ScanIssue> issues;
+  final ScanIssuePage issues;
   try {
     issues = await controller.scanIssues(source);
   } catch (_) {
@@ -33,7 +34,7 @@ Future<void> showScanIssues(
     }
     return;
   }
-  if (!context.mounted || controller.isRetiring || issues.isEmpty) return;
+  if (!context.mounted || controller.isRetiring || issues.total == 0) return;
   await showDialog<void>(
     context: context,
     builder: (context) => _ScanIssuesDialog(
@@ -56,14 +57,14 @@ class _ScanIssuesDialog extends StatefulWidget {
   final LibraryController controller;
   final SourceSummary source;
   final bool retryAll;
-  final List<ScanIssue> issues;
+  final ScanIssuePage issues;
 
   @override
   State<_ScanIssuesDialog> createState() => _ScanIssuesDialogState();
 }
 
 class _ScanIssuesDialogState extends State<_ScanIssuesDialog> {
-  late List<ScanIssue> issues = widget.issues;
+  late final ScanIssueWindow issues;
   bool _running = false;
   bool _stopping = false;
   String? _message;
@@ -74,6 +75,10 @@ class _ScanIssuesDialogState extends State<_ScanIssuesDialog> {
   @override
   void initState() {
     super.initState();
+    issues = ScanIssueWindow(
+      widget.issues,
+      (page) => widget.controller.scanIssues(widget.source, page: page),
+    )..addListener(_onPage);
     if (widget.retryAll && _online) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && ModalRoute.of(context)?.isCurrent == true) {
@@ -81,6 +86,14 @@ class _ScanIssuesDialogState extends State<_ScanIssuesDialog> {
         }
       });
     }
+  }
+
+  void _onPage() => setState(() {});
+
+  @override
+  void dispose() {
+    issues.dispose();
+    super.dispose();
   }
 
   Future<void> _reveal(ScanIssue issue) async {
@@ -98,46 +111,39 @@ class _ScanIssuesDialogState extends State<_ScanIssuesDialog> {
     if (_running) return;
     final strings = AppLocalizations.of(context);
     final controller = widget.controller;
+    issues.pause();
     setState(() {
       _action++;
       _running = true;
       _message = strings.retryingIssues;
     });
+    String? message;
     try {
-      final result = await controller.retryScanIssues(
+      final remaining = await controller.retryScanIssues(
         widget.source,
         issue: issue,
       );
-      if (!mounted) return;
-      issues = result.issues;
-      _message = issues.isEmpty
-          ? null
-          : issue == null
-          ? strings.issuesRemaining(result.remaining)
-          : result.remaining == 0
+      message = issue == null
+          ? strings.issuesRetried
+          : remaining == 0
           ? strings.issueResolved
           : strings.issueUnresolved;
     } catch (error) {
-      if (!mounted || controller.isRetiring) return;
-      _message = switch (error) {
+      message = switch (error) {
         LibraryFailure(code: 'stopped') => strings.retryStopped,
         LibraryFailure(code: 'unavailable') => strings.folderUnavailable,
         LibraryFailure(code: 'busy') => strings.scanRunning,
         _ => strings.retryIssuesUnavailable,
       };
-      try {
-        issues = await controller.scanIssues(widget.source);
-      } catch (_) {
-        // Keep the last list available for a later retry.
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _running = false;
-          _stopping = false;
-        });
-      }
     }
+    if (!mounted || controller.isRetiring) return;
+    await issues.reload();
+    if (!mounted) return;
+    setState(() {
+      _message = issues.total == 0 ? null : message;
+      _running = false;
+      _stopping = false;
+    });
   }
 
   Future<void> _stop() async {
@@ -170,7 +176,15 @@ class _ScanIssuesDialogState extends State<_ScanIssuesDialog> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(strings.scanIssues),
-              if (_message != null)
+              Text(
+                strings.scanIssueCount(issues.total),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              if (issues.failed && !_running)
+                TextButton(onPressed: issues.reload, child: Text(strings.retry))
+              else if (_message != null)
                 Semantics(
                   liveRegion: true,
                   child: Text(
@@ -186,27 +200,30 @@ class _ScanIssuesDialogState extends State<_ScanIssuesDialog> {
         contentPadding: const EdgeInsets.symmetric(vertical: 16),
         content: SizedBox(
           width: 488,
-          child: issues.isEmpty
+          child: issues.total == 0
               ? Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: Text(strings.noScanIssues),
                 )
               : ListView.separated(
+                  physics: const _IssueListPhysics(),
                   shrinkWrap: true,
                   primary: false,
                   padding: ShizukuScrollBehavior.contentPadding(horizontal: 24),
-                  itemCount: issues.length == ScanIssue.displayLimit
-                      ? issues.length + 1
-                      : issues.length,
+                  itemCount: issues.total,
                   separatorBuilder: (_, _) => const Divider(height: 32),
                   itemBuilder: (context, index) {
-                    if (index == issues.length) {
-                      return Text(
-                        strings.scanIssueLimit(ScanIssue.displayLimit),
-                        style: theme.textTheme.bodySmall,
+                    final issue = issues.itemAt(index);
+                    if (issue == null) {
+                      return SizedBox(
+                        height: 88,
+                        child: Center(
+                          child: issues.failed
+                              ? Text(strings.scanIssuesUnavailable)
+                              : const LinearProgressIndicator(),
+                        ),
                       );
                     }
-                    final issue = issues[index];
                     final reason = switch (issue.kind) {
                       ScanIssueKind.skipped => strings.skippedFile,
                       ScanIssueKind.metadata => strings.unreadableMetadata,
@@ -214,6 +231,7 @@ class _ScanIssuesDialogState extends State<_ScanIssuesDialog> {
                       ScanIssueKind.unplayable => strings.audioPlaybackFailed,
                     };
                     return Column(
+                      key: ValueKey(issue.path),
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
@@ -266,7 +284,7 @@ class _ScanIssuesDialogState extends State<_ScanIssuesDialog> {
               onPressed: _stopping ? null : _stop,
               child: Text(strings.stopScan),
             )
-          else if (_online && issues.isNotEmpty)
+          else if (_online && issues.total > 0)
             TextButton(onPressed: _retry, child: Text(strings.retryAllIssues)),
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -274,6 +292,36 @@ class _ScanIssuesDialogState extends State<_ScanIssuesDialog> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _IssueListPhysics extends ScrollPhysics {
+  const _IssueListPhysics({super.parent});
+
+  @override
+  _IssueListPhysics applyTo(ScrollPhysics? ancestor) =>
+      _IssueListPhysics(parent: buildParent(ancestor));
+
+  @override
+  double adjustPositionForNewDimensions({
+    required ScrollMetrics oldPosition,
+    required ScrollMetrics newPosition,
+    required bool isScrolling,
+    required double velocity,
+  }) {
+    // A thumb drag can reach the estimated end before the last paths wrap.
+    if (oldPosition.maxScrollExtent > 0 &&
+        newPosition.pixels == oldPosition.maxScrollExtent &&
+        newPosition.maxScrollExtent.isFinite &&
+        newPosition.maxScrollExtent > oldPosition.maxScrollExtent) {
+      return newPosition.maxScrollExtent;
+    }
+    return super.adjustPositionForNewDimensions(
+      oldPosition: oldPosition,
+      newPosition: newPosition,
+      isScrolling: isScrolling,
+      velocity: velocity,
     );
   }
 }

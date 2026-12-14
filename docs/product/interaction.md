@@ -157,9 +157,10 @@ The library stays usable during scanning. If a folder has unresolved file issues
 result offers View. Place an amber warning button immediately before the folder's overflow
 button while issues or confirmed missing songs need attention. Its menu offers issue details,
 Retry all and the applicable cleanup actions. Hide the button once resolved and keep all
-overflow buttons aligned. Show affected names, reasons and selectable paths for up to
-100 entries. File Explorer selects a file or opens a directory. Retry checks one entry.
-Retry all covers the source's entire issue list, including entries beyond the display limit.
+overflow buttons aligned. Show the unresolved count beside the dialog title. The continuous
+list exposes every issue with its file name, reason and selectable path. File Explorer
+selects a file or opens a directory. Retry checks one entry and keeps the list near that entry.
+Retry all covers the entire source, including entries that have not been displayed.
 Stop preserves completed work. Refresh the remaining issues without starting playback,
 rebuilding the queue or advancing a paused folder scan.
 Keep the folder list free of inline issue summaries. A single unreadable file does not fail

@@ -3,7 +3,7 @@ import '../domain/library_snapshot.dart';
 abstract interface class LibraryGateway {
   Stream<void> get changes;
   Future<LibrarySnapshot> snapshot();
-  Future<List<ScanIssue>> scanIssues(int sourceId);
+  Future<ScanIssuePage> scanIssues(int sourceId, {int page = 0});
   Future<int> retryScanIssues(SourceSummary source, {String? path});
   Future<int?> reviewIssues();
   Future<void> retryTrack(int id);

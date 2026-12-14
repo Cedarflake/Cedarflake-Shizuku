@@ -799,11 +799,11 @@ abstract class AppLocalizations {
   /// **'本次扫描的问题已全部解决'**
   String get noScanIssues;
 
-  /// No description provided for @issuesRemaining.
+  /// No description provided for @issuesRetried.
   ///
   /// In zh, this message translates to:
-  /// **'仍有 {count} 项问题'**
-  String issuesRemaining(int count);
+  /// **'已重试'**
+  String get issuesRetried;
 
   /// No description provided for @retryIssuesUnavailable.
   ///
@@ -931,11 +931,11 @@ abstract class AppLocalizations {
   /// **'暂时无法查看扫描问题'**
   String get scanIssuesUnavailable;
 
-  /// No description provided for @scanIssueLimit.
+  /// No description provided for @scanIssueCount.
   ///
   /// In zh, this message translates to:
-  /// **'最多显示 {count} 项'**
-  String scanIssueLimit(int count);
+  /// **'{count} 项'**
+  String scanIssueCount(int count);
 
   /// No description provided for @skippedFile.
   ///

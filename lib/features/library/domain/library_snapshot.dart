@@ -94,9 +94,21 @@ class TrackSummary {
   final bool unplayable;
 }
 
-class ScanIssue {
-  static const displayLimit = 100;
+class ScanIssuePage {
+  const ScanIssuePage({
+    required this.number,
+    required this.total,
+    required this.items,
+  });
+  const ScanIssuePage.empty() : this(number: 0, total: 0, items: const []);
 
+  static const size = 100;
+  final int number;
+  final int total;
+  final List<ScanIssue> items;
+}
+
+class ScanIssue {
   const ScanIssue({
     required this.sourceId,
     required this.path,

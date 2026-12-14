@@ -396,9 +396,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noScanIssues => '本次扫描的问题已全部解决';
 
   @override
-  String issuesRemaining(int count) {
-    return '仍有 $count 项问题';
-  }
+  String get issuesRetried => '已重试';
 
   @override
   String get retryIssuesUnavailable => '暂时无法重试';
@@ -464,8 +462,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scanIssuesUnavailable => '暂时无法查看扫描问题';
 
   @override
-  String scanIssueLimit(int count) {
-    return '最多显示 $count 项';
+  String scanIssueCount(int count) {
+    return '$count 项';
   }
 
   @override

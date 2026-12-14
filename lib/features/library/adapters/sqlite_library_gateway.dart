@@ -150,11 +150,9 @@ class SqliteLibraryGateway implements SynchronizedLibraryGateway {
   }
 
   @override
-  Future<List<ScanIssue>> scanIssues(int sourceId) async => List.unmodifiable(
-    ((await _call('scanIssues', sourceId)) as List).map(
-      (row) => ScanIssue.fromMap(Map<Object?, Object?>.from(row as Map)),
-    ),
-  );
+  Future<ScanIssuePage> scanIssues(int sourceId, {int page = 0}) async =>
+      await _call('scanIssues', (sourceId, page)) as ScanIssuePage;
+
   @override
   Future<int> retryScanIssues(SourceSummary source, {String? path}) async {
     if (_closing) throw const LibraryFailure('stopped');
@@ -241,6 +239,25 @@ typedef _CatalogUpdate = ({
   List<SourceSummary> sources,
   List<TrackSummary>? tracks,
 });
+
+ScanIssuePage _readIssuePage(Database db, int source, int page) {
+  const filter = "FROM issues WHERE source_id=? AND code<>'dismissed'";
+  final total =
+      db.select('SELECT count(*) AS n $filter', [source]).single['n'] as int;
+  if (total == 0) return const ScanIssuePage.empty();
+
+  // A retry can remove the last item on the page being viewed.
+  final number = page.clamp(0, (total - 1) ~/ ScanIssuePage.size);
+  final rows = db.select(
+    'SELECT source_id,path,code $filter ORDER BY path_key LIMIT ? OFFSET ?',
+    [source, ScanIssuePage.size, number * ScanIssuePage.size],
+  );
+  return ScanIssuePage(
+    number: number,
+    total: total,
+    items: List.unmodifiable(rows.map(ScanIssue.fromMap)),
+  );
+}
 
 List<TrackSummary> _readTracks(Database db) {
   final statement = db.prepare(
@@ -531,14 +548,8 @@ void _libraryWorker((SendPort, String) arguments) {
                 : _readTracks(db),
           );
         case 'scanIssues':
-          value = db
-              .select(
-                'SELECT source_id,path,code FROM issues '
-                "WHERE source_id=? AND code<>'dismissed' ORDER BY path_key LIMIT ?",
-                [request['argument'] as int, ScanIssue.displayLimit],
-              )
-              .map((row) => Map<String, Object?>.from(row))
-              .toList();
+          final (source, page) = request['argument'] as (int, int);
+          value = _readIssuePage(db, source, page);
         case 'retryScanIssues':
           if (retiring || generation != stopGeneration) {
             throw const LibraryFailure('stopped');

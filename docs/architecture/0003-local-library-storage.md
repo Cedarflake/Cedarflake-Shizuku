@@ -39,11 +39,16 @@ retaining transactions, unique constraints and an explicit repository boundary.
 - One import runs at a time. Durable work is held in SQLite. Publish the complete ordered
   track metadata snapshot on catalog changes and reuse it for playback. Rows and artwork load
   on demand. Progress-only updates reuse the previous track list.
-  Each of the up to 128 sources reports whether it has issues. Fetch up to 100 details on demand
-  for the selected source. Progress publication is throttled.
+  Each of the up to 128 sources reports whether it has issues. For the selected source, the worker
+  returns the unresolved count and up to 100 records in path-key order per read. The dialog
+  caches at most three batches and refreshes the visible range after a retry.
+  Flutter's default range maintenance keeps offsets in bounds but can leave a gap when
+  wrapped paths increase the estimated extent. Use [ScrollPhysics.adjustPositionForNewDimensions](https://api.flutter.dev/flutter/widgets/ScrollPhysics/adjustPositionForNewDimensions.html)
+  to keep a view already at the end aligned with the last issue.
+  Progress publication is throttled.
 - Manual issue recovery snapshots the selected paths in the worker's temporary queue.
-  It shares the scanner's exclusion, cancellation and publication rules. The display limit
-  does not truncate the selection. Preserve durable scan work and unrelated sources.
+  It shares the scanner's exclusion, cancellation and publication rules. Batch boundaries
+  do not truncate the selection. Preserve durable scan work and unrelated sources.
 - Song information resolves the catalog path at invocation. An isolated read reuses the
   bounded tag parser and a paused, local-only libmpv client. Reject changed file snapshots,
   close the client and discard late results after the dialog closes. This read has no

@@ -82,14 +82,14 @@ void main() {
     final ids = library.snapshot.tracks.map((t) => t.id).toSet();
     final source = library.snapshot.sources.single;
     expect(source.hasIssues, isTrue);
-    final issue = (await library.scanIssues(source)).first;
+    final issue = (await library.scanIssues(source)).items.first;
     final issueName = find.text(p.basename(issue.path));
     await tester.tap(find.byType(SnackBarAction).hitTestable());
     await tester.pumpAndSettle();
     expect(issueName.hitTestable(), findsOneWidget);
-    final close = find.descendant(
-      of: find.byType(AlertDialog),
-      matching: find.byType(TextButton),
+    final close = find.text(
+      MaterialLocalizations.of(tester.element(find.byType(AlertDialog)))
+          .closeButtonLabel,
     );
     await tester.tap(close);
     await tester.pumpAndSettle();
@@ -98,7 +98,7 @@ void main() {
     expect(find.text(music.path), findsOneWidget);
     expect(issueName, findsNothing);
     final menu = find.byKey(ValueKey('source-menu-${source.id}'));
-    await tester.tap(menu);
+    await tester.tap(find.byKey(ValueKey('source-problems-${source.id}')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(ValueKey('source-issues-${source.id}')));
     await tester.pumpAndSettle();

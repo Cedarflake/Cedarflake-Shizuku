@@ -148,20 +148,17 @@ class LibraryController extends ChangeNotifier {
     }
   }
 
-  Future<List<ScanIssue>> scanIssues(SourceSummary source) async {
+  Future<ScanIssuePage> scanIssues(SourceSummary source, {int page = 0}) async {
     if (_disposed || !isReady) throw const LibraryFailure('storage');
     if (!snapshot.sources.any(
       (s) => s.id == source.id && s.path == source.path,
     )) {
-      return const [];
+      return const ScanIssuePage.empty();
     }
-    return _gateway!.scanIssues(source.id);
+    return _gateway!.scanIssues(source.id, page: page);
   }
 
-  Future<({int remaining, List<ScanIssue> issues})> retryScanIssues(
-    SourceSummary source, {
-    ScanIssue? issue,
-  }) async {
+  Future<int> retryScanIssues(SourceSummary source, {ScanIssue? issue}) async {
     if (!isReady || _disposed || importing || snapshot.scanning || stopping) {
       throw const LibraryFailure('busy');
     }
@@ -180,10 +177,7 @@ class LibraryController extends ChangeNotifier {
         path: issue?.path,
       );
       if (_disposed || _retiring) throw const LibraryFailure('stopped');
-      return (
-        remaining: remaining,
-        issues: await gateway.scanIssues(source.id),
-      );
+      return remaining;
     } finally {
       await refresh();
       _retryingIssues = false;

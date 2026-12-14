@@ -192,7 +192,8 @@ void main() {
         snapshot = await library.snapshot();
         expect(snapshot.tracks.single.id, id);
         expect(snapshot.sources.single.hasIssues, isTrue);
-        final issues = await library.scanIssues(snapshot.sources.single.id);
+        final issues = (await library.scanIssues(snapshot.sources.single.id))
+            .items;
         expect(issues.single.path, p.join(music.path, 'broken.mp3'));
         await expectLater(
           library.importFolder(scratch.path),
@@ -241,7 +242,8 @@ void main() {
         expect(snapshot.sources.single.state, SourceScanState.complete);
         expect(snapshot.tracks.single.title, '星の航路');
         expect(snapshot.tracks.single.artworkPath, isNull);
-        final issues = await library.scanIssues(snapshot.sources.single.id);
+        final issues = (await library.scanIssues(snapshot.sources.single.id))
+            .items;
         expect(issues.single.kind, ScanIssueKind.metadata);
         expect(await song.readAsBytes(), bytes);
       } finally {
@@ -344,7 +346,7 @@ void main() {
       );
       expect(restored.unplayable, isFalse);
       expect(
-        (await library.scanIssues(original.sourceId))
+        (await library.scanIssues(original.sourceId)).items
             .map((issue) => issue.path),
         unorderedEquals([broken.path, p.join(music.path, 'offline.mp3')]),
       );
@@ -382,7 +384,7 @@ void main() {
         expect(cleaned.tracks.single.id, kept.id);
         expect(cleaned.sources.single.hasIssues, isFalse);
         expect(cleaned.sources.single.unplayableCount, isZero);
-        expect(await library.scanIssues(source.id), isEmpty);
+        expect((await library.scanIssues(source.id)).items, isEmpty);
         expect(await existing.readAsBytes(), [1, 2, 3]);
         expect(await rejected.readAsBytes(), [4, 5, 6]);
 
@@ -392,7 +394,7 @@ void main() {
         final rescanned = await finished(library);
         expect(rescanned.tracks.single.id, kept.id);
         expect(rescanned.sources.single.hasIssues, isFalse);
-        expect(await library.scanIssues(source.id), isEmpty);
+        expect((await library.scanIssues(source.id)).items, isEmpty);
 
         await existing.writeAsBytes(audio);
         await rejected.writeAsBytes(audio);
@@ -452,7 +454,7 @@ void main() {
         );
         expect((await library.snapshot()).total, 2);
         expect(
-          (await library.scanIssues(confirmed.id)).map((i) => i.path),
+          (await library.scanIssues(confirmed.id)).items.map((i) => i.path),
           contains(song.path),
         );
       } finally {
@@ -491,7 +493,7 @@ void main() {
           isTrue,
         );
         expect(
-          (await library.scanIssues(source.id)).single.path,
+          (await library.scanIssues(source.id)).items.single.path,
           existing.path,
         );
         expect(
@@ -524,48 +526,67 @@ void main() {
     },
   );
 
-  test('source retry reaches hidden issues without rescanning other paths or retiring manual work', () async {
-    final other = await Directory(p.join(scratch.path, 'other')).create();
-    final otherSong = await File(p.join(other.path, 'other.wav'))
-        .writeAsBytes([1, 2, 3]);
-    final library = await SqliteLibraryGateway.open(catalog);
-    final db = sqlite3.open(p.join(catalog, 'library.sqlite'));
-    try {
-      await library.importFolder(music.path);
-      final source = (await finished(library)).sources.single;
-      await library.importFolder(other.path);
-      final second = (await finished(library)).sources.last;
-      await otherSong.writeAsBytes(waveBytes());
-      final folder = await Directory(p.join(music.path, 'z-folder')).create();
-      final nested = await File(p.join(folder.path, '子项.wav'))
-          .writeAsBytes(waveBytes());
-      await File(p.join(music.path, 'unlisted.wav')).writeAsBytes(waveBytes());
-      db.execute("INSERT INTO work VALUES(?,?,'directory')", [
-        source.id,
-        music.path,
-      ]);
-      for (final path in [
-        for (var i = 0; i < ScanIssue.displayLimit; i++)
-          p.join(music.path, '$i.wav'),
-        folder.path,
-      ]) {
+  test(
+    'issue batches share a source count and retry covers unvisited paths',
+    () async {
+      final other = await Directory(p.join(scratch.path, 'other')).create();
+      final otherSong = await File(p.join(other.path, 'other.wav'))
+          .writeAsBytes([1, 2, 3]);
+      final library = await SqliteLibraryGateway.open(catalog);
+      final db = sqlite3.open(p.join(catalog, 'library.sqlite'));
+      try {
+        await library.importFolder(music.path);
+        final source = (await finished(library)).sources.single;
+        await library.importFolder(other.path);
+        final second = (await finished(library)).sources.last;
+        await otherSong.writeAsBytes(waveBytes());
+        final folder = await Directory(p.join(music.path, 'z-folder')).create();
+        final nested = await File(p.join(folder.path, '子项.wav'))
+            .writeAsBytes(waveBytes());
+        await File(p.join(music.path, 'unlisted.wav'))
+            .writeAsBytes(waveBytes());
+        db.execute("INSERT INTO work VALUES(?,?,'directory')", [
+          source.id,
+          music.path,
+        ]);
+        for (final path in [
+          for (var i = 0; i < ScanIssuePage.size; i++)
+            p.join(music.path, '$i.wav'),
+          folder.path,
+        ]) {
+          db.execute(
+            "INSERT INTO issues(source_id,path,path_key,code) VALUES(?,?,?,'inspection')",
+            [source.id, path, Platform.isWindows ? path.toLowerCase() : path],
+          );
+        }
         db.execute(
-          "INSERT INTO issues(source_id,path,path_key,code) VALUES(?,?,?,'inspection')",
-          [source.id, path, Platform.isWindows ? path.toLowerCase() : path],
+          "INSERT INTO issues(source_id,path,path_key,code) VALUES(?,?,?,'dismissed')",
+          [source.id, 'ignored.wav', 'ignored.wav'],
         );
+        final first = await library.scanIssues(source.id);
+        expect(first.total, ScanIssuePage.size + 1);
+        expect(first.items, hasLength(ScanIssuePage.size));
+        expect(first.items.map((i) => i.path), isNot(contains(folder.path)));
+        final last = await library.scanIssues(source.id, page: 1);
+        expect(last.total, first.total);
+        expect(last.items.single.path, folder.path);
+        expect(await library.retryScanIssues(source), ScanIssuePage.size);
+        final after = await library.scanIssues(source.id, page: 1);
+        expect(after.total, ScanIssuePage.size);
+        expect(after.number, 0);
+        expect(after.items, hasLength(ScanIssuePage.size));
+        expect((await library.snapshot()).tracks.single.path, nested.path);
+        expect(
+          (await library.scanIssues(second.id)).items.single.path,
+          otherSong.path,
+        );
+        expect(db.select('SELECT path FROM work').single['path'], music.path);
+      } finally {
+        db.close();
+        await library.close();
       }
-      final visible = await library.scanIssues(source.id);
-      expect(visible, hasLength(ScanIssue.displayLimit));
-      expect(visible.map((i) => i.path), isNot(contains(folder.path)));
-      expect(await library.retryScanIssues(source), ScanIssue.displayLimit);
-      expect((await library.snapshot()).tracks.single.path, nested.path);
-      expect((await library.scanIssues(second.id)).single.path, otherSong.path);
-      expect(db.select('SELECT path FROM work').single['path'], music.path);
-    } finally {
-      db.close();
-      await library.close();
-    }
-  });
+    },
+  );
 
   test(
     'stop and close cancel only the issue retry and retain unfinished work',
@@ -676,7 +697,8 @@ void main() {
           expect(snapshot.total, 1);
           expect(snapshot.tracks.single.title, '星の航路');
           expect(snapshot.tracks.single.artworkPath, isNull);
-          final issues = await library.scanIssues(snapshot.sources.single.id);
+          final issues = (await library.scanIssues(snapshot.sources.single.id))
+              .items;
           expect(issues.single.kind, ScanIssueKind.metadata);
           expect(issues.single.path, song.path);
           expect(await occupied.exists(), isTrue);
@@ -692,7 +714,7 @@ void main() {
           expect(recovered.tracks.single.artworkPath, isNotNull);
           expect(recovered.sources.single.hasIssues, isFalse);
           expect(
-            await library.scanIssues(recovered.sources.single.id),
+            (await library.scanIssues(recovered.sources.single.id)).items,
             isEmpty,
           );
         } finally {
@@ -740,10 +762,13 @@ void main() {
         expect(retained.sources, hasLength(2));
         expect(retained.sources.singleWhere((s) => s.hasIssues).id, sourceId);
         expect(
-          (await library.scanIssues(sourceId)).single.path,
+          (await library.scanIssues(sourceId)).items.single.path,
           sourceFile.path,
         );
-        expect(await library.scanIssues(retained.sources.last.id), isEmpty);
+        expect(
+          (await library.scanIssues(retained.sources.last.id)).items,
+          isEmpty,
+        );
         expect(database.select('SELECT * FROM work'), hasLength(1));
         database.execute('DROP TRIGGER reject_source_removal');
         await library.removeSource(sourceId);
@@ -752,7 +777,7 @@ void main() {
         expect(removed.total, 1);
         expect(removed.tracks.single.path, p.join(other.path, 'other.wav'));
         expect(removed.sources.single.hasIssues, isFalse);
-        expect(await library.scanIssues(sourceId), isEmpty);
+        expect((await library.scanIssues(sourceId)).items, isEmpty);
         expect(database.select('SELECT * FROM work'), isEmpty);
         expect(database.select('PRAGMA foreign_key_check'), isEmpty);
         expect(await sourceFile.readAsBytes(), bytes);

@@ -162,12 +162,7 @@
   "issueUnresolved": "问题仍然存在",
   "issueResolved": "已解决",
   "noScanIssues": "本次扫描的问题已全部解决",
-  "issuesRemaining": "仍有 {count} 项问题",
-  "@issuesRemaining": {
-    "placeholders": {
-      "count": {"type": "int"}
-    }
-  },
+  "issuesRetried": "已重试",
   "retryIssuesUnavailable": "暂时无法重试",
   "songInformation": "歌曲信息",
   "songGenre": "流派",
@@ -189,8 +184,8 @@
   "scanCompleteWithIssues": "扫描完成，部分文件需检查",
   "viewScanIssues": "查看",
   "scanIssuesUnavailable": "暂时无法查看扫描问题",
-  "scanIssueLimit": "最多显示 {count} 项",
-  "@scanIssueLimit": {
+  "scanIssueCount": "{count} 项",
+  "@scanIssueCount": {
     "placeholders": {
       "count": {
         "type": "int"

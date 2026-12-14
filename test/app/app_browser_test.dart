@@ -485,6 +485,69 @@ void main() {
     },
   );
 
+  testWidgets(
+    'retrying a later scan issue keeps its neighbors and updates the source count',
+    (tester) async {
+      const count = ScanIssuePage.size + 2;
+      final gateway =
+          _Gateway(_library(SourceScanState.complete, hasIssues: true))
+            ..issues = List.generate(
+              count,
+              (i) => ScanIssue(
+                sourceId: 1,
+                path: i == count - 1
+                    ? '$_sourcePath\\${'long title ' * 7}sample-$i.wav'
+                    : '$_sourcePath\\sample-$i.wav',
+                kind: ScanIssueKind.metadata,
+              ),
+            );
+      final target = gateway.issues[count - 2];
+      final neighbor = gateway.issues.last;
+      await _pumpLibrary(tester, gateway);
+      for (final key in [
+        'folders-destination',
+        'source-problems-1',
+        'source-issues-1',
+      ]) {
+        await tester.tap(find.byKey(ValueKey(key)));
+        await tester.pumpAndSettle();
+      }
+      final dialog = find.byType(AlertDialog);
+      final s = AppLocalizations.of(tester.element(dialog));
+      expect(find.text(s.scanIssueCount(count)), findsOneWidget);
+      final list = find.descendant(of: dialog, matching: find.byType(ListView));
+      final position = tester
+          .state<ScrollableState>(
+            find.descendant(of: list, matching: find.byType(Scrollable)).first,
+          )
+          .position;
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(position.extentAfter, closeTo(0, 0.5));
+      final row = find.byKey(ValueKey(target.path));
+      await tester.tap(
+        find.descendant(of: row, matching: find.byTooltip(s.retry)),
+      );
+      await tester.pumpAndSettle();
+      expect(gateway.retried, [(1, target.path)]);
+      expect(find.text(s.scanIssueCount(count - 1)), findsOneWidget);
+      expect(row, findsNothing);
+      final nextRetry = find.descendant(
+        of: find.byKey(ValueKey(neighbor.path)),
+        matching: find.byTooltip(s.retry),
+      );
+      expect(nextRetry.hitTestable(), findsOneWidget);
+      await tester.tap(nextRetry);
+      await tester.pumpAndSettle();
+      expect(gateway.retried.last, (1, neighbor.path));
+      expect(find.text(s.scanIssueCount(count - 2)), findsOneWidget);
+      await tester.tap(find.text(s.retryAllIssues));
+      await tester.pumpAndSettle();
+      expect(gateway.retried.last, (1, null));
+      expect(find.text(s.noScanIssues), findsOneWidget);
+    },
+  );
+
   testWidgets('scan result and warning menu open the same source issues', (
     tester,
   ) async {
@@ -805,8 +868,19 @@ class _Gateway implements LibraryGateway {
   int reads = 0;
   List<ScanIssue> issues = const [];
   @override
-  Future<List<ScanIssue>> scanIssues(int sourceId) async =>
-      issues.where((issue) => issue.sourceId == sourceId).toList();
+  Future<ScanIssuePage> scanIssues(int sourceId, {int page = 0}) async {
+    final rows = issues.where((issue) => issue.sourceId == sourceId).toList();
+    if (rows.isEmpty) return const ScanIssuePage.empty();
+    final number = page.clamp(0, (rows.length - 1) ~/ ScanIssuePage.size);
+    return ScanIssuePage(
+      number: number,
+      total: rows.length,
+      items: rows
+          .skip(number * ScanIssuePage.size)
+          .take(ScanIssuePage.size)
+          .toList(),
+    );
+  }
 
   final _changes = StreamController<void>.broadcast();
   final importedPaths = <String>[];
