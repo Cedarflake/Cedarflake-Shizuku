@@ -2,12 +2,12 @@ import 'dart:convert';
 
 import 'package:sqlite3/sqlite3.dart';
 
+import '../../../audio/local_file_key.dart';
 import '../../../audio/song_identity.dart';
 import '../../playback/domain/listening_progress.dart';
 import '../../playback/domain/playback_checkpoint.dart';
 import '../../playback/domain/playback_queue.dart';
 import '../../playback/domain/playback_state.dart';
-import 'library_file_key.dart';
 import 'library_schema.dart';
 
 /// Queue rows resolve by catalog token. The current file's last known path
@@ -226,7 +226,7 @@ bool _replaced(PlaybackTrack track, Row saved) {
   // Probe only the current local file, never the whole queue or an offline root.
   final current = track.unavailable || track.path.startsWith(r'\\')
       ? null
-      : libraryFileKey(track.path);
+      : localFileKey(track.path);
   final known = current ?? track.identity?.fileKey;
   return known != null && key != known;
 }

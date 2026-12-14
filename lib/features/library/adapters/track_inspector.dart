@@ -8,11 +8,11 @@ import 'package:sqlite3/sqlite3.dart';
 import '../../../audio/audio_metadata_reader.dart';
 import '../../../audio/ima_wave.dart';
 import '../../../audio/inspected_audio.dart';
+import '../../../audio/local_file_key.dart';
 import '../application/library_gateway.dart';
 import '../domain/library_snapshot.dart';
 import 'library_artwork_cache.dart';
 import 'library_artwork_preview.dart';
-import 'library_file_key.dart';
 import 'source_catalog.dart';
 
 class TrackInspector {
@@ -154,7 +154,7 @@ class TrackInspector {
           artworkFailed = stored.failed;
         }
       }
-      final fileKey = libraryFileKey(path);
+      final fileKey = localFileKey(path);
       return () {
         db.execute('DELETE FROM issues WHERE source_id=? AND path_key=?', [
           source,

@@ -5,9 +5,9 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../../../audio/audio_file.dart';
 import '../../../audio/local_file_access.dart';
+import '../../../audio/local_file_key.dart';
 import '../application/library_gateway.dart';
 import '../domain/library_snapshot.dart';
-import 'library_file_key.dart';
 import 'library_schema.dart';
 import 'source_catalog.dart';
 import 'track_inspector.dart';
@@ -53,7 +53,7 @@ class SourceScan {
     if (!catalog.available(source, root)) {
       throw LibraryFailure.unavailable;
     }
-    final originalKey = libraryFileKey(root);
+    final originalKey = localFileKey(root);
     if (originalKey != null) {
       db.execute(
         'UPDATE sources SET root_key=? WHERE id=? AND root_key IS NULL',
@@ -308,7 +308,7 @@ class SourceScan {
     var track = db.select(lookup, [pathKey]).firstOrNull;
     if (!retry &&
         track == null &&
-        catalog.adoptMove(source, path, libraryFileKey(path))) {
+        catalog.adoptMove(source, path, localFileKey(path))) {
       changed = true;
       track = db.select(lookup, [pathKey]).single;
     }

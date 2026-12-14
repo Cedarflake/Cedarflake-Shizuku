@@ -4,9 +4,9 @@ import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
 import '../../../audio/local_file_access.dart';
+import '../../../audio/local_file_key.dart';
 import '../application/library_gateway.dart';
 import '../domain/library_snapshot.dart';
-import 'library_file_key.dart';
 import 'library_schema.dart';
 
 typedef CatalogSource = ({int id, String root});
@@ -111,7 +111,7 @@ class SourceCatalog {
       ]);
       if (rows.isEmpty) return false;
       final expected = rows.single['root_key'];
-      return expected == null || libraryFileKey(root) == expected;
+      return expected == null || localFileKey(root) == expected;
     } on FileSystemException {
       return false;
     }
@@ -147,7 +147,7 @@ class SourceCatalog {
     if (!Directory(root).existsSync() || !isLocalReadablePath(root)) {
       throw LibraryFailure.unavailable;
     }
-    final identity = libraryFileKey(root);
+    final identity = localFileKey(root);
     final sameRoot = identity != null && identity == source['root_key'];
     if (!sameRoot && !_hasMatchingTrack(id, old, root)) {
       throw LibraryFailure.mismatch;
