@@ -26,6 +26,7 @@ class PlaybackLyrics extends StatefulWidget {
     required this.pendingSeek,
     required this.offset,
     required this.onSeek,
+    required this.onPlayFrom,
     required this.onOffsetChanged,
     required this.onRetry,
     this.loading = false,
@@ -47,6 +48,7 @@ class PlaybackLyrics extends StatefulWidget {
   final bool offsetSaveFailed;
   final double? lineAnchorY;
   final ValueChanged<Duration> onSeek;
+  final ValueChanged<Duration> onPlayFrom;
   final ValueChanged<Duration> onOffsetChanged;
   final VoidCallback onRetry;
 
@@ -160,12 +162,13 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
     _seekTo(position < Duration.zero ? Duration.zero : position);
   }
 
-  void _seekTo(Duration position) {
+  void _seekTo(Duration position, {bool play = false}) {
     if (!widget.canSeek || !_enabled) return;
     _lyricsFocus.requestFocus();
     // Following must see the requested position before the host rebuilds.
     _progress.update(position, false);
-    widget.onSeek(position);
+    final action = play ? widget.onPlayFrom : widget.onSeek;
+    action(position);
     _resume();
   }
 
@@ -430,6 +433,7 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
       return const SizedBox.shrink();
     }
     final metrics = _seekButtonMetrics(context);
+    final document = _document;
     final time = playbackTime(details.line.seekPosition);
     final colors = Theme.of(context).colorScheme;
     return Stack(
@@ -446,7 +450,14 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
             message: AppLocalizations.of(context).lyricsSeekTo(time),
             child: TextButton.icon(
               key: const ValueKey('lyrics-seek'),
-              onPressed: details.onTap,
+              onPressed: () {
+                if (mounted &&
+                    identical(document, _document) &&
+                    !_following &&
+                    _selectedIndex == details.line.index) {
+                  _seekTo(details.line.seekPosition, play: true);
+                }
+              },
               style: TextButton.styleFrom(
                 foregroundColor: colors.onSurfaceVariant,
                 backgroundColor: colors.surfaceContainerHigh,

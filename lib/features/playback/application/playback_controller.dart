@@ -262,11 +262,11 @@ class PlaybackController extends ChangeNotifier {
             await backend.seek(destination);
             if (_inactive || generation != _generation) continue;
             if (_failure != null) break;
-            if (revision == _seekRevision) {
-              _position = destination;
-              _seek = null;
-              _updateReadyPhase();
-            }
+            // Never start output at a superseded seek target.
+            if (revision != _seekRevision) continue;
+            _position = destination;
+            _seek = null;
+            _updateReadyPhase();
           }
           if (_appliedPlaying != _wantPlaying) {
             final playing = _wantPlaying;

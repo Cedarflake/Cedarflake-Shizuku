@@ -463,6 +463,7 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
                                 Expanded(
                                   child: NowPlayingPage(
                                     controller: widget.session.playback,
+                                    onPlayFrom: widget.session.playFrom,
                                     listening: widget.listening,
                                     artworkHeroTag: _artworkHeroTag,
                                     onCloseQueue: () => _showQueue(false),

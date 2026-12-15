@@ -289,7 +289,7 @@
   "lyricsUnavailable": "暂无歌词",
   "lyricsReadUnavailable": "无法读取歌词",
   "lyricsReturnToCurrent": "返回当前歌词",
-  "lyricsSeekTo": "跳转至 {time}",
+  "lyricsSeekTo": "从 {time} 播放",
   "@lyricsSeekTo": {
     "placeholders": {
       "time": {

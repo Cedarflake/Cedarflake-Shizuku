@@ -154,6 +154,20 @@ class PlaybackSession extends ChangeNotifier {
     return playback.togglePlaying();
   }
 
+  Future<void> playFrom(Duration position) {
+    final state = playback.snapshot;
+    if (isRetiring || !state.canSeek) return Future<void>.value();
+    final seek = playback.seek(position);
+    // Submit both intents before yielding. A later pause or track change wins.
+    final current = playback.snapshot;
+    if (!identical(current.track, state.track) ||
+        !current.canControl ||
+        current.playWhenReady) {
+      return seek;
+    }
+    return togglePlaying();
+  }
+
   int get _upcomingStart {
     final index = currentIndex;
     return index == null

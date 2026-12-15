@@ -22,6 +22,7 @@ import 'now_playing_route.dart';
 class NowPlayingPage extends StatefulWidget {
   const NowPlayingPage({
     required this.controller,
+    required this.onPlayFrom,
     required this.onBack,
     required this.backFocus,
     this.listening,
@@ -32,6 +33,7 @@ class NowPlayingPage extends StatefulWidget {
     super.key,
   });
   final PlaybackController controller;
+  final ValueChanged<Duration> onPlayFrom;
   final ListeningController? listening;
   final VoidCallback onBack;
   final FocusNode backFocus;
@@ -273,6 +275,11 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
             offsetSaveFailed: listening?.offsetSaveFailed ?? false,
             lineAnchorY: lineAnchorY,
             onSeek: controller.seek,
+            onPlayFrom: (position) {
+              if (identical(controller.snapshot.track, track)) {
+                widget.onPlayFrom(position);
+              }
+            },
             onOffsetChanged: (offset) {
               if (controller.snapshot.track?.path == track?.path) {
                 listening?.setOffset(offset);
@@ -388,7 +395,6 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                                 ),
                                 onPressed: window.enterMini,
                               ),
-                              if (fullscreen) const Spacer(),
                               IconButton(
                                 key: const ValueKey('fullscreen-player'),
                                 style: IconButton.styleFrom(

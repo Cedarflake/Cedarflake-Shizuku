@@ -721,7 +721,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String lyricsSeekTo(String time) {
-    return '跳转至 $time';
+    return '从 $time 播放';
   }
 
   @override

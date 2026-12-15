@@ -120,6 +120,7 @@ void main() {
                 offset: const Duration(milliseconds: 200),
                 lineAnchorY: 188,
                 onSeek: seeks.add,
+                onPlayFrom: seeks.add,
                 onOffsetChanged: offsets.add,
                 onRetry: () {},
               ),

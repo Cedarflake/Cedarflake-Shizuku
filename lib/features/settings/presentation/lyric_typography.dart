@@ -27,6 +27,9 @@ extension LyricTypography on LyricStyle {
   LyricPreset timedPreset(BuildContext context) {
     final theme = Theme.of(context);
     final fontSize = displaySize(context);
+    final activeStyle = textStyle(theme, fontSize: fontSize);
+    final highContrast = MediaQuery.highContrastOf(context);
+    final inactiveAlpha = theme.brightness == Brightness.dark ? .56 : .68;
     return LyricPreset(
       textAlign: textAlign,
       contentAlignment: switch (alignment) {
@@ -36,8 +39,17 @@ extension LyricTypography on LyricStyle {
       },
       padding: const EdgeInsets.symmetric(horizontal: 16),
       lineSpacing: lineSpacing(fontSize),
-      textStyle: textStyle(theme, fontSize: fontSize * .84, active: false),
-      activeTextStyle: textStyle(theme, fontSize: fontSize),
+      textStyle: activeStyle.copyWith(
+        fontSize: fontSize * .84,
+        fontWeight: FontWeight(math.max(400, weight - 160)),
+        color: theme.colorScheme.onSurfaceVariant.withValues(
+          alpha: highContrast ? 1 : inactiveAlpha,
+        ),
+      ),
+      activeTextStyle: activeStyle,
+      edgeFade: highContrast
+          ? const LyricEdgeFade.none()
+          : const LyricEdgeFade.fraction(top: .16, bottom: .22),
       countdown: const LyricCountdown.none(),
     );
   }
@@ -45,23 +57,18 @@ extension LyricTypography on LyricStyle {
   double lineSpacing(double fontSize) =>
       math.max(6.0, (spacing - 1.43) * fontSize);
 
-  TextStyle textStyle(
-    ThemeData theme, {
-    required double fontSize,
-    bool active = true,
-  }) => theme.textTheme.titleMedium!.copyWith(
-    fontFamily: switch (font) {
-      LyricFont.inherit => null,
-      LyricFont.yahei => 'Microsoft YaHei',
-      LyricFont.dengxian => 'DengXian',
-      LyricFont.simsun => 'SimSun',
-      LyricFont.kaiti => 'KaiTi',
-    },
-    fontSize: fontSize,
-    fontWeight: FontWeight(active ? weight : math.max(400, weight - 160)),
-    height: 1.31 + (spacing - 1.2) * .16,
-    color: active
-        ? theme.colorScheme.onSurface
-        : theme.colorScheme.onSurfaceVariant,
-  );
+  TextStyle textStyle(ThemeData theme, {required double fontSize}) =>
+      theme.textTheme.titleMedium!.copyWith(
+        fontFamily: switch (font) {
+          LyricFont.inherit => null,
+          LyricFont.yahei => 'Microsoft YaHei',
+          LyricFont.dengxian => 'DengXian',
+          LyricFont.simsun => 'SimSun',
+          LyricFont.kaiti => 'KaiTi',
+        },
+        fontSize: fontSize,
+        fontWeight: FontWeight(weight),
+        height: 1.31 + (spacing - 1.2) * .16,
+        color: theme.colorScheme.onSurface,
+      );
 }

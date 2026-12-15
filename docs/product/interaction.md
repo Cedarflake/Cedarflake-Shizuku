@@ -398,8 +398,10 @@ Reduced motion keeps the same navigation and focus result without the transition
 ## Lyrics
 
 - Keep the lyric viewport free of scrollbars while retaining wheel, drag and keyboard browsing.
-- Manual line selection shows a compact play-icon/time action at the line's right edge. Its click,
-  a line click and keyboard seek share the same offset-corrected target and restore visible focus.
+- Manual line selection shows a compact play-icon/time action at the line's right edge.
+  Activating it starts playback from the selected time, even when paused. Clicking the lyric
+  text or seeking with the keyboard preserves playback state. All three use the same
+  offset-corrected target and restore visible focus.
 - Follow the active timestamp during playback, seeking and track changes, applying the saved
   per-track offset. Highlight the current line while adjacent lines remain readable.
 - The lyric pane has a Style button and, for timed lyrics only, an Offset button.

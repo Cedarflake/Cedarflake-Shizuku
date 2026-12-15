@@ -363,9 +363,12 @@ class _Preview extends StatelessWidget {
     ),
     child: IgnorePointer(
       child: controller != null
-          ? LyricView(
-              controller: controller!,
-              preset: style.timedPreset(context).copyWith(interactive: false),
+          ? ScrollConfiguration(
+              behavior: const ShizukuScrollBehavior(showScrollbars: false),
+              child: LyricView(
+                controller: controller!,
+                preset: style.timedPreset(context).copyWith(interactive: false),
+              ),
             )
           : Padding(
               padding: const EdgeInsets.all(16),

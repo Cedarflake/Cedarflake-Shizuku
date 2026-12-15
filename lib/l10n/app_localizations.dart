@@ -1438,7 +1438,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsSeekTo.
   ///
   /// In zh, this message translates to:
-  /// **'跳转至 {time}'**
+  /// **'从 {time} 播放'**
   String lyricsSeekTo(String time);
 
   /// No description provided for @lyricsOffset.

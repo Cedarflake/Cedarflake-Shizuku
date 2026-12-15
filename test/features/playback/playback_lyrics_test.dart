@@ -52,6 +52,7 @@ void main() {
     'line taps and selection buttons focus the requested offset time',
     (tester) async {
       final seeks = <Duration>[];
+      final starts = <Duration>[];
       await tester.pumpWidget(
         _host(
           text: '[offset:200]\n$_timedLyrics',
@@ -59,6 +60,7 @@ void main() {
           lineAnchorY: 140,
           disableAnimations: false,
           onSeek: seeks.add,
+          onPlayFrom: starts.add,
         ),
       );
       await tester.pumpAndSettle();
@@ -88,13 +90,14 @@ void main() {
       await controller.scrollToLine(13, animate: false);
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('lyrics-seek')));
-      expect(seeks.last, const Duration(milliseconds: 12300));
+      expect(starts.single, const Duration(milliseconds: 12300));
+      expect(seeks, hasLength(2));
       expect(controller.activeLineIndex, 13);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('lyrics-seek')), findsNothing);
       await tester.tapAt(anchoredLine());
       expect(seeks.last, const Duration(milliseconds: 12300));
-      expect(seeks, hasLength(4));
+      expect(seeks, hasLength(3));
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
@@ -327,6 +330,7 @@ Widget _host({
   bool disableAnimations = true,
   double? lineAnchorY,
   ValueChanged<Duration>? onSeek,
+  ValueChanged<Duration>? onPlayFrom,
   ValueChanged<Duration>? onOffsetChanged,
 }) => MaterialApp(
   locale: const Locale('zh'),
@@ -358,6 +362,7 @@ Widget _host({
                 offset: offset,
                 lineAnchorY: lineAnchorY,
                 onSeek: onSeek ?? (_) {},
+                onPlayFrom: onPlayFrom ?? (_) {},
                 onOffsetChanged: onOffsetChanged ?? (_) {},
                 onRetry: () {},
               ),
