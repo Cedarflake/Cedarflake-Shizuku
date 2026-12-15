@@ -43,8 +43,8 @@ class LibrarySongLocator extends TrackListLocator {
 class LibrarySongsView extends StatelessWidget {
   const LibrarySongsView({
     required this.tracks,
-    required this.locator,
     required this.selection,
+    this.locator,
     this.listKey = const PageStorageKey('library-songs'),
     this.prefix = const [],
     this.physics,
@@ -56,7 +56,7 @@ class LibrarySongsView extends StatelessWidget {
 
   final List<TrackSummary> tracks;
   final SongSelectionState selection;
-  final LibrarySongLocator locator;
+  final LibrarySongLocator? locator;
   final Key listKey;
   final List<Widget> prefix;
   final ScrollPhysics? physics;
@@ -65,36 +65,36 @@ class LibrarySongsView extends StatelessWidget {
   final bool compact;
 
   @override
-  Widget build(BuildContext context) => FocusTraversalGroup(
-    child: locator.observe(
-      CustomScrollView(
-        key: listKey,
-        controller: locator.scroll,
-        physics: physics ?? TrackListPhysics(),
-        scrollCacheExtent: TrackListPhysics.cacheExtent,
-        slivers: [
-          ...prefix,
-          if (tracks.isNotEmpty)
-            SliverPadding(
-              padding: rowPadding,
-              sliver: SliverPrototypeExtentList(
-                key: locator.rows,
-                prototypeItem: SongTile.prototype(compact: compact),
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) => SongTile(
-                    key: ValueKey(tracks[index].id),
-                    track: tracks[index],
-                    index: index,
-                    selection: selection,
-                    playTrack: playTrack,
-                    compact: compact,
-                  ),
-                  childCount: tracks.length,
+  Widget build(BuildContext context) {
+    final view = CustomScrollView(
+      key: listKey,
+      primary: false,
+      controller: locator?.scroll,
+      physics: physics ?? TrackListPhysics(),
+      scrollCacheExtent: TrackListPhysics.cacheExtent,
+      slivers: [
+        ...prefix,
+        if (tracks.isNotEmpty)
+          SliverPadding(
+            padding: rowPadding,
+            sliver: SliverPrototypeExtentList(
+              key: locator?.rows,
+              prototypeItem: SongTile.prototype(compact: compact),
+              delegate: SliverChildBuilderDelegate(
+                (context, index) => SongTile(
+                  key: ValueKey(tracks[index].id),
+                  track: tracks[index],
+                  index: index,
+                  selection: selection,
+                  playTrack: playTrack,
+                  compact: compact,
                 ),
+                childCount: tracks.length,
               ),
             ),
-        ],
-      ),
-    ),
-  );
+          ),
+      ],
+    );
+    return FocusTraversalGroup(child: locator?.observe(view) ?? view);
+  }
 }

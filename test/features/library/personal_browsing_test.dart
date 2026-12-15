@@ -12,6 +12,8 @@ import '../playback/playback_workspace_test.dart'
 
 Finder _item(String name) => find.byKey(ValueKey(name));
 
+const _recentIds = [9, 3, 7, 2, 4, 8, 6];
+
 LibrarySnapshot _catalog() => LibrarySnapshot(
   tracks: [
     for (int id = 1; id <= 48; id++)
@@ -20,12 +22,12 @@ LibrarySnapshot _catalog() => LibrarySnapshot(
         sourceId: 1,
         path: 'song-$id.flac',
         title: 'Track $id',
-        album: id >= 47 ? 'Summer' : 'Winter',
+        album: id >= 47 ? 'Summer' : 'Winter $id',
         missing: id == 5,
       ),
   ],
   history: {
-    for (final id in [9, 3, 7, 2, 4, 8].indexed)
+    for (final id in _recentIds.indexed)
       id.$2: (lastPlayed: 100 - id.$1, plays: 1),
   },
   personal: PersonalLibrary(
@@ -145,6 +147,63 @@ void main() {
   );
 
   testWidgets(
+    'Home scrolls recent songs and albums independently across tab switches',
+    (tester) async {
+      await _pump(tester, const Size(1100, 640));
+      await _tap(tester, _item('track-1'));
+      await _tap(tester, _item('home-destination'));
+      final s = AppLocalizations.of(tester.element(_item('home-resume')));
+      final recent = find.byKey(const PageStorageKey('home-recent'));
+      final added = find.byKey(const PageStorageKey('home-added'));
+      final oldestAlbum = find.descendant(
+        of: added,
+        matching: find.text('Winter 1'),
+      );
+      Future<void> scrollToEnd(Finder section) async {
+        final position = tester
+            .state<ScrollableState>(
+              find
+                  .descendant(of: section, matching: find.byType(Scrollable))
+                  .first,
+            )
+            .position;
+        position.jumpTo(position.maxScrollExtent);
+        await finishTransitions(tester);
+      }
+
+      await scrollToEnd(recent);
+      expect(_item('track-9').hitTestable(), findsNothing);
+      expect(find.text('Summer').hitTestable(), findsOneWidget);
+      await scrollToEnd(added);
+      expect(oldestAlbum.hitTestable(), findsOneWidget);
+      expect(_item('track-8').hitTestable(), findsOneWidget);
+      expect(_item('home-resume').hitTestable(), findsOneWidget);
+      expect(find.text(s.recentPlayed).hitTestable(), findsOneWidget);
+      expect(find.text(s.recentAdded).hitTestable(), findsOneWidget);
+
+      tester.view.physicalSize = const Size(760, 640);
+      await finishTransitions(tester);
+      expect(_item('track-8').hitTestable(), findsOneWidget);
+      await _tap(tester, find.widgetWithText(Tab, s.recentAdded));
+      expect(find.text('Summer').hitTestable(), findsNothing);
+      await scrollToEnd(added);
+      await _tap(tester, find.widgetWithText(Tab, s.recentPlayed));
+      expect(_item('track-8').hitTestable(), findsOneWidget);
+      await _tap(tester, _item('track-8'));
+      final session = tester
+          .widget<ShizukuApp>(find.byType(ShizukuApp))
+          .session!;
+      expect(session.playback.snapshot.track?.id, 8);
+      expect(
+        session.snapshot.entries.map((entry) => entry.track.id),
+        _recentIds,
+      );
+      await _tap(tester, find.widgetWithText(Tab, s.recentAdded));
+      expect(oldestAlbum.hitTestable(), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'Home, Favorites and playlist details capture their own order and locate the current song under the pinned header',
     (tester) async {
       final players = await _pump(tester, const Size(840, 680));
@@ -155,11 +214,11 @@ void main() {
       Iterable<int?> ids() => session.snapshot.entries.map((e) => e.track.id);
       await _tap(tester, _item('home-destination'));
       await _tap(tester, _item('track-7'));
-      expect(ids(), [9, 3, 7, 2, 4]);
+      expect(ids(), _recentIds);
       await _tap(tester, _item('home-resume'));
       expect(session.playback.snapshot.playWhenReady, isFalse);
       await _tap(tester, _item('favorites-destination'));
-      expect(ids(), [9, 3, 7, 2, 4]);
+      expect(ids(), _recentIds);
       await _tap(tester, _item('track-2'));
       expect(ids(), [9, 2, 7]);
       await _tap(tester, _item('playlists-destination'));

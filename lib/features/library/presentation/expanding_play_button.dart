@@ -92,7 +92,7 @@ class _ExpandingPlayButtonState extends State<ExpandingPlayButton>
               sizeFactor: _width,
               child: Padding(
                 padding: const EdgeInsetsDirectional.only(start: 8, end: 16),
-                child: Text(widget.label, maxLines: 1, softWrap: false),
+                child: _label(context),
               ),
             ),
             const SizedBox(width: 8),
@@ -101,6 +101,17 @@ class _ExpandingPlayButtonState extends State<ExpandingPlayButton>
       ),
     ),
   );
+
+  Widget _label(BuildContext context) {
+    final text = Text(widget.label, maxLines: 1, softWrap: false);
+    if (reduceBrowseMotion(context)) return text;
+    return AnimatedSize(
+      alignment: AlignmentDirectional.centerStart,
+      curve: Easing.standard,
+      duration: Durations.short4,
+      child: text,
+    );
+  }
 
   @override
   void dispose() {

@@ -20,9 +20,11 @@ tracks delivery. These are the accepted interactions for the personal library.
 
 ## Home and history
 
-Home places Continue listening above Recently played and Recently added. Show the two sections
-side by side when they fit and switch between tabs in a narrow window. A song starts the
-visible recent list in its displayed order. Later history updates leave that queue intact.
+Home pins Continue listening and both section headers above the scrolling content.
+Recently played and Recently added each scroll through their full collection, side by side
+when they fit or in separate tabs in a narrow window. Each section retains its scroll
+position across tab switches. Selecting a song queues the full Recently played order,
+starting at that song. Later history updates leave the queue intact.
 
 Count actual listening time. Five seconds qualifies a song for Recently played. Reaching
 half the duration or four minutes, whichever comes first, counts one play. A short track

@@ -198,9 +198,9 @@ Songs, artists and genres use flat rows on the content surface. Apply hover,
 focus and selection highlights to individual rows. Leave space around artwork and text
 inside album and playlist hit targets. Use a square cover with rounded corners above
 a left-aligned, single-line title on the shared surface. Full grids add the artist or
-folder for albums and the song count for playlists. Home shows titles only and fits two to four columns
-of recently added albums to the available width. Recently played fills additional rows
-as the available height increases.
+folder for albums and the song count for playlists. Home shows titles only and fits two
+to four columns of recently added albums to the available width. Keep Continue listening,
+the section titles and View all fixed while the song list and album grid scroll independently.
 
 Library subviews share an optically centered empty-state layout with an icon, title and action guidance.
 
