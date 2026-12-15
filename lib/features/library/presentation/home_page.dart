@@ -2,7 +2,6 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/scroll_tooltip_dismissal.dart';
-import '../../../app/presentation/track_list_physics.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../playback/application/playback_session.dart';
 import '../../playback/domain/playback_state.dart';
@@ -15,6 +14,8 @@ import 'collection_artwork.dart';
 import 'collection_header.dart';
 import 'collection_tile.dart';
 import 'expanding_play_button.dart';
+import 'home_album_grid.dart';
+import 'home_sections.dart';
 import 'library_empty_state.dart';
 import 'library_songs_view.dart';
 import 'personal_songs.dart';
@@ -68,14 +69,26 @@ class _HomePageState extends State<HomePage> {
         tracks: showRecent ? recent : const [],
         builder: (selection, toolbar) {
           final recentView = _RecentSongs(tracks: recent, selection: selection);
-          final gallery = _RecentAlbums(
-            paired: wide,
-            groups: lists.newestAlbums,
-            onOpen: (tile, group) {
-              if (wide) setState(() => _showAdded = true);
-              openAlbum(tile, group);
-            },
-          );
+          final groups = lists.newestAlbums;
+          final tiles = SliverChildBuilderDelegate((context, index) {
+            final group = groups[index];
+            return CollectionTile.album(
+              key: ValueKey(group.key),
+              album: group,
+              title: groupName(s, group),
+              onOpen: (tile) {
+                if (wide) setState(() => _showAdded = true);
+                openAlbum(tile, group);
+              },
+            );
+          }, childCount: groups.length);
+          Widget gallery(double split) => groups.isEmpty
+              ? LibraryEmptyState(
+                  icon: Symbols.album_rounded,
+                  title: s.emptyLibrary,
+                  description: s.emptyLibraryHint,
+                )
+              : HomeAlbumGrid(split: split, tiles: tiles);
           Widget more(bool added) => TextButton(
             onPressed: (added ? lists.added : lists.recent).isEmpty
                 ? null
@@ -125,12 +138,14 @@ class _HomePageState extends State<HomePage> {
                           if (!compact) const SizedBox(height: 6),
                         ],
                         Expanded(
-                          child: _sections(
-                            context,
-                            wide,
-                            recentView,
-                            gallery,
-                            more,
+                          child: HomeSections(
+                            paired: wide,
+                            showAdded: _showAdded,
+                            onTab: (added) =>
+                                setState(() => _showAdded = added),
+                            recent: recentView,
+                            gallery: gallery,
+                            more: more,
                           ),
                         ),
                       ],
@@ -158,115 +173,6 @@ class _HomePageState extends State<HomePage> {
         }
         return paired ? wide : narrow;
       },
-    );
-  }
-
-  Widget _sections(
-    BuildContext context,
-    bool wide,
-    Widget recent,
-    Widget gallery,
-    Widget Function(bool) more,
-  ) {
-    final s = AppLocalizations.of(context);
-    final time = reduceBrowseMotion(context)
-        ? Duration.zero
-        : Durations.medium2;
-    Widget heading(String label, bool isAdded) => SizedBox(
-      height: 56,
-      child: Row(
-        children: [
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              label,
-              style: Theme.of(context).textTheme.titleLarge
-                  ?.copyWith(fontSize: 18),
-            ),
-          ),
-          more(isAdded),
-          const SizedBox(width: 16),
-        ],
-      ),
-    );
-
-    final content = wide
-        ? Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                flex: 61,
-                child: Column(
-                  children: [
-                    heading(s.recentPlayed, false),
-                    Expanded(child: recent),
-                  ],
-                ),
-              ),
-              // The left scrollbar already reserves 16 of the 20 dp gap.
-              const SizedBox(width: 4),
-              Expanded(
-                flex: 39,
-                child: Column(
-                  children: [
-                    heading(s.recentAdded, true),
-                    Expanded(child: gallery),
-                  ],
-                ),
-              ),
-            ],
-          )
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              DefaultTabController(
-                length: 2,
-                animationDuration: time,
-                initialIndex: _showAdded ? 1 : 0,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TabBar(
-                        tabAlignment: TabAlignment.start,
-                        isScrollable: true,
-                        dividerHeight: 0,
-                        labelPadding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                        ),
-                        splashBorderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(12),
-                        ),
-                        tabs: [
-                          Tab(text: s.recentPlayed),
-                          Tab(text: s.recentAdded),
-                        ],
-                        onTap: (index) =>
-                            setState(() => _showAdded = index == 1),
-                      ),
-                    ),
-                    more(_showAdded),
-                    const SizedBox(width: 16),
-                  ],
-                ),
-              ),
-              const Divider(height: 1, endIndent: 16),
-              const SizedBox(height: 8),
-              Expanded(
-                child: ClipRect(
-                  child: BrowseSwap(
-                    identity: _showAdded,
-                    duration: time,
-                    slideTabs: true,
-                    child: _showAdded ? gallery : recent,
-                  ),
-                ),
-              ),
-            ],
-          );
-    return BrowseSwap(
-      identity: wide,
-      duration: time,
-      child: SizedBox.expand(child: content),
     );
   }
 }
@@ -402,6 +308,7 @@ class _ResumeCard extends StatelessWidget {
               label: label,
               onPressed: play,
               minimumHeight: 44,
+              loading: state.phase == PlaybackPhase.loading,
             ),
           ],
         ),
@@ -434,80 +341,6 @@ class _RecentSongs extends StatelessWidget {
       playTrack: (song) => actions.play?.call(
         LibraryResults(songs: tracks).select(song, origin: s.recentPlayed),
       ),
-    );
-  }
-}
-
-class _RecentAlbums extends StatelessWidget {
-  const _RecentAlbums({
-    required this.groups,
-    required this.paired,
-    required this.onOpen,
-  });
-  final void Function(BuildContext, LibraryGroup) onOpen;
-  final bool paired;
-  final List<LibraryGroup> groups;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppLocalizations.of(context);
-    if (groups.isEmpty) {
-      return LibraryEmptyState(
-        icon: Symbols.album_rounded,
-        title: s.emptyLibrary,
-        description: s.emptyLibraryHint,
-      );
-    }
-    final label = Theme.of(context).textTheme.titleSmall!;
-    final line =
-        MediaQuery.textScalerOf(context).scale(label.fontSize!) *
-        (label.height ?? 1.3);
-    final tiles = SliverChildBuilderDelegate((context, index) {
-      final group = groups[index];
-      return CollectionTile.album(
-        key: ValueKey(group.key),
-        album: group,
-        title: groupName(s, group),
-        onOpen: (tile) => onOpen(tile, group),
-      );
-    }, childCount: groups.length);
-    return CustomScrollView(
-      key: const PageStorageKey('home-added'),
-      primary: false,
-      physics: TrackListPhysics(),
-      scrollCacheExtent: TrackListPhysics.cacheExtent,
-      slivers: [
-        SliverLayoutBuilder(
-          builder: (context, box) {
-            const gap = CollectionTile.gap;
-            final available = box.crossAxisExtent + gap;
-            final columns = paired ? (available ~/ (160 + gap)).clamp(2, 4) : 2;
-            final caption = 8 + line.ceilToDouble();
-            final maxWidth = paired
-                ? ((box.viewportMainAxisExtent - gap) / 2 - caption).clamp(
-                    136.0,
-                    216.0,
-                  )
-                : (box.viewportMainAxisExtent - caption).clamp(100.0, 190.0);
-            final width = (available / columns - gap).clamp(0.0, maxWidth);
-            final inset = (available - columns * (width + gap)) / 2;
-            return SliverPadding(
-              padding: EdgeInsets.symmetric(
-                horizontal: inset.clamp(0.0, double.infinity),
-              ),
-              sliver: SliverGrid(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: columns,
-                  crossAxisSpacing: gap,
-                  mainAxisSpacing: gap,
-                  mainAxisExtent: width + caption,
-                ),
-                delegate: tiles,
-              ),
-            );
-          },
-        ),
-      ],
     );
   }
 }

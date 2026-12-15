@@ -11,6 +11,7 @@ class ExpandingPlayButton extends StatefulWidget {
     required this.label,
     required this.onPressed,
     this.minimumHeight = 40,
+    this.loading = false,
     super.key,
   });
 
@@ -19,6 +20,7 @@ class ExpandingPlayButton extends StatefulWidget {
   final String label;
   final VoidCallback? onPressed;
   final double minimumHeight;
+  final bool loading;
 
   @override
   State<ExpandingPlayButton> createState() => _ExpandingPlayButtonState();
@@ -62,6 +64,12 @@ class _ExpandingPlayButtonState extends State<ExpandingPlayButton>
     onPressed: widget.onPressed,
     style: FilledButton.styleFrom(
       padding: EdgeInsets.zero,
+      disabledBackgroundColor: widget.loading
+          ? Theme.of(context).colorScheme.primary
+          : null,
+      disabledForegroundColor: widget.loading
+          ? Theme.of(context).colorScheme.onPrimary
+          : null,
       minimumSize: Size(40, widget.minimumHeight),
     ),
     child: Tooltip(
@@ -88,6 +96,7 @@ class _ExpandingPlayButtonState extends State<ExpandingPlayButton>
             ),
             SizeTransition(
               axis: Axis.horizontal,
+              fixedCrossAxisSizeFactor: 1,
               alignment: AlignmentDirectional.centerStart,
               sizeFactor: _width,
               child: Padding(

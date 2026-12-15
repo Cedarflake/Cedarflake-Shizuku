@@ -120,10 +120,14 @@ class CollectionTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (heroTag case final tag?)
-              Hero(
-                tag: tag,
-                curve: Curves.easeInOutCubicEmphasized,
-                child: artwork,
+              // Keep the flight placeholder square even if the grid resizes.
+              AspectRatio(
+                aspectRatio: 1,
+                child: Hero(
+                  tag: tag,
+                  curve: Curves.easeInOutCubicEmphasized,
+                  child: artwork,
+                ),
               )
             else if (unavailable)
               Opacity(opacity: .5, child: artwork)

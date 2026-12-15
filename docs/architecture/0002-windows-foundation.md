@@ -169,11 +169,15 @@ the new list in the direction of travel and fade it in when its query completes.
 Query changes fade without a directional cue. Use one scroll controller and locator
 per section. While results are pending, keep the visible rows inert.
 
-Home shares a single vertical scroll view across its sections. Its unbounded height
-precludes a second page viewport. Use [AnimatedSwitcher](https://api.flutter.dev/flutter/widgets/AnimatedSwitcher-class.html)
-with horizontal transitions for the two compact tabs. Fade the wide and compact
-layouts in sequence on resize. Only the current layout participates in input, focus
-and shared cover flights.
+Home keeps one scroll view per section below the pinned resume card and headings.
+As the content narrows, the active pane expands and its neighbor slides out of view.
+The same panes move horizontally between compact tabs. Only visible destinations
+participate in input, focus and shared cover flights. The album grid uses the width
+allocated by its viewport. [SliverAnimatedGrid](https://api.flutter.dev/flutter/widgets/SliverAnimatedGrid-class.html)
+animates insertions and removals. A [SliverGridLayout](https://api.flutter.dev/flutter/rendering/SliverGridLayout-class.html)
+interpolates existing albums between column counts, keeping their hit areas with
+the moving tiles and limiting layout to the viewport and cache. Reduced motion
+uses the destination geometry immediately.
 
 A [local Navigator](https://docs.flutter.dev/cookbook/effects/nested-nav) limits the
 [container transform](https://m3.material.io/styles/motion/transitions/transition-patterns)

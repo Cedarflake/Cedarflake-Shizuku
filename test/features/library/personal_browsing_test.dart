@@ -175,7 +175,11 @@ void main() {
       expect(_item('track-9').hitTestable(), findsNothing);
       expect(find.text('Summer').hitTestable(), findsOneWidget);
       await scrollToEnd(added);
-      expect(oldestAlbum.hitTestable(), findsOneWidget);
+      for (final width in [1920, 1520, 1100]) {
+        tester.view.physicalSize = Size(width.toDouble(), 640);
+        await finishTransitions(tester);
+        expect(oldestAlbum.hitTestable(), findsOneWidget);
+      }
       expect(_item('track-8').hitTestable(), findsOneWidget);
       expect(_item('home-resume').hitTestable(), findsOneWidget);
       expect(find.text(s.recentPlayed).hitTestable(), findsOneWidget);
