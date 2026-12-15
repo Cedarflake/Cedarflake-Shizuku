@@ -107,6 +107,32 @@ void main() {
         (playback.snapshot.position - position).abs(),
         lessThan(const Duration(milliseconds: 350)),
       );
+      final heart = find
+          .byKey(const ValueKey('playback-favorite'))
+          .hitTestable();
+      final entry = find
+          .byKey(const ValueKey('now-playing-entry'))
+          .hitTestable();
+      final current = playback.snapshot.track!;
+      await tester.tap(heart);
+      await pumpUntil(
+        tester,
+        () => library.snapshot.personal.liked.contains(current.id),
+      );
+      expect(tester.widget<IconButton>(heart).isSelected, isTrue);
+      expect(find.byKey(const ValueKey('now-playing-back')), findsNothing);
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+      expect(tester.widget<IconButton>(heart).isSelected, isTrue);
+      await tester.tap(heart);
+      await pumpUntil(tester, () => library.snapshot.personal.liked.isEmpty);
+      expect(tester.widget<IconButton>(heart).isSelected, isFalse);
+      expect(
+        find.byKey(const ValueKey('now-playing-back')).hitTestable(),
+        findsOneWidget,
+      );
+      expect(playback.snapshot.track, same(current));
+      expect(playback.snapshot.phase, PlaybackPhase.paused);
       await tester.tap(find.byKey(const ValueKey('play-pause')));
       await pumpUntil(
         tester,

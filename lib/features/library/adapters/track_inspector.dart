@@ -36,6 +36,7 @@ class TrackInspector {
     String path, {
     bool force = false,
     bool committed = false,
+    bool requirePlayable = false,
   }) async {
     // Once a tag replacement has completed, finish indexing that file even
     // when a cancellation request arrives. Stop before the next one.
@@ -73,7 +74,9 @@ class TrackInspector {
       final check = wave == null
           ? _probe.inspect(path)
           : (playable: true, durationMs: wave);
-      if (check == null) throw LibraryFailure.inspection;
+      if (check == null || (requirePlayable && !check.playable)) {
+        throw LibraryFailure.inspection;
+      }
       final metadata = check.playable ? reader.readWithRecovery(path) : null;
       final audio =
           metadata ??

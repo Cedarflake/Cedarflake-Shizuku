@@ -5,6 +5,7 @@ import '../../l10n/app_localizations.dart';
 import '../../features/library/application/library_controller.dart';
 import '../../features/library/application/song_file_reader.dart';
 import '../../features/library/application/library_browser.dart';
+import '../../features/library/presentation/song_favorite_button.dart';
 import '../../features/playback/application/playback_session.dart';
 import '../../features/playback/application/listening_controller.dart';
 import '../../features/playback/application/playback_tempo.dart';
@@ -215,6 +216,10 @@ class _ApplicationShell extends StatelessWidget {
         ? page(null, null, null)
         : PlaybackWorkspace(
             session: session!,
+            favoriteButton: PlayingSongFavorite(
+              library: library!,
+              playback: session!.playback,
+            ),
             listening: listening,
             tempo: tempo,
             browserBuilder: (footer, panel, closePanel) => ListenableBuilder(

@@ -18,6 +18,7 @@ import 'now_playing_route.dart';
 class PlaybackBar extends StatefulWidget {
   const PlaybackBar({
     required this.session,
+    required this.favoriteButton,
     this.listening,
     this.tempo,
     required this.toggleQueue,
@@ -30,6 +31,7 @@ class PlaybackBar extends StatefulWidget {
     super.key,
   });
   final PlaybackSession session;
+  final Widget favoriteButton;
   final ListeningController? listening;
   final PlaybackTempo? tempo;
   final VoidCallback toggleQueue;
@@ -94,17 +96,21 @@ class _PlaybackBarState extends State<PlaybackBar> {
               padding: const EdgeInsets.all(entryInset),
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final showDetails = track == null
-                      ? constraints.maxWidth >=
-                            60 +
-                                MediaQuery.textScalerOf(context).scale(14) *
-                                    title.runes.length
-                      : constraints.maxWidth > 60;
+                  final coverSize = track == null
+                      ? 48.0
+                      : (constraints.maxWidth * .4).clamp(36.0, 48.0);
+                  final gap = coverSize / 4;
+                  final scaler = MediaQuery.textScalerOf(context);
+                  final minimumText = track == null
+                      ? scaler.scale(14) * title.runes.length
+                      : scaler.scale(18);
+                  final showDetails =
+                      constraints.maxWidth >= coverSize + gap + minimumText;
                   final artwork = TrackArtwork(
                     path: track?.artworkPath,
                     bytes: details?.artwork,
                     loading: widget.listening?.loading ?? false,
-                    size: constraints.maxWidth.clamp(0.0, 48.0),
+                    size: constraints.maxWidth.clamp(0.0, coverSize),
                     decodeSize: 48,
                   );
                   return Semantics(
@@ -127,7 +133,7 @@ class _PlaybackBarState extends State<PlaybackBar> {
                         else
                           artwork,
                         if (showDetails) ...[
-                          const SizedBox(width: 12),
+                          SizedBox(width: gap),
                           Flexible(
                             child: TrackChangeTransition(
                               identity: (title, artist, track == null),
@@ -192,7 +198,15 @@ class _PlaybackBarState extends State<PlaybackBar> {
                         Expanded(
                           child: Align(
                             alignment: AlignmentDirectional.centerStart,
-                            child: fullscreen ? const SizedBox.shrink() : entry,
+                            child: fullscreen
+                                ? const SizedBox.shrink()
+                                : Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Flexible(child: entry),
+                                      if (track != null) widget.favoriteButton,
+                                    ],
+                                  ),
                           ),
                         ),
                         SizedBox(width: wide ? 20 : 12),

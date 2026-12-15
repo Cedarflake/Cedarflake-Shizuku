@@ -52,32 +52,43 @@ sealed class CollectionChange {
   const CollectionChange();
 }
 
-final class SetFavorites extends CollectionChange {
+final class FavoriteFile extends CollectionChange {
+  const FavoriteFile(this.path, {this.expectedFileKey});
+  final String path;
+  final String? expectedFileKey;
+}
+
+/// These changes only reference catalog entries and require no file inspection.
+sealed class CatalogChange extends CollectionChange {
+  const CatalogChange();
+}
+
+final class SetFavorites extends CatalogChange {
   const SetFavorites(this.tracks, {required this.save, this.album = false});
   final List<int> tracks;
   final bool save;
   final bool album;
 }
 
-final class SavePlaylist extends CollectionChange {
+final class SavePlaylist extends CatalogChange {
   const SavePlaylist(this.draft, {this.original, this.initial = const []});
   final PlaylistDraft draft;
   final Playlist? original;
   final List<int> initial;
 }
 
-final class DeletePlaylist extends CollectionChange {
+final class DeletePlaylist extends CatalogChange {
   const DeletePlaylist(this.playlist);
   final Playlist playlist;
 }
 
-final class AddToPlaylist extends CollectionChange {
+final class AddToPlaylist extends CatalogChange {
   const AddToPlaylist(this.playlistId, this.tracks);
   final int playlistId;
   final List<int> tracks;
 }
 
-final class ArrangePlaylist extends CollectionChange {
+final class ArrangePlaylist extends CatalogChange {
   const ArrangePlaylist(this.playlist, this.tracks);
   final Playlist playlist;
   final List<int> tracks;

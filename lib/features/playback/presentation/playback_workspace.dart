@@ -25,6 +25,7 @@ import 'track_artwork.dart';
 class PlaybackWorkspace extends StatefulWidget {
   const PlaybackWorkspace({
     required this.session,
+    required this.favoriteButton,
     this.listening,
     this.tempo,
     required this.browserBuilder,
@@ -32,6 +33,7 @@ class PlaybackWorkspace extends StatefulWidget {
     super.key,
   });
   final PlaybackSession session;
+  final Widget favoriteButton;
   final ListeningController? listening;
   final PlaybackTempo? tempo;
   final bool nativeRegions;
@@ -545,6 +547,7 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
       child: PlaybackBar(
         key: nowPlaying ? null : _browserBarKey,
         session: widget.session,
+        favoriteButton: widget.favoriteButton,
         listening: widget.listening,
         tempo: widget.tempo,
         queueFocus: nowPlaying ? _playerQueueFocus : _browserQueueFocus,

@@ -103,6 +103,9 @@ components and verify the actual window against the reference at each affected d
   Previous/play/next, shuffle and repeat share that central group and the application session.
   The track entry, including its hover and hit area, fits the artwork
   and text up to its available width; long text truncates without displacing transport controls.
+  When a track is present, place an independent Like button immediately after the title and
+  artist block, vertically centered across both lines. Keep it visible as the text truncates.
+  The button shares the song list's liked state and does not open or close Now playing.
   The second row places the seek slider across the available width,
   with elapsed time and duration at its ends. The seek handle's bottom inset matches the first-row
   controls' top inset. The played segment uses a thin wave that moves only during playback,
@@ -151,7 +154,8 @@ last accepted audio file. Launching without an audio file preserves playback.
 
 The external queue lasts for this run. [Session recovery](personal-library.md#session-recovery)
 retains the listening position from before the first external request.
-Opening an external file does not import its directory or modify the source. A file outside the
+Opening an external file does not import its directory or modify the source. Liking an external
+song adds only that file to the library and leaves the temporary queue intact. A file outside the
 catalog uses its original filename when catalog metadata is unavailable. Missing or invalid files
 use the existing playback error and retry flow. File associations are registered by installation;
 development startup does not change Windows defaults.

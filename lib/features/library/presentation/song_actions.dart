@@ -67,7 +67,14 @@ class SongActions extends InheritedWidget {
       current?.id == null &&
           current?.path.toLowerCase() == track.path.toLowerCase();
 
-  Future<int?> change(BuildContext context, CollectionChange change) async {
+  Future<int?> change(BuildContext context, CollectionChange change) =>
+      applyChange(context, library, change);
+
+  static Future<int?> applyChange(
+    BuildContext context,
+    LibraryController library,
+    CollectionChange change,
+  ) async {
     final notices = AppNotifications.of(context);
     final strings = AppLocalizations.of(context);
     try {
@@ -77,7 +84,7 @@ class SongActions extends InheritedWidget {
       if (notices.mounted && !library.isRetiring) {
         final message = error == LibraryFailure.changed
             ? strings.listChanged
-            : change is SetFavorites
+            : change is SetFavorites || change is FavoriteFile
             ? strings.collectionError
             : strings.playlistError;
         notices.show(SnackBar(content: Text(message)));

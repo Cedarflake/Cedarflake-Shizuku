@@ -45,6 +45,62 @@ void main() {
     return finished();
   }
 
+  test(
+    'liking an external file retains only that song through a rename',
+    () async {
+      final song = await File(p.join(folder.path, '独立.wav'))
+          .writeAsBytes(silentWav());
+      final other = await song.copy(p.join(folder.path, 'other.wav'));
+      expect(await library.changeCollection(FavoriteFile(song.path)), 1);
+      final first = (await library.snapshot()).tracks.single;
+      expect(first.sourceId, isNull);
+      final moved = await song.rename(p.join(folder.path, 'moved.wav'));
+      expect(await library.changeCollection(FavoriteFile(moved.path)), 0);
+      await library.close();
+      library = await SqliteLibraryGateway.open(data.path);
+      final saved = await library.snapshot();
+      expect(saved.sources, isEmpty);
+      expect(saved.personal.playlists, isEmpty);
+      expect(saved.personal.liked, {first.id});
+      expect(saved.tracks.single.path, moved.path);
+      expect(saved.tracks.single.identity!.key, first.identity!.key);
+      await library.changeCollection(SetFavorites([first.id], save: false));
+      expect((await library.snapshot()).tracks, isEmpty);
+      expect(await moved.readAsBytes(), silentWav());
+      await other.rename(song.path);
+      await expectLater(
+        library.changeCollection(
+          FavoriteFile(song.path, expectedFileKey: first.identity!.fileKey),
+        ),
+        throwsA(LibraryFailure.changed),
+      );
+      expect((await library.snapshot()).tracks, isEmpty);
+    },
+  );
+
+  test(
+    'a missing or corrupt external file leaves no favorite or catalog row',
+    () async {
+      final song = File(p.join(folder.path, 'invalid.wav'));
+      await expectLater(
+        library.changeCollection(FavoriteFile(song.path)),
+        throwsA(LibraryFailure.unavailable),
+      );
+      await song.writeAsString('invalid');
+      await expectLater(
+        library.changeCollection(FavoriteFile(song.path)),
+        throwsA(LibraryFailure.inspection),
+      );
+      expect((await library.snapshot()).personal.liked, isEmpty);
+      final db = sqlite3.open(dbPath);
+      try {
+        expect(db.select('SELECT id FROM tracks'), isEmpty);
+      } finally {
+        db.close();
+      }
+    },
+  );
+
   test('a v5 folder can be removed and reattached without losing personal membership', () async {
     final path = p.join(folder.path, 'a.wav');
     await File(path).writeAsBytes(silentWav());
