@@ -86,6 +86,12 @@ The native adapter removes its close interceptor before submitting the final clo
 it if submission fails. Removing an interceptor after submission would cancel its queued native
 deferral. A successful submission keeps controls in the closing state until Windows exits.
 
+The window adapter keeps the last normal rectangle and maximized state together in a
+native preference. Moving and sizing coalesce over 400 ms. Closing flushes pending changes.
+Choose the work area with the largest intersection and fit the normal rectangle to it
+before maximizing. Recenter an off-screen rectangle on the first available display.
+An isolated test catalog leaves the normal window preference untouched.
+
 The first supported UI language is Simplified Chinese. ARB resources and Flutter's `gen-l10n`
 generate application messages. The application explicitly supplies the official Material UI
 localization delegates. The selected generator uses the Material UI delegates directly; the old
@@ -133,8 +139,9 @@ only after acknowledgement. Startup and shutdown races have bounded waits and ex
 Retain pending requests until the Dart activation owner is ready. Isolated acceptance catalogs use
 a separate instance namespace so tests do not activate a user's normal player.
 
-The application activation owner resolves local file arguments and calls the existing playback
-controller. The playback controller retains latest-request authority and joined backend retirement.
+The application activation owner resolves local file arguments and captures the regular
+session before [temporary playback](0004-basic-playback.md#session-recovery-and-history).
+The playback controller retains latest-request authority and joined backend retirement.
 External tracks have no catalog identifier; opening them does not register a library source.
 Stop accepting activation before playback shutdown, and retain the process lock until the native
 window has been destroyed.
@@ -143,6 +150,69 @@ The already-transitive `nativeapi` 0.6.3 single-instance API was inspected. Its 
 not distinguish successful secondary delivery from transport failure, and the Windows transport
 has no acknowledgement. Use the narrow runner bridge until an admitted maintained API provides
 bounded, acknowledged forwarding and startup buffering. No additional native dependency is required.
+
+## Library motion
+
+Rail destinations fade through the panel surface. Change the active destination at
+the fade boundary so only one page can handle shortcuts or own the browser. Keep the
+player, navigation and window controls outside the transition.
+
+Library and Favorites keep one [tab controller](https://pub.dev/documentation/material_ui/latest/material_ui/TabBar-class.html)
+across changes of section. TabBarView moves peer content together. Only the active section
+queries the catalog. The departing view retains its rows with a separate scroll position
+until it leaves the viewport. Selection belongs to the current section. Crossfade
+the selection toolbar independently of the rows.
+
+For albums, artists, genres and folder levels within Library or search, keep the
+heading in place. [Slide](https://api.flutter.dev/flutter/widgets/SlideTransition-class.html)
+the new list in the direction of travel and fade it in when its query completes.
+Query changes fade without a directional cue. Use one scroll controller and locator
+per section. While results are pending, keep the visible rows inert.
+
+Home keeps one scroll view per section below the pinned resume card and headings.
+As the content narrows, the active pane expands and its neighbor slides out of view.
+The same panes move horizontally between compact tabs. Only visible destinations
+participate in input, focus and shared cover flights. The album grid uses the width
+allocated by its viewport. [SliverAnimatedGrid](https://api.flutter.dev/flutter/widgets/SliverAnimatedGrid-class.html)
+animates insertions and removals. A [SliverGridLayout](https://api.flutter.dev/flutter/rendering/SliverGridLayout-class.html)
+interpolates existing albums between column counts, keeping their hit areas with
+the moving tiles and limiting layout to the viewport and cache. Reduced motion
+uses the destination geometry immediately.
+
+A [local Navigator](https://docs.flutter.dev/cookbook/effects/nested-nav) limits the
+[container transform](https://m3.material.io/styles/motion/transitions/transition-patterns)
+to the content panel when opening a playlist or an album from Home or Favorites.
+Reuse the [player's fixed-layout clip](0005-listening-presentation.md)
+and let Hero move the cover independently. Both endpoints remain on screen, so use
+[emphasized easing](https://m3.material.io/styles/motion/easing-and-duration/applying-easing-duration)
+in each direction. Opening takes 500 ms and collapsing takes 300 ms. Match the visibility
+of the grid and details to the container bounds to keep text clear of the moving edge.
+Album and playlist details share a [pinned header](https://api.flutter.dev/flutter/widgets/SliverPersistentHeader-class.html).
+The expanded artwork is the destination of the opening flight. The scroll position drives
+the header and cover sizes together. Keep the collapsed height clear when locating a track.
+
+Keep a single [Dialog](https://api.flutter.dev/flutter/material/Dialog-class.html) surface
+across song information and tag editing. Dialog inset animation follows system insets.
+[AnimatedSize](https://api.flutter.dev/flutter/widgets/AnimatedSize-class.html) follows
+the active panel's natural size. Fade the incoming panel with the fast effects spring.
+The editor retains the draft while only the active panel handles input and Escape.
+
+Reduced motion preserves the destination and scroll state without the transition.
+
+## Playlist interaction
+
+Keep action input, focus and accessibility on Material controls. Only the artwork changes
+faces during selection. Reduced motion presents the new face immediately. The visible order
+owns the selection so scrolling a row offscreen cannot lose it.
+
+Use [SliverReorderableList](https://api.flutter.dev/flutter/widgets/SliverReorderableList-class.html)
+with its drag listeners and automatic edge scrolling. A viewport-only boundary prevents
+dragging past visible rows. Constrain the proxy to the complete sliver extent through
+[dragBoundaryProvider](https://api.flutter.dev/flutter/widgets/SliverReorderableList/dragBoundaryProvider.html).
+Default range maintenance leaves a valid old offset in place when the taller header returns,
+which can move the selected row out of view. The playlist's
+[dimension adjustment](https://api.flutter.dev/flutter/widgets/ScrollPhysics/adjustPositionForNewDimensions.html)
+compensates for this header change and preserves the shared thumb-drag behavior.
 
 ## Supporting-panel motion
 

@@ -1,4 +1,5 @@
 import '../../../audio/song_identity.dart';
+import 'personal_library.dart';
 
 enum SourceScanState {
   interrupted,
@@ -52,11 +53,12 @@ class TrackSummary {
     this.durationMs,
     this.durationMeasured = false,
     this.artworkPath,
+    this.artworkKey,
     this.unplayable = false,
   });
 
   final int id;
-  final int sourceId;
+  final int? sourceId;
   final String path;
   final String title;
   final String? artist;
@@ -71,6 +73,7 @@ class TrackSummary {
   final int? durationMs;
   final bool durationMeasured;
   final String? artworkPath;
+  final String? artworkKey;
   final bool unplayable;
 }
 
@@ -100,12 +103,18 @@ class ScanIssue {
   final ScanIssueKind kind;
 }
 
+typedef ListeningStats = ({int? lastPlayed, int plays});
+
 class LibrarySnapshot {
   const LibrarySnapshot({
     this.sources = const [],
     this.tracks = const [],
     this.pendingReviews = 0,
+    this.history = const {},
+    this.personal = const PersonalLibrary(),
   });
+  final Map<int, ListeningStats> history;
+  final PersonalLibrary personal;
   final int pendingReviews;
   bool get needsReview => pendingReviews > 0;
 

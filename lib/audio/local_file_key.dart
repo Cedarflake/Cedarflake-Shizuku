@@ -27,7 +27,7 @@ final _close = _kernel
     .lookupFunction<Int32 Function(IntPtr), int Function(int)>('CloseHandle');
 
 /// Volume serial + 128-bit FileId. An unsupported filesystem cannot prove a move.
-String? libraryFileKey(String path) {
+String? localFileKey(String path) {
   if (!Platform.isWindows) return null;
   return using((arena) {
     const readAttributes = 0x80;

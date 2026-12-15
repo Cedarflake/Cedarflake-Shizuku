@@ -1488,6 +1488,786 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'歌词'**
   String get lyrics;
+
+  /// No description provided for @home.
+  ///
+  /// In zh, this message translates to:
+  /// **'首页'**
+  String get home;
+
+  /// No description provided for @favorites.
+  ///
+  /// In zh, this message translates to:
+  /// **'收藏'**
+  String get favorites;
+
+  /// No description provided for @playlists.
+  ///
+  /// In zh, this message translates to:
+  /// **'歌单'**
+  String get playlists;
+
+  /// No description provided for @likedSongs.
+  ///
+  /// In zh, this message translates to:
+  /// **'喜欢的歌曲'**
+  String get likedSongs;
+
+  /// No description provided for @recentPlayed.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近播放'**
+  String get recentPlayed;
+
+  /// No description provided for @recentAdded.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近添加'**
+  String get recentAdded;
+
+  /// No description provided for @listenedTo.
+  ///
+  /// In zh, this message translates to:
+  /// **'听至 {time}'**
+  String listenedTo(String time);
+
+  /// No description provided for @continueListening.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续播放'**
+  String get continueListening;
+
+  /// No description provided for @viewAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看全部'**
+  String get viewAll;
+
+  /// No description provided for @noHistory.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有播放记录'**
+  String get noHistory;
+
+  /// No description provided for @historyHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'从音乐库选择一首歌开始播放'**
+  String get historyHint;
+
+  /// No description provided for @listenCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放次数'**
+  String get listenCount;
+
+  /// No description provided for @selectSong.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择「{song}」'**
+  String selectSong(String song);
+
+  /// No description provided for @deselectSong.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消选择「{song}」'**
+  String deselectSong(String song);
+
+  /// No description provided for @songsSelected.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选 {count} 首'**
+  String songsSelected(int count);
+
+  /// No description provided for @closeSelection.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消选择'**
+  String get closeSelection;
+
+  /// No description provided for @selectAllSongs.
+  ///
+  /// In zh, this message translates to:
+  /// **'全选'**
+  String get selectAllSongs;
+
+  /// No description provided for @likeSong.
+  ///
+  /// In zh, this message translates to:
+  /// **'喜欢'**
+  String get likeSong;
+
+  /// No description provided for @unlikeSong.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消喜欢'**
+  String get unlikeSong;
+
+  /// No description provided for @saveAlbum.
+  ///
+  /// In zh, this message translates to:
+  /// **'收藏专辑'**
+  String get saveAlbum;
+
+  /// No description provided for @unsaveAlbum.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消收藏专辑'**
+  String get unsaveAlbum;
+
+  /// No description provided for @addToPlaylist.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加到歌单'**
+  String get addToPlaylist;
+
+  /// No description provided for @choosePlaylist.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择歌单'**
+  String get choosePlaylist;
+
+  /// No description provided for @newPlaylist.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建歌单'**
+  String get newPlaylist;
+
+  /// No description provided for @editPlaylist.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑歌单'**
+  String get editPlaylist;
+
+  /// No description provided for @deletePlaylist.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除歌单'**
+  String get deletePlaylist;
+
+  /// No description provided for @playlistName.
+  ///
+  /// In zh, this message translates to:
+  /// **'歌单名称'**
+  String get playlistName;
+
+  /// No description provided for @playlistDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'简介'**
+  String get playlistDescription;
+
+  /// No description provided for @optionalText.
+  ///
+  /// In zh, this message translates to:
+  /// **'选填'**
+  String get optionalText;
+
+  /// No description provided for @playlistCreate.
+  ///
+  /// In zh, this message translates to:
+  /// **'创建'**
+  String get playlistCreate;
+
+  /// No description provided for @saveChanges.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存'**
+  String get saveChanges;
+
+  /// No description provided for @playlistActions.
+  ///
+  /// In zh, this message translates to:
+  /// **'歌单操作'**
+  String get playlistActions;
+
+  /// No description provided for @removeFromPlaylist.
+  ///
+  /// In zh, this message translates to:
+  /// **'移出歌单'**
+  String get removeFromPlaylist;
+
+  /// No description provided for @sortByDrag.
+  ///
+  /// In zh, this message translates to:
+  /// **'拖动排序'**
+  String get sortByDrag;
+
+  /// No description provided for @collectionHours.
+  ///
+  /// In zh, this message translates to:
+  /// **'{hours} 小时'**
+  String collectionHours(int hours);
+
+  /// No description provided for @collectionHoursMinutes.
+  ///
+  /// In zh, this message translates to:
+  /// **'{hours} 小时 {minutes} 分钟'**
+  String collectionHoursMinutes(int hours, int minutes);
+
+  /// No description provided for @collectionMinutes.
+  ///
+  /// In zh, this message translates to:
+  /// **'{minutes} 分钟'**
+  String collectionMinutes(int minutes);
+
+  /// No description provided for @collectionMinutesSeconds.
+  ///
+  /// In zh, this message translates to:
+  /// **'{minutes} 分 {seconds} 秒'**
+  String collectionMinutesSeconds(int minutes, int seconds);
+
+  /// No description provided for @collectionSeconds.
+  ///
+  /// In zh, this message translates to:
+  /// **'{seconds} 秒'**
+  String collectionSeconds(int seconds);
+
+  /// No description provided for @deletePlaylistConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除「{name}」？仅由这张歌单收录的歌曲会移出音乐库，原文件保留。'**
+  String deletePlaylistConfirm(String name);
+
+  /// No description provided for @playlistAdded.
+  ///
+  /// In zh, this message translates to:
+  /// **'已添加 {count} 首'**
+  String playlistAdded(int count);
+
+  /// No description provided for @playlistDuplicates.
+  ///
+  /// In zh, this message translates to:
+  /// **'已添加 {count} 首，跳过 {duplicates} 首重复歌曲'**
+  String playlistDuplicates(int count, int duplicates);
+
+  /// No description provided for @alreadyInPlaylist.
+  ///
+  /// In zh, this message translates to:
+  /// **'已在歌单中'**
+  String get alreadyInPlaylist;
+
+  /// No description provided for @playlistError.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法更新歌单，请重试'**
+  String get playlistError;
+
+  /// No description provided for @collectionError.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法更新收藏，请重试'**
+  String get collectionError;
+
+  /// No description provided for @listChanged.
+  ///
+  /// In zh, this message translates to:
+  /// **'列表已更新，请重新选择'**
+  String get listChanged;
+
+  /// No description provided for @noFavoriteSongs.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有喜欢的歌曲'**
+  String get noFavoriteSongs;
+
+  /// No description provided for @noFavoriteSongsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'点击歌曲旁的爱心即可收藏'**
+  String get noFavoriteSongsHint;
+
+  /// No description provided for @noFavoriteAlbums.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有收藏专辑'**
+  String get noFavoriteAlbums;
+
+  /// No description provided for @noFavoriteAlbumsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开专辑，点击爱心即可收藏'**
+  String get noFavoriteAlbumsHint;
+
+  /// No description provided for @noPlaylists.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有歌单'**
+  String get noPlaylists;
+
+  /// No description provided for @noPlaylistsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建歌单或导入 M3U、M3U8 文件'**
+  String get noPlaylistsHint;
+
+  /// No description provided for @emptyPlaylist.
+  ///
+  /// In zh, this message translates to:
+  /// **'歌单为空'**
+  String get emptyPlaylist;
+
+  /// No description provided for @emptyPlaylistHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'从歌曲菜单中选择「添加到歌单」'**
+  String get emptyPlaylistHint;
+
+  /// No description provided for @importPlaylist.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入歌单'**
+  String get importPlaylist;
+
+  /// No description provided for @exportPlaylist.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出歌单'**
+  String get exportPlaylist;
+
+  /// No description provided for @playlistExported.
+  ///
+  /// In zh, this message translates to:
+  /// **'歌单已导出'**
+  String get playlistExported;
+
+  /// No description provided for @relativePaths.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用相对路径'**
+  String get relativePaths;
+
+  /// No description provided for @playlistImporting.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在导入歌单'**
+  String get playlistImporting;
+
+  /// No description provided for @playlistImportError.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法导入歌单，请检查文件'**
+  String get playlistImportError;
+
+  /// No description provided for @playlistExportError.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法导出歌单，请重新选择保存位置'**
+  String get playlistExportError;
+
+  /// No description provided for @playlistImported.
+  ///
+  /// In zh, this message translates to:
+  /// **'已导入 {count} 首'**
+  String playlistImported(int count);
+
+  /// No description provided for @playlistUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 首暂不可用'**
+  String playlistUnavailable(int count);
+
+  /// No description provided for @playlistSkipped.
+  ///
+  /// In zh, this message translates to:
+  /// **'跳过 {count} 项'**
+  String playlistSkipped(int count);
+
+  /// No description provided for @playlistRepeated.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 首重复'**
+  String playlistRepeated(int count);
+
+  /// No description provided for @playlistOrder.
+  ///
+  /// In zh, this message translates to:
+  /// **'歌单顺序'**
+  String get playlistOrder;
+
+  /// No description provided for @coverPick.
+  ///
+  /// In zh, this message translates to:
+  /// **'从专辑选择'**
+  String get coverPick;
+
+  /// No description provided for @coverChoose.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择封面'**
+  String get coverChoose;
+
+  /// No description provided for @coverReset.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复自动封面'**
+  String get coverReset;
+
+  /// No description provided for @coverRemove.
+  ///
+  /// In zh, this message translates to:
+  /// **'移除'**
+  String get coverRemove;
+
+  /// No description provided for @coverSaveAs.
+  ///
+  /// In zh, this message translates to:
+  /// **'另存为'**
+  String get coverSaveAs;
+
+  /// No description provided for @coverFromPlaylist.
+  ///
+  /// In zh, this message translates to:
+  /// **'本歌单'**
+  String get coverFromPlaylist;
+
+  /// No description provided for @allAlbums.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部专辑'**
+  String get allAlbums;
+
+  /// No description provided for @noArtwork.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无可选封面'**
+  String get noArtwork;
+
+  /// No description provided for @coverLoadError.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法读取封面，请选择 PNG 或 JPEG 图片'**
+  String get coverLoadError;
+
+  /// No description provided for @coverSaveError.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法保存封面，请重新选择位置'**
+  String get coverSaveError;
+
+  /// No description provided for @coverSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'封面已保存'**
+  String get coverSaved;
+
+  /// No description provided for @editTags.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑歌曲信息'**
+  String get editTags;
+
+  /// No description provided for @editBatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'批量编辑'**
+  String get editBatch;
+
+  /// No description provided for @tagTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'歌名'**
+  String get tagTitle;
+
+  /// No description provided for @tagArtist.
+  ///
+  /// In zh, this message translates to:
+  /// **'艺人'**
+  String get tagArtist;
+
+  /// No description provided for @tagAlbum.
+  ///
+  /// In zh, this message translates to:
+  /// **'专辑'**
+  String get tagAlbum;
+
+  /// No description provided for @tagBasics.
+  ///
+  /// In zh, this message translates to:
+  /// **'基本信息'**
+  String get tagBasics;
+
+  /// No description provided for @tagFile.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件信息'**
+  String get tagFile;
+
+  /// No description provided for @tagLyrics.
+  ///
+  /// In zh, this message translates to:
+  /// **'歌词'**
+  String get tagLyrics;
+
+  /// No description provided for @tagNumbering.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动编号'**
+  String get tagNumbering;
+
+  /// No description provided for @tagPreview.
+  ///
+  /// In zh, this message translates to:
+  /// **'修改预览'**
+  String get tagPreview;
+
+  /// No description provided for @tagMixed.
+  ///
+  /// In zh, this message translates to:
+  /// **'多个值'**
+  String get tagMixed;
+
+  /// No description provided for @tagKeep.
+  ///
+  /// In zh, this message translates to:
+  /// **'保持原值'**
+  String get tagKeep;
+
+  /// No description provided for @tagUndo.
+  ///
+  /// In zh, this message translates to:
+  /// **'撤销{field}的修改'**
+  String tagUndo(String field);
+
+  /// No description provided for @tagClear.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空{field}'**
+  String tagClear(String field);
+
+  /// No description provided for @tagCleared.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空'**
+  String get tagCleared;
+
+  /// No description provided for @tagImportLyrics.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入歌词'**
+  String get tagImportLyrics;
+
+  /// No description provided for @tagClearLyrics.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空歌词'**
+  String get tagClearLyrics;
+
+  /// No description provided for @tagEmbeddedLyrics.
+  ///
+  /// In zh, this message translates to:
+  /// **'内嵌歌词'**
+  String get tagEmbeddedLyrics;
+
+  /// No description provided for @tagLyricsError.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法读取歌词，请选择 LRC 或 TXT 文件'**
+  String get tagLyricsError;
+
+  /// No description provided for @tagStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'起始编号'**
+  String get tagStart;
+
+  /// No description provided for @tagSaving.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在保存 {current} / {total}'**
+  String tagSaving(int current, int total);
+
+  /// No description provided for @tagSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'已更新 {count} 首歌曲'**
+  String tagSaved(int count);
+
+  /// No description provided for @tagOpening.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在读取 {current} / {total}'**
+  String tagOpening(int current, int total);
+
+  /// No description provided for @tagUnsupported.
+  ///
+  /// In zh, this message translates to:
+  /// **'此文件暂不支持编辑'**
+  String get tagUnsupported;
+
+  /// No description provided for @tagReadOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件为只读'**
+  String get tagReadOnly;
+
+  /// No description provided for @tagChanged.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件已变化，请重新打开'**
+  String get tagChanged;
+
+  /// No description provided for @tagLocked.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件被占用，请稍后重试'**
+  String get tagLocked;
+
+  /// No description provided for @tagTooLarge.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件过大，暂不支持编辑'**
+  String get tagTooLarge;
+
+  /// No description provided for @tagInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'请检查标签内容'**
+  String get tagInvalid;
+
+  /// No description provided for @tagFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法保存，请重试'**
+  String get tagFailed;
+
+  /// No description provided for @tagLoadFailure.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法读取文件'**
+  String get tagLoadFailure;
+
+  /// No description provided for @tagPartial.
+  ///
+  /// In zh, this message translates to:
+  /// **'有 {count} 首未保存'**
+  String tagPartial(int count);
+
+  /// No description provided for @tagYearHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'四位年份'**
+  String get tagYearHint;
+
+  /// No description provided for @tagNumberError.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入 1 至 999999 的整数'**
+  String get tagNumberError;
+
+  /// No description provided for @tagEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'无'**
+  String get tagEmpty;
+
+  /// No description provided for @tagNewCover.
+  ///
+  /// In zh, this message translates to:
+  /// **'新封面'**
+  String get tagNewCover;
+
+  /// No description provided for @tagArtwork.
+  ///
+  /// In zh, this message translates to:
+  /// **'封面'**
+  String get tagArtwork;
+
+  /// No description provided for @tagNotEditable.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 首无法编辑'**
+  String tagNotEditable(int count);
+
+  /// No description provided for @tagRefreshFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件已保存，曲库需要重新扫描'**
+  String get tagRefreshFailed;
+
+  /// No description provided for @tagStopAfterCurrent.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存当前歌曲后停止'**
+  String get tagStopAfterCurrent;
+
+  /// No description provided for @favoriteOrder.
+  ///
+  /// In zh, this message translates to:
+  /// **'收藏顺序'**
+  String get favoriteOrder;
+
+  /// No description provided for @tagInOrder.
+  ///
+  /// In zh, this message translates to:
+  /// **'按歌单顺序编号'**
+  String get tagInOrder;
+
+  /// No description provided for @tagInList.
+  ///
+  /// In zh, this message translates to:
+  /// **'按列表顺序编号'**
+  String get tagInList;
+
+  /// No description provided for @tagUnchanged.
+  ///
+  /// In zh, this message translates to:
+  /// **'未修改'**
+  String get tagUnchanged;
+
+  /// No description provided for @tagSame.
+  ///
+  /// In zh, this message translates to:
+  /// **'不变'**
+  String get tagSame;
+
+  /// No description provided for @tagChangeCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 项'**
+  String tagChangeCount(int count);
+
+  /// No description provided for @tagPlanned.
+  ///
+  /// In zh, this message translates to:
+  /// **'将修改 {count} 首 · {fields} 项'**
+  String tagPlanned(int count, int fields);
+
+  /// No description provided for @tagDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'已保存'**
+  String get tagDone;
+
+  /// No description provided for @tagOriginalCover.
+  ///
+  /// In zh, this message translates to:
+  /// **'原封面'**
+  String get tagOriginalCover;
+
+  /// No description provided for @tagInvalidField.
+  ///
+  /// In zh, this message translates to:
+  /// **'请检查{field}'**
+  String tagInvalidField(String field);
+
+  /// No description provided for @tagValueTooLong.
+  ///
+  /// In zh, this message translates to:
+  /// **'{field}内容过长'**
+  String tagValueTooLong(String field);
+
+  /// No description provided for @tagSkippedOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有可编辑的歌曲'**
+  String get tagSkippedOnly;
+
+  /// No description provided for @tagNumberLimit.
+  ///
+  /// In zh, this message translates to:
+  /// **'最后一首的编号不能超过 999999'**
+  String get tagNumberLimit;
 }
 
 class _AppLocalizationsDelegate

@@ -12,7 +12,14 @@ abstract interface class LibrarySortStore {
   bool save(LibrarySection section, LibrarySort sort);
 }
 
-enum BrowseDestination { library, folders }
+enum BrowseDestination {
+  home,
+  library,
+  favorites,
+  playlists;
+
+  bool get personal => this != library;
+}
 
 class _SearchState {
   String text = '';
@@ -42,6 +49,10 @@ class LibraryBrowser extends ChangeNotifier {
   final LibrarySortStore? _preferences;
   late LibrarySnapshot _catalog;
   final _orders = <LibrarySection, LibrarySort>{};
+  // At most one grouping per tab for the current catalog. Search and detail
+  // results are transient, including every folder visited.
+  final _groups = <LibrarySection, LibraryResults>{};
+  static const _workerThreshold = 512;
   final _locations = <LibrarySection, List<LibraryGroup>>{};
   LibrarySection _libraryTab = LibrarySection.songs;
   BrowseDestination _destination = BrowseDestination.library;
@@ -55,29 +66,31 @@ class LibraryBrowser extends ChangeNotifier {
   LibraryResults results = const LibraryResults();
 
   BrowseDestination get destination => _destination;
-  LibrarySection get section => _destination == BrowseDestination.folders
-      ? LibrarySection.folders
-      : _libraryTab;
+  LibrarySection get section =>
+      _destination.personal ? LibrarySection.songs : _libraryTab;
   String get text => _search.text;
   bool get searching => text.isNotEmpty;
-  List<LibraryGroup> get path =>
-      searching ? _search.route : (_locations[section] ?? const []);
+  List<LibraryGroup> get path => searching
+      ? _search.route
+      : _destination.personal
+      ? const []
+      : (_locations[section] ?? const []);
   LibraryGroup? get current => path.lastOrNull;
   LibrarySection get searchType => _search.type;
 
   // At the root both choices query the same catalog, but the menu still
   // reflects the user's choice. Result details never become the search origin.
-  LibraryGroup? get _searchOrigin => _locations[section]?.lastOrNull;
+  LibraryGroup? get _searchOrigin =>
+      _destination.personal ? null : _locations[section]?.lastOrNull;
   bool get searchCurrent => _search.currentOnly ?? (_searchOrigin == null);
   LibraryGroup? get searchScope => searchCurrent ? _searchOrigin : null;
   LibrarySection get sortScope =>
       current?.key.section ?? (searching ? searchType : section);
   LibrarySort get sort => _orders[sortScope]!;
-  List<SourceSummary> get sources =>
-      [..._library.snapshot.sources]..sort(sort.compareSources);
 
-  LibrarySelection? selectAll({required bool shuffle}) =>
-      loading || failed ? null : results.selectAll(shuffle: shuffle);
+  LibrarySelection? selectAll({required bool shuffle}) => loading || failed
+      ? null
+      : results.selectAll(shuffle: shuffle, origin: current?.title);
 
   void filterSearch({LibrarySection? type, bool? currentOnly}) {
     final next = type ?? searchType;
@@ -114,6 +127,7 @@ class LibraryBrowser extends ChangeNotifier {
     }
     final oldSources = _catalog.sources;
     _catalog = next;
+    _groups.clear();
     for (final route in [_search.route, ..._locations.values]) {
       final id = route.firstOrNull?.key.sourceId;
       if (id != null &&
@@ -147,7 +161,6 @@ class LibraryBrowser extends ChangeNotifier {
 
   void selectTab(LibrarySection tab) {
     assert(_destination == BrowseDestination.library && !searching);
-    assert(tab != LibrarySection.folders);
     if (section == tab) return;
     _search.currentOnly = null;
     _libraryTab = tab;
@@ -230,27 +243,51 @@ class LibraryBrowser extends ChangeNotifier {
     final target = sortScope;
     final saved = _preferences?.save(target, order) ?? true;
     _orders[target] = order;
+    _groups.remove(target);
     _refresh();
     return saved;
   }
 
   void retry() => _refresh();
 
+  LibraryResults? _reuse(LibraryQuery query) {
+    if (searching) return null;
+    final root = _groups[query.section];
+    if (query.isRoot) return root;
+    final ids = root?.albumTrackIds[query.group];
+    if (ids == null || ids.length >= _workerThreshold) return null;
+    final tracks = _library.lists.ordered(ids)..sort(query.sort.compareTracks);
+    return LibraryResults(songs: tracks);
+  }
+
+  void _publish(LibraryQuery query, LibraryResults value) {
+    if (query.isRoot && value.groups.isNotEmpty) {
+      _groups[query.section] = value;
+    }
+    results = value;
+    loading = false;
+  }
+
   void _refresh({bool debounce = false}) {
     _typing?.cancel();
     _typing = null;
     _revision++;
     failed = false;
-    final simple =
-        !searching &&
-        current == null &&
-        (section == LibrarySection.folders ||
-            (section == LibrarySection.songs &&
-                sort.order == TrackOrder.title &&
-                !sort.descending));
-    if (simple || _catalog.total < 512) {
-      results = _query.evaluate(_catalog);
+    if (_destination.personal && !searching) {
+      results = const LibraryResults();
       loading = false;
+      notifyListeners();
+      return;
+    }
+    final query = _query;
+    final cached = _reuse(query);
+    final simple =
+        query.isRoot &&
+        section == LibrarySection.songs &&
+        sort.order == TrackOrder.title &&
+        !sort.descending;
+    if (cached != null || simple || _catalog.total < _workerThreshold) {
+      _publish(query, cached ?? query.evaluate(_catalog));
     } else {
       loading = true;
       if (debounce) {
@@ -281,17 +318,18 @@ class LibraryBrowser extends ChangeNotifier {
       while (!_disposed && loading && _typing == null) {
         final revision = _revision;
         try {
+          final query = _query;
           final value = await compute(_project, (
-            _query,
+            query,
             _catalog,
           ), debugLabel: 'Library query');
           if (_disposed || revision != _revision) continue;
-          results = value;
+          _publish(query, value);
         } catch (_) {
           if (_disposed || revision != _revision) continue;
           failed = true;
+          loading = false;
         }
-        loading = false;
         notifyListeners();
       }
     } finally {

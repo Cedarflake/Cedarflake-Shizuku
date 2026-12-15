@@ -46,10 +46,15 @@ class ActivationRequest {
 }
 
 class ActivationController {
-  ActivationController({required this.session, required this.activateWindow});
+  ActivationController({
+    required this.session,
+    required this.activateWindow,
+    this.beforeExternal,
+  });
 
   final PlaybackSession session;
   final void Function() activateWindow;
+  final void Function()? beforeExternal;
   bool _disposed = false;
 
   Future<void> open(ActivationRequest request) async {
@@ -57,8 +62,10 @@ class ActivationController {
     activateWindow();
     final path = request.audioPath;
     if (path == null) return;
+    beforeExternal?.call();
     await session.playTrack(
       PlaybackTrack(path: path, title: p.windows.basename(path)),
+      temporary: true,
     );
   }
 

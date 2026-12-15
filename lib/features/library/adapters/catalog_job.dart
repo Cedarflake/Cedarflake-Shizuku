@@ -33,7 +33,7 @@ class CatalogJob {
   final void Function() progress;
   final int? backgroundSource;
   TrackInspector? _inspector;
-  TrackInspector get _reader => _inspector ??= TrackInspector(
+  TrackInspector get inspector => _inspector ??= TrackInspector(
     catalog,
     cache,
     const DartAudioMetadataReader(),
@@ -44,7 +44,7 @@ class CatalogJob {
   bool _closing = false;
   bool stopped() => _stopping;
   Database get _db => catalog.db;
-  SourceScan _pass() => SourceScan(catalog, _reader, stopped, progress);
+  SourceScan _pass() => SourceScan(catalog, inspector, stopped, progress);
 
   Future<void> cancel({bool closing = false}) {
     _stopping = true;
@@ -123,8 +123,8 @@ class CatalogJob {
           cursor = row['cursor'] as int;
           final path = row['path'] as String;
           final commit = await _inspect(
-            row['source_id'] as int,
-            row['root'] as String,
+            row['source_id'] as int?,
+            row['root'] as String?,
             path,
           );
           if (_stopping) return null;
@@ -167,24 +167,26 @@ class CatalogJob {
       : _db.select(
           '''
           SELECT 0 AS cursor,t.source_id,t.path,s.path AS root,1 AS present
-          FROM tracks t JOIN sources s ON s.id=t.source_id WHERE t.id=?
+          FROM tracks t LEFT JOIN sources s ON s.id=t.source_id WHERE t.id=?
         ''',
           [trackId],
         );
 
   Future<void Function()?> _inspect(
-    int source,
-    String root,
+    int? source,
+    String? root,
     String path,
   ) async {
     try {
       if (isAudioPath(path) &&
-          p.isWithin(root, path) &&
-          catalog.available(source, root) &&
+          (source == null ||
+              (root != null &&
+                  p.isWithin(root, path) &&
+                  catalog.available(source, root))) &&
           isLocalReadablePath(path) &&
           await File(path).exists() &&
           !_stopping) {
-        return await _reader.prepare(source, path, force: true);
+        return await inspector.prepare(source, path, force: true);
       }
     } on FileSystemException {
       // Preserve the issue for the next manual attempt.

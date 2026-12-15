@@ -1,12 +1,14 @@
 ![Cedarflake Shizuku](docs/images/shizuku.png)
 
-A Windows local music player implemented with Flutter and Dart. The
-[roadmap](docs/roadmap.md) records delivered stages and remaining work. The current application
-includes folder import, a persistent local catalog, recoverable scanning and basic single-track playback.
-Track activation starts playback; the persistent bar and Now playing share play/pause, seek,
-independent volume, completion and retry state. Navigation preserves playback, and shutdown waits
-for the player to release its native resources. Playback choices and the local dependency patch are
-recorded in [ADR 0004](docs/architecture/0004-basic-playback.md).
+A local music player for Windows built with Flutter and Dart. Shizuku follows changes in
+registered folders and brings playlists, liked songs and saved albums into one catalog.
+Home shows recent listening and additions. A normal launch restores the queue and position
+paused. Opening a file in Explorer leaves the saved listening session intact.
+
+The [personal library](docs/product/personal-library.md) covers selection, M3U/M3U8 exchange
+and explicit tag edits for supported MP3 and FLAC files. See the [roadmap](docs/roadmap.md)
+for delivery status and [ADR 0004](docs/architecture/0004-basic-playback.md) for playback
+ownership and native dependencies.
 
 ## Development
 
@@ -28,12 +30,14 @@ flutter analyze
 flutter test test third_party/mpv_audio_kit/test/player_disposal_test.dart
 flutter test integration_test/window_shell_test.dart -d windows
 flutter test integration_test/library_flow_test.dart -d windows
+flutter test integration_test/personal_library_flow_test.dart -d windows
 flutter test integration_test/playback_flow_test.dart -d windows
 flutter build windows --release
 flutter run -d windows
 ```
 
-The unit/widget command includes the patched player's disposal regressions. The Windows playback
+The unit/widget command includes the patched player's disposal regressions. The personal
+library check writes tags only to disposable copies of the repository fixtures. The Windows playback
 integration check uses redistributable fixtures at zero application volume; it does not change the
 system volume or output device. The playback build hook downloads a pinned libmpv binary and checks
 its SHA-256, so the first build requires access to the upstream GitHub release.

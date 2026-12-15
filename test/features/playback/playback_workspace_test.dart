@@ -296,7 +296,7 @@ void main() {
         await tap(byKey('search-$choice'));
       }
 
-      await tap(byKey('folders-destination'));
+      await tap(byKey('library-folders-tab'));
       await tester.enterText(field, 'North');
       await finishTransitions(tester);
       await filter('all');
@@ -307,9 +307,9 @@ void main() {
       await filter('albums');
       await tap(find.text('North').first);
       await tap(byKey('settings'));
-      await tap(byKey('folders-destination'));
+      await tap(byKey('library-destination'));
       expect(tester.widget<EditableText>(field).controller.text, isEmpty);
-      await tap(find.text('Music'));
+      await tap(byKey('source-1'));
       final subfolders = byKey('collection-subfolders');
       expect(subfolders, findsOneWidget);
       expect(find.text('CD'), findsNothing);
@@ -330,7 +330,6 @@ void main() {
       expect(ids(), [2]);
       expect(session.snapshot.shuffle, isFalse);
       await tap(byKey('collection-back'));
-      await tap(byKey('library-destination'));
       await tap(byKey('library-albums-tab'));
       expect(find.text('North'), findsNWidgets(2));
       await tap(find.text('North').first);
@@ -358,7 +357,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await finishTransitions(tester);
       expect(byKey('collection-back'), findsOneWidget);
-      await tap(byKey('folders-destination'));
+      await tap(byKey('library-folders-tab'));
       expect(subfolders, findsOneWidget);
       await tap(byKey('library-locate'));
       expect(byKey('track-2').hitTestable(), findsOneWidget);
@@ -368,13 +367,16 @@ void main() {
       await tester.enterText(field, 'Cold');
       await finishTransitions(tester);
       expect(byKey('track-3'), findsOneWidget);
+      await tap(byKey('favorites-destination'));
       await tap(byKey('library-destination'));
       expect(tester.widget<EditableText>(field).controller.text, isEmpty);
+      expect(byKey('track-2'), findsOneWidget);
+      await tap(byKey('library-albums-tab'));
       expect(byKey('track-1'), findsOneWidget);
       expect(byKey('track-3'), findsOneWidget);
       expect(byKey('track-2'), findsNothing);
       expect(byKey('collection-back'), findsOneWidget);
-      await tap(byKey('folders-destination'));
+      await tap(byKey('library-folders-tab'));
       expect(tester.widget<EditableText>(field).controller.text, isEmpty);
       expect(byKey('track-2'), findsOneWidget);
       expect(byKey('track-3'), findsNothing);
@@ -1311,6 +1313,56 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a failed library retry leaves the seek bar accessible', (
+    tester,
+  ) async {
+    final backend = FakePlaybackBackend();
+    final player = await pumpPlayer(
+      tester,
+      backend,
+      catalog: const LibrarySnapshot(
+        tracks: [
+          TrackSummary(id: 1, sourceId: 1, path: 'a.flac', title: 'A'),
+          TrackSummary(
+            id: 2,
+            sourceId: 1,
+            path: 'b.flac',
+            title: 'B',
+            unplayable: true,
+          ),
+        ],
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('track-1')));
+    await finishPlayback(tester, player);
+    final row = find.byKey(const ValueKey('track-2'));
+    final s = AppLocalizations.of(tester.element(row));
+    await tester.tap(find.descendant(of: row, matching: find.text(s.retry)));
+    await finishTransitions(tester);
+    final message = find.descendant(
+      of: find.byType(SnackBar),
+      matching: find.text(s.audioPlaybackFailed),
+    );
+    expect(message, findsOneWidget);
+    final play = find.byKey(const ValueKey('play-pause'));
+    expect(
+      tester.getBottomLeft(message).dy,
+      lessThan(tester.getTopLeft(play).dy),
+    );
+    await tester.tap(find.byKey(const ValueKey('playback-seek')));
+    await finishPlayback(tester, player);
+    expect(backend.seeks, isNotEmpty);
+    await tester.tap(find.byKey(const ValueKey('home-destination')));
+    await finishTransitions(tester);
+    expect(row, findsNothing);
+    final retry = find.widgetWithText(SnackBarAction, s.retry);
+    await tester.tap(retry);
+    await finishTransitions(tester);
+    expect(message, findsOneWidget);
+    expect(retry.hitTestable(), findsOneWidget);
+    expect(player.snapshot.track?.id, 1);
+  });
+
   testWidgets('output error replaces a skip notice and retries immediately', (
     tester,
   ) async {
@@ -1408,7 +1460,7 @@ void main() {
 
       final queue = position('queue-list');
       final before = library.pixels;
-      await tester.tap(button('folders-destination'));
+      await tester.tap(button('favorites-destination'));
       await finishTransitions(tester);
       await tester.tap(button('library-destination'));
       await finishTransitions(tester);
@@ -1438,7 +1490,7 @@ void main() {
       library.jumpTo(0);
       await finishTransitions(tester);
       expect(button('library-locate'), findsOneWidget);
-      await tester.tap(button('folders-destination'));
+      await tester.tap(button('library-folders-tab'));
       await finishTransitions(tester);
       expect(button('library-locate'), findsNothing);
     },

@@ -10,6 +10,7 @@ import '../application/library_controller.dart';
 import '../application/library_gateway.dart';
 import '../domain/library_browse.dart';
 import '../domain/library_snapshot.dart';
+import 'browse_motion.dart';
 import 'collection_header.dart';
 import 'library_empty_state.dart';
 import 'library_groups.dart';
@@ -17,6 +18,7 @@ import 'library_header.dart';
 import 'library_sources_view.dart';
 import 'scan_issues_dialog.dart';
 import 'library_songs_view.dart';
+import 'song_selection.dart';
 
 class LibraryPage extends StatefulWidget {
   const LibraryPage({
@@ -26,8 +28,6 @@ class LibraryPage extends StatefulWidget {
     this.selectingFolder = false,
     this.playCollection,
     this.playingSong,
-    this.playNext,
-    this.addToQueue,
     super.key,
   });
 
@@ -37,15 +37,15 @@ class LibraryPage extends StatefulWidget {
   final ValueChanged<int> onLocate;
   final bool selectingFolder;
   final ValueChanged<LibrarySelection>? playCollection;
-  final ValueChanged<TrackSummary>? playNext;
-  final ValueChanged<TrackSummary>? addToQueue;
 
   @override
   State<LibraryPage> createState() => _LibraryPageState();
 }
 
 class _LibraryPageState extends State<LibraryPage> {
-  final _locator = LibrarySongLocator();
+  final _locators = <LibrarySection, LibrarySongLocator>{};
+  LibrarySongLocator get _locator =>
+      _locators.putIfAbsent(browser.section, LibrarySongLocator.new);
   LibraryGroup? _revealIn;
   LibraryController get controller => widget.controller;
   LibraryBrowser get browser => widget.browser;
@@ -67,7 +67,9 @@ class _LibraryPageState extends State<LibraryPage> {
 
   @override
   void dispose() {
-    _locator.dispose();
+    for (final locator in _locators.values) {
+      locator.dispose();
+    }
     super.dispose();
   }
 
@@ -100,44 +102,103 @@ class _LibraryPageState extends State<LibraryPage> {
             });
           }
         }
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              LibraryHeader(
-                browser: browser,
-                sourceCount: data.sources.length,
-                locateButton: _locateButton(s),
-                enabled: loaded && !empty,
-                playCollection: widget.playCollection,
-              ),
-              if (detail != null && detail != LibrarySection.folders)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 12, end: 16),
-                  child: CollectionHeader(
-                    browser: browser,
-                    onPlay: widget.playCollection,
-                  ),
-                )
-              else
-                const SizedBox(height: 12),
-              Expanded(
-                child: Padding(
-                  padding: waiting || browser.loading
-                      ? const EdgeInsets.symmetric(horizontal: 24)
-                      : ShizukuScrollBehavior.contentPadding(horizontal: 24),
-                  child: ScrollTooltipDismissal(
-                    child: waiting || browser.loading
-                        ? const Center(child: CircularProgressIndicator())
-                        : !loaded || browser.failed
-                        ? _error(context, s)
-                        : _body(context, s, data),
+        final tabbed =
+            !browser.searching &&
+            browser.destination == BrowseDestination.library;
+        final index = LibraryHeader.tabs.indexOf(browser.section);
+        Widget content(Widget body) =>
+            tabbed ? _LibraryTabs(index: index, body: body) : body;
+        final kind = browser.results.groups.firstOrNull?.key.section;
+        final grid =
+            browser.results.songs.isEmpty &&
+            (kind == LibrarySection.albums || kind == LibrarySection.folders);
+        final page = SongSelection(
+          scope: (
+            browser.destination,
+            browser.section,
+            browser.text,
+            browser.searchType,
+            browser.current?.key,
+          ),
+          tracks: browser.loading ? const [] : browser.results.songs,
+          builder: (selection, toolbar) => Padding(
+            padding: const EdgeInsets.only(bottom: 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                BrowseSwap(
+                  identity: toolbar != null,
+                  child:
+                      toolbar ??
+                      LibraryHeader(
+                        browser: browser,
+                        locateButton: _locateButton(s),
+                        enabled: loaded && !empty,
+                      ),
+                ),
+                if (toolbar == null && detail != null)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: 12,
+                      end: 16,
+                      top: 8,
+                      bottom: 8,
+                    ),
+                    child: CollectionHeader(
+                      browser: browser,
+                      onPlay: widget.playCollection,
+                    ),
+                  )
+                else
+                  const SizedBox(height: 12),
+                Expanded(
+                  child: content(
+                    BrowseTransition(
+                      key: ValueKey((browser.destination, browser.section)),
+                      location: browser.current?.key,
+                      depth: browser.path.length,
+                      search: browser.searching
+                          ? (
+                              browser.text,
+                              browser.searchType,
+                              browser.searchScope?.key,
+                            )
+                          : null,
+                      loading: browser.loading,
+                      child: Padding(
+                        padding: waiting || browser.loading
+                            ? const EdgeInsets.symmetric(horizontal: 24)
+                            : ShizukuScrollBehavior.contentPadding(
+                                horizontal: grid ? 16 : 12,
+                                // The cover has 8 dp of its own inset. Match
+                                // the 12 dp leading above the first row of text.
+                                top: grid && detail == null ? 4 : 0,
+                              ),
+                        child: ScrollTooltipDismissal(
+                          child: waiting || browser.loading
+                              ? const Center(child: CircularProgressIndicator())
+                              : !loaded || browser.failed
+                              ? _error(context, s)
+                              : _body(context, s, data, selection),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
+        );
+        if (!tabbed) return page;
+        return DefaultTabController(
+          initialIndex: index,
+          length: LibraryHeader.tabs.length,
+          animationDuration:
+              MediaQuery.disableAnimationsOf(context) ||
+                  MediaQuery.reduceMotionOf(context)
+              ? Duration.zero
+              : null,
+          child: page,
         );
       },
     );
@@ -173,7 +234,12 @@ class _LibraryPageState extends State<LibraryPage> {
     ),
   );
 
-  Widget _body(BuildContext context, AppLocalizations s, LibrarySnapshot data) {
+  Widget _body(
+    BuildContext context,
+    AppLocalizations s,
+    LibrarySnapshot data,
+    SongSelectionState selection,
+  ) {
     final current = browser.current;
     final results = browser.results;
     final search = browser.searching && current == null;
@@ -182,7 +248,8 @@ class _LibraryPageState extends State<LibraryPage> {
         browser.section == LibrarySection.folders) {
       final busy = widget.selectingFolder || !controller.canMutate;
       return LibrarySourcesView(
-        sources: browser.sources,
+        sources: data.sources,
+        groups: results.groups,
         onOpen: (source) => browser.open(
           LibraryGroup(
             folderKey(source.id, source.path),
@@ -224,9 +291,10 @@ class _LibraryPageState extends State<LibraryPage> {
     }
 
     final tracks = results.songs;
+    final play = widget.playCollection;
     return LibrarySongsView(
       locator: _locator,
-      controller: controller,
+      selection: selection,
       listKey: browser.searching
           ? ValueKey((
               browser.text,
@@ -238,14 +306,21 @@ class _LibraryPageState extends State<LibraryPage> {
           ? PageStorageKey(current.key)
           : PageStorageKey('library-${browser.section.name}'),
       tracks: tracks,
-      playTrack: widget.playCollection == null
+      playTrack: play == null
           ? null
-          : (track) => widget.playCollection!(results.select(track)),
-      playNext: widget.playNext,
-      addToQueue: widget.addToQueue,
+          : (track) => play(
+              results.select(
+                track,
+                origin:
+                    current?.title ?? (search ? s.searchResults : s.library),
+              ),
+            ),
       prefix: [
         if (results.groups.isNotEmpty && tracks.isEmpty)
-          GroupSliver(groups: results.groups, onOpen: browser.open),
+          GroupSliver(
+            groups: results.groups,
+            onOpen: (_, group) => browser.open(group),
+          ),
       ],
     );
   }
@@ -285,5 +360,49 @@ class _LibraryPageState extends State<LibraryPage> {
     if (confirmed == true && context.mounted) {
       await controller.cleanIssues(source, kind, count);
     }
+  }
+}
+
+// Only the active section queries the catalog. Each visible tab keeps its
+// previous rows while it slides away, including during a pending query.
+class _LibraryTabs extends InheritedWidget {
+  _LibraryTabs({required this.index, required this.body})
+    : super(
+        child: TabBarView(
+          physics: const NeverScrollableScrollPhysics(),
+          children: [
+            for (var i = 0; i < LibraryHeader.tabs.length; i++) _LibraryTab(i),
+          ],
+        ),
+      );
+
+  final int index;
+  final Widget body;
+
+  @override
+  bool updateShouldNotify(_LibraryTabs oldWidget) =>
+      index != oldWidget.index || body != oldWidget.body;
+}
+
+class _LibraryTab extends StatefulWidget {
+  const _LibraryTab(this.index);
+  final int index;
+
+  @override
+  State<_LibraryTab> createState() => _LibraryTabState();
+}
+
+class _LibraryTabState extends State<_LibraryTab> {
+  Widget? _body;
+
+  @override
+  Widget build(BuildContext context) {
+    final tabs = context.dependOnInheritedWidgetOfExactType<_LibraryTabs>()!;
+    final active = tabs.index == widget.index;
+    if (active) _body = tabs.body;
+    return ExcludeFocus(
+      excluding: !active,
+      child: IgnorePointer(ignoring: !active, child: _body),
+    );
   }
 }

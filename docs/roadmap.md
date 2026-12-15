@@ -13,7 +13,9 @@ R3 playback-session implementation and its final desktop pointer review are comp
 R4 regular listening and its final desktop qualification are complete;
 [R4 acceptance](acceptance/r4-regular-listening.md) owns the qualification boundary.
 R5 browsing, synchronization, scan issue recovery and read-only song information are complete.
-R6 through R9 remain planned.
+R6 [personal collections, tag editing and session recovery](product/personal-library.md)
+are complete. Windows controls and alternate player forms are next in R7.
+R8 and R9 remain planned.
 The [tempo-driven wave follow-up](plans/playback-tempo.md) extends the delivered per-track
 estimate to local tempo and current-audio strength/activity without reopening R4.
 These updates pass native continuous-playback and desktop interaction checks. The wider-range
@@ -25,7 +27,6 @@ the admitted FFT worker and existing Slider. Real-music comparisons and producti
 desktop seek, pause/resume, track replacement and narrow/wide interaction checks pass.
 The theme-control follow-up brings System/Light/Dark selection and preference persistence forward
 from R7; R4 integrates artwork-derived color and lyrics within its accepted scope.
-Volume and mute preferences also persist through restart; full-session restoration remains R6.
 The R2 desktop follow-up also delivers single-instance startup with external-file replacement;
 broader Windows integration remains R7 and release qualification remains R9.
 Advance only after the current stage's integrated exit conditions and
@@ -66,16 +67,16 @@ Qualify new dependencies only when their stage starts.
 
 ## Dependencies and stage gates
 
-- R0-R5 are complete. R6 builds on the existing catalog, song information and playback session.
+- R0–R6 are complete. R7 reuses the restored queue, session commands and window placement.
 - R4 uses the existing artwork cache and playback session. Color generation is a Material API
   integration within this stage. Lyrics use real media; choose the reusable parser/view before
   implementing any missing behavior.
-- R5 extends the R1 library and R3 collection-selection path. R6 consumes that stable catalog for
-  personal collections and Home. R7 connects Windows entrypoints and alternate views to the same
-  session; it does not establish another player owner.
+- R5 extends the R1 library and R3 collection-selection path. R6 uses those stable identities
+  for personal collections and Home. Windows entrypoints and alternate views share the existing
+  session owner.
 - Persist each feature's user choices when introduced, including R4 lyric offsets. R5 preserves
-  those identities through proven moves, offline sources and rebinding. R6 integrates full-session
-  recovery; persistence begins with the features that need it.
+  those identities through proven moves, offline sources and rebinding. R6 integrates these
+  choices with queue, progress and window recovery.
 - R8 uses the admitted backend's native capabilities first. Its stage plan sequences transition,
   output and processing integration in bounded steps, and qualifies their interactions. Any
   playback-lifetime change preserves R3 session policy and R7 media controls.

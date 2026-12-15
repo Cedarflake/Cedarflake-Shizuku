@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:cedarflake_shizuku/app/library_playback.dart';
 import 'package:cedarflake_shizuku/app/presentation/shizuku_app.dart';
 import 'package:cedarflake_shizuku/app/window/file_explorer.dart';
 import 'package:cedarflake_shizuku/app/window/native_window_backend.dart';
@@ -11,6 +12,7 @@ import 'package:cedarflake_shizuku/features/library/application/library_controll
 import 'package:cedarflake_shizuku/features/playback/adapters/mpv_playback_backend.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_backend.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
+import 'package:cedarflake_shizuku/features/playback/application/playback_recovery.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_session.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
 import 'package:flutter/services.dart';
@@ -24,6 +26,100 @@ import '../test/support/silent_wav.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets(
+    'paused session resumes at the saved time through the transport',
+    (tester) async {
+      final scratch = await Directory.systemTemp.createTemp('shizuku-resume-');
+      addTearDown(() => scratch.delete(recursive: true));
+      final catalog = p.join(scratch.path, 'catalog');
+      final music = await Directory(p.join(scratch.path, 'music')).create();
+      final source = await File(p.join(music.path, 'resume.wav'))
+          .writeAsBytes(silentWav());
+      const position = Duration(seconds: 5);
+      await tester.runAsync(() async {
+        final store = await SqliteLibraryGateway.open(catalog);
+        final audio = PlaybackController(
+          MpvPlaybackBackend.create,
+          initialVolume: 0,
+        );
+        final session = PlaybackSession(audio);
+        final checkpoints = PlaybackRecovery(session);
+        try {
+          await checkpoints.connect(store);
+          final imported = store.changes
+              .asyncMap((_) => store.snapshot())
+              .firstWhere((snapshot) => !snapshot.scanning)
+              .timeout(const Duration(seconds: 15));
+          await store.importFolder(music.path);
+          final track = (await imported).tracks.single;
+          await session.playTrack(libraryPlaybackTrack(track));
+          await until(() => audio.snapshot.phase == PlaybackPhase.playing);
+          await session.togglePlaying();
+          await until(() => audio.snapshot.phase == PlaybackPhase.paused);
+          await audio.seek(position);
+        } finally {
+          await checkpoints.close();
+          await session.retire();
+          session.dispose();
+          audio.dispose();
+          await store.close();
+        }
+      });
+      final native = NativeWindowBackend.create();
+      final window = WindowController(native);
+      final playback = PlaybackController(
+        MpvPlaybackBackend.create,
+        initialVolume: 0,
+      );
+      final session = PlaybackSession(playback);
+      final recovery = PlaybackRecovery(session);
+      final library = LibraryController(() async {
+        final store = await SqliteLibraryGateway.open(catalog);
+        await recovery.connect(store);
+        return store;
+      });
+      addTearDown(() async {
+        await recovery.close();
+        await session.retire();
+        session.dispose();
+        playback.dispose();
+        await library.retire();
+        library.dispose();
+        await window.retire();
+        window.dispose();
+      });
+      await library.initialize();
+      await tester.pumpWidget(
+        ShizukuApp(
+          window: window,
+          session: session,
+          library: library,
+          readSongFile: readLocalSongFile,
+          explorer: openInExplorer,
+          selectFolder: () async => null,
+        ),
+      );
+      native.show();
+      await tester.pumpAndSettle();
+      expect(playback.snapshot.phase, PlaybackPhase.paused);
+      expect(playback.snapshot.track!.path, source.path);
+      expect(
+        (playback.snapshot.position - position).abs(),
+        lessThan(const Duration(milliseconds: 350)),
+      );
+      await tester.tap(find.byKey(const ValueKey('play-pause')));
+      await pumpUntil(
+        tester,
+        () =>
+            playback.snapshot.phase == PlaybackPhase.playing &&
+            playback.snapshot.position >
+                position + const Duration(milliseconds: 100),
+      );
+      expect(playback.snapshot.position, lessThan(const Duration(seconds: 8)));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('native decoding, playback, recovery and integrated navigation', (
     tester,
   ) async {
@@ -218,7 +314,17 @@ void main() {
       find.byKey(const ValueKey('now-playing-back')).hitTestable(),
       findsOneWidget,
     );
-    await tester.tap(find.byKey(const ValueKey('play-pause')));
+    // The back control can receive input before the outgoing bar has
+    // retired. Wait for the transport to have one active owner.
+    final transport = find.byKey(const ValueKey('play-pause'));
+    await pumpUntil(
+      tester,
+      () =>
+          transport.evaluate().length == 1 &&
+          transport.hitTestable().evaluate().isNotEmpty &&
+          tester.widget<IconButton>(transport).onPressed != null,
+    );
+    await tester.tap(transport);
     await pumpUntil(
       tester,
       () => playback.snapshot.phase == PlaybackPhase.paused,

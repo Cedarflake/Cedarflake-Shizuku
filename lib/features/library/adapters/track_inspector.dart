@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:mpv_audio_kit/library_probe.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
@@ -7,11 +8,11 @@ import 'package:sqlite3/sqlite3.dart';
 import '../../../audio/audio_metadata_reader.dart';
 import '../../../audio/ima_wave.dart';
 import '../../../audio/inspected_audio.dart';
+import '../../../audio/local_file_key.dart';
 import '../application/library_gateway.dart';
 import '../domain/library_snapshot.dart';
 import 'library_artwork_cache.dart';
 import 'library_artwork_preview.dart';
-import 'library_file_key.dart';
 import 'source_catalog.dart';
 
 class TrackInspector {
@@ -31,10 +32,14 @@ class TrackInspector {
   }
 
   Future<void Function()?> prepare(
-    int source,
+    int? source,
     String path, {
     bool force = false,
+    bool committed = false,
   }) async {
+    // Once a tag replacement has completed, finish indexing that file even
+    // when a cancellation request arrives. Stop before the next one.
+    bool interrupted() => !committed && stopping();
     final stat = await File(path).stat();
     if (stat.type != FileSystemEntityType.file) {
       throw LibraryFailure.unavailable;
@@ -97,7 +102,22 @@ class TrackInspector {
       }
       if (!check.playable) {
         return () {
+          if (source == null) {
+            db.execute(
+              'UPDATE tracks SET detached_unplayable=1,missing=0,size=?,modified=? WHERE path_key=? AND source_id IS NULL',
+              [
+                stat.size,
+                stat.modified.millisecondsSinceEpoch,
+                catalog.key(path),
+              ],
+            );
+            return;
+          }
           catalog.issue(source, path, ScanIssueKind.unplayable);
+          db.execute(
+            'UPDATE tracks SET detached_unplayable=1,missing=0 WHERE path_key=? AND source_id IS NULL',
+            [catalog.key(path)],
+          );
           // Row retries and startup review can also confirm a decode error.
           db.execute(
             'UPDATE issues SET size=?,modified=? WHERE source_id=? AND path_key=?',
@@ -118,29 +138,31 @@ class TrackInspector {
                 .first['id']
           : previous.first['id'];
       String? art;
+      String? artworkKey;
       var artworkFailed = false;
       if (audio.artworkData case final bytes?) {
-        if (stopping()) return null;
+        if (interrupted()) return null;
         final preview = createLibraryArtworkPreview(
           bytes,
           audio.artworkMimeType,
         );
         await Future<void>.delayed(Duration.zero);
-        if (stopping()) return null;
+        if (interrupted()) return null;
         if (preview == null) {
           artworkFailed = true;
         } else {
           final stored = await artworkCache.store(
             '$trackId-${stat.modified.millisecondsSinceEpoch}-${stat.size}.cover',
             preview,
-            stopping,
+            interrupted,
           );
-          if (stopping()) return null;
+          if (interrupted()) return null;
           art = stored.path;
+          if (art != null) artworkKey = sha256.convert(preview).toString();
           artworkFailed = stored.failed;
         }
       }
-      final fileKey = libraryFileKey(path);
+      final fileKey = localFileKey(path);
       return () {
         db.execute('DELETE FROM issues WHERE source_id=? AND path_key=?', [
           source,
@@ -148,9 +170,10 @@ class TrackInspector {
         ]);
         db.execute(
           '''INSERT INTO tracks(id,source_id,path,path_key,title,artist,album,genre,duration_ms,duration_measured,size,modified,artwork,artwork_revision,
-                album_artist,disc_number,track_number,file_key) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-                ON CONFLICT(path_key) DO UPDATE SET title=excluded.title,artist=excluded.artist,album=excluded.album,genre=excluded.genre,duration_ms=excluded.duration_ms,duration_measured=excluded.duration_measured,size=excluded.size,modified=excluded.modified,artwork=excluded.artwork,artwork_revision=excluded.artwork_revision,
-                album_artist=excluded.album_artist,disc_number=excluded.disc_number,track_number=excluded.track_number,file_key=excluded.file_key,missing=0''',
+                album_artist,disc_number,track_number,file_key,artwork_key) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                ON CONFLICT(path_key) DO UPDATE SET source_id=COALESCE(excluded.source_id,tracks.source_id),
+                path=excluded.path,title=excluded.title,artist=excluded.artist,album=excluded.album,genre=excluded.genre,duration_ms=excluded.duration_ms,duration_measured=excluded.duration_measured,size=excluded.size,modified=excluded.modified,artwork=excluded.artwork,artwork_revision=excluded.artwork_revision,
+                album_artist=excluded.album_artist,disc_number=excluded.disc_number,track_number=excluded.track_number,file_key=excluded.file_key,artwork_key=excluded.artwork_key,missing=0,detached_unplayable=0''',
           [
             trackId,
             source,
@@ -172,9 +195,10 @@ class TrackInspector {
             audio.discNumber,
             audio.trackNumber,
             fileKey,
+            artworkKey,
           ],
         );
-        if (audio.warnings.isNotEmpty || artworkFailed) {
+        if (source != null && (audio.warnings.isNotEmpty || artworkFailed)) {
           catalog.issue(source, path, ScanIssueKind.metadata);
         }
       };

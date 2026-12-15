@@ -89,7 +89,8 @@ class ShizukuApp extends StatelessWidget {
         trackPath: (id) => library?.trackById(id)?.path,
         child: SongInformation(
           readFile: readSongFile,
-          trackById: (id) => library?.trackById(id),
+          library: library,
+          onEdited: (edited) => refreshEditedTracks(library!, session, edited),
           child: InputFocusPolicy(child: child!),
         ),
       ),
@@ -185,13 +186,18 @@ class _ApplicationShell extends StatelessWidget {
               () => readPlaybackTracks(library!, selection),
               selected: libraryPlaybackTrack(selection.selected),
               shuffle: selection.shuffle,
+              origin: selection.origin,
             ),
-      playNext: session == null
+      session: session,
+      enqueue: session == null
           ? null
-          : (track) => session!.playNext(libraryPlaybackTrack(track)),
-      addToQueue: session == null
-          ? null
-          : (track) => session!.append(libraryPlaybackTrack(track)),
+          : (tracks, {required next}) => session!.enqueue(
+              tracks
+                  .where((track) => track.playable)
+                  .map(libraryPlaybackTrack)
+                  .toList(),
+              next: next,
+            ),
     );
     return session == null
         ? page(null, null, null)

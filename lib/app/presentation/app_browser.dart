@@ -3,7 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../features/library/application/library_controller.dart';
 import '../../features/library/application/library_browser.dart';
 import '../../features/library/domain/library_browse.dart';
-import '../../features/library/domain/library_snapshot.dart';
+import '../../features/library/presentation/collection_route.dart';
+import '../../features/library/presentation/favorites_page.dart';
+import '../../features/library/presentation/home_page.dart';
+import '../../features/library/presentation/playlist_actions.dart';
+import '../../features/library/presentation/playlist_page.dart';
+import '../../features/library/presentation/song_actions.dart';
+import '../../features/playback/application/playback_session.dart';
 import '../../features/library/presentation/library_page.dart';
 import '../../features/library/presentation/library_search_bar.dart';
 import '../../features/library/presentation/library_feedback.dart';
@@ -13,6 +19,7 @@ import '../window/window_app_bar.dart';
 import 'app_navigation.dart';
 import 'app_notifications.dart';
 import 'shizuku_layout.dart';
+import 'song_information.dart';
 import 'supporting_layout.dart';
 
 class AppBrowser extends StatefulWidget {
@@ -22,8 +29,8 @@ class AppBrowser extends StatefulWidget {
     this.playCollection,
     this.playingSong,
     this.sortStore,
-    this.playNext,
-    this.addToQueue,
+    this.session,
+    this.enqueue,
     this.supportingPanel,
     this.onCloseSupportingPanel,
     this.footer,
@@ -41,15 +48,47 @@ class AppBrowser extends StatefulWidget {
   final Widget? footer;
   final Widget? supportingPanel;
   final VoidCallback? onCloseSupportingPanel;
-  final void Function(TrackSummary)? playNext;
-  final void Function(TrackSummary)? addToQueue;
+  final PlaybackSession? session;
+  final EnqueueSongs? enqueue;
   final bool nativeRegions;
 
   @override
   State<AppBrowser> createState() => _AppBrowserState();
 }
 
-class _AppBrowserState extends State<AppBrowser> {
+class _AppBrowserState extends State<AppBrowser>
+    with SingleTickerProviderStateMixin {
+  // Swap at the transparent point. Only one page owns the browser and its shortcuts.
+  late final _navigationMotion = AnimationController(
+    vsync: this,
+    duration: Durations.medium2,
+    value: 1,
+  )..addListener(_commitDestination);
+  late final _opacity = _navigationMotion.drive(
+    TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween(
+          begin: 1.0,
+          end: 0.0,
+        ).chain(CurveTween(curve: Easing.standardAccelerate)),
+        weight: 1,
+      ),
+      TweenSequenceItem(
+        tween: Tween(
+          begin: 0.0,
+          end: 1.0,
+        ).chain(CurveTween(curve: Easing.standardDecelerate)),
+        weight: 2,
+      ),
+    ]),
+  );
+  // The rail responds to the tap immediately. The page follows at the
+  // transparent point, without rebuilding the rest of the window.
+  late final _railSelection = ValueNotifier<BrowseDestination?>(
+    _browser.destination,
+  );
+  final _leaving = ValueNotifier(false);
+
   bool _settings = false;
   bool _picking = false;
   final _importFocus = FocusNode();
@@ -77,13 +116,38 @@ class _AppBrowserState extends State<AppBrowser> {
     }
   }
 
-  void _navigate(int index) {
-    final destination = BrowseDestination.values[index];
-    if (destination != _browser.destination) {
+  void _navigate(BrowseDestination? destination) {
+    if (destination == _railSelection.value) return;
+    _railSelection.value = destination;
+    if (MediaQuery.disableAnimationsOf(context) ||
+        MediaQuery.reduceMotionOf(context)) {
+      _leaving.value = false;
+      _navigationMotion.value = 1;
+      _showSelection();
+      return;
+    }
+    if (_leaving.value) return;
+    _leaving.value = true;
+    _navigationMotion.forward(from: (1 - _opacity.value) / 3);
+  }
+
+  void _commitDestination() {
+    if (!_leaving.value || _navigationMotion.value < 1 / 3) return;
+    _leaving.value = false;
+    _showSelection();
+  }
+
+  void _showSelection() {
+    final destination = _railSelection.value;
+    if (destination == null) {
+      _browser.resetSearch();
+      _search.clear();
+    } else if (destination != _browser.destination) {
       _browser.navigate(destination);
       _search.clear();
     }
-    setState(() => _settings = false);
+    final settings = destination == null;
+    if (_settings != settings) setState(() => _settings = settings);
   }
 
   Future<void> _import() => _pickFolder(null);
@@ -122,28 +186,31 @@ class _AppBrowserState extends State<AppBrowser> {
     builder: (context, _) {
       final library = widget.library;
       final busy = _picking || !library.canMutate;
+      final contents = _contents();
+      Widget rail(bool wide) => ValueListenableBuilder(
+        valueListenable: _railSelection,
+        builder: (context, selection, _) => AppNavigation(
+          layout: _navigation,
+          wide: wide,
+          nativeRegions: widget.nativeRegions,
+          menuFocus: _menuFocus,
+          importFocus: _importFocus,
+          selectedIndex: selection?.index,
+          onDestinationSelected: (index) =>
+              _navigate(BrowseDestination.values[index]),
+          onImport: busy ? null : _import,
+          onSettings: () => _navigate(null),
+        ),
+      );
+      late final wideRail = rail(true);
+      late final narrowRail = rail(false);
       return LibraryFeedback(
         onImport: _import,
         controller: library,
         child: LayoutBuilder(
           builder: (context, constraints) => Row(
             children: [
-              AppNavigation(
-                layout: _navigation,
-                wide: constraints.maxWidth >= 1000,
-                nativeRegions: widget.nativeRegions,
-                menuFocus: _menuFocus,
-                importFocus: _importFocus,
-                selectedIndex: _settings ? null : _browser.destination.index,
-                onDestinationSelected: _navigate,
-                onImport: busy ? null : _import,
-                onSettings: () {
-                  if (_settings) return;
-                  _browser.resetSearch();
-                  _search.clear();
-                  setState(() => _settings = true);
-                },
-              ),
+              constraints.maxWidth >= 1000 ? wideRail : narrowRail,
               Expanded(
                 child: Column(
                   children: [
@@ -182,6 +249,7 @@ class _AppBrowserState extends State<AppBrowser> {
                             active: widget.footer == null,
                             above: false,
                             child: Card.filled(
+                              clipBehavior: Clip.antiAlias,
                               margin: EdgeInsets.zero,
                               color: Theme.of(context)
                                   .colorScheme
@@ -189,26 +257,28 @@ class _AppBrowserState extends State<AppBrowser> {
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(28),
                               ),
-                              child: Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  Visibility(
-                                    visible: !_settings,
-                                    maintainState: true,
-                                    child: LibraryPage(
-                                      controller: library,
-                                      playingSong: widget.playingSong,
-                                      selectingFolder: _picking,
-                                      browser: _browser,
-                                      onLocate: _pickFolder,
-                                      playCollection: widget.playCollection,
-                                      playNext: widget.playNext,
-                                      addToQueue: widget.addToQueue,
+                              child: ValueListenableBuilder(
+                                valueListenable: _leaving,
+                                builder: (context, leaving, child) =>
+                                    IgnorePointer(
+                                      ignoring: leaving,
+                                      child: child,
                                     ),
+                                child: FadeTransition(
+                                  opacity: _opacity,
+                                  child: Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      Visibility(
+                                        visible: !_settings,
+                                        maintainState: true,
+                                        child: contents,
+                                      ),
+                                      if (_settings)
+                                        SettingsPage(theme: widget.theme),
+                                    ],
                                   ),
-                                  if (_settings)
-                                    SettingsPage(theme: widget.theme),
-                                ],
+                                ),
                               ),
                             ),
                           ),
@@ -230,8 +300,56 @@ class _AppBrowserState extends State<AppBrowser> {
     },
   );
 
+  Widget _contents() => SongActions(
+    library: widget.library,
+    current: widget.playingSong,
+    playback: widget.session?.playback,
+    play: widget.playCollection,
+    enqueue: widget.enqueue,
+    addToPlaylist: choosePlaylist,
+    edit: widget.library.tagStore == null ? null : SongInformation.editSelected,
+    child: ListenableBuilder(
+      listenable: _browser,
+      child: LibraryPage(
+        controller: widget.library,
+        playingSong: widget.playingSong,
+        selectingFolder: _picking,
+        browser: _browser,
+        onLocate: _pickFolder,
+        playCollection: widget.playCollection,
+      ),
+      builder: (context, library) {
+        final destination = _browser.destination;
+        if (!destination.personal || widget.library.blocked) return library!;
+        final page = switch (destination) {
+          BrowseDestination.home => HomePage(session: widget.session),
+          BrowseDestination.favorites => const FavoritesPage(),
+          BrowseDestination.playlists => const PlaylistPage(),
+          _ => throw StateError('Expected a personal page'),
+        };
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Visibility(
+              visible: !_browser.searching,
+              maintainState: true,
+              child: CollectionNavigator(
+                key: ValueKey(destination),
+                page: page,
+              ),
+            ),
+            if (_browser.searching) library!,
+          ],
+        );
+      },
+    ),
+  );
+
   @override
   void dispose() {
+    _navigationMotion.dispose();
+    _railSelection.dispose();
+    _leaving.dispose();
     _importFocus.dispose();
     _menuFocus.dispose();
     _search.dispose();

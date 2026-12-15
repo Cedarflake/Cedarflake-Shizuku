@@ -1,16 +1,35 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
+import '../../playback/application/listening_history.dart';
+import '../../playback/application/playback_recovery.dart';
+import '../../playback/domain/listening_progress.dart';
+import '../../playback/domain/playback_checkpoint.dart';
+import '../../tags/application/tag_editor.dart';
+import '../../tags/application/tag_store.dart';
+import '../../tags/domain/song_tags.dart';
+import '../../tags/domain/tag_update.dart';
+import '../application/collection_store.dart';
 import '../application/library_gateway.dart';
+import '../domain/personal_library.dart';
 import '../domain/library_snapshot.dart';
 import 'catalog_command.dart';
 import 'library_worker.dart';
 
-class SqliteLibraryGateway implements SynchronizedLibraryGateway {
-  SqliteLibraryGateway._(this._lease);
+class SqliteLibraryGateway
+    implements
+        SynchronizedLibraryGateway,
+        PlaybackResumeStore,
+        ListeningStore,
+        CollectionStore,
+        TagStore {
+  SqliteLibraryGateway._(this._lease, this._editor);
+  final TagEditor? _editor;
+  bool _writing = false;
   final RandomAccessFile _lease;
   final _responses = ReceivePort();
   final _errors = ReceivePort();
@@ -22,12 +41,17 @@ class SqliteLibraryGateway implements SynchronizedLibraryGateway {
   late SendPort _commands;
   var _nextId = 0;
   List<TrackSummary> _tracks = const [];
+  Map<int, ListeningStats> _history = const {};
+  PersonalLibrary _personal = const PersonalLibrary();
   bool _closing = false;
   bool _dead = false;
   bool _closed = false;
   Future<void>? _closeFuture;
 
-  static Future<SqliteLibraryGateway> open(String dataDirectory) async {
+  static Future<SqliteLibraryGateway> open(
+    String dataDirectory, {
+    TagEditor? editor,
+  }) async {
     await Directory(dataDirectory).create(recursive: true);
     final lease = await File(p.join(dataDirectory, 'library.lock'))
         .open(mode: FileMode.append);
@@ -41,7 +65,7 @@ class SqliteLibraryGateway implements SynchronizedLibraryGateway {
       }
       rethrow;
     }
-    final gateway = SqliteLibraryGateway._(lease);
+    final gateway = SqliteLibraryGateway._(lease, editor);
     gateway._responses.listen(gateway._receive);
     gateway._errors.listen((_) => gateway._fail());
     gateway._exits.listen((_) {
@@ -112,6 +136,68 @@ class SqliteLibraryGateway implements SynchronizedLibraryGateway {
   }
 
   @override
+  Future<PlaybackCheckpoint?> readPlayback() => _call(const ReadPlayback());
+
+  @override
+  Future<void> savePlayback(PlaybackCursor cursor, {PlaybackOrder? order}) =>
+      _call(SavePlayback(cursor, order));
+
+  @override
+  Future<void> recordListening(ListeningEvent event) =>
+      _call(RecordListening(event));
+
+  @override
+  Future<TagDocument> readTags(
+    String path, {
+    required bool includeArtwork,
+  }) async {
+    final editor = _editor;
+    if (editor == null) throw TagFailure.unsupported;
+    if (_closing || _dead) throw TagFailure.unavailable;
+    return editor.read(path, includeArtwork: includeArtwork);
+  }
+
+  @override
+  Future<TagResult> writeTags(
+    List<TagUpdate> edits, {
+    required void Function(int) progress,
+  }) async {
+    final editor = _editor;
+    if (editor == null) throw TagFailure.unsupported;
+    if (_writing) throw TagFailure.busy;
+    if (edits.isEmpty) return const TagResult();
+    _writing = true;
+    final channel = ReceivePort();
+    final subscription = channel.cast<int>().listen(progress);
+    try {
+      return await _call(WriteTags(editor, edits, channel.sendPort));
+    } on LibraryFailure catch (error) {
+      throw error == LibraryFailure.busy ? TagFailure.busy : TagFailure.write;
+    } finally {
+      _writing = false;
+      channel.close();
+      await subscription.cancel();
+    }
+  }
+
+  @override
+  Future<void> stopTagWrite() async {
+    if (_writing && !_closing && !_dead) await _call(CatalogControl.stopTags);
+  }
+
+  @override
+  Future<int> changeCollection(CollectionChange change) =>
+      _call(ChangeCollection(change));
+
+  @override
+  Future<Uint8List?> playlistCover(int id, int revision) =>
+      _call(ReadPlaylistCover(id, revision));
+
+  @override
+  Future<PlaylistImport> importPlaylist(String path) =>
+      _call(ImportPlaylist(path));
+
+  @override
   Stream<void> get changes => _changes.stream;
   @override
   Future<LibrarySnapshot> snapshot() async {
@@ -119,7 +205,11 @@ class SqliteLibraryGateway implements SynchronizedLibraryGateway {
     if (result.tracks case final tracks?) {
       _tracks = tracks;
     }
+    _history = result.history ?? _history;
+    _personal = result.personal ?? _personal;
     return LibrarySnapshot(
+      history: _history,
+      personal: _personal,
       sources: result.sources,
       tracks: _tracks,
       pendingReviews: result.pendingReviews,

@@ -63,7 +63,7 @@ void main() {
         );
         await moved.writeAsBytes(waveBytes());
         // The snapshot is stale at the point of cleanup. The file is present again.
-        await controller.cleanMissing(first.sourceId);
+        await controller.cleanMissing(first.sourceId!);
         final restored = await _until(
           controller,
           (s) => s.tracks.any((t) => t.id == first.id && t.playable),
@@ -74,9 +74,9 @@ void main() {
           controller,
           (s) => s.tracks.any((t) => t.path == extra.path && t.missing),
         );
-        await controller.cleanMissing(first.sourceId);
+        await controller.cleanMissing(first.sourceId!);
         expect(controller.snapshot.tracks.single.id, first.id);
-        await controller.removeSource(first.sourceId);
+        await controller.removeSource(first.sourceId!);
         expect(controller.snapshot.sources, isEmpty);
         expect(await moved.exists(), isTrue);
       } finally {
@@ -98,17 +98,17 @@ void main() {
       expect(offline.sources.single.state, SourceScanState.unavailable);
       expect(offline.tracks.single.missing, isTrue);
       await expectLater(
-        library.cleanMissing(first.sourceId),
+        library.cleanMissing(first.sourceId!),
         throwsA(isA<LibraryFailure>()),
       );
       final unrelated = await Directory(p.join(scratch.path, 'unrelated'))
           .create();
       await expectLater(
-        library.relocateSource(first.sourceId, unrelated.path),
+        library.relocateSource(first.sourceId!, unrelated.path),
         throwsA(LibraryFailure.mismatch),
       );
       expect((await library.snapshot()).sources.single.path, root.path);
-      await library.relocateSource(first.sourceId, moved.path);
+      await library.relocateSource(first.sourceId!, moved.path);
       final after = (await finished(library)).tracks.single;
       expect(after.sourceId, first.sourceId);
       expect(after.id, first.id);
@@ -144,7 +144,7 @@ void main() {
         BEGIN SELECT RAISE(ABORT, 'Injected checkpoint failure'); END;
       ''');
       await expectLater(
-        gateway.relocateSource(original.sourceId, target.path),
+        gateway.relocateSource(original.sourceId!, target.path),
         throwsA(LibraryFailure.storage),
       );
       expect((await gateway.snapshot()).sources.single.path, root.path);
@@ -153,7 +153,7 @@ void main() {
         original.path,
       );
       db.execute('DROP TRIGGER reject_checkpoint');
-      await gateway.relocateSource(original.sourceId, target.path);
+      await gateway.relocateSource(original.sourceId!, target.path);
       final rebound = (await finished(gateway)).tracks.single;
       expect(rebound.identity!.key, original.identity!.key);
       expect(rebound.path, p.join(target.path, 'first.wav'));

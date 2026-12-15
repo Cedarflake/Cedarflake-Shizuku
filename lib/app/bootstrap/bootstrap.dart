@@ -10,17 +10,20 @@ import 'package:path/path.dart' as p;
 
 import '../../features/library/application/library_controller.dart';
 import '../../features/library/adapters/local_song_file_reader.dart';
+import '../../features/library/adapters/local_personal_files.dart';
 import '../../features/library/adapters/sqlite_library_gateway.dart';
 import '../../features/library/adapters/native_library_sort_store.dart';
 import '../../features/playback/adapters/mpv_playback_backend.dart';
 import '../../features/playback/application/playback_controller.dart';
 import '../../features/playback/application/listening_controller.dart';
+import '../../features/playback/application/listening_history.dart';
 import '../../features/playback/application/playback_tempo.dart';
 import '../../features/playback/adapters/mpv_tempo_analyzer.dart';
 import '../../features/playback/adapters/local_listening_details_reader.dart';
 import '../../features/playback/adapters/native_lyric_offset_store.dart';
 import '../../features/playback/adapters/native_volume_preference_store.dart';
 import '../../features/playback/application/playback_session.dart';
+import '../../features/playback/application/playback_recovery.dart';
 import '../../features/playback/application/wave_sync_controller.dart';
 import '../../features/playback/adapters/mpv_calibration_audio.dart';
 import '../../features/playback/adapters/native_wave_delay_store.dart';
@@ -28,6 +31,8 @@ import '../../features/playback/adapters/windows_wave_output.dart';
 
 import '../../features/settings/adapters/native_theme_preference_store.dart';
 import '../../features/settings/application/theme_controller.dart';
+
+import '../../features/tags/adapters/local_tag_editor.dart';
 
 import '../appearance/native_accent_color_source.dart';
 import '../library_playback.dart';
@@ -37,6 +42,7 @@ import '../activation/native_activation_source.dart';
 import '../window/file_explorer.dart';
 import '../window/native_window_backend.dart';
 import '../window/window_controller.dart';
+import '../window/native_window_placement_store.dart';
 
 void bootstrap() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -49,7 +55,11 @@ void bootstrap() {
   );
   // Native chrome and size changes synchronously dispatch window metrics.
   // Configure the window before the widget tree starts building.
-  final backend = NativeWindowBackend.create();
+  final isolated =
+      Platform.environment['SHIZUKU_DATA_DIRECTORY']?.isNotEmpty ?? false;
+  final backend = NativeWindowBackend.create(
+    store: isolated ? null : const NativeWindowPlacementStore(),
+  );
   runApp(_ApplicationHost(backend: backend));
 }
 
@@ -69,6 +79,8 @@ class _ApplicationHostState extends State<_ApplicationHost> {
   late final LibraryController _library;
   late final PlaybackController _playback;
   late final PlaybackSession _session;
+  late final PlaybackRecovery _recovery;
+  final _history = ListeningHistory();
   late final ListeningController _listening;
   late final PlaybackTempo _tempo;
   late final WaveSyncController _waveSync;
@@ -87,12 +99,18 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     _library = LibraryController(() async {
       final acceptanceDirectory =
           Platform.environment['SHIZUKU_DATA_DIRECTORY'];
-      if (acceptanceDirectory != null && acceptanceDirectory.isNotEmpty) {
-        return SqliteLibraryGateway.open(p.absolute(acceptanceDirectory));
-      }
-      final directory = await getApplicationSupportDirectory();
-      return SqliteLibraryGateway.open(p.join(directory.path, 'Shizuku'));
-    });
+      final directory =
+          acceptanceDirectory != null && acceptanceDirectory.isNotEmpty
+          ? p.absolute(acceptanceDirectory)
+          : p.join((await getApplicationSupportDirectory()).path, 'Shizuku');
+      final gateway = await SqliteLibraryGateway.open(
+        directory,
+        editor: const LocalTagEditor(),
+      );
+      _history.connect(gateway);
+      await _recovery.connect(gateway);
+      return gateway;
+    }, files: const LocalPersonalFiles());
     _playback = PlaybackController(
       MpvPlaybackBackend.create,
       volumeStore: const NativeVolumePreferenceStore(),
@@ -100,7 +118,10 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     _session = PlaybackSession(
       _playback,
       resolveTrack: (track) => resolveLibraryTrack(_library, track),
+      catalogChanges: _library,
+      onListened: _history.record,
     );
+    _recovery = PlaybackRecovery(_session);
     _tempo = PlaybackTempo(_playback, MpvTempoAnalyzer());
     _waveSync = WaveSyncController(
       _playback,
@@ -116,6 +137,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     _libraryPlayback = LibraryPlaybackBinding(_library, _playback, _listening);
     _activation = ActivationController(
       session: _session,
+      beforeExternal: _recovery.capture,
       activateWindow: () => backend.show(restoreMinimized: true),
     );
     _activationSource = NativeActivationSource();
@@ -126,6 +148,8 @@ class _ApplicationHostState extends State<_ApplicationHost> {
         await _waveSync.retire();
         await _tempo.retire();
         await _listening.retire();
+        await _recovery.close();
+        await _history.close();
         await _session.retire();
         await _library.retire();
       },
@@ -175,6 +199,8 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     _tempo.dispose();
     _libraryPlayback.dispose();
     _listening.dispose();
+    unawaited(_recovery.close());
+    unawaited(_history.close());
     _session.dispose();
     _playback.dispose();
     _library.dispose();

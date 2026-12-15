@@ -185,6 +185,9 @@ class _SupportingLayoutState extends State<SupportingLayout>
           MediaQuery.textScalerOf(context).scale(14) < 22;
       _updateLayout(wide);
       final modal = _open && !wide;
+      // A window can shrink before the side panel has finished sliding over it.
+      final availableInset = (constraints.maxWidth - widget.minimumContentWidth)
+          .clamp(0.0, double.infinity);
       final panelWidth = constraints.maxWidth.clamp(0.0, 360.0);
       return Semantics(
         container: true,
@@ -245,10 +248,11 @@ class _SupportingLayoutState extends State<SupportingLayout>
             child: widget.child,
             builder: (context, child) => Padding(
               padding: EdgeInsets.only(
-                right: (376 * _spatial.value * _layoutSpatial.value).clamp(
-                  0.0,
-                  constraints.maxWidth,
-                ),
+                right:
+                    (availableInset.clamp(0.0, 376.0) *
+                            _spatial.value *
+                            _layoutSpatial.value)
+                        .clamp(0.0, availableInset),
               ),
               child: ExcludeFocus(
                 excluding: modal,

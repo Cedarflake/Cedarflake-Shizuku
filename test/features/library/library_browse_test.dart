@@ -68,6 +68,87 @@ void main() {
   );
 
   test(
+    'folder covers follow catalog order across roots, children and search',
+    () {
+      TrackSummary song(int id, String folder, String? cover, [String? key]) =>
+          TrackSummary(
+            id: id,
+            sourceId: 1,
+            path: 'C:\\Music\\$folder\\$id.flac',
+            title: 'Song $id',
+            artworkPath: cover,
+            artworkKey: key,
+          );
+
+      final library = LibrarySnapshot(
+        sources: const [
+          SourceSummary(
+            id: 1,
+            path: r'C:\Music',
+            state: SourceScanState.complete,
+          ),
+          SourceSummary(
+            id: 2,
+            path: r'D:\Backup',
+            state: SourceScanState.unavailable,
+          ),
+          SourceSummary(
+            id: 3,
+            path: r'E:\Empty',
+            state: SourceScanState.complete,
+          ),
+        ],
+        tracks: [
+          song(1, r'Jazz\Live', 'first.png', 'album'),
+          song(2, r'Jazz\Live', 'copy.png', 'album'),
+          song(3, r'Jazz\Live', 'second.png'),
+          song(4, r'Jazz\Studio', 'second.png'),
+          song(5, r'Jazz\Studio', 'third.png'),
+          song(6, r'Jazz\Live', 'fourth.png'),
+          song(7, 'Jazz', 'fifth.png'),
+          song(8, 'Other', null),
+        ],
+      );
+      const order = (order: TrackOrder.title, descending: true);
+      List<LibraryGroup> folders({CollectionKey? parent, String search = ''}) =>
+          LibraryQuery(
+            LibrarySection.folders,
+            order,
+            group: parent,
+            search: search,
+          ).evaluate(library).groups;
+      final roots = folders();
+      expect(roots.map((g) => g.title), ['Music', 'Empty', 'Backup']);
+      final root = roots.first;
+      expect(root.hasDirectSongs, isFalse);
+      expect(root.hasSubfolders, isTrue);
+      expect(roots[1].folderCovers, isEmpty);
+      expect(roots[1].unavailable, isFalse);
+      expect(roots.last.unavailable, isTrue);
+      final children = folders(parent: root.key);
+      expect(children.map((g) => g.title), ['Other', 'Jazz']);
+      expect(children.first.hasDirectSongs, isTrue);
+      expect(children.first.hasSubfolders, isFalse);
+      expect(children.first.folderCovers, isEmpty);
+      final jazz = children.last;
+      final match = folders(search: 'jazz').single;
+      expect(match.key, jazz.key);
+      for (final group in [root, jazz, match]) {
+        expect(group.folderCovers, [
+          'first.png',
+          'second.png',
+          'third.png',
+          'fourth.png',
+        ]);
+      }
+      for (final group in [jazz, match]) {
+        expect(group.hasDirectSongs, isTrue);
+        expect(group.hasSubfolders, isTrue);
+      }
+    },
+  );
+
+  test(
     'a multi-disc album uses directory identity and disc before track number',
     () {
       final albums = const LibraryQuery(

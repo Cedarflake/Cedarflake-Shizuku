@@ -425,7 +425,7 @@ void main() {
       );
       expect(restored.unplayable, isFalse);
       expect(
-        (await library.scanIssues(original.sourceId)).items
+        (await library.scanIssues(original.sourceId!)).items
             .map((issue) => issue.path),
         unorderedEquals([broken.path, p.join(music.path, 'offline.mp3')]),
       );

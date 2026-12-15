@@ -5,9 +5,9 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../../../audio/audio_file.dart';
 import '../../../audio/local_file_access.dart';
+import '../../../audio/local_file_key.dart';
 import '../application/library_gateway.dart';
 import '../domain/library_snapshot.dart';
-import 'library_file_key.dart';
 import 'library_schema.dart';
 import 'source_catalog.dart';
 import 'track_inspector.dart';
@@ -53,7 +53,7 @@ class SourceScan {
     if (!catalog.available(source, root)) {
       throw LibraryFailure.unavailable;
     }
-    final originalKey = libraryFileKey(root);
+    final originalKey = localFileKey(root);
     if (originalKey != null) {
       db.execute(
         'UPDATE sources SET root_key=? WHERE id=? AND root_key IS NULL',
@@ -303,40 +303,50 @@ class SourceScan {
       throw LibraryFailure.changed;
     }
     if (stopping()) return null;
-    const lookup =
-        'SELECT path,missing,size,modified,file_key FROM tracks WHERE path_key=?';
-    var track = db.select(lookup, [pathKey]).firstOrNull;
-    if (!retry &&
-        track == null &&
-        catalog.adoptMove(source, path, libraryFileKey(path))) {
-      changed = true;
-      track = db.select(lookup, [pathKey]).single;
-    }
-    if (!retry &&
-        track != null &&
-        (track['missing'] == 1 || track['path'] != path)) {
-      db.execute(
-        '''
-        UPDATE tracks SET path=?,missing=0,
-          title=CASE WHEN title=? THEN ? ELSE title END WHERE path_key=?
-      ''',
-        [path, p.basename(track['path'] as String), p.basename(path), pathKey],
-      );
-      changed = true;
-    }
     final modified = stat.modified.millisecondsSinceEpoch;
-    final automatic = mode == _ScanMode.reconcile || mode == _ScanMode.changes;
     final issue = db.select(
       'SELECT code,size,modified FROM issues WHERE source_id=? AND path_key=?',
       [source, pathKey],
     ).firstOrNull;
-    if (issue != null &&
-        (automatic || issue['code'] == 'dismissed') &&
+    final sameIssue =
+        issue != null &&
         issue['size'] == stat.size &&
-        issue['modified'] == modified) {
-      return null;
+        issue['modified'] == modified;
+    if (sameIssue && issue['code'] == 'dismissed') return null;
+    const lookup =
+        'SELECT path,missing,size,modified,file_key,source_id FROM tracks WHERE path_key=?';
+    var track = db.select(lookup, [pathKey]).firstOrNull;
+    if (!retry && track == null) {
+      final old = catalog.movedSong(localFileKey(path));
+      if (old != null) {
+        catalogTransaction(db, () => catalog.adoptMove(source, path, old));
+        changed = true;
+        track = db.select(lookup, [pathKey]).single;
+      }
     }
-    if (automatic) {
+    final adopting = track != null && track['source_id'] == null;
+    if (!retry &&
+        track != null &&
+        !adopting &&
+        (track['missing'] == 1 || track['path'] != path)) {
+      db.execute(
+        '''
+        UPDATE tracks SET path=?,missing=0,source_id=?,
+          title=CASE WHEN title=? THEN ? ELSE title END WHERE path_key=?
+      ''',
+        [
+          path,
+          source,
+          p.basename(track['path'] as String),
+          p.basename(path),
+          pathKey,
+        ],
+      );
+      changed = true;
+    }
+    final automatic = mode == _ScanMode.reconcile || mode == _ScanMode.changes;
+    if (automatic && sameIssue) return null;
+    if (automatic && !adopting) {
       if (issue == null &&
           track != null &&
           track['size'] == stat.size &&
@@ -348,7 +358,9 @@ class SourceScan {
     final publish = await inspector.prepare(
       source,
       path,
-      force: track != null && track['file_key'] == null && Platform.isWindows,
+      force:
+          adopting ||
+          track != null && track['file_key'] == null && Platform.isWindows,
     );
     if (publish == null) return null;
     return () {

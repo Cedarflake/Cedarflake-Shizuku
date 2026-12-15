@@ -1,0 +1,99 @@
+# Personal library and listening state
+
+The [regular player](interaction.md) owns the shell and transport. The [roadmap](../roadmap.md)
+tracks delivery. These are the accepted interactions for the personal library.
+
+## Session recovery
+
+- On a normal launch, show the saved song and position paused. Wait for Play before starting
+  playback. Keep the actual shuffled order, underlying order, repeat mode, priority entries
+  and Previous history. Distinguish repeated occurrences of the same song.
+- After removing the current entry, retain its position and the next entry. Clearing the queue
+  leaves an empty queue and a separately resumable song. Explicit queue edits survive exit.
+- Keep an offline song dimmed in its original place. Preserve the time while it is missing.
+  Reconnecting allows continuation. Next is available without waiting for reconnection.
+- Opening a file from Explorer temporarily replaces playback, including repeated opens. Preserve
+  the last regular session. Starting a new collection in the application establishes a new
+  regular session. Launching without a file while already running only activates the window.
+- Restore the window to a visible location, accounting for display changes. Keep existing
+  volume, mute, appearance, sorting and calibration preferences.
+
+## Home and history
+
+Home pins Continue listening and both section headers above the scrolling content.
+Recently played and Recently added each scroll through their full collection, side by side
+when they fit or in separate tabs in a narrow window. Each section retains its scroll
+position across tab switches. Selecting a song queues the full Recently played order,
+starting at that song. Later history updates leave the queue intact.
+
+Count actual listening time. Five seconds qualifies a song for Recently played. Reaching
+half the duration or four minutes, whichever comes first, counts one play. A short track
+played to completion also counts. Pauses, buffering, seeks and restored position contribute
+no listening time. Count a play at most once per listening pass.
+
+[Wide Home](layouts/home.png) · [Narrow Home](layouts/home-narrow.png)
+
+## Song lists
+
+Use flat rows with a highlight for selection. Keep a fixed index before the square artwork.
+The playing indicator replaces the number. Align the favorite action before the duration and
+truncate long text without shifting the second line or the trailing actions.
+
+Clicking the artwork flips it to the selection checkmark. Hover adds no extra circle.
+Keep normal row playback. Support Ctrl toggling, Shift ranges, Ctrl+A and Escape. Replace
+the header in selection mode. Offer favorite, add to playlist, play next, append and edit.
+Preserve visible ordering across multi-song actions regardless of selection order.
+
+[Multi-selection and playback indicator](layouts/selection.png)
+
+## Favorites and playlists
+
+- Folders, playlist membership and favorites contribute to one library. Retain a song until
+  its last source disappears. Keep missing or disconnected sources until explicitly removed.
+  Removing a collection never deletes audio files.
+- Favorites has Songs and Albums tabs. Saving an album leaves individual hearts unchanged.
+  Liked songs form an exportable special playlist. Artist bookmarks are outside scope.
+- Collection headers use a filled Play all button and a tonal Shuffle icon, followed by
+  the actions available for that collection. Compact headers keep both button fills
+  and show only the icons.
+- Album details from Home and Favorites share the playlist header. Scrolling collapses it
+  from 128 to 64 dp while keeping playback actions available.
+- Playlists has a cover grid. Drag to reorder tracks in a playlist. Reject duplicate references to
+  the same file within a playlist. Equal titles alone do not establish a duplicate.
+- Import M3U and M3U8 into independent playlists, including local songs outside registered
+  folders. Keep unavailable local paths in their original slots. Skip nonlocal entries,
+  report duplicates and skipped entries, and allow cancellation during import.
+  Export M3U8 by default and support relative paths.
+- Creation and editing share a dialog. Require a name and allow an optional description.
+  Use a music placeholder without artwork, the first available cover until four distinct
+  covers exist, then a four-image mosaic. A custom cover stays fixed until reset.
+  Click artwork for local selection. The separate album action opens the current playlist's
+  artwork with a switch to all albums. Empty playlists open all albums directly.
+  Back preserves the draft. Only Save or Create commits changes.
+
+[Playlist](layouts/playlist.png) · [Collapsed header](layouts/playlist-collapsed.png) ·
+[Playlist editor](layouts/playlist-editor.png)
+
+## Tag editing
+
+Enter from song information for a single track or from the menu of a multi-selection.
+Enable editing for [supported writable MP3 and FLAC files](../architecture/0003-local-library-storage.md#tag-editing).
+File properties remain read-only. Save revalidates the target, preserves audio and unrelated
+tags, then refreshes the library and player. Cancel discards unsaved changes.
+
+- Single song. Keep the title full width. Pair artist with album artist and album with year.
+  Group genre, track and disc below. Center the album action under artwork and put Save as
+  and Remove on the next line. The lyrics tab edits, imports or clears embedded lyrics.
+- Batch. Keep mixed values until explicitly replaced. Clearing requires a distinct action.
+  Allow per-field undo and cover reset. Exclude title and lyrics. Preview each affected
+  song's changed fields and before/after values. Identify unchanged and unavailable rows.
+  Stop finishes the current file. Retrying preserves numbering and skips completed files.
+- Numbering. Enable explicitly and default to 1. Number selected songs consecutively in
+  playlist order. Allow a different starting value and preview before saving. Write only the
+  track tag. Reordering later does not retag or rename files.
+
+[Single song](layouts/song-editor.png) · [Batch](layouts/batch-editor.png) ·
+[Numbering](layouts/batch-numbering.png) · [Preview](layouts/batch-preview.png)
+
+The layout references use sample data. Follow the grouping, alignment and action hierarchy
+with the shared theme and Material components. Adapt to width and text scaling.

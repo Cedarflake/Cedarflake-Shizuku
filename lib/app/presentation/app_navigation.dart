@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../../features/library/application/library_browser.dart';
 import '../../l10n/app_localizations.dart';
 import '../window/window_app_bar.dart';
 import 'shizuku_layout.dart';
@@ -28,32 +29,31 @@ class AppNavigationLayout {
 
   factory AppNavigationLayout.of(BuildContext context) {
     final strings = AppLocalizations.of(context);
-    final destinations = [
-      nav.NavigationDestination(
-        icon: const Icon(
+    nav.NavigationDestination item(BrowseDestination destination) {
+      final (symbol, label) = switch (destination) {
+        BrowseDestination.home => (Symbols.home_rounded, strings.home),
+        BrowseDestination.library => (
           Symbols.library_music_rounded,
-          key: ValueKey('library-destination'),
+          strings.library,
         ),
-        selectedIcon: const Icon(
-          Symbols.library_music_rounded,
-          fill: 1,
-          key: ValueKey('library-destination'),
+        BrowseDestination.favorites => (
+          Symbols.favorite_rounded,
+          strings.favorites,
         ),
-        label: strings.library,
-      ),
-      nav.NavigationDestination(
-        icon: const Icon(
-          Symbols.folder_rounded,
-          key: ValueKey('folders-destination'),
+        BrowseDestination.playlists => (
+          Symbols.queue_music_rounded,
+          strings.playlists,
         ),
-        selectedIcon: const Icon(
-          Symbols.folder_rounded,
-          fill: 1,
-          key: ValueKey('folders-destination'),
-        ),
-        label: strings.folders,
-      ),
-    ];
+      };
+      final key = ValueKey('${destination.name}-destination');
+      return nav.NavigationDestination(
+        icon: Icon(symbol, key: key),
+        selectedIcon: Icon(symbol, fill: 1, key: key),
+        label: label,
+      );
+    }
+
+    final destinations = BrowseDestination.values.map(item).toList();
     final brandWidth = WindowBrand.widthOf(context);
     final headerWidth = brandWidth + _menuGap + windowControlSize;
     final fab = FloatingActionButtonTheme.of(context);
@@ -139,6 +139,10 @@ class _AppNavigationState extends State<AppNavigation> {
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
+    final colors = Theme.of(context).colorScheme;
+    final settingsSelected = widget.selectedIndex == null;
+    final dark = colors.brightness == Brightness.dark;
+    final accent = dark ? colors.primaryContainer : colors.primaryFixedDim;
     final reducedMotion =
         MediaQuery.disableAnimationsOf(context) ||
         MediaQuery.reduceMotionOf(context);
@@ -147,7 +151,7 @@ class _AppNavigationState extends State<AppNavigation> {
         : const nav.NavigationMotion.expressive();
     final navigationRail = nav.NavigationRail(
       key: const ValueKey('navigation-rail'),
-      backgroundColor: Theme.of(context).colorScheme.surfaceDim,
+      backgroundColor: colors.surfaceDim,
       selectedIndex: widget.selectedIndex,
       onDestinationSelected: widget.onDestinationSelected,
       minWidth: navigationRailWidth,
@@ -253,19 +257,36 @@ class _AppNavigationState extends State<AppNavigation> {
         alignment: AlignmentDirectional.centerStart,
         child: SizedBox(
           width: navigationRailWidth,
-          height: 64,
-          child: Center(
-            child: IconButton(
-              key: const ValueKey('settings'),
-              tooltip: strings.settings,
-              icon: Icon(
-                Symbols.settings_rounded,
-                fill: widget.selectedIndex == null ? 1 : 0,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Center(
+              child: IconButton(
+                key: const ValueKey('settings'),
+                tooltip: strings.settings,
+                isSelected: settingsSelected,
+                style: IconButton.styleFrom(
+                  fixedSize: const Size.square(48),
+                  iconSize: 24,
+                  shape: const CircleBorder(),
+                  backgroundColor: settingsSelected
+                      ? Color.alphaBlend(
+                          accent.withValues(alpha: 0.4),
+                          colors.secondaryContainer,
+                        )
+                      : null,
+                  foregroundColor: settingsSelected
+                      ? (dark
+                            ? colors.onPrimaryContainer
+                            : colors.onPrimaryFixed)
+                      : colors.onSurfaceVariant,
+                ),
+                icon: const Icon(Symbols.settings_rounded),
+                selectedIcon: const Icon(Symbols.settings_rounded, fill: 1),
+                onPressed: () {
+                  _closeModal();
+                  widget.onSettings();
+                },
               ),
-              onPressed: () {
-                _closeModal();
-                widget.onSettings();
-              },
             ),
           ),
         ),

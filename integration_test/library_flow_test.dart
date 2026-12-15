@@ -97,9 +97,12 @@ void main() {
     );
     await tester.tap(close);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('folders-destination')));
+    final folders = find.byKey(const ValueKey('library-folders-tab'));
+    await tester.ensureVisible(folders);
     await tester.pumpAndSettle();
-    expect(find.text(music.path), findsOneWidget);
+    await tester.tap(folders);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip(music.path), findsOneWidget);
     expect(issueName, findsNothing);
     final menu = find.byKey(ValueKey('source-menu-${source.id}'));
     await tester.tap(find.byKey(ValueKey('source-problems-${source.id}')));
@@ -116,7 +119,10 @@ void main() {
     await tester.tap(rescan);
     await settledScan(tester, library);
     expect(library.snapshot.tracks.map((t) => t.id).toSet(), ids);
-    await tester.tap(find.byKey(const ValueKey('library-destination')));
+    final songs = find.byKey(const ValueKey('library-songs-tab'));
+    await tester.ensureVisible(songs);
+    await tester.pumpAndSettle();
+    await tester.tap(songs);
     await tester.pumpAndSettle();
     expect(find.text('星の航路'), findsWidgets);
     expect(tester.takeException(), isNull);

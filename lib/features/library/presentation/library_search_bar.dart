@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/shizuku_layout.dart';
+import '../../../app/presentation/trailing_menu_anchor.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/library_browser.dart';
 import '../domain/library_browse.dart';
@@ -109,45 +110,14 @@ class _LibrarySearchBarState extends State<LibrarySearchBar> {
   }
 }
 
-class _SearchMenu extends StatefulWidget {
+class _SearchMenu extends StatelessWidget {
   const _SearchMenu({required this.browser, required this.focusInput});
   final LibraryBrowser browser;
   final VoidCallback focusInput;
 
   @override
-  State<_SearchMenu> createState() => _SearchMenuState();
-}
-
-class _SearchMenuState extends State<_SearchMenu> {
-  late double _menuWidth;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final s = AppLocalizations.of(context);
-    final labels = [
-      for (final type in LibrarySection.values) sectionName(s, type),
-      s.searchHere,
-      s.searchLibrary,
-    ];
-    // The leading column is 40dp. The two insets and label gap are 8dp each.
-    _menuWidth =
-        40 +
-        3 * 8 +
-        TextPainter.computeWidth(
-          text: TextSpan(
-            text: labels.join('\n'),
-            style: Theme.of(context).textTheme.labelLarge,
-          ),
-          textDirection: Directionality.of(context),
-          textScaler: MediaQuery.textScalerOf(context),
-        );
-  }
-
-  @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
-    final browser = widget.browser;
     final local = browser.searchCurrent;
     final selected = sectionName(s, browser.searchType);
     final scope = browser.searchScope;
@@ -166,7 +136,7 @@ class _SearchMenuState extends State<_SearchMenu> {
           key: ValueKey(key),
           onPressed: () {
             select();
-            widget.focusInput();
+            focusInput();
           },
           leadingIcon: Row(
             mainAxisSize: MainAxisSize.min,
@@ -186,18 +156,11 @@ class _SearchMenuState extends State<_SearchMenu> {
       );
     }
 
-    return MenuAnchor(
-      crossAxisUnconstrained: false,
-      style: MenuStyle(
-        alignment: AlignmentDirectional.bottomEnd,
-        minimumSize: WidgetStatePropertyAll(Size(_menuWidth, 0)),
-      ),
-      alignmentOffset: Offset(_searchEndPadding - _menuWidth, 6),
+    return TrailingMenuAnchor(
+      gap: 6,
+      endPadding: _searchEndPadding,
       reservedPadding: const EdgeInsets.all(16),
       semanticLabel: s.filterSearch,
-      animated:
-          !MediaQuery.disableAnimationsOf(context) &&
-          !MediaQuery.reduceMotionOf(context),
       menuChildren: [
         for (final type in LibrarySection.values)
           choice(

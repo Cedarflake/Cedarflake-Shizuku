@@ -4,9 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/presentation/app_notifications.dart';
 import '../../../app/presentation/explorer_actions.dart';
 import '../../../app/presentation/shizuku_scroll_behavior.dart';
+import '../../../app/presentation/trailing_menu_anchor.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/library_browser.dart';
 import '../domain/library_browse.dart';
+import 'collection_actions.dart';
 
 String sectionName(AppLocalizations s, LibrarySection section) =>
     switch (section) {
@@ -46,6 +48,30 @@ class LibrarySortMenu extends StatelessWidget {
       }
     }
 
+    return SongSortMenu(
+      current: current,
+      orderOptions: orderOptions,
+      select: select,
+    );
+  }
+}
+
+class SongSortMenu extends StatelessWidget {
+  const SongSortMenu({
+    super.key,
+    required this.current,
+    required this.select,
+    this.orderOptions = true,
+    this.restoreFavoriteOrder,
+  });
+  final VoidCallback? restoreFavoriteOrder;
+  final LibrarySort? current;
+  final ValueChanged<LibrarySort> select;
+  final bool orderOptions;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppLocalizations.of(context);
     Widget option(String label, bool checked, VoidCallback pressed) =>
         MenuItemButton(
           leadingIcon: checked
@@ -54,16 +80,12 @@ class LibrarySortMenu extends StatelessWidget {
           onPressed: pressed,
           child: Text(label),
         );
-    return MenuAnchor(
-      alignmentOffset: Offset(
-        -MediaQuery.textScalerOf(context).scale(orderOptions ? 92 : 50),
-        4,
-      ),
+    return TrailingMenuAnchor(
+      gap: 4,
       reservedPadding: const EdgeInsets.all(20),
-      animated:
-          !MediaQuery.disableAnimationsOf(context) &&
-          !MediaQuery.reduceMotionOf(context),
       menuChildren: [
+        if (restoreFavoriteOrder case final restore?)
+          option(s.favoriteOrder, current == null, restore),
         if (orderOptions) ...[
           for (final order in TrackOrder.values)
             option(
@@ -74,17 +96,21 @@ class LibrarySortMenu extends StatelessWidget {
                 TrackOrder.duration => s.orderDuration,
                 TrackOrder.sequence => s.orderSequence,
               },
-              current.order == order,
-              () => select((order: order, descending: current.descending)),
+              current?.order == order,
+              () => select((
+                order: order,
+                descending: current?.descending ?? false,
+              )),
             ),
-          const Divider(height: 1),
+          if (current != null) const Divider(height: 1),
         ],
-        for (final desc in [false, true])
-          option(
-            desc ? s.descending : s.ascending,
-            current.descending == desc,
-            () => select((order: current.order, descending: desc)),
-          ),
+        if (current case final sort?)
+          for (final desc in [false, true])
+            option(
+              desc ? s.descending : s.ascending,
+              sort.descending == desc,
+              () => select((order: sort.order, descending: desc)),
+            ),
       ],
       builder: (context, menu, _) => IconButton(
         key: const ValueKey('library-sort'),
@@ -104,49 +130,20 @@ class CollectionHeader extends StatelessWidget {
   const CollectionHeader({
     required this.browser,
     required this.onPlay,
-    this.count,
     super.key,
   });
   final LibraryBrowser browser;
   final ValueChanged<LibrarySelection>? onPlay;
-  final Widget? count;
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
     final path = browser.path;
     return LayoutBuilder(
       builder: (context, box) {
-        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-        // Keep space for the path after the rail, queue and trailing actions.
-        final showCount = count != null && box.maxWidth >= 320 + 180 * scale;
-        final full = box.maxWidth >= (count == null ? 560 : 680) * scale;
-        Widget play(bool shuffle) {
-          final icon = Icon(
-            shuffle ? Symbols.shuffle_rounded : Symbols.play_arrow_rounded,
-          );
-          final label = shuffle ? s.shufflePlayback : s.playAll;
-          final selection = browser.selectAll(shuffle: shuffle);
-          final enabled = onPlay != null && selection != null;
-          void start() => onPlay!(selection!);
-
-          final key = ValueKey(
-            shuffle ? 'collection-shuffle' : 'collection-play',
-          );
-          return full
-              ? TextButton.icon(
-                  key: key,
-                  onPressed: enabled ? start : null,
-                  icon: icon,
-                  label: Text(label, maxLines: 1),
-                )
-              : IconButton(
-                  key: key,
-                  onPressed: enabled ? start : null,
-                  tooltip: label,
-                  icon: icon,
-                );
-        }
-
+        final tracks = browser.results.descendants.isEmpty
+            ? browser.results.songs
+            : browser.results.descendants;
+        final album = browser.current?.key.section == LibrarySection.albums;
         return Row(
           children: [
             IconButton(
@@ -156,9 +153,14 @@ class CollectionHeader extends StatelessWidget {
               icon: const Icon(Symbols.arrow_back_rounded),
             ),
             Expanded(child: _Breadcrumbs(browser: browser)),
-            if (showCount) ?count,
-            play(false),
-            play(true),
+            const SizedBox(width: 8),
+            CollectionActions(
+              availableWidth: box.maxWidth,
+              onPlay: onPlay,
+              select: browser.selectAll,
+              tracks: browser.loading || browser.failed ? const [] : tracks,
+              album: album,
+            ),
           ],
         );
       },
