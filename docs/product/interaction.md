@@ -183,7 +183,8 @@ move into place within the destination frame, respecting reduced motion. Mini ke
 wave visible across the available width. Hovering over the track or dragging the thumb
 shows elapsed or preview time and duration above the thumb. Hover or keyboard focus in
 the information area replaces centered track information with controls.
-Drag the cover to move the window. Pinning applies only to mini. Returning restores the
+Drag the cover or the free space along the top edge to move the window. The pin and
+restore buttons remain independent. Pinning applies only to mini. Returning restores the
 normal frame and the existing page. Fullscreen hides toolbars after three idle seconds,
 keeps progress available and places the queue at the right edge. Escape closes the queue
 before leaving fullscreen. With no lyrics, center the cover and metadata.

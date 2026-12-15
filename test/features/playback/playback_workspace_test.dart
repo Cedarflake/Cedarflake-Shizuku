@@ -31,6 +31,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_playback_backend.dart';
 import '../../support/fake_window_backend.dart';
+import '../../support/window_hit_test.dart';
 
 void main() {
   testWidgets(
@@ -83,7 +84,12 @@ void main() {
     final window = PlayerWindow(host);
     addTearDown(window.dispose);
     final backend = FakePlaybackBackend();
-    final player = await pumpPlayer(tester, backend, playerWindow: window);
+    final player = await pumpPlayer(
+      tester,
+      backend,
+      playerWindow: window,
+      nativeRegions: true,
+    );
     await tester.tap(find.byKey(const ValueKey('track-0')));
     await finishPlayback(tester, player);
     await tester.tap(find.byKey(const ValueKey('now-playing-entry')));
@@ -92,12 +98,29 @@ void main() {
     tester.view.physicalSize = const Size(304, 158);
     await finishTransitions(tester);
     expect(host.form, PlayerForm.mini);
+    expect(hitsDragRegion(tester, const Offset(150, 8)), isTrue);
+    expect(hitsDragRegion(tester, const Offset(150, 28)), isTrue);
+    expect(hitsDragRegion(tester, const Offset(50, 65)), isTrue);
     final play = find.byKey(const ValueKey('play-pause')).hitTestable();
     expect(play, findsNothing);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: const Offset(200, 60));
     addTearDown(mouse.removePointer);
     await finishTransitions(tester);
+    expect(hitsDragRegion(tester, const Offset(150, 28)), isTrue);
+    for (final key in [
+      'mini-pin',
+      'mini-restore',
+      'play-pause',
+      'playback-seek',
+    ]) {
+      final target = find.byKey(ValueKey(key)).hitTestable();
+      expect(
+        hitsDragRegion(tester, tester.getCenter(target)),
+        isFalse,
+        reason: key,
+      );
+    }
     await tester.tap(find.byKey(const ValueKey('mini-pin')));
     await tester.pump();
     expect(host.pinned, isTrue);
@@ -1793,6 +1816,7 @@ Future<PlaybackController> pumpPlayer(
   WidgetTester tester,
   FakePlaybackBackend? backend, {
   PlayerWindow? playerWindow,
+  bool nativeRegions = false,
   Future<PlaybackBackend> Function()? factory,
   ListeningDetailsReader? detailsReader,
   ReadSongFile? readSongFile,
@@ -1826,7 +1850,7 @@ Future<PlaybackController> pumpPlayer(
     listening: listening,
     explorer: (_, {required select}) async => false,
     readSongFile: readSongFile ?? (_) async => null,
-    nativeRegions: false,
+    nativeRegions: nativeRegions,
     selectFolder: () async => null,
   );
   await tester.pumpWidget(

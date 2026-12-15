@@ -20,6 +20,7 @@ import 'track_change_transition.dart';
 
 // Align the visible restore glyph with the track while keeping its full hit area.
 const _actionOutset = 12.0;
+const _actionHeight = 32.0;
 
 class MiniPlayer extends StatelessWidget {
   const MiniPlayer({
@@ -65,7 +66,7 @@ class MiniPlayer extends StatelessWidget {
                 final narrow = bounds.maxWidth < 360;
                 final inset = narrow ? 16.0 : 22.0;
                 final vertical = bounds.maxHeight < 156 ? 12.0 : 16.0;
-                return Padding(
+                final content = Padding(
                   padding: EdgeInsets.fromLTRB(
                     inset,
                     vertical,
@@ -100,6 +101,20 @@ class MiniPlayer extends StatelessWidget {
                       ),
                     ],
                   ),
+                );
+                if (!nativeRegions) return content;
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: vertical + _actionHeight,
+                      child: DragToMoveArea(child: const SizedBox.expand()),
+                    ),
+                    content,
+                  ],
                 );
               },
             ),
@@ -269,6 +284,8 @@ class _MiniControlsState extends State<_MiniControls> {
     }
 
     return MouseRegion(
+      // Keep the top strip draggable through the hover and metadata layers.
+      hitTestBehavior: HitTestBehavior.translucent,
       onEnter: (_) {
         _hovering = true;
         _reveal();
@@ -299,7 +316,7 @@ class _MiniControlsState extends State<_MiniControls> {
               swap(
                 controls: false,
                 child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                  behavior: HitTestBehavior.translucent,
                   onTap: _reveal,
                   child: Padding(
                     padding: const EdgeInsets.only(
@@ -311,7 +328,7 @@ class _MiniControlsState extends State<_MiniControls> {
                         fit: BoxFit.scaleDown,
                         child: SizedBox(
                           width: bounds.maxWidth,
-                          child: widget.information,
+                          child: IgnorePointer(child: widget.information),
                         ),
                       ),
                     ),
@@ -325,7 +342,7 @@ class _MiniControlsState extends State<_MiniControls> {
                     Align(
                       alignment: AlignmentDirectional.topEnd,
                       child: SizedBox(
-                        height: 32,
+                        height: _actionHeight,
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -335,10 +352,12 @@ class _MiniControlsState extends State<_MiniControls> {
                                   ? strings.r7UnpinMini
                                   : strings.r7PinMini,
                               isSelected: window.pinned,
-                              icon: const Icon(Symbols.push_pin_rounded),
-                              selectedIcon: const Icon(
-                                Symbols.push_pin_rounded,
-                                fill: 1,
+                              icon: Transform.rotate(
+                                angle: math.pi / 4,
+                                child: Icon(
+                                  Symbols.push_pin_rounded,
+                                  fill: window.pinned ? 1 : 0,
+                                ),
                               ),
                               iconSize: 20,
                               padding: EdgeInsets.zero,
