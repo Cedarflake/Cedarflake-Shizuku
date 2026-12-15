@@ -67,6 +67,7 @@ class _PersonalSongsState extends State<PersonalSongs> {
     final actions = SongActions.of(context);
     final s = AppLocalizations.of(context);
     final songs = _ordered;
+    final title = widget.title;
     final results = LibraryResults(songs: songs);
     _locator.select(songs, actions.current);
     final tabs = widget.tabs;
@@ -84,13 +85,12 @@ class _PersonalSongsState extends State<PersonalSongs> {
                 ),
                 child: ScrollTooltipDismissal(
                   child: LibrarySongsView(
-                    listKey: PageStorageKey(('personal', widget.title)),
+                    listKey: PageStorageKey(('personal', title)),
                     tracks: songs,
                     locator: _locator,
                     selection: selection,
-                    playTrack: (song) => actions.play?.call(
-                      results.select(song, origin: widget.title),
-                    ),
+                    playTrack: (song) =>
+                        actions.play?.call(results.select(song, origin: title)),
                   ),
                 ),
               );

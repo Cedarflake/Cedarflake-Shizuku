@@ -288,6 +288,7 @@ class _LibraryPageState extends State<LibraryPage> {
     }
 
     final tracks = results.songs;
+    final play = widget.playCollection;
     return LibrarySongsView(
       locator: _locator,
       selection: selection,
@@ -302,9 +303,9 @@ class _LibraryPageState extends State<LibraryPage> {
           ? PageStorageKey(current.key)
           : PageStorageKey('library-${browser.section.name}'),
       tracks: tracks,
-      playTrack: widget.playCollection == null
+      playTrack: play == null
           ? null
-          : (track) => widget.playCollection!(
+          : (track) => play(
               results.select(
                 track,
                 origin:

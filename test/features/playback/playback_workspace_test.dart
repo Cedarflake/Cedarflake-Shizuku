@@ -1313,6 +1313,56 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a failed library retry leaves the seek bar accessible', (
+    tester,
+  ) async {
+    final backend = FakePlaybackBackend();
+    final player = await pumpPlayer(
+      tester,
+      backend,
+      catalog: const LibrarySnapshot(
+        tracks: [
+          TrackSummary(id: 1, sourceId: 1, path: 'a.flac', title: 'A'),
+          TrackSummary(
+            id: 2,
+            sourceId: 1,
+            path: 'b.flac',
+            title: 'B',
+            unplayable: true,
+          ),
+        ],
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('track-1')));
+    await finishPlayback(tester, player);
+    final row = find.byKey(const ValueKey('track-2'));
+    final s = AppLocalizations.of(tester.element(row));
+    await tester.tap(find.descendant(of: row, matching: find.text(s.retry)));
+    await finishTransitions(tester);
+    final message = find.descendant(
+      of: find.byType(SnackBar),
+      matching: find.text(s.audioPlaybackFailed),
+    );
+    expect(message, findsOneWidget);
+    final play = find.byKey(const ValueKey('play-pause'));
+    expect(
+      tester.getBottomLeft(message).dy,
+      lessThan(tester.getTopLeft(play).dy),
+    );
+    await tester.tap(find.byKey(const ValueKey('playback-seek')));
+    await finishPlayback(tester, player);
+    expect(backend.seeks, isNotEmpty);
+    await tester.tap(find.byKey(const ValueKey('home-destination')));
+    await finishTransitions(tester);
+    expect(row, findsNothing);
+    final retry = find.widgetWithText(SnackBarAction, s.retry);
+    await tester.tap(retry);
+    await finishTransitions(tester);
+    expect(message, findsOneWidget);
+    expect(retry.hitTestable(), findsOneWidget);
+    expect(player.snapshot.track?.id, 1);
+  });
+
   testWidgets('output error replaces a skip notice and retries immediately', (
     tester,
   ) async {

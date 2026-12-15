@@ -142,7 +142,9 @@ class AppNotificationsState extends State<AppNotifications> {
     return _NotificationScope(
       owner: this,
       child: SnackBarTheme(
-        data: SnackBarTheme.of(context).copyWith(insetPadding: padding),
+        data: SnackBarTheme.of(
+          context,
+        ).copyWith(behavior: SnackBarBehavior.floating, insetPadding: padding),
         child: widget.child,
       ),
     );

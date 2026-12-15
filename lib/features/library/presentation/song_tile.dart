@@ -54,19 +54,40 @@ class _SongTileState extends State<SongTile> {
   final _menu = MenuController();
   final _anchor = GlobalKey();
 
-  Future<void> _retry() async {
+  Future<void> _retry() {
+    // The notice can outlive the row when the list scrolls or the page changes.
     final controller = SongActions.of(context).library;
-    final recovered = await controller.retryTrack(widget.track.id);
-    if (!mounted || controller.isRetiring) return;
-    if (recovered != null) {
-      widget.playTrack?.call(recovered);
-    } else if (controller.failure == null) {
-      AppNotifications.of(context).show(
-        SnackBar(
-          content: Text(AppLocalizations.of(context).audioPlaybackFailed),
-        ),
-      );
+    final notifications = AppNotifications.of(context);
+    final s = AppLocalizations.of(context);
+    final id = widget.track.id;
+    final play = widget.playTrack;
+
+    Future<void> attempt() async {
+      if (!notifications.mounted || controller.isRetiring) return;
+      final track = controller.trackById(id);
+      if (track == null) {
+        notifications.show(SnackBar(content: Text(s.listChanged)));
+        return;
+      }
+      final recovered = track.playable
+          ? track
+          : await controller.retryTrack(id);
+      if (!notifications.mounted || controller.isRetiring) return;
+      if (recovered != null) {
+        play?.call(recovered);
+      } else if (controller.failure == null) {
+        notifications.show(
+          SnackBar(
+            content: Text(s.audioPlaybackFailed),
+            action: SnackBarAction(label: s.retry, onPressed: attempt),
+            persist: false,
+            duration: const Duration(seconds: 5),
+          ),
+        );
+      }
     }
+
+    return attempt();
   }
 
   void _openMenu(TapUpDetails event) {
