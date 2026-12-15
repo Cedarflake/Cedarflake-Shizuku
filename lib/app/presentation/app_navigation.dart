@@ -139,6 +139,10 @@ class _AppNavigationState extends State<AppNavigation> {
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
+    final colors = Theme.of(context).colorScheme;
+    final settingsSelected = widget.selectedIndex == null;
+    final dark = colors.brightness == Brightness.dark;
+    final accent = dark ? colors.primaryContainer : colors.primaryFixedDim;
     final reducedMotion =
         MediaQuery.disableAnimationsOf(context) ||
         MediaQuery.reduceMotionOf(context);
@@ -147,7 +151,7 @@ class _AppNavigationState extends State<AppNavigation> {
         : const nav.NavigationMotion.expressive();
     final navigationRail = nav.NavigationRail(
       key: const ValueKey('navigation-rail'),
-      backgroundColor: Theme.of(context).colorScheme.surfaceDim,
+      backgroundColor: colors.surfaceDim,
       selectedIndex: widget.selectedIndex,
       onDestinationSelected: widget.onDestinationSelected,
       minWidth: navigationRailWidth,
@@ -253,19 +257,36 @@ class _AppNavigationState extends State<AppNavigation> {
         alignment: AlignmentDirectional.centerStart,
         child: SizedBox(
           width: navigationRailWidth,
-          height: 64,
-          child: Center(
-            child: IconButton(
-              key: const ValueKey('settings'),
-              tooltip: strings.settings,
-              icon: Icon(
-                Symbols.settings_rounded,
-                fill: widget.selectedIndex == null ? 1 : 0,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Center(
+              child: IconButton(
+                key: const ValueKey('settings'),
+                tooltip: strings.settings,
+                isSelected: settingsSelected,
+                style: IconButton.styleFrom(
+                  fixedSize: const Size.square(48),
+                  iconSize: 24,
+                  shape: const CircleBorder(),
+                  backgroundColor: settingsSelected
+                      ? Color.alphaBlend(
+                          accent.withValues(alpha: 0.4),
+                          colors.secondaryContainer,
+                        )
+                      : null,
+                  foregroundColor: settingsSelected
+                      ? (dark
+                            ? colors.onPrimaryContainer
+                            : colors.onPrimaryFixed)
+                      : colors.onSurfaceVariant,
+                ),
+                icon: const Icon(Symbols.settings_rounded),
+                selectedIcon: const Icon(Symbols.settings_rounded, fill: 1),
+                onPressed: () {
+                  _closeModal();
+                  widget.onSettings();
+                },
               ),
-              onPressed: () {
-                _closeModal();
-                widget.onSettings();
-              },
             ),
           ),
         ),
