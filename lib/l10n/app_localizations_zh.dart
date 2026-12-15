@@ -1360,6 +1360,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get r7ExitFullscreen => '退出全屏';
 
   @override
+  String get r7ShowVolume => '调节音量';
+
+  @override
+  String get r7ShowTransport => '返回播放控制';
+
+  @override
   String get r7PinMini => '窗口置顶';
 
   @override

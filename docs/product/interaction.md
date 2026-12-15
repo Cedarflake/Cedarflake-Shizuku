@@ -130,7 +130,8 @@ components and verify the actual window against the reference at each affected d
   responding promptly on accents and easing back between them. This does not synchronize
   wave crests to individual beats.
   Pausing freezes its current shape and phase, and resuming continues from that phase.
-  Reduced motion also freezes the wave. The remaining segment and volume use thin straight tracks.
+  Reduced motion also freezes the wave. The remaining segment and the volume control in the
+  regular playback bar use thin straight tracks.
   On track replacement, retain the existing cover and theme while new artwork loads, then
   transition directly to the new image and colors. Track text cross-fades; transport keeps its
   button surface during loading. Confirmed missing artwork uses the generic cover and application
@@ -183,6 +184,10 @@ move into place within the destination frame, respecting reduced motion. Mini ke
 wave visible across the available width. Hovering over the track or dragging the thumb
 shows elapsed or preview time and duration above the thumb. Hover or keyboard focus in
 the information area replaces centered track information with controls.
+The mini volume button expands the play button into an equally tall volume slider.
+It toggles the controls without changing the volume. Dragging to zero mutes playback.
+A second click or Escape returns to playback controls. Leaving the controls restores
+track information after any drag ends. The next hover starts with playback controls.
 Mini first opens near the upper-right corner of the current display's work area. Subsequent
 visits restore its own position and size. Drag the free space across the top to move it.
 Hover or keyboard focus dims the entire cover and reveals a centered white heart.

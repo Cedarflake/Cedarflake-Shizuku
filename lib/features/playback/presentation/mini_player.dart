@@ -12,8 +12,8 @@ import '../../../l10n/app_localizations.dart';
 import '../application/listening_controller.dart';
 import '../application/playback_session.dart';
 import '../application/playback_tempo.dart';
+import 'mini_transport.dart';
 import 'playback_bar.dart';
-import 'playback_transport.dart';
 import 'player_form_motion.dart';
 import 'track_artwork.dart';
 import 'track_change_transition.dart';
@@ -176,7 +176,8 @@ class MiniPlayer extends StatelessWidget {
                 PlayerPart.information,
                 child: _MiniControls(
                   window: window,
-                  transport: PlaybackTransport(session: session, compact: true),
+                  session: session,
+                  narrow: narrow,
                   information: TrackChangeTransition(
                     identity: (title, artist, album),
                     child: SizedBox(
@@ -277,19 +278,30 @@ class _MiniFavoriteState extends State<_MiniFavorite> {
 class _MiniControls extends StatefulWidget {
   const _MiniControls({
     required this.window,
-    required this.transport,
+    required this.session,
+    required this.narrow,
     required this.information,
   });
 
   final PlayerWindow window;
-  final Widget transport;
+  final PlaybackSession session;
+  final bool narrow;
   final Widget information;
 
   @override
   State<_MiniControls> createState() => _MiniControlsState();
 }
 
-class _MiniControlsState extends State<_MiniControls> {
+class _MiniControlsState extends State<_MiniControls>
+    with SingleTickerProviderStateMixin {
+  late final _expansion = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 310),
+  );
+  final _volumeButton = FocusNode();
+  final _volumeSlider = FocusNode();
+  bool _adjusting = false;
+  bool _dragging = false;
   Timer? _leaving;
   bool _revealed = false;
   bool _hovering = false;
@@ -297,24 +309,78 @@ class _MiniControlsState extends State<_MiniControls> {
 
   void _reveal() {
     _leaving?.cancel();
-    if (!_revealed) setState(() => _revealed = true);
+    if (!_revealed) {
+      _expansion.reset();
+      setState(() => _revealed = true);
+    }
   }
 
   void _release() {
     _leaving?.cancel();
-    if (_hovering ||
+    if (!_revealed ||
+        _hovering ||
+        _dragging ||
         (_focused &&
             FocusManager.instance.highlightMode ==
                 FocusHighlightMode.traditional)) {
       return;
     }
     _leaving = Timer(const Duration(milliseconds: 210), () {
-      setState(() => _revealed = false);
+      setState(() {
+        _revealed = false;
+        _adjusting = false;
+      });
     });
   }
 
   @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addEarlyKeyEventHandler(_handleVolumeEscape);
+  }
+
+  // A hovered Tooltip otherwise consumes Escape before the controls receive it.
+  KeyEventResult _handleVolumeEscape(KeyEvent event) {
+    if (!_adjusting ||
+        !_focused ||
+        event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.escape ||
+        ModalRoute.isCurrentOf(context) == false) {
+      return KeyEventResult.ignored;
+    }
+    if (!_dragging) _toggleVolume();
+    return KeyEventResult.handled;
+  }
+
+  void _toggleVolume() {
+    setState(() => _adjusting = !_adjusting);
+    if (_adjusting) {
+      _expansion.forward();
+      // A reversal must first remove the closing slider's focus exclusion.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _adjusting) _volumeSlider.requestFocus();
+      });
+    } else {
+      _volumeButton.requestFocus();
+      _expansion.reverse();
+    }
+  }
+
+  void _dragChanged(bool dragging) {
+    setState(() => _dragging = dragging);
+    if (dragging) {
+      _leaving?.cancel();
+    } else {
+      _release();
+    }
+  }
+
+  @override
   void dispose() {
+    FocusManager.instance.removeEarlyKeyEventHandler(_handleVolumeEscape);
+    _expansion.dispose();
+    _volumeSlider.dispose();
+    _volumeButton.dispose();
     _leaving?.cancel();
     super.dispose();
   }
@@ -336,6 +402,9 @@ class _MiniControlsState extends State<_MiniControls> {
           offset: visible ? Offset.zero : Offset(0, controls ? .1 : -.1),
           child: AnimatedOpacity(
             opacity: visible ? 1 : 0,
+            onEnd: () {
+              if (controls && !_revealed) _expansion.reset();
+            },
             duration: reduced
                 ? Duration.zero
                 : const Duration(milliseconds: 160),
@@ -409,6 +478,22 @@ class _MiniControlsState extends State<_MiniControls> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             IconButton(
+                              key: const ValueKey('mini-volume'),
+                              focusNode: _volumeButton,
+                              tooltip: _adjusting
+                                  ? strings.r7ShowTransport
+                                  : strings.r7ShowVolume,
+                              isSelected: _adjusting,
+                              icon: Icon(
+                                widget.session.playback.snapshot.volume == 0
+                                    ? Symbols.volume_off_rounded
+                                    : Symbols.volume_up_rounded,
+                              ),
+                              iconSize: 24,
+                              padding: EdgeInsets.zero,
+                              onPressed: _dragging ? null : _toggleVolume,
+                            ),
+                            IconButton(
                               key: const ValueKey('mini-pin'),
                               tooltip: window.pinned
                                   ? strings.r7UnpinMini
@@ -438,13 +523,18 @@ class _MiniControlsState extends State<_MiniControls> {
                       ),
                     ),
                     Positioned.fill(
-                      top: 18,
+                      top: _actionHeight,
                       right: _actionOutset,
-                      child: Center(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: widget.transport,
-                        ),
+                      child: MiniTransport(
+                        session: widget.session,
+                        narrow: widget.narrow,
+                        expansion: reduced
+                            ? AlwaysStoppedAnimation(_adjusting ? 1.0 : 0.0)
+                            : _expansion,
+                        adjusting: _adjusting,
+                        dragging: _dragging,
+                        onDragChanged: _dragChanged,
+                        volumeFocus: _volumeSlider,
                       ),
                     ),
                   ],

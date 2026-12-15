@@ -2599,6 +2599,18 @@ abstract class AppLocalizations {
   /// **'退出全屏'**
   String get r7ExitFullscreen;
 
+  /// No description provided for @r7ShowVolume.
+  ///
+  /// In zh, this message translates to:
+  /// **'调节音量'**
+  String get r7ShowVolume;
+
+  /// No description provided for @r7ShowTransport.
+  ///
+  /// In zh, this message translates to:
+  /// **'返回播放控制'**
+  String get r7ShowTransport;
+
   /// No description provided for @r7PinMini.
   ///
   /// In zh, this message translates to:

@@ -151,6 +151,12 @@ the controls is introduced. Return measurements refresh after the browsing route
 including changes to the window size while Now playing was open. The two bar endpoints retain
 separate keys and focus nodes; the queue keeps a single scroll and presentation owner.
 
+In mini, one reversible animation widens the play surface and separates the volume track
+at the thumb. A local `SliderTrackShape` supplies the changing corners and gap without
+the stock endpoint dot. The [Material UI Slider](https://pub.dev/documentation/material_ui/latest/material_ui/Slider-class.html)
+keeps its handle, gestures, keyboard actions and semantics. Only the active control group
+accepts input during the transition.
+
 ## Accessibility lifecycle
 
 Each playback Slider has its own `Semantics(container: true)` boundary. Material UI 1.14.0

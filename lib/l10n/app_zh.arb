@@ -524,6 +524,8 @@
   "r7MiniPlayer": "迷你播放器",
   "r7Fullscreen": "全屏播放",
   "r7ExitFullscreen": "退出全屏",
+  "r7ShowVolume": "调节音量",
+  "r7ShowTransport": "返回播放控制",
   "r7PinMini": "窗口置顶",
   "r7UnpinMini": "取消置顶"
 }

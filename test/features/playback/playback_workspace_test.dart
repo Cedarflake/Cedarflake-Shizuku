@@ -115,6 +115,7 @@ void main() {
     await finishTransitions(tester);
     expect(hitsDragRegion(tester, const Offset(150, 28)), isTrue);
     for (final key in [
+      'mini-volume',
       'mini-pin',
       'mini-restore',
       'play-pause',
@@ -133,12 +134,31 @@ void main() {
     await tester.tap(play);
     await finishTransitions(tester);
     expect(backend.playing.last, isFalse);
+
+    final seek = find.byKey(const ValueKey('playback-seek'));
+    final toggle = find.byKey(const ValueKey('mini-volume'));
+    final volume = find.byKey(const ValueKey('playback-volume')).hitTestable();
+    final level = player.snapshot.volume;
+    await tester.tap(toggle);
+    await finishTransitions(tester);
+    expect(player.snapshot.volume, level);
+    expect(play, findsNothing);
+    expect(seek.hitTestable(), findsOneWidget);
+    await mouse.down(tester.getCenter(volume));
     await mouse.moveTo(const Offset(20, 70));
     await finishTransitions(tester);
+    expect(volume, findsOneWidget);
+    await mouse.up();
+    await finishTransitions(tester);
+    expect(player.snapshot.volume, 0);
+    expect(volume, findsNothing);
     expect(play, findsNothing);
     expect(favorite, findsOneWidget);
     expect(hitsDragRegion(tester, tester.getCenter(favorite)), isFalse);
-    final seek = find.byKey(const ValueKey('playback-seek'));
+    await mouse.moveTo(const Offset(200, 60));
+    await finishTransitions(tester);
+    expect(play, findsOneWidget);
+
     final center = tester.getCenter(seek);
     await mouse.moveTo(center);
     await tester.pump();
@@ -159,6 +179,23 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await finishTransitions(tester);
     expect(Focus.of(tester.element(favorite)).hasFocus, isFalse);
+    expect(play, findsOneWidget);
+    await tester.tap(toggle);
+    await finishTransitions(tester);
+    expect(volume, findsOneWidget);
+    await tester.tap(toggle);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.tap(toggle);
+    await finishTransitions(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await finishTransitions(tester);
+    expect(player.snapshot.volume, greaterThan(0));
+    await mouse.moveTo(tester.getCenter(toggle));
+    await finishTransitions(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await finishTransitions(tester);
+    expect(host.form, PlayerForm.mini);
     expect(play, findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('mini-restore')));
     tester.view.physicalSize = const Size(1100, 760);
