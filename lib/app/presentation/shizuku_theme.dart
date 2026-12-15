@@ -1,6 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-ThemeData shizukuTheme(Brightness brightness, {Color? seedColor}) {
+ThemeData shizukuTheme(
+  Brightness brightness, {
+  Color? seedColor,
+  String? fontFamily,
+}) {
   final colors = ColorScheme.fromSeed(
     seedColor: seedColor ?? const Color(0xFF0B57D0),
     brightness: brightness,
@@ -9,7 +13,7 @@ ThemeData shizukuTheme(Brightness brightness, {Color? seedColor}) {
   final theme = ThemeData(
     colorScheme: colors,
     useMaterial3: true,
-    fontFamily: 'Segoe UI Variable',
+    fontFamily: fontFamily ?? 'Segoe UI Variable',
     fontFamilyFallback: const ['Microsoft YaHei UI', 'Segoe UI'],
     scaffoldBackgroundColor: colors.surfaceDim,
   );

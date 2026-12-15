@@ -30,11 +30,23 @@ import '../../features/playback/adapters/native_wave_delay_store.dart';
 import '../../features/playback/adapters/windows_wave_output.dart';
 
 import '../../features/settings/adapters/native_theme_preference_store.dart';
+import '../../features/settings/adapters/native_appearance_preference_store.dart';
+import '../../features/settings/application/appearance_controller.dart';
+import '../../features/settings/presentation/appearance_scope.dart';
+import '../../features/playback/application/system_media_binding.dart';
+import '../../features/playback/adapters/windows_system_media.dart';
+import '../../l10n/app_localizations.dart';
 import '../../features/settings/application/theme_controller.dart';
 
 import '../../features/tags/adapters/local_tag_editor.dart';
 
 import '../appearance/native_accent_color_source.dart';
+import '../desktop/desktop_settings.dart';
+import '../desktop/native_desktop_settings.dart';
+import '../desktop/windows_tray.dart';
+import '../presentation/close_prompt.dart';
+import '../presentation/desktop_settings_section.dart';
+import '../window/player_window.dart';
 import '../library_playback.dart';
 import '../presentation/shizuku_app.dart';
 import '../activation/activation_controller.dart';
@@ -60,13 +72,14 @@ void bootstrap() {
   final backend = NativeWindowBackend.create(
     store: isolated ? null : const NativeWindowPlacementStore(),
   );
-  runApp(_ApplicationHost(backend: backend));
+  runApp(_ApplicationHost(backend: backend, isolated: isolated));
 }
 
 class _ApplicationHost extends StatefulWidget {
-  const _ApplicationHost({required this.backend});
+  const _ApplicationHost({required this.backend, required this.isolated});
 
   final NativeWindowBackend backend;
+  final bool isolated;
 
   @override
   State<_ApplicationHost> createState() => _ApplicationHostState();
@@ -76,6 +89,12 @@ class _ApplicationHostState extends State<_ApplicationHost> {
   late final ThemeController _theme;
   late final NativeAccentColorSource _accentColor;
   late final WindowController _window;
+  final _prompt = ClosePrompt();
+  late final PlayerWindow _forms;
+  late final WindowsTray _tray;
+  late final DesktopSettings _desktop;
+  late final AppearanceController _appearance;
+  late final SystemMediaBinding _systemMedia;
   late final LibraryController _library;
   late final PlaybackController _playback;
   late final PlaybackSession _session;
@@ -96,6 +115,8 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     _accentColor = NativeAccentColorSource();
     unawaited(_accentColor.initialize());
     final backend = widget.backend;
+    _forms = PlayerWindow(backend);
+    _appearance = AppearanceController(const NativeAppearancePreferenceStore());
     _library = LibraryController(() async {
       final acceptanceDirectory =
           Platform.environment['SHIZUKU_DATA_DIRECTORY'];
@@ -135,6 +156,16 @@ class _ApplicationHostState extends State<_ApplicationHost> {
       const NativeLyricOffsetStore(),
     );
     _libraryPlayback = LibraryPlaybackBinding(_library, _playback, _listening);
+    _systemMedia = SystemMediaBinding(
+      _session,
+      _listening,
+      WindowsSystemMedia(),
+    );
+    _desktop = DesktopSettings(
+      widget.isolated ? null : const NativeDesktopStore(),
+      NativeShortcuts(),
+      _command,
+    );
     _activation = ActivationController(
       session: _session,
       beforeExternal: _recovery.capture,
@@ -143,8 +174,14 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     _activationSource = NativeActivationSource();
     _window = WindowController(
       backend,
+      shouldExit: () => _prompt.shouldExit(
+        _desktop,
+        trayAvailable: _tray.available,
+        hide: backend.hide,
+      ),
       beforeClose: () async {
         await _activationSource.beginClose();
+        await _systemMedia.retire();
         await _waveSync.retire();
         await _tempo.retire();
         await _listening.retire();
@@ -152,8 +189,20 @@ class _ApplicationHostState extends State<_ApplicationHost> {
         await _history.close();
         await _session.retire();
         await _library.retire();
+        _desktop.retire();
+        _tray.dispose();
       },
     );
+    _tray = WindowsTray(
+      _session,
+      _listening,
+      lookupAppLocalizations(const Locale('zh')),
+      show: () => backend.show(restoreMinimized: true),
+      exit: () {
+        if (!_prompt.exitFromTray()) unawaited(_window.exit());
+      },
+    );
+    _window.addListener(_showCloseFailure);
     unawaited(_library.initialize());
     unawaited(
       _activationSource.start(_activation.open).catchError((
@@ -174,26 +223,79 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     });
   }
 
+  void _showCloseFailure() {
+    if (_window.closeFailed) widget.backend.show(restoreMinimized: true);
+  }
+
+  void _command(DesktopCommand command) {
+    if (!mounted || _window.isClosing) return;
+    switch (command) {
+      case DesktopCommand.togglePlay:
+        unawaited(_session.toggleOrRetry());
+      case DesktopCommand.previous:
+        if (_session.canPrevious) unawaited(_session.previous());
+      case DesktopCommand.next:
+        if (_session.canNext) unawaited(_session.next());
+      case DesktopCommand.volumeUp:
+      case DesktopCommand.volumeDown:
+        unawaited(
+          _playback.setVolume(
+            _playback.snapshot.volume +
+                (command == DesktopCommand.volumeUp ? 0.05 : -0.05),
+          ),
+        );
+      case DesktopCommand.toggleWindow:
+        final backend = widget.backend;
+        if (!backend.foreground.value) {
+          backend.show(restoreMinimized: true);
+        } else if (_tray.available) {
+          backend.hide();
+        } else {
+          backend.minimize();
+        }
+    }
+  }
+
   @override
-  Widget build(BuildContext context) => ShizukuApp(
-    window: _window,
-    readSongFile: readLocalSongFile,
-    explorer: openInExplorer,
-    theme: _theme,
-    sortStore: const NativeLibrarySortStore(),
-    accentColor: _accentColor,
-    library: _library,
-    session: _session,
-    listening: _listening,
-    tempo: _tempo,
-    waveSync: _waveSync,
-    selectFolder: () => getDirectoryPath(),
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+    valueListenable: widget.backend.foreground,
+    builder: (_, visible, child) => TickerMode(enabled: visible, child: child!),
+    child: PlayerWindowScope(
+      notifier: _forms,
+      child: AppearanceScope(
+        notifier: _appearance,
+        child: DesktopSettingsScope(
+          notifier: _desktop,
+          child: ShizukuApp(
+            navigatorKey: _prompt.navigator,
+            window: _window,
+            readSongFile: readLocalSongFile,
+            explorer: openInExplorer,
+            theme: _theme,
+            sortStore: const NativeLibrarySortStore(),
+            accentColor: _accentColor,
+            library: _library,
+            session: _session,
+            listening: _listening,
+            tempo: _tempo,
+            waveSync: _waveSync,
+            selectFolder: () => getDirectoryPath(),
+          ),
+        ),
+      ),
+    ),
   );
 
   @override
   void dispose() {
     _activationSource.dispose();
     _activation.dispose();
+    _tray.dispose();
+    _desktop.dispose();
+    _appearance.dispose();
+    _forms.dispose();
+    unawaited(_systemMedia.retire());
+    _window.removeListener(_showCloseFailure);
     _window.dispose();
     _waveSync.dispose();
     _tempo.dispose();

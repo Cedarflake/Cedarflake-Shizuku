@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../app/presentation/scroll_tooltip_dismissal.dart';
+import '../../../app/presentation/shizuku_loading.dart';
 import '../../../app/presentation/shizuku_scroll_behavior.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/library_browser.dart';
@@ -176,7 +177,7 @@ class _LibraryPageState extends State<LibraryPage> {
                               ),
                         child: ScrollTooltipDismissal(
                           child: waiting || browser.loading
-                              ? const Center(child: CircularProgressIndicator())
+                              ? const ShizukuLoading()
                               : !loaded || browser.failed
                               ? _error(context, s)
                               : _body(context, s, data, selection),

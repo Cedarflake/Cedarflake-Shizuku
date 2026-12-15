@@ -33,7 +33,7 @@ boundaries, and the [candidate registry](../development/dependency-candidates.md
 | Lyrics | Embedded lyrics and local LRC, synchronized scrolling, manual browsing and timing-offset adjustment. |
 | History | Recently played music and play counts. |
 | Restoration | Playback queue, current position, volume, available settings and window state; recover after interrupted execution. |
-| Windows integration | Media keys, system media controls and tray behavior. |
+| Windows integration | Media keys, system media controls, global shortcuts, a resident tray and configurable closing behavior. |
 | Player forms | Regular, mini and fullscreen players. |
 | Personalization | Themes, artwork-derived colors, typography and lyric styling. |
 
@@ -74,7 +74,7 @@ Ame's measurements are reference evidence, not acceptance results for Shizuku.
 Platform scope is Windows. Other operating systems and cross-device account or library
 synchronization are outside the committed delivery scope.
 
-Global shortcuts beyond media keys, file associations, application-level backup/restore and automatic
+File associations, application-level backup/restore and automatic
 application updates remain candidates requiring a separate scope decision. Installation, upgrade
 compatibility and data migrations are part of release qualification.
 

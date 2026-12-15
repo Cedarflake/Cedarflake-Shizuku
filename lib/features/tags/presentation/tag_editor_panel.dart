@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/dialog_section.dart';
+import '../../../app/presentation/shizuku_loading.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../library/application/library_controller.dart';
 import '../../library/domain/library_snapshot.dart';
@@ -214,7 +215,9 @@ class _TagEditorPanelState extends State<TagEditorPanel>
                         ),
                         Expanded(
                           child: draft == null
-                              ? const Center(child: CircularProgressIndicator())
+                              ? _editor.total > 1
+                                    ? const SizedBox.shrink()
+                                    : const ShizukuLoading()
                               : IgnorePointer(
                                   ignoring: busy,
                                   child: ExcludeFocus(

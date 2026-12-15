@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:cedarflake_shizuku/app/presentation/shizuku_app.dart';
 import 'package:cedarflake_shizuku/app/presentation/action_menu_button.dart';
 import 'package:cedarflake_shizuku/app/window/window_controller.dart';
+import 'package:cedarflake_shizuku/app/window/player_window.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_controller.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_gateway.dart';
 import 'package:cedarflake_shizuku/features/library/application/song_file_reader.dart';
@@ -32,6 +33,95 @@ import '../../support/fake_playback_backend.dart';
 import '../../support/fake_window_backend.dart';
 
 void main() {
+  testWidgets(
+    'fullscreen keeps seek active and dismisses the queue before leaving',
+    (tester) async {
+      final host = _FormHost();
+      final window = PlayerWindow(host);
+      addTearDown(window.dispose);
+      final backend = FakePlaybackBackend();
+      final player = await pumpPlayer(tester, backend, playerWindow: window);
+      await tester.tap(find.byKey(const ValueKey('track-0')));
+      await finishPlayback(tester, player);
+      await tester.tap(find.byKey(const ValueKey('now-playing-entry')));
+      await finishTransitions(tester);
+      await tester.tap(find.byKey(const ValueKey('fullscreen-player')));
+      await finishTransitions(tester);
+      expect(host.form, PlayerForm.fullscreen);
+      final queue = find.byKey(const ValueKey('open-queue')).hitTestable();
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(queue, findsNothing);
+      final seek = find.byKey(const ValueKey('playback-seek')).hitTestable();
+      expect(seek, findsOneWidget);
+      await tester.tap(seek);
+      await finishTransitions(tester);
+      expect(backend.seeks, isNotEmpty);
+      await tester.tap(queue);
+      await finishTransitions(tester);
+      expect(find.byKey(const ValueKey('close-queue')), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await finishTransitions(tester);
+      expect(find.byKey(const ValueKey('close-queue')), findsNothing);
+      expect(host.form, PlayerForm.fullscreen);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await finishTransitions(tester);
+      expect(host.form, PlayerForm.regular);
+      expect(find.byType(NowPlayingPage), findsOneWidget);
+      expect(backend.opened, hasLength(1));
+    },
+  );
+
+  testWidgets('mini controls replace metadata and return to the same session', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1100, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final host = _FormHost();
+    final window = PlayerWindow(host);
+    addTearDown(window.dispose);
+    final backend = FakePlaybackBackend();
+    final player = await pumpPlayer(tester, backend, playerWindow: window);
+    await tester.tap(find.byKey(const ValueKey('track-0')));
+    await finishPlayback(tester, player);
+    await tester.tap(find.byKey(const ValueKey('now-playing-entry')));
+    await finishTransitions(tester);
+    await tester.tap(find.byKey(const ValueKey('mini-player')));
+    tester.view.physicalSize = const Size(304, 158);
+    await finishTransitions(tester);
+    expect(host.form, PlayerForm.mini);
+    final play = find.byKey(const ValueKey('play-pause')).hitTestable();
+    expect(play, findsNothing);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(200, 60));
+    addTearDown(mouse.removePointer);
+    await finishTransitions(tester);
+    await tester.tap(find.byKey(const ValueKey('mini-pin')));
+    await tester.pump();
+    expect(host.pinned, isTrue);
+    await tester.tap(play);
+    await finishTransitions(tester);
+    expect(backend.playing.last, isFalse);
+    await mouse.moveTo(const Offset(20, 70));
+    await finishTransitions(tester);
+    expect(play, findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await finishTransitions(tester);
+    expect(play, findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('mini-restore')));
+    tester.view.physicalSize = const Size(1100, 760);
+    await finishTransitions(tester);
+    expect(host.form, PlayerForm.regular);
+    expect(find.byType(NowPlayingPage), findsOneWidget);
+    expect(backend.opened, hasLength(1));
+    expect(backend.playing.last, isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await finishTransitions(tester);
+    expect(find.byType(NowPlayingPage), findsNothing);
+  });
+
   testWidgets(
     'file details follow the selected row without changing playback',
     (tester) async {
@@ -562,10 +652,10 @@ void main() {
     await finishTransitions(tester);
     await tester.tap(find.byKey(const ValueKey('lyrics-offset')));
     await finishTransitions(tester);
-    expect(find.byType(AlertDialog).hitTestable(), findsOneWidget);
+    expect(find.byType(Dialog).hitTestable(), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await finishTransitions(tester);
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(Dialog), findsNothing);
     expect(
       find.byKey(const ValueKey('now-playing-back')).hitTestable(),
       findsOneWidget,
@@ -605,13 +695,10 @@ void main() {
     await finishTransitions(tester);
     tester.view.physicalSize = const Size(720, 560);
     await finishTransitions(tester);
-    expect(
-      FocusScope.of(tester.element(find.byType(AlertDialog))).hasFocus,
-      isTrue,
-    );
+    expect(FocusScope.of(tester.element(find.byType(Dialog))).hasFocus, isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await finishTransitions(tester);
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(Dialog), findsNothing);
     expect(
       FocusScope.of(tester.element(find.byKey(const ValueKey('close-queue'))))
           .hasFocus,
@@ -1690,6 +1777,7 @@ void main() {
 Future<PlaybackController> pumpPlayer(
   WidgetTester tester,
   FakePlaybackBackend? backend, {
+  PlayerWindow? playerWindow,
   Future<PlaybackBackend> Function()? factory,
   ListeningDetailsReader? detailsReader,
   ReadSongFile? readSongFile,
@@ -1716,20 +1804,37 @@ Future<PlaybackController> pumpPlayer(
   await library.initialize();
   final session = PlaybackSession(playback);
   addTearDown(session.dispose);
+  final app = ShizukuApp(
+    window: window,
+    library: library,
+    session: session,
+    listening: listening,
+    explorer: (_, {required select}) async => false,
+    readSongFile: readSongFile ?? (_) async => null,
+    nativeRegions: false,
+    selectFolder: () async => null,
+  );
   await tester.pumpWidget(
-    ShizukuApp(
-      window: window,
-      library: library,
-      session: session,
-      listening: listening,
-      explorer: (_, {required select}) async => false,
-      readSongFile: readSongFile ?? (_) async => null,
-      nativeRegions: false,
-      selectFolder: () async => null,
-    ),
+    playerWindow == null
+        ? app
+        : PlayerWindowScope(notifier: playerWindow, child: app),
   );
   await finishTransitions(tester);
   return playback;
+}
+
+class _FormHost implements PlayerWindowHost {
+  PlayerForm form = PlayerForm.regular;
+  bool pinned = false;
+
+  @override
+  void changeForm(PlayerForm form, {required bool pinned}) {
+    this.form = form;
+    this.pinned = form == PlayerForm.mini && pinned;
+  }
+
+  @override
+  void pinMini(bool pinned) => this.pinned = pinned;
 }
 
 class _Gateway implements LibraryGateway {

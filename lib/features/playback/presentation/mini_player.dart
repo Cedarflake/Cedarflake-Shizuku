@@ -1,0 +1,351 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:window_manager/window_manager.dart';
+
+import '../../../app/presentation/app_notifications.dart';
+import '../../../app/window/player_window.dart';
+import '../../../l10n/app_localizations.dart';
+import '../application/listening_controller.dart';
+import '../application/playback_session.dart';
+import '../application/playback_tempo.dart';
+import 'playback_bar.dart';
+import 'playback_transport.dart';
+import 'track_artwork.dart';
+import 'track_change_transition.dart';
+
+class MiniPlayer extends StatelessWidget {
+  const MiniPlayer({
+    required this.session,
+    required this.window,
+    required this.nativeRegions,
+    this.listening,
+    this.tempo,
+    super.key,
+  });
+
+  final PlaybackSession session;
+  final PlayerWindow window;
+  final bool nativeRegions;
+  final ListeningController? listening;
+  final PlaybackTempo? tempo;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): window.restore,
+      },
+      child: Focus(
+        autofocus: true,
+        skipTraversal: true,
+        child: Material(
+          color: colors.surfaceContainer,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: const Alignment(-.76, -.9),
+                radius: 1.7,
+                colors: [
+                  colors.secondaryContainer.withValues(alpha: .38),
+                  colors.surfaceContainer.withValues(alpha: 0),
+                ],
+              ),
+            ),
+            child: LayoutBuilder(
+              builder: (context, bounds) {
+                final narrow = bounds.maxWidth < 360;
+                final inset = narrow ? 16.0 : 22.0;
+                final vertical = bounds.maxHeight < 156 ? 12.0 : 16.0;
+                return Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    inset,
+                    vertical,
+                    inset,
+                    vertical - 2,
+                  ),
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: ListenableBuilder(
+                          listenable: Listenable.merge([
+                            session,
+                            session.playback.controls,
+                            listening,
+                          ]),
+                          builder: (context, _) => _content(context, narrow),
+                        ),
+                      ),
+                      AppNotificationAnchor(
+                        active: true,
+                        child: SessionProgress(session: session, tempo: tempo),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _content(BuildContext context, bool narrow) {
+    final track = session.playback.snapshot.track;
+    final details = listening?.details;
+    final strings = AppLocalizations.of(context);
+    final title = details?.title ?? track?.title ?? strings.nothingPlaying;
+    final artist = details?.artist ?? track?.artist ?? strings.unknownArtist;
+    final album = details?.album ?? track?.album;
+    final theme = Theme.of(context);
+    final text = theme.textTheme;
+    final muted = theme.colorScheme.onSurfaceVariant;
+    Widget line(String value, TextStyle? style) =>
+        Text(value, style: style, maxLines: 1, overflow: TextOverflow.ellipsis);
+    return LayoutBuilder(
+      builder: (context, space) {
+        final size = math.min(
+          narrow ? 92.0 : 114.0,
+          math.max(0.0, space.maxHeight - 8),
+        );
+        final artwork = TrackArtwork(
+          path: track?.artworkPath,
+          bytes: details?.artwork,
+          loading: listening?.loading ?? false,
+          size: size,
+          decodeSize: 114,
+          cornerRadius: 16,
+        );
+        return Row(
+          children: [
+            Tooltip(
+              message: [title, if (track != null) artist, ?album].join('\n'),
+              excludeFromSemantics: true,
+              child: nativeRegions
+                  ? MouseRegion(
+                      cursor: SystemMouseCursors.move,
+                      child: DragToMoveArea(child: artwork),
+                    )
+                  : artwork,
+            ),
+            SizedBox(width: narrow ? 12 : 18),
+            Expanded(
+              child: _MiniControls(
+                window: window,
+                transport: PlaybackTransport(session: session, compact: true),
+                information: TrackChangeTransition(
+                  identity: (title, artist, album),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        line(
+                          title,
+                          text.titleLarge?.copyWith(
+                            fontSize: narrow ? 20 : 24,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (track != null) ...[
+                          const SizedBox(height: 4),
+                          line(
+                            artist,
+                            text.titleMedium?.copyWith(color: muted),
+                          ),
+                          if (album != null)
+                            line(album, text.bodySmall?.copyWith(color: muted)),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _MiniControls extends StatefulWidget {
+  const _MiniControls({
+    required this.window,
+    required this.transport,
+    required this.information,
+  });
+
+  final PlayerWindow window;
+  final Widget transport;
+  final Widget information;
+
+  @override
+  State<_MiniControls> createState() => _MiniControlsState();
+}
+
+class _MiniControlsState extends State<_MiniControls> {
+  Timer? _leaving;
+  bool _revealed = false;
+  bool _hovering = false;
+  bool _focused = false;
+
+  void _reveal() {
+    _leaving?.cancel();
+    if (!_revealed) setState(() => _revealed = true);
+  }
+
+  void _release() {
+    _leaving?.cancel();
+    if (_hovering ||
+        (_focused &&
+            FocusManager.instance.highlightMode ==
+                FocusHighlightMode.traditional)) {
+      return;
+    }
+    _leaving = Timer(const Duration(milliseconds: 210), () {
+      setState(() => _revealed = false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _leaving?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final window = widget.window;
+    final strings = AppLocalizations.of(context);
+    final reduced =
+        MediaQuery.disableAnimationsOf(context) ||
+        MediaQuery.reduceMotionOf(context);
+    Widget swap({required bool controls, required Widget child}) {
+      final visible = controls == _revealed;
+      return IgnorePointer(
+        ignoring: !visible,
+        child: AnimatedSlide(
+          duration: reduced ? Duration.zero : const Duration(milliseconds: 320),
+          curve: Curves.easeOutCubic,
+          offset: visible ? Offset.zero : Offset(0, controls ? .1 : -.1),
+          child: AnimatedOpacity(
+            opacity: visible ? 1 : 0,
+            duration: reduced
+                ? Duration.zero
+                : const Duration(milliseconds: 160),
+            child: child,
+          ),
+        ),
+      );
+    }
+
+    return MouseRegion(
+      onEnter: (_) {
+        _hovering = true;
+        _reveal();
+      },
+      onExit: (_) {
+        _hovering = false;
+        _release();
+      },
+      child: Focus(
+        canRequestFocus: false,
+        onKeyEvent: (_, _) {
+          _reveal();
+          return KeyEventResult.ignored;
+        },
+        onFocusChange: (focused) {
+          _focused = focused;
+          if (focused) {
+            _reveal();
+          } else {
+            _release();
+          }
+        },
+        child: TapRegion(
+          onTapOutside: (_) => _release(),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              swap(
+                controls: false,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _reveal,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 14),
+                    child: LayoutBuilder(
+                      builder: (context, bounds) => FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: SizedBox(
+                          width: bounds.maxWidth,
+                          child: widget.information,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              swap(
+                controls: true,
+                child: Stack(
+                  children: [
+                    Align(
+                      alignment: AlignmentDirectional.topEnd,
+                      child: SizedBox(
+                        height: 32,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              key: const ValueKey('mini-pin'),
+                              tooltip: window.pinned
+                                  ? strings.r7UnpinMini
+                                  : strings.r7PinMini,
+                              isSelected: window.pinned,
+                              icon: const Icon(Symbols.push_pin_rounded),
+                              selectedIcon: const Icon(
+                                Symbols.push_pin_rounded,
+                                fill: 1,
+                              ),
+                              iconSize: 20,
+                              padding: EdgeInsets.zero,
+                              onPressed: window.togglePin,
+                            ),
+                            IconButton(
+                              key: const ValueKey('mini-restore'),
+                              tooltip: strings.restoreWindow,
+                              icon: const Icon(Symbols.open_in_full_rounded),
+                              iconSize: 20,
+                              padding: EdgeInsets.zero,
+                              onPressed: window.restore,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Positioned.fill(
+                      top: 18,
+                      child: Center(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: widget.transport,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -18,7 +18,9 @@ import '../../features/settings/presentation/settings_page.dart';
 import '../window/window_app_bar.dart';
 import 'app_navigation.dart';
 import 'app_notifications.dart';
+import 'desktop_settings_section.dart';
 import 'shizuku_layout.dart';
+import 'shizuku_loading.dart';
 import 'song_information.dart';
 import 'supporting_layout.dart';
 
@@ -275,7 +277,13 @@ class _AppBrowserState extends State<AppBrowser>
                                         child: contents,
                                       ),
                                       if (_settings)
-                                        SettingsPage(theme: widget.theme),
+                                        SettingsPage(
+                                          theme: widget.theme,
+                                          behavior:
+                                              DesktopSettingsScope.section(
+                                                context,
+                                              ),
+                                        ),
                                     ],
                                   ),
                                 ),
@@ -321,6 +329,9 @@ class _AppBrowserState extends State<AppBrowser>
       builder: (context, library) {
         final destination = _browser.destination;
         if (!destination.personal || widget.library.blocked) return library!;
+        if (widget.library.loading && widget.library.snapshot.tracks.isEmpty) {
+          return const ShizukuLoading();
+        }
         final page = switch (destination) {
           BrowseDestination.home => HomePage(session: widget.session),
           BrowseDestination.favorites => const FavoritesPage(),

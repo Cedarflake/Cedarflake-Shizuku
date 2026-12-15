@@ -2,12 +2,14 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../../app/window/player_window.dart';
 import '../application/playback_session.dart';
 import '../application/listening_controller.dart';
 import '../application/playback_tempo.dart';
 import '../domain/playback_state.dart';
 import 'playback_transport.dart';
 import 'playback_progress.dart';
+import 'player_chrome.dart';
 import 'playback_volume_control.dart';
 import 'track_artwork.dart';
 import 'track_change_transition.dart';
@@ -62,6 +64,9 @@ class _PlaybackBarState extends State<PlaybackBar> {
       final dimColor = dimmed ? Theme.of(context).disabledColor : null;
       final strings = AppLocalizations.of(context);
       final colors = Theme.of(context).colorScheme;
+      final fullscreen =
+          widget.nowPlaying &&
+          (PlayerWindowScope.maybeOf(context)?.fullscreen ?? false);
       final title = track == null
           ? strings.nothingPlaying
           : details?.title ?? track.title;
@@ -168,7 +173,7 @@ class _PlaybackBarState extends State<PlaybackBar> {
         ),
       );
       return Material(
-        color: colors.surfaceContainer,
+        color: fullscreen ? Colors.transparent : colors.surfaceContainer,
         borderRadius: BorderRadius.circular(28),
         clipBehavior: Clip.antiAlias,
         child: Padding(
@@ -181,69 +186,61 @@ class _PlaybackBarState extends State<PlaybackBar> {
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: entry,
-                        ),
-                      ),
-                      SizedBox(width: wide ? 20 : 12),
-                      PlaybackTransport(session: widget.session),
-                      SizedBox(width: wide ? 20 : 12),
-                      Expanded(
-                        child: Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: Wrap(
-                            alignment: WrapAlignment.end,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              if (wide)
-                                SizedBox(
-                                  width: 180,
-                                  child: PlaybackVolumeControl(
-                                    controller: widget.session.playback,
-                                  ),
-                                )
-                              else
-                                PlaybackVolumeControl(
-                                  controller: widget.session.playback,
-                                  compact: true,
-                                ),
-                              IconButton(
-                                key: const ValueKey('open-queue'),
-                                focusNode: widget.queueFocus,
-                                tooltip: widget.queueOpen
-                                    ? strings.closeQueue
-                                    : strings.openQueue,
-                                isSelected: widget.queueOpen,
-                                onPressed: widget.toggleQueue,
-                                icon: const Icon(Symbols.queue_music_rounded),
-                              ),
-                            ],
+                  PlayerChrome(
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: fullscreen ? const SizedBox.shrink() : entry,
                           ),
                         ),
-                      ),
-                    ],
+                        SizedBox(width: wide ? 20 : 12),
+                        PlaybackTransport(session: widget.session),
+                        SizedBox(width: wide ? 20 : 12),
+                        Expanded(
+                          child: Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: Wrap(
+                              alignment: WrapAlignment.end,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                if (wide)
+                                  SizedBox(
+                                    width: 180,
+                                    child: PlaybackVolumeControl(
+                                      controller: widget.session.playback,
+                                    ),
+                                  )
+                                else
+                                  PlaybackVolumeControl(
+                                    controller: widget.session.playback,
+                                    compact: true,
+                                  ),
+                                IconButton(
+                                  key: const ValueKey('open-queue'),
+                                  focusNode: widget.queueFocus,
+                                  tooltip: widget.queueOpen
+                                      ? strings.closeQueue
+                                      : strings.openQueue,
+                                  isSelected: widget.queueOpen,
+                                  onPressed: widget.toggleQueue,
+                                  icon: const Icon(Symbols.queue_music_rounded),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   Padding(
                     padding: const EdgeInsetsDirectional.only(
                       start: entryInset,
                     ),
-                    child: ListenableBuilder(
-                      listenable: Listenable.merge([
-                        widget.session.playback,
-                        widget.tempo,
-                      ]),
-                      builder: (context, _) => PlaybackProgress(
-                        state: widget.session.playback.snapshot,
-                        bpm: widget.tempo?.bpm,
-                        kicks: widget.tempo?.kicks ?? const [],
-                        phrasing: widget.tempo?.phrasing,
-                        dynamics: widget.session.playback.dynamics,
-                        onSeek: widget.session.playback.seek,
-                      ),
+                    child: SessionProgress(
+                      session: widget.session,
+                      tempo: widget.tempo,
                     ),
                   ),
                   if (state.buffering && state.canControl)
@@ -257,5 +254,25 @@ class _PlaybackBarState extends State<PlaybackBar> {
         ),
       );
     },
+  );
+}
+
+class SessionProgress extends StatelessWidget {
+  const SessionProgress({required this.session, this.tempo, super.key});
+
+  final PlaybackSession session;
+  final PlaybackTempo? tempo;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([session.playback, tempo]),
+    builder: (context, _) => PlaybackProgress(
+      state: session.playback.snapshot,
+      bpm: tempo?.bpm,
+      kicks: tempo?.kicks ?? const [],
+      phrasing: tempo?.phrasing,
+      dynamics: session.playback.dynamics,
+      onSeek: session.playback.seek,
+    ),
   );
 }

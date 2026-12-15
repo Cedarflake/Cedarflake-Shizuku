@@ -8,8 +8,13 @@ import '../domain/playback_state.dart';
 import 'track_change_transition.dart';
 
 class PlaybackTransport extends StatelessWidget {
-  const PlaybackTransport({required this.session, super.key});
+  const PlaybackTransport({
+    required this.session,
+    this.compact = false,
+    super.key,
+  });
   final PlaybackSession session;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -34,13 +39,14 @@ class PlaybackTransport extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          IconButton(
-            key: const ValueKey('shuffle'),
-            tooltip: strings.shufflePlayback,
-            isSelected: queue.shuffle,
-            onPressed: session.isRetiring ? null : session.toggleShuffle,
-            icon: const Icon(Symbols.shuffle_rounded),
-          ),
+          if (!compact)
+            IconButton(
+              key: const ValueKey('shuffle'),
+              tooltip: strings.shufflePlayback,
+              isSelected: queue.shuffle,
+              onPressed: session.isRetiring ? null : session.toggleShuffle,
+              icon: const Icon(Symbols.shuffle_rounded),
+            ),
           IconButton.filledTonal(
             key: const ValueKey('previous-track'),
             tooltip: strings.previousTrack,
@@ -48,12 +54,14 @@ class PlaybackTransport extends StatelessWidget {
             icon: const Icon(Symbols.skip_previous_rounded, fill: 1),
           ),
           SizedBox(
-            width: 72,
-            height: 56,
+            width: compact ? 64 : 72,
+            height: compact ? 48 : 56,
             child: IconButton.filled(
               key: const ValueKey('play-pause'),
               iconSize: 28,
-              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+              padding: compact
+                  ? const EdgeInsets.symmetric(horizontal: 18, vertical: 10)
+                  : const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
               tooltip: busy
                   ? queue.loading
                         ? strings.loadingQueue
@@ -125,17 +133,18 @@ class PlaybackTransport extends StatelessWidget {
             onPressed: session.canNext ? session.next : null,
             icon: const Icon(Symbols.skip_next_rounded, fill: 1),
           ),
-          IconButton(
-            key: const ValueKey('repeat'),
-            tooltip: repeatLabel,
-            isSelected: queue.repeat != PlaybackRepeatMode.off,
-            onPressed: session.isRetiring ? null : session.cycleRepeat,
-            icon: Icon(
-              queue.repeat == PlaybackRepeatMode.one
-                  ? Symbols.repeat_one_rounded
-                  : Symbols.repeat_rounded,
+          if (!compact)
+            IconButton(
+              key: const ValueKey('repeat'),
+              tooltip: repeatLabel,
+              isSelected: queue.repeat != PlaybackRepeatMode.off,
+              onPressed: session.isRetiring ? null : session.cycleRepeat,
+              icon: Icon(
+                queue.repeat == PlaybackRepeatMode.one
+                    ? Symbols.repeat_one_rounded
+                    : Symbols.repeat_rounded,
+              ),
             ),
-          ),
         ],
       ),
     );

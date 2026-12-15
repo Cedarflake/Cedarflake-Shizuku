@@ -42,7 +42,7 @@ void main() {
       expect(offsets, [const Duration(milliseconds: 600)]);
       await tester.pumpWidget(_host(trackKey: 'next', text: _timedLyrics));
       await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(Dialog), findsNothing);
       expect(offsets, [const Duration(milliseconds: 600)]);
       await tester.pumpWidget(const SizedBox.shrink());
     },

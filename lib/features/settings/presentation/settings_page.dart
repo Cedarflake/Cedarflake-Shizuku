@@ -4,23 +4,29 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/presentation/app_notifications.dart';
 import '../../../app/presentation/shizuku_licenses.dart';
 import '../../../app/presentation/shizuku_scroll_behavior.dart';
-import '../../../app/presentation/trailing_menu_anchor.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../playback/presentation/wave_sync_scope.dart';
-import 'settings_section.dart';
-import 'wave_sync_setting.dart';
+import '../application/appearance_controller.dart';
 import '../application/theme_controller.dart';
 import '../domain/app_theme_mode.dart';
+import '../domain/appearance_preferences.dart';
+import 'appearance_scope.dart';
+import 'lyric_style_dialog.dart';
+import 'settings_choice_button.dart';
+import 'settings_section.dart';
+import 'wave_sync_setting.dart';
 
 class SettingsPage extends StatelessWidget {
-  const SettingsPage({this.theme, super.key});
+  const SettingsPage({this.theme, this.behavior, super.key});
 
   final ThemeController? theme;
+  final Widget? behavior;
 
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final appearance = AppearanceScope.of(context);
     return CustomScrollView(
       key: const PageStorageKey('settings'),
       slivers: [
@@ -50,10 +56,19 @@ class SettingsPage extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 36),
-                    if (this.theme case final controller?) ...[
+                    if (behavior case final section?) ...[
+                      section,
+                      const SizedBox(height: 28),
+                    ],
+                    if (this.theme != null || appearance != null) ...[
                       SettingsSection(
                         title: strings.personalization,
-                        children: [_ThemeSetting(controller: controller)],
+                        children: [
+                          if (this.theme case final controller?)
+                            _ThemeSetting(controller: controller),
+                          if (appearance != null)
+                            ..._appearanceSettings(context, appearance),
+                        ],
                       ),
                       const SizedBox(height: 28),
                     ],
@@ -93,32 +108,39 @@ class SettingsPage extends StatelessWidget {
   }
 }
 
+void _saveSetting(
+  BuildContext context,
+  bool Function() change,
+  bool Function() retry,
+  String error,
+) {
+  if (change()) return;
+  final notifications = AppNotifications.of(context);
+  final strings = AppLocalizations.of(context);
+  void showError() {
+    notifications.show(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        hitTestBehavior: HitTestBehavior.deferToChild,
+        content: Text(error),
+        persist: false,
+        action: SnackBarAction(
+          label: strings.retry,
+          onPressed: () {
+            if (notifications.mounted && !retry()) showError();
+          },
+        ),
+      ),
+    );
+  }
+
+  showError();
+}
+
 class _ThemeSetting extends StatelessWidget {
   const _ThemeSetting({required this.controller});
 
   final ThemeController controller;
-
-  void _select(BuildContext context, AppThemeMode mode) {
-    final notifications = AppNotifications.of(context);
-    final strings = AppLocalizations.of(context);
-    void save(AppThemeMode selection) {
-      if (!notifications.mounted || controller.selectMode(selection)) return;
-      notifications.show(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          hitTestBehavior: HitTestBehavior.deferToChild,
-          content: Text(strings.themeSaveFailed),
-          persist: false,
-          action: SnackBarAction(
-            label: strings.retry,
-            onPressed: () => save(controller.mode),
-          ),
-        ),
-      );
-    }
-
-    save(mode);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -127,90 +149,88 @@ class _ThemeSetting extends StatelessWidget {
       icon: Symbols.palette_rounded,
       title: strings.theme,
       subtitle: Text(strings.themeHelp),
-      trailing: _ThemeChoice(
-        value: controller.mode,
-        onSelected: (mode) => _select(context, mode),
-      ),
-    );
-  }
-}
-
-class _ThemeChoice extends StatefulWidget {
-  const _ThemeChoice({required this.value, required this.onSelected});
-
-  final AppThemeMode value;
-  final ValueChanged<AppThemeMode> onSelected;
-
-  @override
-  State<_ThemeChoice> createState() => _ThemeChoiceState();
-}
-
-class _ThemeChoiceState extends State<_ThemeChoice> {
-  final _buttonFocus = FocusNode();
-  bool _open = false;
-
-  @override
-  void dispose() {
-    _buttonFocus.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = AppLocalizations.of(context);
-    final labels = {
-      AppThemeMode.system: strings.themeSystem,
-      AppThemeMode.light: strings.themeLight,
-      AppThemeMode.dark: strings.themeDark,
-    };
-    return TrailingMenuAnchor(
-      style: const MenuStyle(
-        visualDensity: VisualDensity.standard,
-        padding: WidgetStatePropertyAll(EdgeInsets.symmetric(vertical: 8)),
-        minimumSize: WidgetStatePropertyAll(Size(112, 0)),
-        maximumSize: WidgetStatePropertyAll(Size(280, double.infinity)),
-      ),
-      childFocusNode: _buttonFocus,
-      semanticLabel: strings.theme,
-      onOpen: () => setState(() => _open = true),
-      onClose: () => setState(() => _open = false),
-      menuChildren: [
-        for (final entry in labels.entries)
-          Semantics(
-            checked: entry.key == widget.value,
-            inMutuallyExclusiveGroup: true,
-            child: MenuItemButton(
-              style: const ButtonStyle(
-                padding: WidgetStatePropertyAll(
-                  EdgeInsets.symmetric(horizontal: 12),
-                ),
-                minimumSize: WidgetStatePropertyAll(Size(112, 48)),
-                maximumSize: WidgetStatePropertyAll(Size(280, double.infinity)),
-              ),
-              onPressed: () => widget.onSelected(entry.key),
-              leadingIcon: SizedBox(
-                width: 8,
-                child: entry.key == widget.value
-                    ? const Icon(Symbols.circle_rounded, size: 6, fill: 1)
-                    : null,
-              ),
-              child: Text(entry.value),
-            ),
-          ),
-      ],
-      builder: (context, menu, child) => Semantics(
+      trailing: SettingsChoiceButton<AppThemeMode>(
+        buttonKey: const ValueKey('theme-mode'),
         label: strings.theme,
-        child: TextButton.icon(
-          key: const ValueKey('theme-mode'),
-          focusNode: _buttonFocus,
-          onPressed: () => menu.isOpen ? menu.close() : menu.open(),
-          iconAlignment: IconAlignment.end,
-          icon: Icon(
-            _open ? Symbols.expand_less_rounded : Symbols.expand_more_rounded,
-          ),
-          label: Text(labels[widget.value]!),
+        value: controller.mode,
+        labels: {
+          AppThemeMode.system: strings.themeSystem,
+          AppThemeMode.light: strings.themeLight,
+          AppThemeMode.dark: strings.themeDark,
+        },
+        onSelected: (mode) => _saveSetting(
+          context,
+          () => controller.selectMode(mode),
+          () => controller.selectMode(controller.mode),
+          strings.themeSaveFailed,
         ),
       ),
     );
   }
+}
+
+List<Widget> _appearanceSettings(
+  BuildContext context,
+  AppearanceController appearance,
+) {
+  final strings = AppLocalizations.of(context);
+  final lyrics = appearance.lyrics;
+  final lyricFont = lyricFontLabels(strings)[lyrics.font]!;
+  final theme = Theme.of(context);
+  final titleStyle = theme.textTheme.bodyLarge?.copyWith(
+    fontWeight: FontWeight.w600,
+  );
+  const padding = EdgeInsets.symmetric(horizontal: 20, vertical: 8);
+  void save(bool Function() change) => _saveSetting(
+    context,
+    change,
+    appearance.save,
+    strings.r7AppearanceSaveFailed,
+  );
+
+  return [
+    SwitchListTile(
+      contentPadding: padding,
+      minLeadingWidth: 24,
+      horizontalTitleGap: 20,
+      secondary: const Icon(Symbols.colors_rounded),
+      title: Text(strings.r7CoverColor, style: titleStyle),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(
+          strings.r7CoverColorHelp,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+      value: appearance.coverColor,
+      onChanged: (value) => save(() => appearance.setCoverColor(value)),
+    ),
+    ListTile(
+      contentPadding: padding,
+      minLeadingWidth: 24,
+      horizontalTitleGap: 20,
+      leading: const Icon(Symbols.text_fields_rounded),
+      title: Text(strings.r7InterfaceFont, style: titleStyle),
+      trailing: SettingsChoiceButton<InterfaceFont>(
+        buttonKey: const ValueKey('interface-font'),
+        label: strings.r7InterfaceFont,
+        value: appearance.font,
+        labels: {
+          InterfaceFont.system: strings.r7FontDefault,
+          InterfaceFont.yahei: strings.r7FontYahei,
+          InterfaceFont.dengxian: strings.r7FontDengxian,
+        },
+        onSelected: (value) => save(() => appearance.setFont(value)),
+      ),
+    ),
+    SettingsRow(
+      icon: Symbols.lyrics_rounded,
+      title: strings.r7LyricStyle,
+      subtitle: Text('$lyricFont · ${lyrics.size}'),
+      trailing: const Icon(Symbols.chevron_right_rounded),
+      onTap: () => showLyricStyleDialog(context),
+    ),
+  ];
 }

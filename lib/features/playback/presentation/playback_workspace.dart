@@ -5,15 +5,20 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/app_notifications.dart';
 import '../../../app/presentation/track_list_locator.dart';
+import '../../../app/window/player_window.dart';
+import '../../settings/presentation/appearance_scope.dart';
 import '../application/listening_controller.dart';
 import '../application/playback_tempo.dart';
 import '../application/playback_session.dart';
+import '../domain/playback_state.dart';
 import 'artwork_colors.dart';
+import 'mini_player.dart';
 import 'now_playing_page.dart';
 import 'now_playing_route.dart';
 import 'playback_bar.dart';
 import 'playback_feedback.dart';
 import 'playback_queue_panel.dart';
+import 'player_chrome.dart';
 import 'track_artwork.dart';
 
 class PlaybackWorkspace extends StatefulWidget {
@@ -66,6 +71,9 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
     _queueOpen,
   ]);
   final _artworkColors = ArtworkColors();
+  bool _coverColor = true;
+  bool _alternateForm = false;
+  Size? _regularSize;
   PageRoute<void>? _playerRoute;
   Rect? _browserBarBounds;
 
@@ -78,6 +86,21 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
     super.initState();
     widget.session.playback.controls.addListener(_updateArtwork);
     widget.listening?.addListener(_updateArtwork);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final window = PlayerWindowScope.maybeOf(context);
+    final alternate = window != null && (window.mini || window.fullscreen);
+    if (_alternateForm && !alternate) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_nowPlaying.value || _alternateForm) return;
+        (_queueOpen.value ? _queueCloseFocus : _backFocus).requestFocus();
+      });
+    }
+    _alternateForm = alternate;
+    _coverColor = AppearanceScope.of(context)?.coverColor ?? true;
     _updateArtwork();
   }
 
@@ -96,11 +119,13 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
   }
 
   void _updateArtwork() => _artworkColors.select(
-    trackArtworkProvider(
-      path: widget.session.playback.snapshot.track?.artworkPath,
-      bytes: widget.listening?.details.artwork,
-    ),
-    loading: widget.listening?.loading ?? false,
+    _coverColor
+        ? trackArtworkProvider(
+            path: widget.session.playback.snapshot.track?.artworkPath,
+            bytes: widget.listening?.details.artwork,
+          )
+        : null,
+    loading: _coverColor && (widget.listening?.loading ?? false),
   );
 
   Future<void> _openNowPlaying() async {
@@ -272,27 +297,71 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
       : null;
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _viewChanges,
-    builder: (context, _) => PlaybackFeedback(
+  Widget build(BuildContext context) {
+    final window = PlayerWindowScope.maybeOf(context);
+    final navigator = HeroControllerScope(
+      controller: _heroController,
+      child: Navigator(
+        key: _navigatorKey,
+        routeTraversalEdgeBehavior: TraversalEdgeBehavior.parentScope,
+        onGenerateRoute: (settings) =>
+            MaterialPageRoute<void>(settings: settings, builder: _buildBrowser),
+      ),
+    );
+    return PlaybackFeedback(
       session: widget.session,
-      openQueue: () => _showQueue(true),
+      openQueue: () {
+        if (window?.mini ?? false) window?.restore();
+        _showQueue(true);
+      },
       child: Focus(
         autofocus: true,
-        child: HeroControllerScope(
-          controller: _heroController,
-          child: Navigator(
-            key: _navigatorKey,
-            routeTraversalEdgeBehavior: TraversalEdgeBehavior.parentScope,
-            onGenerateRoute: (settings) => MaterialPageRoute<void>(
-              settings: settings,
-              builder: _buildBrowser,
-            ),
-          ),
+        child: LayoutBuilder(
+          builder: (context, bounds) {
+            // Retain the live route and its geometry while the native host shrinks.
+            final mini = window?.mini ?? false;
+            if (!mini) _regularSize = bounds.biggest;
+            final frozen = mini ? _regularSize : null;
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                Offstage(
+                  offstage: mini,
+                  child: ExcludeFocus(
+                    excluding: mini,
+                    child: TickerMode(
+                      enabled: !mini,
+                      child: OverflowBox(
+                        minWidth: frozen?.width,
+                        maxWidth: frozen?.width,
+                        minHeight: frozen?.height,
+                        maxHeight: frozen?.height,
+                        child: MediaQuery(
+                          data: MediaQuery.of(context).copyWith(size: frozen),
+                          child: navigator,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (window != null && mini)
+                  ArtworkTheme(
+                    colors: _artworkColors,
+                    child: MiniPlayer(
+                      session: widget.session,
+                      listening: widget.listening,
+                      tempo: widget.tempo,
+                      window: window,
+                      nativeRegions: widget.nativeRegions,
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _buildBrowser(BuildContext context) => ListenableBuilder(
     listenable: _viewChanges,
@@ -333,62 +402,84 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
     ),
   );
 
-  Widget _buildNowPlaying(BuildContext context) => PopScope<void>(
-    onPopInvokedWithResult: (didPop, result) {
-      if (mounted && didPop) unawaited(_returnToBrowser());
-    },
-    child: ListenableBuilder(
-      listenable: _viewChanges,
-      builder: (context, _) => Actions(
-        actions: {
-          DismissIntent: CallbackAction<DismissIntent>(
-            onInvoke: (_) {
-              if (_queueOpen.value) {
-                _showQueue(false);
-              } else {
-                _closeNowPlaying();
-              }
-              return null;
-            },
-          ),
-        },
-        child: IgnorePointer(
-          ignoring: !_nowPlaying.value,
-          child: ExcludeFocus(
-            excluding: !_nowPlaying.value,
-            child: ExcludeSemantics(
+  Widget _buildNowPlaying(BuildContext context) {
+    final window = PlayerWindowScope.maybeOf(context);
+    void dismiss() {
+      if (_queueOpen.value) {
+        _showQueue(false);
+      } else if (window?.fullscreen ?? false) {
+        window?.restore();
+      } else {
+        unawaited(_closeNowPlaying());
+      }
+    }
+
+    return PopScope<void>(
+      canPop: !(window?.fullscreen ?? false),
+      onPopInvokedWithResult: (didPop, result) {
+        if (mounted && didPop) unawaited(_returnToBrowser());
+        if (mounted && !didPop && (window?.fullscreen ?? false)) dismiss();
+      },
+      child: ListenableBuilder(
+        listenable: _viewChanges,
+        builder: (context, _) => Actions(
+          actions: {
+            DismissIntent: CallbackAction<DismissIntent>(
+              onInvoke: (_) {
+                dismiss();
+                return null;
+              },
+            ),
+          },
+          child: IgnorePointer(
+            ignoring: !_nowPlaying.value,
+            child: ExcludeFocus(
               excluding: !_nowPlaying.value,
-              child: TickerMode(
-                enabled: _playerVisible.value,
-                child: Overlay.wrap(
-                  child: ArtworkTheme(
-                    colors: _artworkColors,
-                    child: Builder(
-                      builder: (context) => ColoredBox(
-                        color: Theme.of(context).colorScheme.surface,
-                        child: Column(
-                          children: [
-                            Expanded(
-                              child: NowPlayingPage(
-                                controller: widget.session.playback,
-                                listening: widget.listening,
-                                artworkHeroTag: _artworkHeroTag,
-                                onCloseQueue: () => _showQueue(false),
-                                supportingPanel: !_queueOpen.value
-                                    ? null
-                                    : SnapshotWidget(
-                                        controller: _playerQueueSnapshot,
-                                        child: _nowPlaying.value
-                                            ? _queuePanel()
-                                            : const SizedBox.expand(),
-                                      ),
-                                nativeRegions: widget.nativeRegions,
-                                backFocus: _backFocus,
-                                onBack: _closeNowPlaying,
-                              ),
+              child: ExcludeSemantics(
+                excluding: !_nowPlaying.value,
+                child: TickerMode(
+                  enabled: _playerVisible.value,
+                  child: Overlay.wrap(
+                    child: ArtworkTheme(
+                      colors: _artworkColors,
+                      child: ListenableBuilder(
+                        listenable: widget.session.playback.controls,
+                        builder: (context, child) => PlayerChromeHost(
+                          autoHide:
+                              (window?.fullscreen ?? false) &&
+                              !_queueOpen.value &&
+                              widget.session.playback.snapshot.phase ==
+                                  PlaybackPhase.playing,
+                          child: child!,
+                        ),
+                        child: Builder(
+                          builder: (context) => ColoredBox(
+                            color: Theme.of(context).colorScheme.surface,
+                            child: Column(
+                              children: [
+                                Expanded(
+                                  child: NowPlayingPage(
+                                    controller: widget.session.playback,
+                                    listening: widget.listening,
+                                    artworkHeroTag: _artworkHeroTag,
+                                    onCloseQueue: () => _showQueue(false),
+                                    supportingPanel: !_queueOpen.value
+                                        ? null
+                                        : SnapshotWidget(
+                                            controller: _playerQueueSnapshot,
+                                            child: _nowPlaying.value
+                                                ? _queuePanel()
+                                                : const SizedBox.expand(),
+                                          ),
+                                    nativeRegions: widget.nativeRegions,
+                                    backFocus: _backFocus,
+                                    onBack: _closeNowPlaying,
+                                  ),
+                                ),
+                                _playerBarTransition(),
+                              ],
                             ),
-                            _playerBarTransition(),
-                          ],
+                          ),
                         ),
                       ),
                     ),
@@ -399,8 +490,9 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
+
   Widget _playerBarTransition() => LayoutBuilder(
     builder: (context, constraints) {
       const target = EdgeInsets.fromLTRB(24, 0, 24, 16);
@@ -438,20 +530,24 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
     },
   );
 
-  Widget _playbackBar({required bool nowPlaying}) => AppNotificationAnchor(
-    active: nowPlaying == _playerVisible.value,
-    child: PlaybackBar(
-      key: nowPlaying ? null : _browserBarKey,
-      session: widget.session,
-      listening: widget.listening,
-      tempo: widget.tempo,
-      queueFocus: nowPlaying ? _playerQueueFocus : _browserQueueFocus,
-      queueOpen: _queueOpen.value,
-      toggleQueue: () => _showQueue(!_queueOpen.value),
-      entryFocus: nowPlaying ? _playerEntryFocus : _entryFocus,
-      nowPlaying: nowPlaying,
-      toggleNowPlaying: nowPlaying ? _closeNowPlaying : _openNowPlaying,
-      artworkHeroTag: nowPlaying ? null : _artworkHeroTag,
+  Widget _playbackBar({required bool nowPlaying}) => Builder(
+    builder: (context) => AppNotificationAnchor(
+      active:
+          nowPlaying == _playerVisible.value &&
+          !(PlayerWindowScope.maybeOf(context)?.mini ?? false),
+      child: PlaybackBar(
+        key: nowPlaying ? null : _browserBarKey,
+        session: widget.session,
+        listening: widget.listening,
+        tempo: widget.tempo,
+        queueFocus: nowPlaying ? _playerQueueFocus : _browserQueueFocus,
+        queueOpen: _queueOpen.value,
+        toggleQueue: () => _showQueue(!_queueOpen.value),
+        entryFocus: nowPlaying ? _playerEntryFocus : _entryFocus,
+        nowPlaying: nowPlaying,
+        toggleNowPlaying: nowPlaying ? _closeNowPlaying : _openNowPlaying,
+        artworkHeroTag: nowPlaying ? null : _artworkHeroTag,
+      ),
     ),
   );
 

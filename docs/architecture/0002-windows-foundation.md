@@ -92,6 +92,17 @@ Choose the work area with the largest intersection and fit the normal rectangle 
 before maximizing. Recenter an off-screen rectangle on the first available display.
 An isolated test catalog leaves the normal window preference untouched.
 
+PlayerWindow selects the presentation of the same native window. Mini has its own saved frame
+and size constraints. Fullscreen and mini geometry never replace the regular placement.
+The application host suspends visual tickers when hidden and keeps the session alive. Native
+close and the caption use one decision before retirement. Direct tray exit resolves any open
+close prompt and joins the same shutdown. A failed tray initialization disables hiding.
+
+The nativeapi shortcut manager routes registered combinations through its event listener.
+Reserve a new binding before saving and retiring the previous one. Failed registrations remain
+editable after restart. The application owns only its own registrations and releases them on
+exit. The Windows media session owns hardware media commands.
+
 The first supported UI language is Simplified Chinese. ARB resources and Flutter's `gen-l10n`
 generate application messages. The application explicitly supplies the official Material UI
 localization delegates. The selected generator uses the Material UI delegates directly; the old

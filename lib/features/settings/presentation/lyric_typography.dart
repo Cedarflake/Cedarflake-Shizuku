@@ -1,0 +1,43 @@
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../domain/appearance_preferences.dart';
+
+extension LyricTypography on LyricStyle {
+  TextAlign get textAlign => switch (alignment) {
+    LyricAlignment.left => TextAlign.left,
+    LyricAlignment.center => TextAlign.center,
+    LyricAlignment.right => TextAlign.right,
+  };
+
+  double get spacing => spacingTenths / 10;
+
+  double displaySize(BuildContext context) {
+    final scale = (MediaQuery.sizeOf(context).width / 930).clamp(.65, 1.18);
+    return (size * scale).clamp(14.0, 42.0).toDouble();
+  }
+
+  double lineSpacing(double fontSize) =>
+      math.max(6.0, (spacing - 1.43) * fontSize);
+
+  TextStyle textStyle(
+    ThemeData theme, {
+    required double fontSize,
+    bool active = true,
+  }) => theme.textTheme.titleMedium!.copyWith(
+    fontFamily: switch (font) {
+      LyricFont.inherit => null,
+      LyricFont.yahei => 'Microsoft YaHei',
+      LyricFont.dengxian => 'DengXian',
+      LyricFont.simsun => 'SimSun',
+      LyricFont.kaiti => 'KaiTi',
+    },
+    fontSize: fontSize,
+    fontWeight: FontWeight(active ? weight : math.max(400, weight - 160)),
+    height: 1.31 + (spacing - 1.2) * .16,
+    color: active
+        ? theme.colorScheme.onSurface
+        : theme.colorScheme.onSurfaceVariant,
+  );
+}

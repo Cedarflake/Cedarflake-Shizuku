@@ -13,6 +13,7 @@ import '../../features/playback/presentation/wave_sync_scope.dart';
 import '../../features/playback/presentation/playback_workspace.dart';
 import '../../features/settings/application/theme_controller.dart';
 import '../../features/settings/domain/app_theme_mode.dart';
+import '../../features/settings/presentation/appearance_scope.dart';
 import '../../features/settings/presentation/wave_sync_reminder.dart';
 import '../library_playback.dart';
 import '../window/window_controller.dart';
@@ -41,10 +42,12 @@ class ShizukuApp extends StatelessWidget {
     this.waveSync,
     this.theme,
     this.accentColor,
+    this.navigatorKey,
     super.key,
   });
 
   final WindowController window;
+  final GlobalKey<NavigatorState>? navigatorKey;
   final OpenInExplorer explorer;
   final ReadSongFile readSongFile;
   final bool nativeRegions;
@@ -62,14 +65,15 @@ class ShizukuApp extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([theme, accentColor]),
     builder: (context, _) =>
-        _buildApp(switch (theme?.mode ?? AppThemeMode.system) {
+        _buildApp(context, switch (theme?.mode ?? AppThemeMode.system) {
           AppThemeMode.system => ThemeMode.system,
           AppThemeMode.light => ThemeMode.light,
           AppThemeMode.dark => ThemeMode.dark,
         }),
   );
 
-  Widget _buildApp(ThemeMode mode) => MaterialApp(
+  Widget _buildApp(BuildContext context, ThemeMode mode) => MaterialApp(
+    navigatorKey: navigatorKey,
     debugShowCheckedModeBanner: false,
     scrollBehavior: const ShizukuScrollBehavior(),
     onGenerateTitle: (context) => AppLocalizations.of(context).appName,
@@ -79,8 +83,16 @@ class ShizukuApp extends StatelessWidget {
       AppLocalizations.delegate,
       ...GlobalMaterialLocalizations.delegates,
     ],
-    theme: shizukuTheme(Brightness.light, seedColor: accentColor?.value),
-    darkTheme: shizukuTheme(Brightness.dark, seedColor: accentColor?.value),
+    theme: shizukuTheme(
+      Brightness.light,
+      seedColor: accentColor?.value,
+      fontFamily: AppearanceScope.of(context)?.fontFamily,
+    ),
+    darkTheme: shizukuTheme(
+      Brightness.dark,
+      seedColor: accentColor?.value,
+      fontFamily: AppearanceScope.of(context)?.fontFamily,
+    ),
     themeMode: mode,
     builder: (context, child) => WaveSyncScope(
       notifier: waveSync,

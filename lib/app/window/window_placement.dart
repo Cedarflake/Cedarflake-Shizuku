@@ -12,7 +12,12 @@ final class WindowPlacement {
 
   // The first work area is the primary display. Both the saved frame and
   // display rectangles use nativeapi's logical desktop coordinates.
-  static Rect? restoreBounds(List<Rect> workAreas, Rect? saved) {
+  static Rect? restoreBounds(
+    List<Rect> workAreas,
+    Rect? saved, {
+    Size minimum = minimumSize,
+    Size maximum = Size.infinite,
+  }) {
     if (workAreas.isEmpty) return null;
     var target = workAreas.first;
     var bestArea = 0.0;
@@ -30,11 +35,11 @@ final class WindowPlacement {
     final size = saved?.size ?? defaultSize;
     final width = math.min(
       target.width,
-      math.max(minimumSize.width, size.width),
+      size.width.clamp(minimum.width, maximum.width).toDouble(),
     );
     final height = math.min(
       target.height,
-      math.max(minimumSize.height, size.height),
+      size.height.clamp(minimum.height, maximum.height).toDouble(),
     );
     if (saved == null || bestArea == 0) {
       return Rect.fromCenter(

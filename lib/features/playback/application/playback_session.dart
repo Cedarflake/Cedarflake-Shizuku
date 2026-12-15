@@ -139,6 +139,11 @@ class PlaybackSession extends ChangeNotifier {
     return true;
   }
 
+  Future<void> toggleOrRetry() {
+    if (isRetiring || snapshot.loading) return Future<void>.value();
+    return playback.snapshot.failure == null ? togglePlaying() : retry();
+  }
+
   Future<void> togglePlaying() {
     if (isRetiring) return Future<void>.value();
     if (_resuming &&

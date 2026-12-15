@@ -13,6 +13,20 @@ components with usable playback events and verifiable native artifacts.
 
 ## Decision
 
+### Windows media control
+
+SystemMediaBinding publishes the active track after restoration, before a decoder exists.
+The WindowsSystemMedia adapter uses the existing plugin channel directly. The automatic
+player integration would handle the same commands and bind the session to one decoder.
+Only the application session executes transport commands. The adapter sends metadata
+when it changes, anchors the timeline on seeks and state changes, and refreshes it every
+five seconds during playback. A pending update absorbs intermediate clock changes.
+Retirement cancels retries, joins in-flight work and disables the channel.
+See the [Windows SMTC guide](https://learn.microsoft.com/en-us/windows/apps/develop/media-playback/system-media-transport-controls)
+and the [local patch](../../third_party/mpv_audio_kit/SHIZUKU_PATCH.md).
+
+### Audio engine
+
 Use the Windows source snapshot of `mpv_audio_kit` 0.8.1 at
 `third_party/mpv_audio_kit`, including the joined-disposal patch, behind
 `PlaybackBackend` for R2. The application owns

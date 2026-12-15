@@ -33,6 +33,14 @@ the notices and source requirements. A distributable still needs the correspondi
 native release notices and source availability; the wrapper license does not
 replace those requirements.
 
+## Shared Windows media session
+
+Export the existing media-session channel and its metadata and playback snapshots.
+Allow callers to opt into platform errors so the application can recover a lost publication.
+The default behavior for upstream Player calls is preserved. Shizuku owns a single channel
+subscription across backend replacements and paused restoration. Player.setMediaSession
+also executes transport commands, which would duplicate application-level handling.
+
 ## Seekable IMA ADPCM WAV
 
 The r27 audio build lacks the IMA WAV decoder. For those files the Windows
