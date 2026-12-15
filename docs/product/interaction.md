@@ -184,6 +184,7 @@ move into place within the destination frame, respecting reduced motion. Mini ke
 wave visible across the available width. Hovering over the track or dragging the thumb
 shows elapsed or preview time and duration above the thumb. Hover or keyboard focus in
 the information area replaces centered track information with controls.
+Shuffle and repeat sit to the left of volume and share their state with the main player.
 The mini volume button expands the play button into an equally tall volume slider.
 It toggles the controls without changing the volume. Dragging to zero mutes playback.
 A second click or Escape returns to playback controls. Leaving the controls restores

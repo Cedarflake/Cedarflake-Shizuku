@@ -113,8 +113,10 @@ void main() {
     await mouse.addPointer(location: const Offset(200, 60));
     addTearDown(mouse.removePointer);
     await finishTransitions(tester);
-    expect(hitsDragRegion(tester, const Offset(150, 28)), isTrue);
+    expect(hitsDragRegion(tester, const Offset(120, 28)), isTrue);
     for (final key in [
+      'shuffle',
+      'repeat',
       'mini-volume',
       'mini-pin',
       'mini-restore',
@@ -139,6 +141,13 @@ void main() {
     final toggle = find.byKey(const ValueKey('mini-volume'));
     final volume = find.byKey(const ValueKey('playback-volume')).hitTestable();
     final level = player.snapshot.volume;
+    final shuffle = find.byKey(const ValueKey('shuffle')).hitTestable();
+    final repeat = find.byKey(const ValueKey('repeat')).hitTestable();
+    await tester.tap(shuffle);
+    await tester.tap(repeat);
+    await finishTransitions(tester);
+    expect(tester.widget<IconButton>(shuffle).isSelected, isTrue);
+    expect(tester.widget<IconButton>(repeat).isSelected, isTrue);
     await tester.tap(toggle);
     await finishTransitions(tester);
     expect(player.snapshot.volume, level);
@@ -202,6 +211,8 @@ void main() {
     await finishTransitions(tester);
     expect(host.form, PlayerForm.regular);
     expect(find.byType(NowPlayingPage), findsOneWidget);
+    expect(tester.widget<IconButton>(shuffle).isSelected, isTrue);
+    expect(tester.widget<IconButton>(repeat).isSelected, isTrue);
     expect(backend.opened, hasLength(1));
     expect(backend.playing.last, isFalse);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);

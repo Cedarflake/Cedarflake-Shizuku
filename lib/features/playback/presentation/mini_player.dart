@@ -14,6 +14,7 @@ import '../application/playback_session.dart';
 import '../application/playback_tempo.dart';
 import 'mini_transport.dart';
 import 'playback_bar.dart';
+import 'playback_transport.dart';
 import 'player_form_motion.dart';
 import 'track_artwork.dart';
 import 'track_change_transition.dart';
@@ -385,10 +386,64 @@ class _MiniControlsState extends State<_MiniControls>
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _toolbar(BuildContext context) {
     final window = widget.window;
     final strings = AppLocalizations.of(context);
+    final actions = [
+      PlaybackShuffleButton(session: widget.session),
+      PlaybackRepeatButton(session: widget.session),
+      IconButton(
+        key: const ValueKey('mini-volume'),
+        focusNode: _volumeButton,
+        tooltip: _adjusting ? strings.r7ShowTransport : strings.r7ShowVolume,
+        isSelected: _adjusting,
+        icon: Icon(
+          widget.session.playback.snapshot.volume == 0
+              ? Symbols.volume_off_rounded
+              : Symbols.volume_up_rounded,
+        ),
+        iconSize: 24,
+        onPressed: _dragging ? null : _toggleVolume,
+      ),
+      IconButton(
+        key: const ValueKey('mini-pin'),
+        tooltip: window.pinned ? strings.r7UnpinMini : strings.r7PinMini,
+        isSelected: window.pinned,
+        icon: Transform.rotate(
+          angle: math.pi / 4,
+          child: Icon(Symbols.push_pin_rounded, fill: window.pinned ? 1 : 0),
+        ),
+        iconSize: 24,
+        onPressed: window.togglePin,
+      ),
+      IconButton(
+        key: const ValueKey('mini-restore'),
+        tooltip: strings.restoreWindow,
+        icon: const Icon(Symbols.open_in_full_rounded),
+        iconSize: 20,
+        onPressed: window.restore,
+      ),
+    ];
+    final width = widget.narrow ? _actionHeight : 40.0;
+    return Padding(
+      padding: EdgeInsetsDirectional.only(end: (40 - width) / 2),
+      child: SizedBox(
+        width: actions.length * width,
+        height: _actionHeight,
+        child: IconButtonTheme(
+          data: IconButtonThemeData(
+            style: IconButton.styleFrom(padding: EdgeInsets.zero),
+          ),
+          child: Row(
+            children: [for (final action in actions) Expanded(child: action)],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final reduced =
         MediaQuery.disableAnimationsOf(context) ||
         MediaQuery.reduceMotionOf(context);
@@ -472,55 +527,7 @@ class _MiniControlsState extends State<_MiniControls>
                   children: [
                     Align(
                       alignment: AlignmentDirectional.topEnd,
-                      child: SizedBox(
-                        height: _actionHeight,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              key: const ValueKey('mini-volume'),
-                              focusNode: _volumeButton,
-                              tooltip: _adjusting
-                                  ? strings.r7ShowTransport
-                                  : strings.r7ShowVolume,
-                              isSelected: _adjusting,
-                              icon: Icon(
-                                widget.session.playback.snapshot.volume == 0
-                                    ? Symbols.volume_off_rounded
-                                    : Symbols.volume_up_rounded,
-                              ),
-                              iconSize: 24,
-                              padding: EdgeInsets.zero,
-                              onPressed: _dragging ? null : _toggleVolume,
-                            ),
-                            IconButton(
-                              key: const ValueKey('mini-pin'),
-                              tooltip: window.pinned
-                                  ? strings.r7UnpinMini
-                                  : strings.r7PinMini,
-                              isSelected: window.pinned,
-                              icon: Transform.rotate(
-                                angle: math.pi / 4,
-                                child: Icon(
-                                  Symbols.push_pin_rounded,
-                                  fill: window.pinned ? 1 : 0,
-                                ),
-                              ),
-                              iconSize: 24,
-                              padding: EdgeInsets.zero,
-                              onPressed: window.togglePin,
-                            ),
-                            IconButton(
-                              key: const ValueKey('mini-restore'),
-                              tooltip: strings.restoreWindow,
-                              icon: const Icon(Symbols.open_in_full_rounded),
-                              iconSize: 20,
-                              padding: EdgeInsets.zero,
-                              onPressed: window.restore,
-                            ),
-                          ],
-                        ),
-                      ),
+                      child: _toolbar(context),
                     ),
                     Positioned.fill(
                       top: _actionHeight,
