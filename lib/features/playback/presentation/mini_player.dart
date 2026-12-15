@@ -22,7 +22,8 @@ import 'track_change_transition.dart';
 // Align the visible restore glyph with the track while keeping its full hit area.
 const _actionOutset = 12.0;
 const _actionHeight = 32.0;
-const _coverRadius = 16.0;
+// Leave at least a square target for each of the six toolbar actions.
+const _toolbarMinWidth = 6 * _actionHeight + 4;
 
 class MiniPlayer extends StatelessWidget {
   const MiniPlayer({
@@ -142,10 +143,10 @@ class MiniPlayer extends StatelessWidget {
         Text(value, style: style, maxLines: 1, overflow: TextOverflow.ellipsis);
     return LayoutBuilder(
       builder: (context, space) {
-        final size = math.min(
-          narrow ? 92.0 : 114.0,
-          math.max(0.0, space.maxHeight - 8),
-        );
+        final gap = narrow ? 12.0 : 18.0;
+        final size = math
+            .min(space.maxHeight - 8, space.maxWidth - gap - _toolbarMinWidth)
+            .clamp(0.0, narrow ? 92.0 : 114.0);
         return Row(
           children: [
             Tooltip(
@@ -153,25 +154,17 @@ class MiniPlayer extends StatelessWidget {
               excludeFromSemantics: true,
               child: PlayerPartTransition(
                 PlayerPart.artwork,
-                child: Stack(
-                  children: [
-                    TrackArtwork(
-                      path: track?.artworkPath,
-                      bytes: details?.artwork,
-                      loading: listening?.loading ?? false,
-                      size: size,
-                      decodeSize: 114,
-                      cornerRadius: _coverRadius,
-                    ),
-                    if (track != null)
-                      Positioned.fill(
-                        child: _MiniFavorite(button: favoriteButton),
-                      ),
-                  ],
+                child: TrackArtwork(
+                  path: track?.artworkPath,
+                  bytes: details?.artwork,
+                  loading: listening?.loading ?? false,
+                  size: size,
+                  decodeSize: 114,
+                  cornerRadius: 16,
                 ),
               ),
             ),
-            SizedBox(width: narrow ? 12 : 18),
+            SizedBox(width: gap),
             Expanded(
               child: PlayerPartTransition(
                 PlayerPart.information,
@@ -179,6 +172,7 @@ class MiniPlayer extends StatelessWidget {
                   window: window,
                   session: session,
                   narrow: narrow,
+                  favoriteButton: track == null ? null : favoriteButton,
                   information: TrackChangeTransition(
                     identity: (title, artist, album),
                     child: SizedBox(
@@ -219,74 +213,19 @@ class MiniPlayer extends StatelessWidget {
   }
 }
 
-class _MiniFavorite extends StatefulWidget {
-  const _MiniFavorite({required this.button});
-
-  final Widget button;
-
-  @override
-  State<_MiniFavorite> createState() => _MiniFavoriteState();
-}
-
-class _MiniFavoriteState extends State<_MiniFavorite> {
-  bool _hovering = false;
-  bool _focused = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final visible =
-        _hovering ||
-        (_focused &&
-            FocusManager.instance.highlightMode ==
-                FocusHighlightMode.traditional);
-    final reduced =
-        MediaQuery.disableAnimationsOf(context) ||
-        MediaQuery.reduceMotionOf(context);
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovering = true),
-      onExit: (_) => setState(() => _hovering = false),
-      child: Focus(
-        canRequestFocus: false,
-        onFocusChange: (focused) => setState(() => _focused = focused),
-        // Only the affordance fades. The whole cover accepts the first click.
-        child: AnimatedOpacity(
-          opacity: visible ? 1 : 0,
-          alwaysIncludeSemantics: true,
-          duration: reduced ? Duration.zero : Durations.short3,
-          child: Material(
-            type: MaterialType.transparency,
-            child: IconButtonTheme(
-              data: IconButtonThemeData(
-                style: IconButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.scrim
-                      .withValues(alpha: .46),
-                  foregroundColor: Colors.white,
-                  overlayColor: Colors.black,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(_coverRadius),
-                  ),
-                ),
-              ),
-              child: widget.button,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _MiniControls extends StatefulWidget {
   const _MiniControls({
     required this.window,
     required this.session,
     required this.narrow,
+    required this.favoriteButton,
     required this.information,
   });
 
   final PlayerWindow window;
   final PlaybackSession session;
   final bool narrow;
+  final Widget? favoriteButton;
   final Widget information;
 
   @override
@@ -391,6 +330,7 @@ class _MiniControlsState extends State<_MiniControls>
     final strings = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
     final actions = [
+      ?widget.favoriteButton,
       PlaybackShuffleButton(session: widget.session),
       PlaybackRepeatButton(session: widget.session),
       IconButton(

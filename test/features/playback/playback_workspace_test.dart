@@ -104,8 +104,9 @@ void main() {
         .byKey(const ValueKey('playback-favorite'))
         .hitTestable();
     final cover = tester.getRect(find.byType(TrackArtwork));
-    expect(tester.getRect(favorite), cover);
-    expect(favorite.hitTestable(at: const Alignment(-.7, -.7)), findsOneWidget);
+    await tester.tapAt(cover.center);
+    await finishTransitions(tester);
+    expect(favorite, findsNothing);
     expect(hitsDragRegion(tester, const Offset(50, 28)), isFalse);
     final play = find.byKey(const ValueKey('play-pause')).hitTestable();
     expect(play, findsNothing);
@@ -113,8 +114,10 @@ void main() {
     await mouse.addPointer(location: const Offset(200, 60));
     addTearDown(mouse.removePointer);
     await finishTransitions(tester);
-    expect(hitsDragRegion(tester, const Offset(120, 28)), isTrue);
+    expect(hitsDragRegion(tester, Offset(cover.right + 4, 28)), isTrue);
+    expect(tester.getRect(favorite).overlaps(cover), isFalse);
     for (final key in [
+      'playback-favorite',
       'shuffle',
       'repeat',
       'mini-volume',
@@ -162,8 +165,7 @@ void main() {
     expect(player.snapshot.volume, 0);
     expect(volume, findsNothing);
     expect(play, findsNothing);
-    expect(favorite, findsOneWidget);
-    expect(hitsDragRegion(tester, tester.getCenter(favorite)), isFalse);
+    expect(favorite, findsNothing);
     await mouse.moveTo(const Offset(200, 60));
     await finishTransitions(tester);
     expect(play, findsOneWidget);
@@ -184,10 +186,13 @@ void main() {
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await finishTransitions(tester);
-    expect(Focus.of(tester.element(favorite)).hasFocus, isTrue);
+    final focused = find.byElementPredicate(
+      (element) => element == FocusManager.instance.primaryFocus?.context,
+    );
+    expect(find.descendant(of: favorite, matching: focused), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await finishTransitions(tester);
-    expect(Focus.of(tester.element(favorite)).hasFocus, isFalse);
+    expect(find.descendant(of: shuffle, matching: focused), findsOneWidget);
     expect(play, findsOneWidget);
     await tester.tap(toggle);
     await finishTransitions(tester);
