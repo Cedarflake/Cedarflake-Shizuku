@@ -20,6 +20,7 @@ LibrarySnapshot _catalog() => LibrarySnapshot(
         sourceId: 1,
         path: 'song-$id.flac',
         title: 'Track $id',
+        album: id >= 47 ? 'Summer' : 'Winter',
         missing: id == 5,
       ),
   ],
@@ -29,6 +30,7 @@ LibrarySnapshot _catalog() => LibrarySnapshot(
   },
   personal: PersonalLibrary(
     liked: const {9, 2, 7},
+    savedAlbumTracks: const {47, 48},
     playlists: [
       Playlist(
         id: 1,
@@ -110,6 +112,35 @@ void main() {
       await _tap(tester, _item('track-4'));
       expect(opened().last, 'song-4.flac');
       expect(session.snapshot.entries.length, 47);
+    },
+  );
+
+  testWidgets(
+    'album details return to their original section across layout changes',
+    (tester) async {
+      await _pump(tester, const Size(1100, 760));
+      final s = AppLocalizations.of(tester.element(_item('home-destination')));
+      final album = find.text('Summer').hitTestable();
+      await _tap(tester, _item('home-destination'));
+      await _tap(tester, album);
+      expect(_item('track-48').hitTestable(), findsOneWidget);
+      tester.view.physicalSize = const Size(760, 760);
+      await finishTransitions(tester);
+      await _tap(tester, find.byTooltip(s.goBack));
+      expect(album, findsOneWidget);
+      for (final width in [1100, 760, 1100, 760]) {
+        tester.view.physicalSize = Size(width.toDouble(), 760);
+        await tester.pump(const Duration(milliseconds: 40));
+      }
+      await finishTransitions(tester);
+      expect(album, findsOneWidget);
+      await _tap(tester, _item('favorites-destination'));
+      await _tap(tester, find.text(s.albums));
+      await _tap(tester, album);
+      expect(_item('track-47').hitTestable(), findsOneWidget);
+      await _tap(tester, find.byTooltip(s.goBack));
+      expect(album, findsOneWidget);
+      expect(_item('track-9').hitTestable(), findsNothing);
     },
   );
 

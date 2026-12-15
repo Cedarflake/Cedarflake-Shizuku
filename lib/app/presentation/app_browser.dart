@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../features/library/application/library_controller.dart';
 import '../../features/library/application/library_browser.dart';
 import '../../features/library/domain/library_browse.dart';
+import '../../features/library/presentation/collection_route.dart';
 import '../../features/library/presentation/favorites_page.dart';
 import '../../features/library/presentation/home_page.dart';
 import '../../features/library/presentation/playlist_actions.dart';
@@ -55,7 +56,34 @@ class AppBrowser extends StatefulWidget {
   State<AppBrowser> createState() => _AppBrowserState();
 }
 
-class _AppBrowserState extends State<AppBrowser> {
+class _AppBrowserState extends State<AppBrowser>
+    with SingleTickerProviderStateMixin {
+  // Swap at the transparent point. Only one page owns the browser and its shortcuts.
+  late final _navigationMotion = AnimationController(
+    vsync: this,
+    duration: Durations.medium2,
+    value: 1,
+  )..addListener(_commitDestination);
+  late final _opacity = _navigationMotion.drive(
+    TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween(
+          begin: 1.0,
+          end: 0.0,
+        ).chain(CurveTween(curve: Easing.standardAccelerate)),
+        weight: 1,
+      ),
+      TweenSequenceItem(
+        tween: Tween(
+          begin: 0.0,
+          end: 1.0,
+        ).chain(CurveTween(curve: Easing.standardDecelerate)),
+        weight: 2,
+      ),
+    ]),
+  );
+  VoidCallback? _pendingNavigation;
+
   bool _settings = false;
   bool _picking = false;
   final _importFocus = FocusNode();
@@ -83,13 +111,39 @@ class _AppBrowserState extends State<AppBrowser> {
     }
   }
 
-  void _navigate(int index) {
-    final destination = BrowseDestination.values[index];
-    if (destination != _browser.destination) {
-      _browser.navigate(destination);
-      _search.clear();
+  void _navigate(BrowseDestination? destination) {
+    if (destination == (_settings ? null : _browser.destination) &&
+        _pendingNavigation == null) {
+      return;
     }
-    setState(() => _settings = false);
+    void change() {
+      if (destination == null) {
+        _browser.resetSearch();
+        _search.clear();
+      } else if (destination != _browser.destination) {
+        _browser.navigate(destination);
+        _search.clear();
+      }
+      _settings = destination == null;
+    }
+
+    if (MediaQuery.disableAnimationsOf(context) ||
+        MediaQuery.reduceMotionOf(context)) {
+      _pendingNavigation = null;
+      _navigationMotion.value = 1;
+      setState(change);
+      return;
+    }
+    final leaving = _pendingNavigation != null;
+    setState(() => _pendingNavigation = change);
+    if (!leaving) _navigationMotion.forward(from: (1 - _opacity.value) / 3);
+  }
+
+  void _commitDestination() {
+    final change = _pendingNavigation;
+    if (change == null || _navigationMotion.value < 1 / 3) return;
+    _pendingNavigation = null;
+    setState(change);
   }
 
   Future<void> _import() => _pickFolder(null);
@@ -141,14 +195,10 @@ class _AppBrowserState extends State<AppBrowser> {
                 menuFocus: _menuFocus,
                 importFocus: _importFocus,
                 selectedIndex: _settings ? null : _browser.destination.index,
-                onDestinationSelected: _navigate,
+                onDestinationSelected: (index) =>
+                    _navigate(BrowseDestination.values[index]),
                 onImport: busy ? null : _import,
-                onSettings: () {
-                  if (_settings) return;
-                  _browser.resetSearch();
-                  _search.clear();
-                  setState(() => _settings = true);
-                },
+                onSettings: () => _navigate(null),
               ),
               Expanded(
                 child: Column(
@@ -196,17 +246,23 @@ class _AppBrowserState extends State<AppBrowser> {
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(28),
                               ),
-                              child: Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  Visibility(
-                                    visible: !_settings,
-                                    maintainState: true,
-                                    child: _contents(),
+                              child: IgnorePointer(
+                                ignoring: _pendingNavigation != null,
+                                child: FadeTransition(
+                                  opacity: _opacity,
+                                  child: Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      Visibility(
+                                        visible: !_settings,
+                                        maintainState: true,
+                                        child: _contents(),
+                                      ),
+                                      if (_settings)
+                                        SettingsPage(theme: widget.theme),
+                                    ],
                                   ),
-                                  if (_settings)
-                                    SettingsPage(theme: widget.theme),
-                                ],
+                                ),
                               ),
                             ),
                           ),
@@ -261,7 +317,10 @@ class _AppBrowserState extends State<AppBrowser> {
             Visibility(
               visible: !_browser.searching,
               maintainState: true,
-              child: page,
+              child: CollectionNavigator(
+                key: ValueKey(destination),
+                page: page,
+              ),
             ),
             if (_browser.searching) library!,
           ],
@@ -272,6 +331,7 @@ class _AppBrowserState extends State<AppBrowser> {
 
   @override
   void dispose() {
+    _navigationMotion.dispose();
     _importFocus.dispose();
     _menuFocus.dispose();
     _search.dispose();

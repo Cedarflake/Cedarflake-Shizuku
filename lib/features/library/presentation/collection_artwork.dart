@@ -10,17 +10,20 @@ import '../application/library_gateway.dart';
 import '../domain/library_snapshot.dart';
 import '../domain/personal_library.dart';
 import '../domain/personal_lists.dart';
+import 'browse_motion.dart';
 
 class CollectionArtwork extends StatelessWidget {
   const CollectionArtwork({
     this.path,
     this.bytes,
+    this.placeholder = Symbols.music_note_rounded,
     this.radius = 12,
     this.cacheWidth = 320,
     super.key,
   });
   final String? path;
   final Uint8List? bytes;
+  final IconData placeholder;
   final double radius;
   final int cacheWidth;
 
@@ -34,10 +37,7 @@ class CollectionArtwork extends StatelessWidget {
           widthFactor: .43,
           heightFactor: .43,
           child: FittedBox(
-            child: Icon(
-              Symbols.music_note_rounded,
-              color: colors.onSurfaceVariant,
-            ),
+            child: Icon(placeholder, color: colors.onSurfaceVariant),
           ),
         ),
       ),
@@ -194,7 +194,6 @@ class AlbumPicker extends StatefulWidget {
 }
 
 class _AlbumPickerState extends State<AlbumPicker> {
-  late bool _all = widget.tracks.isEmpty;
   bool _loading = false;
   bool _error = false;
 
@@ -220,10 +219,8 @@ class _AlbumPickerState extends State<AlbumPicker> {
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
-    final covers = PersonalLists.covers(
-      _all ? widget.library.snapshot.tracks : widget.tracks,
-    );
-    return Column(
+    final tabbed = widget.tracks.isNotEmpty;
+    final picker = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Row(
@@ -244,17 +241,12 @@ class _AlbumPickerState extends State<AlbumPicker> {
             ),
           ],
         ),
-        if (widget.tracks.isNotEmpty)
-          DefaultTabController(
-            length: 2,
-            initialIndex: _all ? 1 : 0,
-            child: TabBar(
-              tabs: [
-                Tab(text: s.coverFromPlaylist),
-                Tab(text: s.allAlbums),
-              ],
-              onTap: (index) => setState(() => _all = index == 1),
-            ),
+        if (tabbed)
+          TabBar(
+            tabs: [
+              Tab(text: s.coverFromPlaylist),
+              Tab(text: s.allAlbums),
+            ],
           ),
         if (_error)
           Text(
@@ -265,33 +257,60 @@ class _AlbumPickerState extends State<AlbumPicker> {
         Flexible(
           child: SizedBox(
             height: 340,
-            child: covers.isEmpty
-                ? Center(child: Text(s.noArtwork))
-                : GridView.builder(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 124,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 12,
-                        ),
-                    itemCount: covers.length,
-                    itemBuilder: (context, index) {
-                      final song = covers[index];
-                      return Tooltip(
-                        message: song.album ?? song.title,
-                        child: InkWell(
-                          key: ValueKey('album-art-${song.id}'),
-                          borderRadius: BorderRadius.circular(12),
-                          onTap: _loading ? null : () => _select(song),
-                          child: CollectionArtwork(path: song.artworkPath),
-                        ),
-                      );
-                    },
-                  ),
+            child: tabbed
+                ? TabBarView(
+                    physics: const NeverScrollableScrollPhysics(),
+                    children: [
+                      Builder(
+                        builder: (context) => _covers(context, widget.tracks),
+                      ),
+                      Builder(
+                        builder: (context) =>
+                            _covers(context, widget.library.snapshot.tracks),
+                      ),
+                    ],
+                  )
+                : _covers(context, widget.library.snapshot.tracks),
           ),
         ),
       ],
     );
+    return tabbed
+        ? DefaultTabController(
+            length: 2,
+            animationDuration: reduceBrowseMotion(context)
+                ? Duration.zero
+                : null,
+            child: picker,
+          )
+        : picker;
+  }
+
+  Widget _covers(BuildContext context, List<TrackSummary> tracks) {
+    final s = AppLocalizations.of(context);
+    final covers = PersonalLists.covers(tracks);
+    return covers.isEmpty
+        ? Center(child: Text(s.noArtwork))
+        : GridView.builder(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 124,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+            ),
+            itemCount: covers.length,
+            itemBuilder: (context, index) {
+              final song = covers[index];
+              return Tooltip(
+                message: song.album ?? song.title,
+                child: InkWell(
+                  key: ValueKey('album-art-${song.id}'),
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: _loading ? null : () => _select(song),
+                  child: CollectionArtwork(path: song.artworkPath),
+                ),
+              );
+            },
+          );
   }
 }

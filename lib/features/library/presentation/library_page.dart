@@ -10,6 +10,7 @@ import '../application/library_controller.dart';
 import '../application/library_gateway.dart';
 import '../domain/library_browse.dart';
 import '../domain/library_snapshot.dart';
+import 'browse_motion.dart';
 import 'collection_header.dart';
 import 'library_empty_state.dart';
 import 'library_groups.dart';
@@ -107,6 +108,10 @@ class _LibraryPageState extends State<LibraryPage> {
         final index = LibraryHeader.tabs.indexOf(browser.section);
         Widget content(Widget body) =>
             tabbed ? _LibraryTabs(index: index, body: body) : body;
+        final albumGrid =
+            browser.results.songs.isEmpty &&
+            browser.results.groups.firstOrNull?.key.section ==
+                LibrarySection.albums;
         final page = SongSelection(
           scope: (
             browser.destination,
@@ -121,14 +126,18 @@ class _LibraryPageState extends State<LibraryPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                toolbar ??
-                    LibraryHeader(
-                      browser: browser,
-                      sourceCount: data.sources.length,
-                      locateButton: _locateButton(s),
-                      enabled: loaded && !empty,
-                      playCollection: widget.playCollection,
-                    ),
+                BrowseSwap(
+                  identity: toolbar != null,
+                  child:
+                      toolbar ??
+                      LibraryHeader(
+                        browser: browser,
+                        sourceCount: data.sources.length,
+                        locateButton: _locateButton(s),
+                        enabled: loaded && !empty,
+                        playCollection: widget.playCollection,
+                      ),
+                ),
                 if (toolbar == null &&
                     detail != null &&
                     detail != LibrarySection.folders)
@@ -146,20 +155,31 @@ class _LibraryPageState extends State<LibraryPage> {
                   const SizedBox(height: 12),
                 Expanded(
                   child: content(
-                    Padding(
-                      padding: waiting || browser.loading
-                          ? const EdgeInsets.symmetric(horizontal: 24)
-                          : ShizukuScrollBehavior.contentPadding(
-                              horizontal: browser.results.songs.isNotEmpty
-                                  ? 12
-                                  : 24,
-                            ),
-                      child: ScrollTooltipDismissal(
-                        child: waiting || browser.loading
-                            ? const Center(child: CircularProgressIndicator())
-                            : !loaded || browser.failed
-                            ? _error(context, s)
-                            : _body(context, s, data, selection),
+                    BrowseTransition(
+                      key: ValueKey((browser.destination, browser.section)),
+                      location: browser.current?.key,
+                      depth: browser.path.length,
+                      search: browser.searching
+                          ? (
+                              browser.text,
+                              browser.searchType,
+                              browser.searchScope?.key,
+                            )
+                          : null,
+                      loading: browser.loading,
+                      child: Padding(
+                        padding: waiting || browser.loading
+                            ? const EdgeInsets.symmetric(horizontal: 24)
+                            : ShizukuScrollBehavior.contentPadding(
+                                horizontal: albumGrid ? 24 : 12,
+                              ),
+                        child: ScrollTooltipDismissal(
+                          child: waiting || browser.loading
+                              ? const Center(child: CircularProgressIndicator())
+                              : !loaded || browser.failed
+                              ? _error(context, s)
+                              : _body(context, s, data, selection),
+                        ),
                       ),
                     ),
                   ),
@@ -294,7 +314,10 @@ class _LibraryPageState extends State<LibraryPage> {
             ),
       prefix: [
         if (results.groups.isNotEmpty && tracks.isEmpty)
-          GroupSliver(groups: results.groups, onOpen: browser.open),
+          GroupSliver(
+            groups: results.groups,
+            onOpen: (_, group) => browser.open(group),
+          ),
       ],
     );
   }

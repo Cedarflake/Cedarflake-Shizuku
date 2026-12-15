@@ -3,8 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/shizuku_scroll_behavior.dart';
 import '../../../l10n/app_localizations.dart';
-import '../domain/library_browse.dart';
-import 'collection_header.dart';
 import 'library_empty_state.dart';
 import 'library_groups.dart';
 import 'personal_songs.dart';
@@ -19,7 +17,6 @@ class FavoritesPage extends StatefulWidget {
 
 class _FavoritesPageState extends State<FavoritesPage> {
   bool _albums = false;
-  LibraryGroup? _album;
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
@@ -38,15 +35,6 @@ class _FavoritesPageState extends State<FavoritesPage> {
     final lists = actions.library.lists;
     final s = AppLocalizations.of(context);
     final liked = lists.liked;
-    if (_album case final album?) {
-      return PersonalSongs(
-        key: ValueKey(album.key),
-        title: groupName(s, album),
-        onBack: () => setState(() => _album = null),
-        tracks: lists.album(album.key),
-        album: true,
-      );
-    }
     final tabs = TabBar(
       isScrollable: true,
       tabAlignment: TabAlignment.start,
@@ -77,7 +65,8 @@ class _FavoritesPageState extends State<FavoritesPage> {
               slivers: [
                 GroupSliver(
                   groups: albums,
-                  onOpen: (album) => setState(() => _album = album),
+                  onOpen: openAlbum,
+                  shareCover: true,
                 ),
               ],
             ),

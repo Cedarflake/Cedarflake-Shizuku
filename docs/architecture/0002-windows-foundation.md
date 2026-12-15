@@ -153,14 +153,32 @@ bounded, acknowledged forwarding and startup buffering. No additional native dep
 
 ## Library motion
 
+Rail destinations fade through the panel surface. Change the active destination at
+the fade boundary so only one page can handle shortcuts or own the browser. Keep the
+player, navigation and window controls outside the transition.
+
 Library and Favorites keep one [tab controller](https://pub.dev/documentation/material_ui/latest/material_ui/TabBar-class.html)
 across changes of section. TabBarView moves peer content together. Only the active section
 queries the catalog. The departing view retains its rows with a separate scroll position
-until it leaves the viewport. Selection belongs to the current section.
+until it leaves the viewport. Selection belongs to the current section. Crossfade
+the selection toolbar independently of the rows.
+
+For albums, artists, genres and folder levels within Library or search, keep the
+heading in place. [Slide](https://api.flutter.dev/flutter/widgets/SlideTransition-class.html)
+the new list in the direction of travel and fade it in when its query completes.
+Query changes fade without a directional cue. Use one scroll controller and locator
+per section. While results are pending, keep the visible rows inert.
+
+Home shares a single vertical scroll view across its sections. Its unbounded height
+precludes a second page viewport. Use [AnimatedSwitcher](https://api.flutter.dev/flutter/widgets/AnimatedSwitcher-class.html)
+with horizontal transitions for the two compact tabs. Fade the wide and compact
+layouts in sequence on resize. Only the current layout participates in input, focus
+and shared cover flights.
 
 A [local Navigator](https://docs.flutter.dev/cookbook/effects/nested-nav) limits the
 [container transform](https://m3.material.io/styles/motion/transitions/transition-patterns)
-to the playlist panel. Reuse the [player's fixed-layout clip](0005-listening-presentation.md)
+to the content panel when opening a playlist or an album from Home or Favorites.
+Reuse the [player's fixed-layout clip](0005-listening-presentation.md)
 and let Hero move the cover independently. Both endpoints remain on screen, so use
 [emphasized easing](https://m3.material.io/styles/motion/easing-and-duration/applying-easing-duration)
 in each direction. Opening takes 500 ms and collapsing takes 300 ms. Match the visibility

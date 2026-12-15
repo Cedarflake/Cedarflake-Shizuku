@@ -9,6 +9,7 @@ import '../../playback/domain/playback_state.dart';
 import '../../playback/presentation/playback_progress.dart' show playbackTime;
 import '../domain/library_browse.dart';
 import '../domain/library_snapshot.dart';
+import 'browse_motion.dart';
 import 'collection_artwork.dart';
 import 'collection_header.dart';
 import 'library_empty_state.dart';
@@ -17,7 +18,7 @@ import 'song_actions.dart';
 import 'song_selection.dart';
 import 'song_tile.dart';
 
-enum _HomeView { recent, added, album }
+enum _HomeView { recent, added }
 
 class HomePage extends StatefulWidget {
   const HomePage({required this.session, super.key});
@@ -28,16 +29,20 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   _HomeView? _view;
-  LibraryGroup? _album;
   bool _showAdded = false;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => BrowseTransition(
+    location: _view,
+    depth: _view == null ? 0 : 1,
+    child: _page(context),
+  );
+
+  Widget _page(BuildContext context) {
     final lists = SongActions.of(context).library.lists;
     final s = AppLocalizations.of(context);
     if (_view case final view?) {
       final (title, tracks) = switch (view) {
-        _HomeView.album => (groupName(s, _album!), lists.album(_album!.key)),
         _HomeView.added => (s.recentAdded, lists.added),
         _HomeView.recent => (s.recentPlayed, lists.recent),
       };
@@ -45,7 +50,6 @@ class _HomePageState extends State<HomePage> {
         key: ValueKey(view),
         title: title,
         tracks: tracks,
-        album: view == _HomeView.album,
         onBack: () => setState(() => _view = null),
       );
     }
@@ -57,7 +61,6 @@ class _HomePageState extends State<HomePage> {
         final wide =
             box.maxWidth >= MediaQuery.textScalerOf(context).scale(765);
         final showRecent = wide || !_showAdded;
-        final showAdded = wide || _showAdded;
         return SongSelection(
           tracks: showRecent ? recent : const [],
           builder: (selection, toolbar) {
@@ -68,10 +71,10 @@ class _HomePageState extends State<HomePage> {
             final gallery = _RecentAlbums(
               paired: wide,
               groups: added,
-              onOpen: (group) => setState(() {
-                _view = _HomeView.album;
-                _album = group;
-              }),
+              onOpen: (tile, group) {
+                if (wide) setState(() => _showAdded = true);
+                openAlbum(tile, group);
+              },
             );
             Widget more(bool added) => TextButton(
               onPressed: (added ? lists.added : lists.recent).isEmpty
@@ -85,25 +88,16 @@ class _HomePageState extends State<HomePage> {
                 overflow: TextOverflow.ellipsis,
               ),
             );
-            Widget heading(String label, bool isAdded) => SizedBox(
-              height: 56,
-              child: Row(
-                children: [
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      label,
-                      style: Theme.of(context).textTheme.titleLarge
-                          ?.copyWith(fontSize: 18),
-                    ),
-                  ),
-                  more(isAdded),
-                ],
-              ),
-            );
             return Column(
               children: [
-                ?toolbar,
+                AnimatedSize(
+                  alignment: Alignment.topCenter,
+                  curve: Easing.standard,
+                  duration: reduceBrowseMotion(context)
+                      ? Duration.zero
+                      : Durations.short3,
+                  child: toolbar ?? const SizedBox.shrink(),
+                ),
                 Expanded(
                   child: ScrollTooltipDismissal(
                     child: SingleChildScrollView(
@@ -125,67 +119,7 @@ class _HomePageState extends State<HomePage> {
                             ),
                             const SizedBox(height: 6),
                           ],
-                          if (wide)
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  flex: 61,
-                                  child: Column(
-                                    children: [
-                                      heading(s.recentPlayed, false),
-                                      recentView,
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 20),
-                                Expanded(
-                                  flex: 39,
-                                  child: Column(
-                                    children: [
-                                      heading(s.recentAdded, true),
-                                      gallery,
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            )
-                          else ...[
-                            DefaultTabController(
-                              length: 2,
-                              initialIndex: _showAdded ? 1 : 0,
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: TabBar(
-                                      tabAlignment: TabAlignment.start,
-                                      isScrollable: true,
-                                      dividerHeight: 0,
-                                      labelPadding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                      ),
-                                      splashBorderRadius:
-                                          const BorderRadius.vertical(
-                                            top: Radius.circular(12),
-                                          ),
-                                      tabs: [
-                                        Tab(text: s.recentPlayed),
-                                        Tab(text: s.recentAdded),
-                                      ],
-                                      onTap: (index) => setState(
-                                        () => _showAdded = index == 1,
-                                      ),
-                                    ),
-                                  ),
-                                  more(_showAdded),
-                                ],
-                              ),
-                            ),
-                            const Divider(height: 1),
-                            const SizedBox(height: 8),
-                            if (showRecent) recentView,
-                            if (showAdded) gallery,
-                          ],
+                          _sections(context, wide, recentView, gallery, more),
                         ],
                       ),
                     ),
@@ -196,6 +130,106 @@ class _HomePageState extends State<HomePage> {
           },
         );
       },
+    );
+  }
+
+  Widget _sections(
+    BuildContext context,
+    bool wide,
+    Widget recent,
+    Widget gallery,
+    Widget Function(bool) more,
+  ) {
+    final s = AppLocalizations.of(context);
+    final time = reduceBrowseMotion(context)
+        ? Duration.zero
+        : Durations.medium2;
+    Widget heading(String label, bool isAdded) => SizedBox(
+      height: 56,
+      child: Row(
+        children: [
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.titleLarge
+                  ?.copyWith(fontSize: 18),
+            ),
+          ),
+          more(isAdded),
+        ],
+      ),
+    );
+
+    final content = wide
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 61,
+                child: Column(
+                  children: [heading(s.recentPlayed, false), recent],
+                ),
+              ),
+              const SizedBox(width: 20),
+              Expanded(
+                flex: 39,
+                child: Column(
+                  children: [heading(s.recentAdded, true), gallery],
+                ),
+              ),
+            ],
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              DefaultTabController(
+                length: 2,
+                animationDuration: time,
+                initialIndex: _showAdded ? 1 : 0,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TabBar(
+                        tabAlignment: TabAlignment.start,
+                        isScrollable: true,
+                        dividerHeight: 0,
+                        labelPadding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                        ),
+                        splashBorderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(12),
+                        ),
+                        tabs: [
+                          Tab(text: s.recentPlayed),
+                          Tab(text: s.recentAdded),
+                        ],
+                        onTap: (index) =>
+                            setState(() => _showAdded = index == 1),
+                      ),
+                    ),
+                    more(_showAdded),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              const SizedBox(height: 8),
+              BrowseSwap(
+                identity: _showAdded,
+                duration: time,
+                resize: true,
+                slideTabs: true,
+                child: _showAdded ? gallery : recent,
+              ),
+            ],
+          );
+    return LayoutBuilder(
+      builder: (context, bounds) => BrowseSwap(
+        identity: wide,
+        duration: time,
+        resize: true,
+        child: SizedBox(width: bounds.maxWidth, child: content),
+      ),
     );
   }
 }
@@ -238,6 +272,9 @@ class _ResumeCard extends StatelessWidget {
         ? session.togglePlaying
         : null;
     final side = wide ? 92.0 : 74.0;
+    final time = reduceBrowseMotion(context)
+        ? Duration.zero
+        : Durations.medium1;
     return Card.filled(
       color: colors.secondaryContainer.withValues(alpha: 0.56),
       margin: EdgeInsets.zero,
@@ -246,11 +283,18 @@ class _ResumeCard extends StatelessWidget {
         padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 16, 12),
         child: Row(
           children: [
-            SizedBox.square(
-              dimension: side,
+            AnimatedContainer(
+              duration: time,
+              curve: Easing.standard,
+              width: side,
+              height: side,
               child: CollectionArtwork(path: track.artworkPath),
             ),
-            SizedBox(width: wide ? 18 : 12),
+            AnimatedContainer(
+              duration: time,
+              curve: Easing.standard,
+              width: wide ? 18 : 12,
+            ),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -299,26 +343,33 @@ class _ResumeCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            if (wide)
-              FilledButton.icon(
-                key: const ValueKey('home-resume'),
-                onPressed: play,
-                icon: icon,
-                style: FilledButton.styleFrom(minimumSize: const Size(112, 44)),
-                label: Text(
-                  label,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: play == null ? null : colors.onPrimary,
-                  ),
-                ),
-              )
-            else
-              IconButton.filled(
-                key: const ValueKey('home-resume'),
-                tooltip: label,
-                onPressed: play,
-                icon: icon,
-              ),
+            BrowseSwap(
+              identity: wide,
+              alignment: AlignmentDirectional.centerEnd,
+              resize: true,
+              duration: time,
+              child: wide
+                  ? FilledButton.icon(
+                      key: const ValueKey('home-resume'),
+                      onPressed: play,
+                      icon: icon,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(112, 44),
+                      ),
+                      label: Text(
+                        label,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: play == null ? null : colors.onPrimary,
+                        ),
+                      ),
+                    )
+                  : IconButton.filled(
+                      key: const ValueKey('home-resume'),
+                      tooltip: label,
+                      onPressed: play,
+                      icon: icon,
+                    ),
+            ),
           ],
         ),
       ),
@@ -370,9 +421,9 @@ class _RecentAlbums extends StatelessWidget {
     required this.paired,
     required this.onOpen,
   });
+  final void Function(BuildContext, LibraryGroup) onOpen;
   final bool paired;
   final List<LibraryGroup> groups;
-  final ValueChanged<LibraryGroup> onOpen;
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
@@ -388,36 +439,50 @@ class _RecentAlbums extends StatelessWidget {
     }
     return LayoutBuilder(
       builder: (context, box) {
-        final width = (box.maxWidth / 2 - 16).clamp(
+        const gap = 4.0;
+        final width = ((box.maxWidth - gap) / 2).clamp(
           64.0,
-          paired ? 120.0 : 174.0,
+          paired ? 136.0 : 190.0,
         );
         return Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: width * 2 + 48),
+          child: SizedBox(
+            width: 2 * width + gap,
             child: Wrap(
-              alignment: WrapAlignment.spaceAround,
-              spacing: 12,
-              runSpacing: 14,
+              alignment: WrapAlignment.center,
+              spacing: gap,
+              runSpacing: gap,
               children: [
                 for (final group in groups)
                   SizedBox(
+                    key: ValueKey(group.key),
                     width: width,
-                    child: InkWell(
-                      onTap: () => onOpen(group),
-                      borderRadius: BorderRadius.circular(14),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          CollectionArtwork(path: group.artwork),
-                          const SizedBox(height: 6),
-                          Text(
-                            groupName(s, group),
-                            style: Theme.of(context).textTheme.titleSmall,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                    child: Builder(
+                      builder: (tile) => InkWell(
+                        onTap: () => onOpen(tile, group),
+                        borderRadius: BorderRadius.circular(20),
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Hero(
+                                tag: group.key,
+                                curve: Curves.easeInOutCubicEmphasized,
+                                child: CollectionArtwork(
+                                  path: group.artwork,
+                                  placeholder: Symbols.album_rounded,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                groupName(s, group),
+                                style: Theme.of(context).textTheme.titleSmall,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),

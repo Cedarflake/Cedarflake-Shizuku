@@ -194,6 +194,10 @@ restores keyboard access to the selected rows.
 The tab divider spans the content surface. The first tab label aligns with the start of the
 list. Tab state layers round the upper corners and meet the divider at the bottom.
 
+Songs, artists, genres and folders use flat rows on the content surface. Apply hover,
+focus and selection highlights to individual rows. Leave space around artwork and text
+inside album and playlist hit targets.
+
 Library subviews share an optically centered empty-state layout with an icon, title and action guidance.
 
 Library and Folders share one catalog and queue. Switching rail destinations, including Settings,

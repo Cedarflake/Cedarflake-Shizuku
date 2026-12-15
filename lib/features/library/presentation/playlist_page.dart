@@ -10,8 +10,11 @@ import 'collection_artwork.dart';
 import 'library_empty_state.dart';
 import 'playlist_actions.dart';
 import 'playlist_editor.dart';
-import 'playlist_route.dart';
+import 'collection_route.dart';
+import 'playlist_detail.dart';
 import 'song_actions.dart';
+
+const _tileRadius = 20.0;
 
 class PlaylistPage extends StatefulWidget {
   const PlaylistPage({super.key});
@@ -21,29 +24,6 @@ class PlaylistPage extends StatefulWidget {
 }
 
 class _PlaylistPageState extends State<PlaylistPage> {
-  final _heroes = HeroController();
-
-  @override
-  Widget build(BuildContext context) => HeroControllerScope(
-    controller: _heroes,
-    child: Navigator(
-      routeTraversalEdgeBehavior: TraversalEdgeBehavior.parentScope,
-      onGenerateRoute: (settings) => PageRouteBuilder<void>(
-        settings: settings,
-        pageBuilder: (_, _, _) => const _PlaylistGrid(),
-      ),
-    ),
-  );
-}
-
-class _PlaylistGrid extends StatefulWidget {
-  const _PlaylistGrid();
-
-  @override
-  State<_PlaylistGrid> createState() => _PlaylistGridState();
-}
-
-class _PlaylistGridState extends State<_PlaylistGrid> {
   bool _importing = false;
 
   Future<void> _import() async {
@@ -182,8 +162,18 @@ class _PlaylistTile extends StatelessWidget {
     final theme = Theme.of(context);
     final s = AppLocalizations.of(context);
     return InkWell(
-      onTap: () => openPlaylist(context, list),
-      borderRadius: BorderRadius.circular(playlistTileRadius),
+      onTap: () => openCollection(
+        context,
+        radius: _tileRadius,
+        detail: (context, back) {
+          final data = SongActions.of(context).library.snapshot.personal;
+          return PlaylistDetail(
+            playlist: data.playlist(list.id) ?? list,
+            onBack: back,
+          );
+        },
+      ),
+      borderRadius: BorderRadius.circular(_tileRadius),
       child: Padding(
         padding: const EdgeInsets.all(8),
         child: Column(

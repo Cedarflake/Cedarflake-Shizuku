@@ -13,6 +13,7 @@ import '../../playback/domain/playback_state.dart';
 import '../../playback/presentation/playback_activity_indicator.dart';
 import '../../playback/presentation/playback_progress.dart' show playbackTime;
 import '../domain/library_snapshot.dart';
+import 'library_item_shape.dart';
 import 'song_actions.dart';
 import 'song_selection.dart';
 
@@ -124,7 +125,7 @@ class _SongTileState extends State<SongTile> {
     return ListTile(
       key: ValueKey('track-${track.id}'),
       minTileHeight: widget.compact ? 60 : 64,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: libraryItemShape,
       selected: selected || (current && !selection.active),
       selectedTileColor: colors.secondaryContainer,
       selectedColor: colors.onSecondaryContainer,

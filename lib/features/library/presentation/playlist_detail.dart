@@ -11,6 +11,7 @@ import '../../../l10n/app_localizations.dart';
 import '../domain/library_browse.dart';
 import '../domain/library_snapshot.dart';
 import '../domain/personal_library.dart';
+import 'browse_motion.dart';
 import 'collection_artwork.dart';
 import 'library_empty_state.dart';
 import 'library_songs_view.dart';
@@ -213,7 +214,7 @@ class _ToolbarHeader extends SliverPersistentHeaderDelegate {
     BuildContext context,
     double shrinkOffset,
     bool overlapsContent,
-  ) => bar;
+  ) => BrowseSwap(identity: true, child: bar);
   @override
   bool shouldRebuild(_ToolbarHeader oldDelegate) => bar != oldDelegate.bar;
 }
@@ -252,117 +253,124 @@ class _PlaylistHeader extends SliverPersistentHeaderDelegate {
     final side = lerpDouble(96, 40, progress)!;
     final font = lerpDouble(26, 17, progress)!;
     final scale = MediaQuery.textScalerOf(context);
-    return ColoredBox(
-      color: theme.colorScheme.surfaceBright,
-      child: Column(
-        children: [
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, bounds) {
-                final wide = bounds.maxWidth >= scale.scale(650);
-                final showInfo = bounds.maxHeight >= scale.scale(54);
-                final showDescription =
-                    list.description.isNotEmpty &&
-                    bounds.maxHeight >= scale.scale(105);
-                final heading = Row(
-                  children: [
-                    const SizedBox(width: 12),
-                    IconButton(
-                      tooltip: s.goBack,
-                      onPressed: onBack,
-                      icon: const Icon(Symbols.arrow_back_rounded),
-                    ),
-                    const SizedBox(width: 8),
-                    SizedBox.square(dimension: side, child: artwork),
-                    SizedBox(width: lerpDouble(18, 12, progress)),
-                    Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
+    return BrowseSwap(
+      identity: false,
+      child: ColoredBox(
+        color: theme.colorScheme.surfaceBright,
+        child: Column(
+          children: [
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, bounds) {
+                  final wide = bounds.maxWidth >= scale.scale(650);
+                  final showInfo = bounds.maxHeight >= scale.scale(54);
+                  final showDescription =
+                      list.description.isNotEmpty &&
+                      bounds.maxHeight >= scale.scale(105);
+                  final heading = Row(
+                    children: [
+                      const SizedBox(width: 12),
+                      IconButton(
+                        tooltip: s.goBack,
+                        onPressed: onBack,
+                        icon: const Icon(Symbols.arrow_back_rounded),
+                      ),
+                      const SizedBox(width: 8),
+                      SizedBox.square(dimension: side, child: artwork),
+                      SizedBox(width: lerpDouble(18, 12, progress)),
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                list.name,
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  fontSize: font,
+                                  height: 1.2,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (showInfo)
+                              Text(
+                                [
+                                  s.groupCount(tracks.length),
+                                  if (duration > 0)
+                                    s.playlistMinutes(
+                                      (duration / 60000).ceil(),
+                                    ),
+                                ].join(' · '),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall,
+                              ),
+                            if (showDescription)
+                              Text(
+                                list.description,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                          ],
+                        ),
+                      ),
+                      locator,
+                      const SizedBox(width: 8),
+                      CollectionPlayButtons(
+                        tracks: tracks,
+                        title: list.name,
+                        extended: wide,
+                        tonal: true,
+                      ),
+                      ActionMenuButton(
+                        key: const ValueKey('playlist-menu'),
+                        tooltip: s.playlistActions,
                         children: [
-                          Flexible(
-                            child: Text(
-                              list.name,
-                              style: theme.textTheme.titleLarge?.copyWith(
-                                fontSize: font,
-                                height: 1.2,
-                                fontWeight: FontWeight.w600,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                          MenuItemButton(
+                            leadingIcon: const Icon(Symbols.edit_rounded),
+                            onPressed: () => editPlaylist(
+                              context,
+                              actions.library,
+                              playlist: list,
                             ),
+                            child: Text(s.editPlaylist),
                           ),
-                          if (showInfo)
-                            Text(
-                              [
-                                s.groupCount(tracks.length),
-                                if (duration > 0)
-                                  s.playlistMinutes((duration / 60000).ceil()),
-                              ].join(' · '),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall,
+                          MenuItemButton(
+                            leadingIcon: const Icon(
+                              Symbols.file_upload_rounded,
                             ),
-                          if (showDescription)
-                            Text(
-                              list.description,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                            onPressed: () =>
+                                exportPlaylist(context, list.name, tracks),
+                            child: Text(s.exportPlaylist),
+                          ),
+                          MenuItemButton(
+                            leadingIcon: const Icon(Symbols.delete_rounded),
+                            onPressed: () async {
+                              if (await confirmDeletePlaylist(context, list) &&
+                                  context.mounted) {
+                                onBack();
+                              }
+                            },
+                            child: Text(s.deletePlaylist),
+                          ),
                         ],
                       ),
-                    ),
-                    locator,
-                    const SizedBox(width: 8),
-                    CollectionPlayButtons(
-                      tracks: tracks,
-                      title: list.name,
-                      extended: wide,
-                      tonal: true,
-                    ),
-                    ActionMenuButton(
-                      key: const ValueKey('playlist-menu'),
-                      tooltip: s.playlistActions,
-                      children: [
-                        MenuItemButton(
-                          leadingIcon: const Icon(Symbols.edit_rounded),
-                          onPressed: () => editPlaylist(
-                            context,
-                            actions.library,
-                            playlist: list,
-                          ),
-                          child: Text(s.editPlaylist),
-                        ),
-                        MenuItemButton(
-                          leadingIcon: const Icon(Symbols.file_upload_rounded),
-                          onPressed: () =>
-                              exportPlaylist(context, list.name, tracks),
-                          child: Text(s.exportPlaylist),
-                        ),
-                        MenuItemButton(
-                          leadingIcon: const Icon(Symbols.delete_rounded),
-                          onPressed: () async {
-                            if (await confirmDeletePlaylist(context, list) &&
-                                context.mounted) {
-                              onBack();
-                            }
-                          },
-                          child: Text(s.deletePlaylist),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(width: 12),
-                  ],
-                );
-                return heading;
-              },
+                      const SizedBox(width: 12),
+                    ],
+                  );
+                  return heading;
+                },
+              ),
             ),
-          ),
-          const Divider(height: 1),
-        ],
+            const Divider(height: 1),
+          ],
+        ),
       ),
     );
   }

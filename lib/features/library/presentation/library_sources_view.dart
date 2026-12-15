@@ -45,119 +45,108 @@ class LibrarySourcesView extends StatelessWidget {
     return ListView(
       key: const PageStorageKey('library-folders'),
       children: [
-        for (final (index, source) in sources.indexed)
-          Card.filled(
+        for (final source in sources)
+          InkWell(
             key: ValueKey('source-${source.id}'),
-            margin: EdgeInsets.zero,
-            elevation: 0,
-            color: Theme.of(context).colorScheme.surfaceContainerLow,
-            shape: libraryItemShape(index, sources.length),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () => onOpen(source),
-              child: Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 24, 16),
-                child: Row(
-                  children: [
-                    Icon(
-                      source.state == SourceScanState.unavailable
-                          ? Symbols.folder_off_rounded
-                          : Symbols.folder_rounded,
-                      semanticLabel: switch (source.state) {
-                        SourceScanState.unavailable =>
-                          strings.folderUnavailable,
-                        SourceScanState.failed ||
-                        SourceScanState.interrupted ||
-                        SourceScanState.stopped => strings.scanIncomplete,
-                        _ => null,
-                      },
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            p.windows.basename(source.path),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(
-                                  color:
-                                      source.state ==
-                                          SourceScanState.unavailable
-                                      ? Theme.of(context).disabledColor
-                                      : null,
-                                ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            source.path,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  color:
-                                      source.state ==
-                                          SourceScanState.unavailable
-                                      ? Theme.of(context).disabledColor
-                                      : null,
-                                ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    if (source.hasProblems)
-                      _issuesMenu(context, source, source.missingCount),
-                    ActionMenuButton(
-                      key: ValueKey('source-menu-${source.id}'),
-                      tooltip: strings.sourceActions,
+            customBorder: libraryItemShape,
+            onTap: () => onOpen(source),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 24, 16),
+              child: Row(
+                children: [
+                  Icon(
+                    source.state == SourceScanState.unavailable
+                        ? Symbols.folder_off_rounded
+                        : Symbols.folder_rounded,
+                    semanticLabel: switch (source.state) {
+                      SourceScanState.unavailable => strings.folderUnavailable,
+                      SourceScanState.failed ||
+                      SourceScanState.interrupted ||
+                      SourceScanState.stopped => strings.scanIncomplete,
+                      _ => null,
+                    },
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        ExplorerActions.item(
-                          context,
+                        Text(
+                          p.windows.basename(source.path),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(
+                                color:
+                                    source.state == SourceScanState.unavailable
+                                    ? Theme.of(context).disabledColor
+                                    : null,
+                              ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
                           source.path,
-                          folder: true,
-                          enabled: source.state != SourceScanState.unavailable,
-                        ),
-                        MenuItemButton(
-                          key: ValueKey('source-rescan-${source.id}'),
-                          onPressed: onRescan == null
-                              ? null
-                              : () => onRescan!(source.path),
-                          leadingIcon: const Icon(Symbols.refresh_rounded),
-                          child: Text(
-                            source.state == SourceScanState.stopped ||
-                                    source.state == SourceScanState.interrupted
-                                ? strings.resumeScan
-                                : strings.scanAgain,
-                          ),
-                        ),
-                        if (source.state == SourceScanState.unavailable)
-                          MenuItemButton(
-                            key: ValueKey('source-locate-${source.id}'),
-                            onPressed: onLocate == null
-                                ? null
-                                : () => onLocate!(source.id),
-                            leadingIcon: const Icon(
-                              Symbols.drive_file_move_rounded,
-                            ),
-                            child: Text(strings.locateSource),
-                          ),
-                        MenuItemButton(
-                          key: ValueKey('source-remove-${source.id}'),
-                          onPressed: onRemove == null
-                              ? null
-                              : () => onRemove!(source.id),
-                          leadingIcon: const Icon(
-                            Symbols.remove_circle_rounded,
-                          ),
-                          child: Text(strings.removeSource),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color:
+                                    source.state == SourceScanState.unavailable
+                                    ? Theme.of(context).disabledColor
+                                    : null,
+                              ),
                         ),
                       ],
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 12),
+                  if (source.hasProblems)
+                    _issuesMenu(context, source, source.missingCount),
+                  ActionMenuButton(
+                    key: ValueKey('source-menu-${source.id}'),
+                    tooltip: strings.sourceActions,
+                    children: [
+                      ExplorerActions.item(
+                        context,
+                        source.path,
+                        folder: true,
+                        enabled: source.state != SourceScanState.unavailable,
+                      ),
+                      MenuItemButton(
+                        key: ValueKey('source-rescan-${source.id}'),
+                        onPressed: onRescan == null
+                            ? null
+                            : () => onRescan!(source.path),
+                        leadingIcon: const Icon(Symbols.refresh_rounded),
+                        child: Text(
+                          source.state == SourceScanState.stopped ||
+                                  source.state == SourceScanState.interrupted
+                              ? strings.resumeScan
+                              : strings.scanAgain,
+                        ),
+                      ),
+                      if (source.state == SourceScanState.unavailable)
+                        MenuItemButton(
+                          key: ValueKey('source-locate-${source.id}'),
+                          onPressed: onLocate == null
+                              ? null
+                              : () => onLocate!(source.id),
+                          leadingIcon: const Icon(
+                            Symbols.drive_file_move_rounded,
+                          ),
+                          child: Text(strings.locateSource),
+                        ),
+                      MenuItemButton(
+                        key: ValueKey('source-remove-${source.id}'),
+                        onPressed: onRemove == null
+                            ? null
+                            : () => onRemove!(source.id),
+                        leadingIcon: const Icon(Symbols.remove_circle_rounded),
+                        child: Text(strings.removeSource),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),

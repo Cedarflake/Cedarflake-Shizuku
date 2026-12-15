@@ -1,17 +1,52 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/container_transform.dart';
-import '../domain/personal_library.dart';
-import 'playlist_detail.dart';
-import 'song_actions.dart';
 
-const playlistTileRadius = 20.0;
+class CollectionNavigator extends InheritedWidget {
+  const CollectionNavigator({required this.page, super.key})
+    : super(child: const _CollectionStack());
+
+  final Widget page;
+
+  @override
+  bool updateShouldNotify(CollectionNavigator oldWidget) =>
+      page != oldWidget.page;
+}
+
+class _CollectionStack extends StatefulWidget {
+  const _CollectionStack();
+
+  @override
+  State<_CollectionStack> createState() => _CollectionStackState();
+}
+
+class _CollectionStackState extends State<_CollectionStack> {
+  final _heroes = HeroController();
+
+  @override
+  Widget build(BuildContext context) => HeroControllerScope(
+    controller: _heroes,
+    child: Navigator(
+      routeTraversalEdgeBehavior: TraversalEdgeBehavior.parentScope,
+      onGenerateRoute: (settings) => PageRouteBuilder<void>(
+        settings: settings,
+        pageBuilder: (context, _, _) => context
+            .dependOnInheritedWidgetOfExactType<CollectionNavigator>()!
+            .page,
+      ),
+    ),
+  );
+}
 
 bool _instant(BuildContext context) =>
     MediaQuery.disableAnimationsOf(context) ||
     MediaQuery.reduceMotionOf(context);
 
-void openPlaylist(BuildContext tile, Playlist playlist) {
+void openCollection(
+  BuildContext tile, {
+  required double radius,
+  required Widget Function(BuildContext, VoidCallback) detail,
+}) {
   if (ModalRoute.isCurrentOf(tile) != true) return;
   final navigator = Navigator.of(tile);
   final instant = _instant(tile);
@@ -34,14 +69,9 @@ void openPlaylist(BuildContext tile, Playlist playlist) {
     transitionDuration: instant ? Duration.zero : Durations.long2,
     reverseTransitionDuration: instant ? Duration.zero : Durations.medium2,
     pageBuilder: (context, _, _) {
-      final library = SongActions.of(context).library;
-      final current = library.snapshot.personal.playlist(playlist.id);
       return Material(
         color: Theme.of(context).colorScheme.surfaceBright,
-        child: PageStorage(
-          bucket: storage,
-          child: PlaylistDetail(playlist: current ?? playlist, onBack: back),
-        ),
+        child: PageStorage(bucket: storage, child: detail(context, back)),
       );
     },
     transitionsBuilder: (context, animation, _, child) {
@@ -54,7 +84,7 @@ void openPlaylist(BuildContext tile, Playlist playlist) {
         // motion moves the clipping edge past the title early in the flight.
         contentInterval: const Interval(.82, 1),
         sourceBounds: () => source,
-        closedRadius: playlistTileRadius,
+        closedRadius: radius,
         closedColor: Theme.of(context).colorScheme.surfaceContainerHighest,
         openColor: surface,
         child: child,
