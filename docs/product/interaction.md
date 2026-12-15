@@ -186,8 +186,9 @@ before leaving fullscreen. With no lyrics, center the cover and metadata.
 
 Interface font and artwork-derived color are independent of the light/dark preference.
 Regular and fullscreen listening share lyric font, size, weight, spacing and alignment.
-The style tab places the live preview beside the controls on wide windows and above them
-on narrow windows. Resetting lyric styles preserves other preferences.
+The style dialog places the live preview beside the controls on wide windows and above them
+on narrow windows. It mirrors the current lyrics from the player and shows a sample from
+Settings. Both use the playback typography. Resetting lyric styles preserves other preferences.
 Empty content regions show an indeterminate indicator after 250 ms. Keep existing content
 during refresh and use measured progress when a task has a known total.
 
@@ -401,10 +402,10 @@ Reduced motion keeps the same navigation and focus result without the transition
   a line click and keyboard seek share the same offset-corrected target and restore visible focus.
 - Follow the active timestamp during playback, seeking and track changes, applying the saved
   per-track offset. Highlight the current line while adjacent lines remain readable.
-- One control in the lyric pane opens lyric settings. Timed lyrics have separate Style and
-  Offset tabs. Offset applies to one track in 0.1-second steps. Each tab resets independently.
+- The lyric pane has a Style button and, for timed lyrics only, an Offset button.
+  Each opens its own dialog and resets independently. Offset applies to one track in 0.1-second steps.
   Changes apply immediately. Show save errors and Retry inside the
-  open dialog. Track replacement closes the dialog, and
+  open dialog. Track replacement closes the track-bound dialog, and
   stale actions cannot change the new track. Keep the lyric toolbar aligned with the artwork top;
   the artwork and track-information area stays fixed and has no scroll container. Its cover fits
   the available height, including short windows.

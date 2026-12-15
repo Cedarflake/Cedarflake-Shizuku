@@ -1,7 +1,7 @@
+import 'package:flutter_lyric/flutter_lyric.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/presentation/dialog_section.dart';
 import '../../../app/presentation/shizuku_scroll_behavior.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/appearance_controller.dart';
@@ -28,68 +28,35 @@ Future<void> showLyricStyleDialog(BuildContext context) async {
             MediaQuery.reduceMotionOf(context)
         ? AnimationStyle.noAnimation
         : null,
-    builder: (_) => LyricSettingsDialog(controller: controller),
+    builder: (_) => LyricStyleDialog(controller: controller),
   );
 }
 
-class LyricSettingsDialog extends StatefulWidget {
+class LyricSettingsDialog extends StatelessWidget {
   const LyricSettingsDialog({
+    required this.title,
+    required this.width,
+    required this.resetLabel,
+    required this.onReset,
+    required this.child,
     super.key,
-    required this.controller,
-    this.timing,
-    this.onResetTiming,
-  }) : assert(controller != null || timing != null);
+  });
 
-  final AppearanceController? controller;
-  final Widget? timing;
-  final VoidCallback? onResetTiming;
-
-  @override
-  State<LyricSettingsDialog> createState() => _LyricSettingsDialogState();
-}
-
-class _LyricSettingsDialogState extends State<LyricSettingsDialog>
-    with SingleTickerProviderStateMixin {
-  late final _tabs = TabController(length: 2, vsync: this)
-    ..addListener(_selectTab);
-  bool _timing = false;
-  void _selectTab() {
-    final timing = _tabs.index == 1;
-    if (timing != _timing) setState(() => _timing = timing);
-  }
-
-  @override
-  void dispose() {
-    _tabs.dispose();
-    super.dispose();
-  }
-
-  late LyricStyle _style =
-      widget.controller?.lyrics ?? defaultAppearance.lyrics;
-  bool _saveFailed = false;
-
-  void _apply(LyricStyle value) {
-    final saved = widget.controller!.setLyrics(value);
-    setState(() {
-      _style = value;
-      _saveFailed = !saved;
-    });
-  }
+  final String title;
+  final double width;
+  final String resetLabel;
+  final VoidCallback? onReset;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final size = MediaQuery.sizeOf(context);
-    final wide = widget.controller != null && size.width >= 800;
-    final compact = !wide && size.height < 668;
+    final compact = MediaQuery.sizeOf(context).height < 668;
     const side = EdgeInsets.symmetric(horizontal: 24);
-    final sections = widget.timing != null && widget.controller != null;
-    final timing = widget.controller == null || (sections && _timing);
     void close() => Navigator.of(context).pop();
     return Dialog(
-      constraints: BoxConstraints(maxWidth: wide ? 840 : 480),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      constraints: BoxConstraints(maxWidth: width),
+      insetPadding: const EdgeInsets.all(16),
       child: Padding(
         padding: EdgeInsets.symmetric(vertical: compact ? 8 : 16),
         child: Column(
@@ -102,10 +69,8 @@ class _LyricSettingsDialogState extends State<LyricSettingsDialog>
                 children: [
                   Expanded(
                     child: Text(
-                      widget.timing == null
-                          ? strings.r7LyricStyle
-                          : strings.lyricsSettings,
-                      style: theme.textTheme.titleLarge,
+                      title,
+                      style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ),
                   IconButton(
@@ -116,63 +81,20 @@ class _LyricSettingsDialogState extends State<LyricSettingsDialog>
                 ],
               ),
             ),
-            if (sections)
-              Padding(
-                padding: side,
-                child: TabBar(
-                  controller: _tabs,
-                  tabs: [
-                    Tab(text: strings.lyricStyleTab),
-                    Tab(text: strings.lyricTimingTab),
-                  ],
-                ),
-              ),
             SizedBox(height: compact ? 6 : 16),
             Flexible(
-              child: DialogSection(
-                section: timing,
-                child: SingleChildScrollView(
-                  key: ValueKey(timing),
-                  padding: ShizukuScrollBehavior.contentPadding(horizontal: 24),
-                  child: timing
-                      ? widget.timing
-                      : _stylePage(strings, wide: wide, compact: compact),
-                ),
+              child: SingleChildScrollView(
+                padding: ShizukuScrollBehavior.contentPadding(horizontal: 24),
+                child: child,
               ),
             ),
-            if (_saveFailed && !timing)
-              Padding(
-                padding: side,
-                child: Row(
-                  children: [
-                    Expanded(child: Text(strings.r7AppearanceSaveFailed)),
-                    TextButton(
-                      onPressed: () => _apply(_style),
-                      child: Text(strings.retry),
-                    ),
-                  ],
-                ),
-              ),
             SizedBox(height: compact ? 6 : 16),
             Padding(
               padding: side,
               child: OverflowBar(
                 alignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  if (timing)
-                    TextButton(
-                      onPressed: widget.onResetTiming,
-                      child: Text(strings.lyricsResetOffset),
-                    )
-                  else
-                    TextButton(
-                      onPressed: () => _apply(defaultAppearance.lyrics),
-                      child: Text(
-                        widget.timing == null
-                            ? strings.r7ResetLyricStyle
-                            : strings.resetLyricAppearance,
-                      ),
-                    ),
+                  TextButton(onPressed: onReset, child: Text(resetLabel)),
                   FilledButton(onPressed: close, child: Text(strings.done)),
                 ],
               ),
@@ -182,12 +104,105 @@ class _LyricSettingsDialogState extends State<LyricSettingsDialog>
       ),
     );
   }
+}
+
+class LyricStyleDialog extends StatefulWidget {
+  const LyricStyleDialog({
+    super.key,
+    required this.controller,
+    this.playback,
+    this.plainText,
+  }) : assert(playback == null || plainText == null);
+
+  final LyricController? playback;
+  final String? plainText;
+
+  final AppearanceController controller;
+
+  @override
+  State<LyricStyleDialog> createState() => _LyricStyleDialogState();
+}
+
+class _LyricStyleDialogState extends State<LyricStyleDialog> {
+  late LyricStyle _style = widget.controller.lyrics;
+  bool _saveFailed = false;
+  LyricController? _example;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (widget.playback != null ||
+        widget.plainText != null ||
+        _example != null) {
+      return;
+    }
+    final s = AppLocalizations.of(context);
+    _example = LyricController()
+      ..load(
+        '[00:00.00]${s.r7PreviewBefore}\n[00:04.00]${s.r7PreviewActive}\n[00:08.00]${s.r7PreviewAfter}',
+      )
+      ..setPosition(const Duration(seconds: 4));
+  }
+
+  @override
+  void dispose() {
+    _example?.dispose();
+    super.dispose();
+  }
+
+  void _apply(LyricStyle value) {
+    final saved = widget.controller.setLyrics(value);
+    setState(() {
+      _style = value;
+      _saveFailed = !saved;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final size = MediaQuery.sizeOf(context);
+    final wide = size.width >= 800;
+    return LyricSettingsDialog(
+      title: strings.r7LyricStyle,
+      width: wide ? 840 : 640,
+      resetLabel: strings.r7ResetLyricStyle,
+      onReset: () => _apply(defaultAppearance.lyrics),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _stylePage(strings, wide: wide, compact: !wide && size.height < 668),
+          if (_saveFailed)
+            Row(
+              children: [
+                Expanded(child: Text(strings.r7AppearanceSaveFailed)),
+                TextButton(
+                  onPressed: () => _apply(_style),
+                  child: Text(strings.retry),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
 
   Widget _stylePage(
     AppLocalizations strings, {
     required bool wide,
     required bool compact,
   }) {
+    final preview = _Preview(
+      style: _style,
+      controller: widget.playback ?? _example,
+      plainText: widget.plainText,
+      height: wide
+          ? (MediaQuery.sizeOf(context).height - 260).clamp(240.0, 320.0)
+          : compact
+          ? 168
+          : 220,
+    );
     final controls = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -266,18 +281,14 @@ class _LyricSettingsDialogState extends State<LyricSettingsDialog>
       return Row(
         spacing: 24,
         children: [
-          Expanded(child: _Preview(style: _style, compact: false, wide: true)),
+          Expanded(child: preview),
           Expanded(child: controls),
         ],
       );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _Preview(style: _style, compact: compact),
-        if (!compact) const SizedBox(height: 8),
-        controls,
-      ],
+      children: [preview, if (!compact) const SizedBox(height: 8), controls],
     );
   }
 
@@ -332,59 +343,45 @@ class _LyricSettingsDialogState extends State<LyricSettingsDialog>
 class _Preview extends StatelessWidget {
   const _Preview({
     required this.style,
-    required this.compact,
-    this.wide = false,
+    required this.controller,
+    required this.plainText,
+    required this.height,
   });
 
   final LyricStyle style;
-  final bool compact;
-  final bool wide;
+  final LyricController? controller;
+  final String? plainText;
+  final double height;
 
   @override
-  Widget build(BuildContext context) {
-    final strings = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final muted = style.textStyle(theme, fontSize: 14, active: false);
-    final current = style.textStyle(
-      theme,
-      fontSize: (style.size * .72).clamp(15.0, 26.0).toDouble(),
-    );
-    return Container(
-      constraints: BoxConstraints(
-        minHeight: wide
-            ? 240
-            : compact
-            ? 104
-            : 164,
-      ),
-      padding: EdgeInsets.symmetric(vertical: compact ? 6 : 12, horizontal: 16),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: (style.spacing - 1) * 9,
-        children: [
-          if (!compact)
-            Text(
-              strings.r7PreviewBefore,
-              style: muted,
-              textAlign: style.textAlign,
+  Widget build(BuildContext context) => Container(
+    height: height,
+    clipBehavior: Clip.antiAlias,
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: IgnorePointer(
+      child: controller != null
+          ? LyricView(
+              controller: controller!,
+              preset: style.timedPreset(context).copyWith(interactive: false),
+            )
+          : Padding(
+              padding: const EdgeInsets.all(16),
+              child: Align(
+                alignment: Alignment.center,
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Text(
+                    plainText!,
+                    textAlign: style.textAlign,
+                    style: style.plainStyle(context),
+                    overflow: TextOverflow.fade,
+                  ),
+                ),
+              ),
             ),
-          Text(
-            strings.r7PreviewActive,
-            style: current,
-            textAlign: style.textAlign,
-          ),
-          Text(
-            strings.r7PreviewAfter,
-            style: muted,
-            textAlign: style.textAlign,
-          ),
-        ],
-      ),
-    );
-  }
+    ),
+  );
 }

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter_lyric/flutter_lyric.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/appearance_preferences.dart';
@@ -16,6 +17,29 @@ extension LyricTypography on LyricStyle {
   double displaySize(BuildContext context) {
     final scale = (MediaQuery.sizeOf(context).width / 930).clamp(.65, 1.18);
     return (size * scale).clamp(14.0, 42.0).toDouble();
+  }
+
+  TextStyle plainStyle(BuildContext context) => textStyle(
+    Theme.of(context),
+    fontSize: displaySize(context),
+  ).copyWith(height: spacing);
+
+  LyricPreset timedPreset(BuildContext context) {
+    final theme = Theme.of(context);
+    final fontSize = displaySize(context);
+    return LyricPreset(
+      textAlign: textAlign,
+      contentAlignment: switch (alignment) {
+        LyricAlignment.left => LyricContentAlignment.start,
+        LyricAlignment.center => LyricContentAlignment.center,
+        LyricAlignment.right => LyricContentAlignment.end,
+      },
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      lineSpacing: lineSpacing(fontSize),
+      textStyle: textStyle(theme, fontSize: fontSize * .84, active: false),
+      activeTextStyle: textStyle(theme, fontSize: fontSize),
+      countdown: const LyricCountdown.none(),
+    );
   }
 
   double lineSpacing(double fontSize) =>

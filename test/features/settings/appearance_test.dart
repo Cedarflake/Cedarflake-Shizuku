@@ -138,14 +138,25 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       final strings = AppLocalizations.of(tester.element(find.byType(Dialog)));
-      await tester.tap(find.text(strings.lyricTimingTab));
-      await tester.pumpAndSettle();
       expect(find.byType(Slider), findsNothing);
       await tester.tap(find.byKey(const ValueKey('lyrics-earlier')));
       await tester.pumpAndSettle();
       expect(offsets.single, const Duration(milliseconds: 300));
-      await tester.tap(find.text(strings.lyricStyleTab));
+      await tester.tap(find.text(strings.done));
       await tester.pumpAndSettle();
+      expect(offsetFocus.hasFocus, isTrue);
+      await tester.tap(find.byKey(const ValueKey('lyrics-style')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('lyrics-earlier')), findsNothing);
+      final preview = find.descendant(of: find.byType(Dialog), matching: view);
+      final displayed = tester.widget<LyricView>(preview);
+      expect(displayed.controller, same(original.controller));
+      expect(displayed.preset!.interactive, isFalse);
+      expect(
+        displayed.preset!.activeTextStyle.fontSize,
+        original.preset!.activeTextStyle.fontSize,
+      );
+      expect(displayed.preset!.lineSpacing, original.preset!.lineSpacing);
       final slider = find.byType(Slider).first;
       await tester.drag(slider, const Offset(80, 0));
       await tester.pumpAndSettle();
@@ -155,13 +166,18 @@ void main() {
       );
       await tester.tap(find.byTooltip(strings.r7AlignCenter));
       await tester.pumpAndSettle();
+      final previewStyle = tester.widget<LyricView>(preview).preset!;
       await tester.tap(find.text(strings.done));
       await tester.pumpAndSettle();
       final updated = tester.widget<LyricView>(view);
       expect(updated.controller, same(original.controller));
       expect(updated.controller.activeLineIndex, 1);
       expect(updated.preset!.textAlign, TextAlign.center);
-      expect(offsetFocus.hasFocus, isTrue);
+      expect(previewStyle.activeTextStyle, updated.preset!.activeTextStyle);
+      expect(previewStyle.textStyle, updated.preset!.textStyle);
+      expect(previewStyle.textAlign, updated.preset!.textAlign);
+      expect(updated.controller.attachedViewIds, hasLength(1));
+      expect(offsets, [const Duration(milliseconds: 300)]);
       final bounds = tester.getRect(view);
       await tester.tapAt(
         Offset(
@@ -176,6 +192,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(strings.r7LyricStyle));
       await tester.pumpAndSettle();
+      final example = tester.widget<LyricView>(view);
+      expect(example.controller.activeLine?.text, strings.r7PreviewActive);
       await tester.tap(find.text(strings.r7ResetLyricStyle));
       await tester.pumpAndSettle();
       await tester.tap(find.text(strings.done));

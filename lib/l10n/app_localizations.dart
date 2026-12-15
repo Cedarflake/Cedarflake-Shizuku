@@ -2503,30 +2503,6 @@ abstract class AppLocalizations {
   /// **'歌词样式'**
   String get r7LyricStyle;
 
-  /// No description provided for @lyricsSettings.
-  ///
-  /// In zh, this message translates to:
-  /// **'歌词设置'**
-  String get lyricsSettings;
-
-  /// No description provided for @lyricStyleTab.
-  ///
-  /// In zh, this message translates to:
-  /// **'样式'**
-  String get lyricStyleTab;
-
-  /// No description provided for @lyricTimingTab.
-  ///
-  /// In zh, this message translates to:
-  /// **'偏移'**
-  String get lyricTimingTab;
-
-  /// No description provided for @resetLyricAppearance.
-  ///
-  /// In zh, this message translates to:
-  /// **'重置样式'**
-  String get resetLyricAppearance;
-
   /// No description provided for @r7Font.
   ///
   /// In zh, this message translates to:

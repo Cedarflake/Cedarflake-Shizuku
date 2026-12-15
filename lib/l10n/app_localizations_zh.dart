@@ -1312,18 +1312,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get r7LyricStyle => '歌词样式';
 
   @override
-  String get lyricsSettings => '歌词设置';
-
-  @override
-  String get lyricStyleTab => '样式';
-
-  @override
-  String get lyricTimingTab => '偏移';
-
-  @override
-  String get resetLyricAppearance => '重置样式';
-
-  @override
   String get r7Font => '字体';
 
   @override

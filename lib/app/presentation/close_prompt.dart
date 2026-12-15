@@ -106,15 +106,30 @@ class _CloseDialogState extends State<_CloseDialog> {
         ),
         if (!mini) const SizedBox(height: 10),
         if (!widget.trayAvailable) Text(s.noSystemTray),
-        CheckboxListTile(
-          value: remember,
-          dense: true,
-          minTileHeight: mini ? 40 : null,
-          visualDensity: mini ? VisualDensity.compact : null,
-          onChanged: (value) => setState(() => remember = value ?? false),
-          title: Text(s.rememberClose),
-          contentPadding: EdgeInsets.zero,
-          controlAffinity: ListTileControlAffinity.leading,
+        MergeSemantics(
+          child: InkWell(
+            canRequestFocus: false,
+            excludeFromSemantics: true,
+            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+            splashFactory: NoSplash.splashFactory,
+            onTap: () => setState(() => remember = !remember),
+            child: Row(
+              children: [
+                Checkbox(
+                  value: remember,
+                  onChanged: (value) =>
+                      setState(() => remember = value ?? false),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    s.rememberClose,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
         if (failed)
           Text(
