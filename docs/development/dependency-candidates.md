@@ -8,7 +8,7 @@ from candidates and link to the relevant integration decisions.
 
 | Stage | Capability | Existing choice |
 | --- | --- | --- |
-| R0 | Presentation and window | `material_ui` 1.12.0, `material_navigation` 0.1.1, Material Symbols and `window_manager` 0.7.0; retain the shared theme and window adapter |
+| R0 | Presentation and window | `material_ui` 1.14.0, `material_navigation` 0.1.1, Material Symbols and `window_manager` 0.7.0; retain the shared theme and window adapter |
 | R0 follow-up | Theme preference | `nativeapi` 0.6.3 `Preferences`, already packaged through `window_manager`, promoted to a pinned direct dependency |
 | R1 | Metadata and artwork | Patched `audio_metadata_reader` 1.8.1 and `image` 4.13.1 for bounded cached previews; TagLib deferred due to build-hook incompatibility |
 | R1 | Storage and files | `sqlite3` 3.9.2, `file_selector`, `path_provider` and `path`; retain the existing catalog worker |
@@ -31,7 +31,7 @@ The installed `Preferences` API and Windows implementation support scoped string
 Windows stores them under `HKCU/Software/NativeAPI/Preferences/Cedarflake.Shizuku`. Keys and values
 are bounded ASCII identifiers. `set` reports rejection, and handles require `dispose`. No new
 native binary is introduced. The upstream package is still evolving; the pin and settings port
-contain API changes. The installed Material 1.12.0 `menu_anchor.0.dart` example and
+contain API changes. The installed Material 1.14.0 `menu_anchor.0.dart` example and
 [MenuAnchor API](https://pub.dev/documentation/material_ui/latest/material_ui/MenuAnchor-class.html)
 support the compact text-button menu, keyboard operation and focus return without a custom popup
 route. The selected-item marker uses an existing Material Symbol and selection semantics.
@@ -62,7 +62,7 @@ and [plugin builder](https://github.com/material-foundation/flutter-packages/blo
 ## Evidence and remaining choices
 
 - [Material content color API](https://pub.dev/documentation/material_ui/latest/material_ui/ColorScheme/fromImageProvider.html):
-  checked against installed 1.12.0 source and its `dynamic_content_color.0.dart` example.
+  checked against installed 1.14.0 source and its `dynamic_content_color.0.dart` example.
 - [Existing metadata lyrics field](../../third_party/audio_metadata_reader/lib/src/parsers/tags/tag_parser.dart)
   and [container mapping](../../third_party/audio_metadata_reader/lib/src/parser.dart): the library
   already extracts supported embedded lyrics; the R4 inspection result now exposes them.

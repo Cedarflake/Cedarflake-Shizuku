@@ -32,10 +32,10 @@ QuantizerCelebi and Score select a seed; ColorScheme.fromSeed uses the official 
 variant to produce paired semantic roles in the currently selected brightness. This retains
 the artwork seed's chroma instead of applying tonalSpot's fixed pastel palette, including
 for low-chroma artwork. Material still adjusts tones for role contrast. The installed
-material_ui 1.12.0 color-scheme example and
+material_ui 1.14.0 color-scheme example and
 [DynamicSchemeVariant API](https://api.flutter.dev/flutter/material/DynamicSchemeVariant.html)
 provide this supported configuration. No application palette algorithm is introduced.
-The installed material_ui 1.12.0 image-color implementation and example were inspected;
+The installed material_ui 1.14.0 image-color implementation and example were inspected;
 its helper omits disposal of temporary Image/Picture handles. The adapter instead decodes
 at most 112 by 112 pixels, releases ImageInfo in finally and runs the official quantizer
 outside the UI isolate. One extraction and four retained results bound the presentation cache.
@@ -153,7 +153,7 @@ separate keys and focus nodes; the queue keeps a single scroll and presentation 
 
 ## Accessibility lifecycle
 
-Each playback Slider has its own `Semantics(container: true)` boundary. Material UI 1.12.0
+Each playback Slider has its own `Semantics(container: true)` boundary. Material UI 1.14.0
 keeps the value-indicator OverlayPortal mounted even when the indicator is not visible;
 merging the two slider anchors can discard a traversal-parent identifier in the selected SDK.
 Each workspace page owns a local `Overlay.wrap` inside its visibility/semantics boundary,
@@ -165,7 +165,7 @@ No global semantics suppression, SDK patch or replacement tooltip is introduced.
 ## Evidence
 
 - [Material Color Utilities](https://github.com/material-foundation/material-color-utilities/tree/main/dart)
-- [Material UI image-color API](https://pub.dev/documentation/material_ui/1.12.0/material_ui/ColorScheme/fromImageProvider.html)
+- [Material UI image-color API](https://pub.dev/documentation/material_ui/1.14.0/material_ui/ColorScheme/fromImageProvider.html)
 - [flutter_lyric 4.1.0](https://pub.dev/packages/flutter_lyric/versions/4.1.0)
 - [Flutter PageRouteBuilder](https://api.flutter.dev/flutter/widgets/PageRouteBuilder-class.html)
 - [Flutter ScrollBehavior](https://api.flutter.dev/flutter/widgets/ScrollBehavior-class.html)

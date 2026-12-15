@@ -16,7 +16,7 @@ ThemeData shizukuTheme(Brightness brightness, {Color? seedColor}) {
   return theme.copyWith(
     iconTheme: theme.iconTheme.copyWith(weight: 300, opticalSize: 24),
     sliderTheme: const SliderThemeData(
-      // material_ui 1.12 still requires this opt-in for the current appearance.
+      // Keep the gapped track and handle while Slider defaults to its 2023 appearance.
       // ignore: deprecated_member_use
       year2023: false,
       trackHeight: 4,

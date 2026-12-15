@@ -27,7 +27,7 @@ Prefer a fixed stable release containing the repair after its Shizuku checks pas
 
 | Dependency | Version | Responsibility | License |
 | --- | --- | --- | --- |
-| `material_ui` | 1.12.0 | Official Flutter Material components and localization delegates | BSD-3-Clause |
+| `material_ui` | 1.14.0 | Official Flutter Material components and localization delegates | BSD-3-Clause |
 | `material_navigation` | 0.1.1 | Expressive navigation rail built on Material UI | MIT |
 | `material_symbols_icons` | 4.2960.0 | Established Google rounded symbols | Apache-2.0 |
 | `window_manager` | 0.7.0 | Native window actions, drag/resize regions and Windows snap target | MIT |
@@ -42,7 +42,7 @@ Use the same [MenuAnchor](https://api.flutter.dev/flutter/material/MenuAnchor-cl
 and MenuItemButton components for the song title and list actions. The
 [selection builder](https://api.flutter.dev/flutter/material/SelectionArea/contextMenuBuilder.html)
 supplies the selection's Copy command and the pointer location. Position the anchor at
-the pointer and call `open()` so Material UI 1.12.0 can animate in either direction.
+the pointer and call `open()` so Material UI 1.14.0 can animate in either direction.
 Keep the anchor inside the title's focus tree so hovering over a command preserves the
 selection. Exclude menu labels from selection.
 The Windows adapter runs Shell operations off the UI isolate. Use
@@ -50,7 +50,7 @@ The Windows adapter runs Shell operations off the UI isolate. Use
 for an existing file and the Shell explore verb for an existing directory.
 
 Use `material_navigation` 0.1.1 for one Expressive navigation rail with inline and modal expansion.
-The installed Material UI 1.12.0 rail still implements the baseline variant; its extended mode
+The installed Material UI 1.14.0 rail still implements the baseline variant; its extended mode
 does not provide the accepted indicator and label transition. Do not swap a rail for a drawer.
 The [official specification](https://m3.material.io/components/navigation-rail/specs) and
 the candidate's published API/source establish this capability gap.
@@ -216,7 +216,7 @@ compensates for this header change and preserves the shared thumb-drag behavior.
 
 ## Supporting-panel motion
 
-`material_ui` 1.12.0 exposes the official [Expressive spring tokens](https://pub.dev/documentation/material_ui/latest/material_ui/Springs-class.html)
+`material_ui` 1.14.0 exposes the official [Expressive spring tokens](https://pub.dev/documentation/material_ui/latest/material_ui/Springs-class.html)
 but has no adaptive animated supporting-pane component. `SupportingLayout` owns that layout's
 transition using Flutter animation controllers and the library's default spatial/effects springs.
 It retains outgoing content until motion settles, continues from current value/velocity on reversal,

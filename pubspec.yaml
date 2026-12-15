@@ -12,7 +12,7 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
-  material_ui: 1.12.0
+  material_ui: 1.14.0
   material_color_utilities: 0.13.0
   flutter_lyric: 4.1.0
   material_navigation:

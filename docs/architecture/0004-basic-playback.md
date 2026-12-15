@@ -190,7 +190,7 @@ and passes the retained lifecycle and Windows checks.
 
 ## Playback progress presentation
 
-`material_ui` 1.12.0 supplies Slider input, focus, semantics and value indicators but has no
+`material_ui` 1.14.0 supplies Slider input, focus, semantics and value indicators but has no
 wavy track. Use its `SliderTrackShape` extension for the played segment, keeping the existing
 Slider and its interaction ownership. The shared theme opts into the current 2024 appearance,
 using the built-in handle and gapped volume track. The track height is 4dp and the handle height
