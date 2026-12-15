@@ -28,10 +28,10 @@ class BrowseSwap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final time = reduceBrowseMotion(context) ? Duration.zero : duration;
+    if (reduceBrowseMotion(context)) return child;
     final reflow = resize && !slideTabs;
     final content = AnimatedSwitcher(
-      duration: time,
+      duration: duration,
       switchInCurve: reflow
           ? const Interval(.3, 1, curve: Easing.standardDecelerate)
           : Easing.standard,
@@ -55,7 +55,7 @@ class BrowseSwap extends StatelessWidget {
     );
     if (!resize) return content;
     return AnimatedSize(
-      duration: time,
+      duration: duration,
       curve: Easing.standard,
       alignment: alignment,
       // A tight rectangular clip cuts into button edges at fractional offsets.

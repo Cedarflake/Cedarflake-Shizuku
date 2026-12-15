@@ -14,6 +14,7 @@ import 'browse_motion.dart';
 import 'collection_artwork.dart';
 import 'collection_header.dart';
 import 'collection_tile.dart';
+import 'expanding_play_button.dart';
 import 'library_empty_state.dart';
 import 'personal_songs.dart';
 import 'song_actions.dart';
@@ -56,18 +57,21 @@ class _HomePageState extends State<HomePage> {
       );
     }
     final session = widget.session;
-    final recent = lists.recent.take(5).toList();
-    final added = lists.newestAlbums.take(4).toList();
-    final breakpoint = MediaQuery.textScalerOf(context).scale(765);
-    Widget overview(bool wide) {
+    final canResume =
+        session != null && session.playback.snapshot.track != null;
+    final scale = MediaQuery.textScalerOf(context);
+    final breakpoint = scale.scale(765);
+    final rowHeight = (scale.scale(44) + 16).clamp(62.0, double.infinity);
+    Widget overview(bool wide, int limit) {
+      final recent = lists.recent.take(limit).toList();
       final showRecent = wide || !_showAdded;
       return SongSelection(
         tracks: showRecent ? recent : const [],
         builder: (selection, toolbar) {
           final recentView = _RecentSongs(tracks: recent, selection: selection);
           final gallery = _RecentAlbums(
-            paired: wide,
-            groups: added,
+            heightBudget: wide ? limit * rowHeight : null,
+            groups: lists.newestAlbums,
             onOpen: (tile, group) {
               if (wide) setState(() => _showAdded = true);
               openAlbum(tile, group);
@@ -87,14 +91,15 @@ class _HomePageState extends State<HomePage> {
           );
           return Column(
             children: [
-              AnimatedSize(
-                alignment: Alignment.topCenter,
-                curve: Easing.standard,
-                duration: reduceBrowseMotion(context)
-                    ? Duration.zero
-                    : Durations.short3,
-                child: toolbar ?? const SizedBox.shrink(),
-              ),
+              if (reduceBrowseMotion(context))
+                toolbar ?? const SizedBox.shrink()
+              else
+                AnimatedSize(
+                  alignment: Alignment.topCenter,
+                  curve: Easing.standard,
+                  duration: Durations.short3,
+                  child: toolbar ?? const SizedBox.shrink(),
+                ),
               Expanded(
                 child: ScrollTooltipDismissal(
                   child: SingleChildScrollView(
@@ -107,8 +112,7 @@ class _HomePageState extends State<HomePage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (session != null &&
-                            session.playback.snapshot.track != null) ...[
+                        if (canResume) ...[
                           ListenableBuilder(
                             listenable: session.playback.controls,
                             builder: (context, _) =>
@@ -128,10 +132,21 @@ class _HomePageState extends State<HomePage> {
       );
     }
 
-    late final narrow = overview(false);
-    late final wide = overview(true);
+    late final narrow = overview(false, 5);
+    // Reuse the rows while the rail or queue changes width frame by frame.
+    int? lastLimit;
+    late Widget wide;
     return LayoutBuilder(
-      builder: (context, box) => box.maxWidth >= breakpoint ? wide : narrow,
+      builder: (context, box) {
+        if (box.maxWidth < breakpoint) return narrow;
+        final reserved = 16 + 18 + 56 + (canResume ? 92 + 24 + 6 : 0);
+        final limit = ((box.maxHeight - reserved) ~/ rowHeight).clamp(5, 20);
+        if (lastLimit != limit) {
+          lastLimit = limit;
+          wide = overview(true, limit);
+        }
+        return wide;
+      },
     );
   }
 
@@ -260,14 +275,11 @@ class _ResumeCard extends StatelessWidget {
         : playing
         ? s.pause
         : s.continueListening;
-    final icon = Icon(
-      failed
-          ? Symbols.refresh_rounded
-          : playing
-          ? Symbols.pause_rounded
-          : Symbols.play_arrow_rounded,
-      fill: 1,
-    );
+    final icon = failed
+        ? Symbols.refresh_rounded
+        : playing
+        ? Symbols.pause_rounded
+        : Symbols.play_arrow_rounded;
     final play = failed
         ? session.retry
         : state.canControl
@@ -345,33 +357,13 @@ class _ResumeCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            BrowseSwap(
-              identity: wide,
-              alignment: AlignmentDirectional.centerEnd,
-              resize: true,
-              clipBehavior: Clip.none,
-              duration: time,
-              child: wide
-                  ? FilledButton.icon(
-                      key: const ValueKey('home-resume'),
-                      onPressed: play,
-                      icon: icon,
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(112, 44),
-                      ),
-                      label: Text(
-                        label,
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: play == null ? null : colors.onPrimary,
-                        ),
-                      ),
-                    )
-                  : IconButton.filled(
-                      key: const ValueKey('home-resume'),
-                      tooltip: label,
-                      onPressed: play,
-                      icon: icon,
-                    ),
+            ExpandingPlayButton(
+              key: const ValueKey('home-resume'),
+              expanded: wide,
+              icon: icon,
+              label: label,
+              onPressed: play,
+              minimumHeight: 44,
             ),
           ],
         ),
@@ -421,11 +413,11 @@ class _RecentSongs extends StatelessWidget {
 class _RecentAlbums extends StatelessWidget {
   const _RecentAlbums({
     required this.groups,
-    required this.paired,
+    required this.heightBudget,
     required this.onOpen,
   });
   final void Function(BuildContext, LibraryGroup) onOpen;
-  final bool paired;
+  final double? heightBudget;
   final List<LibraryGroup> groups;
   @override
   Widget build(BuildContext context) {
@@ -440,8 +432,13 @@ class _RecentAlbums extends StatelessWidget {
         ),
       );
     }
+    final paired = heightBudget != null;
+    final label = Theme.of(context).textTheme.titleSmall!;
+    final line =
+        MediaQuery.textScalerOf(context).scale(label.fontSize!) *
+        (label.height ?? 1.3);
     final tiles = [
-      for (final group in groups)
+      for (final group in groups.take(paired ? 16 : 4))
         CollectionTile.album(
           album: group,
           title: groupName(s, group),
@@ -451,19 +448,28 @@ class _RecentAlbums extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         const gap = CollectionTile.gap;
-        final width = ((box.maxWidth - gap) / 2).clamp(
-          64.0,
-          paired ? 136.0 : 190.0,
-        );
+        final columns = paired
+            ? ((box.maxWidth + gap) ~/ (160 + gap)).clamp(2, 4)
+            : 2;
+        final cell = (box.maxWidth + gap) / columns;
+        final rows = paired
+            ? ((heightBudget! + gap) / (cell + 8 + line)).round().clamp(2, 4)
+            : 2;
+        final maxWidth = paired
+            ? ((heightBudget! + gap) / rows - gap - 8 - line).clamp(
+                136.0,
+                216.0,
+              )
+            : 190.0;
+        final width = (cell - gap).clamp(64.0, maxWidth);
         return Center(
           child: SizedBox(
-            width: 2 * width + gap,
+            width: columns * (width + gap) - gap,
             child: Wrap(
-              alignment: WrapAlignment.center,
               spacing: gap,
               runSpacing: gap,
               children: [
-                for (final (index, tile) in tiles.indexed)
+                for (final (index, tile) in tiles.take(columns * rows).indexed)
                   SizedBox(
                     key: ValueKey(groups[index].key),
                     width: width,

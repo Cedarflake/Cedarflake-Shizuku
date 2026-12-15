@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../l10n/app_localizations.dart';
 import '../domain/library_browse.dart';
 import '../domain/library_snapshot.dart';
-import 'browse_motion.dart';
+import 'expanding_play_button.dart';
 import 'song_actions.dart';
 
 /// Playback actions keep the same order and width rules across collection headers.
@@ -42,28 +42,15 @@ class CollectionActions extends StatelessWidget {
           : () => onPlay!(selection);
     }
 
-    const playIcon = Icon(Symbols.play_arrow_rounded, fill: 1);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        BrowseSwap(
+        ExpandingPlayButton(
           key: const ValueKey('collection-play'),
-          identity: wide,
-          resize: true,
-          clipBehavior: Clip.none,
-          duration: Durations.medium1,
-          alignment: AlignmentDirectional.centerEnd,
-          child: wide
-              ? FilledButton.icon(
-                  onPressed: play(false),
-                  icon: playIcon,
-                  label: Text(s.playAll, maxLines: 1),
-                )
-              : IconButton.filled(
-                  tooltip: s.playAll,
-                  onPressed: play(false),
-                  icon: playIcon,
-                ),
+          expanded: wide,
+          icon: Symbols.play_arrow_rounded,
+          label: s.playAll,
+          onPressed: play(false),
         ),
         const SizedBox(width: 6),
         IconButton.filledTonal(
