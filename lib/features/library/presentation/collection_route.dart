@@ -27,6 +27,8 @@ class _CollectionStackState extends State<_CollectionStack> {
   Widget build(BuildContext context) => HeroControllerScope(
     controller: _heroes,
     child: Navigator(
+      // Leave focus with the rail when switching top-level destinations.
+      requestFocus: false,
       routeTraversalEdgeBehavior: TraversalEdgeBehavior.parentScope,
       onGenerateRoute: (settings) => PageRouteBuilder<void>(
         settings: settings,
@@ -66,6 +68,7 @@ void openCollection(
   }
 
   route = PageRouteBuilder<void>(
+    requestFocus: true,
     transitionDuration: instant ? Duration.zero : Durations.long2,
     reverseTransitionDuration: instant ? Duration.zero : Durations.medium2,
     pageBuilder: (context, _, _) {

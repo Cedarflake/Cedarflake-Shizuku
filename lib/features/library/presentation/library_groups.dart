@@ -24,7 +24,28 @@ class GroupSliver extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
-    if (groups.first.key.section == LibrarySection.albums) {
+    final kind = groups.first.key.section;
+    if (kind == LibrarySection.folders) {
+      return CollectionGrid(
+        withActions: true,
+        itemCount: groups.length,
+        itemBuilder: (context, index) {
+          final group = groups[index];
+          final folder = group.key.directory!;
+          return FolderTile(
+            key: ValueKey(group.key),
+            group: group,
+            onOpen: () => onOpen(context, group),
+            actions: ActionMenuButton(
+              key: ValueKey('folder-menu-$folder'),
+              tooltip: s.sourceActions,
+              children: [ExplorerActions.item(context, folder, folder: true)],
+            ),
+          );
+        },
+      );
+    }
+    if (kind == LibrarySection.albums) {
       return CollectionGrid(
         itemCount: groups.length,
         itemBuilder: (context, index) {
@@ -51,7 +72,6 @@ class GroupSliver extends StatelessWidget {
       itemBuilder: (context, index) {
         final group = groups[index];
         final name = groupName(s, group);
-        final folder = group.key.directory;
         final count = group.count == 0
             ? null
             : Text(
@@ -62,37 +82,13 @@ class GroupSliver extends StatelessWidget {
           key: ValueKey(group.key),
           shape: libraryItemShape,
           onTap: () => onOpen(context, group),
-          leading: Icon(switch (group.key.section) {
-            LibrarySection.artists => Symbols.artist_rounded,
-            LibrarySection.genres => Symbols.piano_rounded,
-            _ =>
-              group.unavailable
-                  ? Symbols.folder_off_rounded
-                  : Symbols.folder_rounded,
-          }),
+          leading: Icon(
+            kind == LibrarySection.artists
+                ? Symbols.artist_rounded
+                : Symbols.piano_rounded,
+          ),
           title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: group.key.directory == null
-              ? null
-              : Text(
-                  group.key.directory!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-          trailing: folder == null
-              ? count
-              : Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (count != null) ...[count, const SizedBox(width: 12)],
-                    ActionMenuButton(
-                      key: ValueKey('folder-menu-$folder'),
-                      tooltip: s.sourceActions,
-                      children: [
-                        ExplorerActions.item(context, folder, folder: true),
-                      ],
-                    ),
-                  ],
-                ),
+          trailing: count,
         );
       },
     );

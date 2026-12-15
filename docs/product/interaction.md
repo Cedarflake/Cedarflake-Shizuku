@@ -25,10 +25,10 @@ components and verify the actual window against the reference at each affected d
   Align the folder-import action with the library tabs.
   Preserve Windows drag, resize, maximize/restore, system menu and window controls. Interactive
   controls remain above the bar's drag background. Now playing uses its own title without a brand.
-- Primary destinations are Home, Library, Folders, Favorites and Playlists. Settings remains
+- Primary destinations are Home, Library, Favorites and Playlists. Settings remains
   an icon-only button with a tooltip at the bottom of the navigation rail. Library groups
-  songs by album, artist and genre. Folders opens registered music sources and owns their
-  scan and recovery actions. Folder entries show their name and original path.
+  songs by album, artist, genre and folder. The Folders tab owns source management,
+  scanning and recovery.
   Rescan and Remove live in the trailing overflow menu
   with Material icons, without a separate action row. Scan progress, Stop and the terminal
   result appear in an application notification centered above the playback bar, independent of the active tab.
@@ -36,10 +36,10 @@ components and verify the actual window against the reference at each affected d
   The File Explorer action opens a source or subfolder directly. On a song or queue row
   it selects the audio file in its containing directory.
   Import remains the rail action.
-  Use a single Library header row with Songs, Albums, Artists and Genres on the left and
+  Use a single Library header row with Songs, Albums, Artists, Genres and Folders on the left and
   the active count and sort menu on the right. Add a navigation and playback row inside
-  albums, artists and genres. Omit a separate Library heading and subtitle.
-  Folder rows use the settings card surface with joined outer corners. Song rows follow the
+  albums, artists, genres and folders. Omit a separate Library heading and subtitle.
+  Song rows follow the
   [personal library layouts](personal-library.md#song-lists). The complete ordered song list is available
   before scrolling. Build rows and load artwork on demand. During a scan, keep the previous
   list usable and refresh it when the scan completes, stops or fails.
@@ -194,16 +194,17 @@ restores keyboard access to the selected rows.
 The tab divider spans the content surface. The first tab label aligns with the start of the
 list. Tab state layers round the upper corners and meet the divider at the bottom.
 
-Songs, artists, genres and folders use flat rows on the content surface. Apply hover,
+Songs, artists and genres use flat rows on the content surface. Apply hover,
 focus and selection highlights to individual rows. Leave space around artwork and text
 inside album and playlist hit targets. Use a square cover with rounded corners above
 a left-aligned, single-line title on the shared surface. Full grids add the artist or
-folder for albums and the song count for playlists. Home keeps two compact columns
-with titles only.
+folder for albums and the song count for playlists. Home shows titles only and fits two to four columns
+of recently added albums to the available width. Recently played fills additional rows
+as the available height increases.
 
 Library subviews share an optically centered empty-state layout with an icon, title and action guidance.
 
-Library and Folders share one catalog and queue. Switching rail destinations, including Settings,
+All library tabs share one catalog and queue. Switching rail destinations, including Settings,
 clears the query, result details and search filters. Keep the active library tab, directory path
 and browsing position. Expanding or collapsing the rail leaves search intact.
 Loading, an empty library, no search results and unavailable sources have separate states and
@@ -212,22 +213,25 @@ controls in a delivered stage.
 
 ### Collections and synchronization
 
-- Folders sits directly below Library on the navigation rail. At the root, show the registered
-  sources. Inside a directory, the path replaces the root heading. Show a dropdown only
+- Folders is the last Library tab. The root grid shows registered sources. Folder tiles
+  show up to four distinct covers. Fill unused cells with music notes or folder icons
+  according to the songs and subfolders in that directory. Keep the name on the left and
+  any warning and menu buttons on the right below the artwork. Hover reveals the full path.
+  Inside a directory, keep the path and actions below the tabs. Show a dropdown only
   when it has direct subfolders. It lists the next level in the current sort order.
   Ancestor and subfolder menus share the same height limit and scroll internally.
   Show the Open in File Explorer arrow on a disk folder's row during hover or keyboard
   focus. Reserve its space so the menu stays still.
   Show only the current folder's songs in the content area when present. Otherwise list
-  the subfolders. Use one header row for Back, breadcrumbs, the visible count, Play all,
-  Shuffle, the contextual locator and sorting. Give the path priority as space narrows.
-  Switch playback actions to icons with tooltips, then hide the count if needed.
+  the subfolders as a grid. Keep the count, locator and sorting beside the tabs. Use one
+  row below for Back, breadcrumbs, Play all and Shuffle. Switch playback actions to icons
+  with tooltips as space narrows.
   Keep the current folder name visible when earlier levels collapse into a menu.
   Selecting a song queues only playable siblings. The two folder actions include playable
   descendants.
 - Album identity combines the album name and containing folder. Order by disc, then track
   number, then title by default. Present explicit multiple credits in each matching group.
-  Keep the chosen order separately for each Library tab and for Folders.
+  Keep the chosen order separately for each Library tab.
 - The search menu always offers one result type (songs by default, albums, artists, genres
   or folders) and one scope (Current or Library). At the top level, select Current by default.
   Both scopes cover the entire catalog there. Inside a collection, default to Library and

@@ -296,7 +296,7 @@ void main() {
         await tap(byKey('search-$choice'));
       }
 
-      await tap(byKey('folders-destination'));
+      await tap(byKey('library-folders-tab'));
       await tester.enterText(field, 'North');
       await finishTransitions(tester);
       await filter('all');
@@ -307,9 +307,9 @@ void main() {
       await filter('albums');
       await tap(find.text('North').first);
       await tap(byKey('settings'));
-      await tap(byKey('folders-destination'));
+      await tap(byKey('library-destination'));
       expect(tester.widget<EditableText>(field).controller.text, isEmpty);
-      await tap(find.text('Music'));
+      await tap(byKey('source-1'));
       final subfolders = byKey('collection-subfolders');
       expect(subfolders, findsOneWidget);
       expect(find.text('CD'), findsNothing);
@@ -330,7 +330,6 @@ void main() {
       expect(ids(), [2]);
       expect(session.snapshot.shuffle, isFalse);
       await tap(byKey('collection-back'));
-      await tap(byKey('library-destination'));
       await tap(byKey('library-albums-tab'));
       expect(find.text('North'), findsNWidgets(2));
       await tap(find.text('North').first);
@@ -358,7 +357,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await finishTransitions(tester);
       expect(byKey('collection-back'), findsOneWidget);
-      await tap(byKey('folders-destination'));
+      await tap(byKey('library-folders-tab'));
       expect(subfolders, findsOneWidget);
       await tap(byKey('library-locate'));
       expect(byKey('track-2').hitTestable(), findsOneWidget);
@@ -368,13 +367,16 @@ void main() {
       await tester.enterText(field, 'Cold');
       await finishTransitions(tester);
       expect(byKey('track-3'), findsOneWidget);
+      await tap(byKey('favorites-destination'));
       await tap(byKey('library-destination'));
       expect(tester.widget<EditableText>(field).controller.text, isEmpty);
+      expect(byKey('track-2'), findsOneWidget);
+      await tap(byKey('library-albums-tab'));
       expect(byKey('track-1'), findsOneWidget);
       expect(byKey('track-3'), findsOneWidget);
       expect(byKey('track-2'), findsNothing);
       expect(byKey('collection-back'), findsOneWidget);
-      await tap(byKey('folders-destination'));
+      await tap(byKey('library-folders-tab'));
       expect(tester.widget<EditableText>(field).controller.text, isEmpty);
       expect(byKey('track-2'), findsOneWidget);
       expect(byKey('track-3'), findsNothing);
@@ -1408,7 +1410,7 @@ void main() {
 
       final queue = position('queue-list');
       final before = library.pixels;
-      await tester.tap(button('folders-destination'));
+      await tester.tap(button('favorites-destination'));
       await finishTransitions(tester);
       await tester.tap(button('library-destination'));
       await finishTransitions(tester);
@@ -1438,7 +1440,7 @@ void main() {
       library.jumpTo(0);
       await finishTransitions(tester);
       expect(button('library-locate'), findsOneWidget);
-      await tester.tap(button('folders-destination'));
+      await tester.tap(button('library-folders-tab'));
       await finishTransitions(tester);
       expect(button('library-locate'), findsNothing);
     },

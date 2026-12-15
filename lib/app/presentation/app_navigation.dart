@@ -36,7 +36,6 @@ class AppNavigationLayout {
           Symbols.library_music_rounded,
           strings.library,
         ),
-        BrowseDestination.folders => (Symbols.folder_rounded, strings.folders),
         BrowseDestination.favorites => (
           Symbols.favorite_rounded,
           strings.favorites,

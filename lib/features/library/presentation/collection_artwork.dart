@@ -148,20 +148,47 @@ class _PlaylistArtworkState extends State<PlaylistArtwork> {
         radius: widget.radius,
       );
     }
+    return CoverMosaic(
+      radius: widget.radius,
+      paths: [for (final track in covers) track.artworkPath!],
+    );
+  }
+}
+
+class CoverMosaic extends StatelessWidget {
+  const CoverMosaic({
+    required this.paths,
+    required this.radius,
+    this.placeholder,
+    super.key,
+  });
+
+  final List<String> paths;
+  final double radius;
+  final IconData Function(int index)? placeholder;
+
+  @override
+  Widget build(BuildContext context) {
+    final gap = placeholder == null ? 0.0 : 1.0;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(widget.radius),
+      borderRadius: BorderRadius.circular(radius),
       child: AspectRatio(
         aspectRatio: 1,
         child: Column(
+          spacing: gap,
           children: [
             for (final start in [0, 2])
               Expanded(
                 child: Row(
+                  spacing: gap,
                   children: [
                     for (final index in [start, start + 1])
                       Expanded(
                         child: CollectionArtwork(
-                          path: covers[index].artworkPath,
+                          path: paths.elementAtOrNull(index),
+                          placeholder:
+                              placeholder?.call(index) ??
+                              Symbols.music_note_rounded,
                           radius: 0,
                           cacheWidth: 180,
                         ),

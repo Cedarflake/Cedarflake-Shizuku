@@ -9,24 +9,15 @@ import 'collection_header.dart';
 class LibraryHeader extends StatelessWidget {
   const LibraryHeader({
     required this.browser,
-    required this.sourceCount,
     required this.locateButton,
     required this.enabled,
-    required this.playCollection,
     super.key,
   });
   final LibraryBrowser browser;
   final Widget locateButton;
-  final int sourceCount;
   final bool enabled;
-  final ValueChanged<LibrarySelection>? playCollection;
 
-  static const tabs = [
-    LibrarySection.songs,
-    LibrarySection.albums,
-    LibrarySection.artists,
-    LibrarySection.genres,
-  ];
+  static const tabs = LibrarySection.values;
 
   String _count(AppLocalizations s) {
     final results = browser.results;
@@ -42,9 +33,7 @@ class LibraryHeader extends StatelessWidget {
       LibrarySection.albums => s.albumCount(results.groups.length),
       LibrarySection.artists => s.artistCount(results.groups.length),
       LibrarySection.genres => s.genreCount(results.groups.length),
-      LibrarySection.folders => s.folderCount(
-        browser.searching ? results.groups.length : sourceCount,
-      ),
+      LibrarySection.folders => s.folderCount(results.groups.length),
       LibrarySection.songs => s.groupCount(results.songs.length),
     };
   }
@@ -53,7 +42,6 @@ class LibraryHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final inFolder = browser.current?.key.section == LibrarySection.folders;
     final count = !enabled || browser.failed || browser.loading
         ? null
         : Padding(
@@ -67,28 +55,22 @@ class LibraryHeader extends StatelessWidget {
             ),
           );
 
+    final heading = _heading(context, s);
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
     return PanelHeader(
-      child: Row(
-        children: [
-          Expanded(
-            child: inFolder
-                ? Padding(
-                    padding: const EdgeInsetsDirectional.only(start: 12),
-                    child: CollectionHeader(
-                      browser: browser,
-                      onPlay: playCollection,
-                      count: count,
-                    ),
-                  )
-                : _heading(context, s),
-          ),
-          if (enabled) ...[
-            if (!inFolder) ?count,
-            locateButton,
-            LibrarySortMenu(browser: browser),
-            const SizedBox(width: 16),
+      child: LayoutBuilder(
+        builder: (context, box) => Row(
+          children: [
+            Expanded(child: heading),
+            if (enabled) ...[
+              if (browser.searching || box.maxWidth >= 320 + 180 * scale)
+                ?count,
+              locateButton,
+              LibrarySortMenu(browser: browser),
+              const SizedBox(width: 16),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -100,13 +82,13 @@ class LibraryHeader extends StatelessWidget {
   }
 
   Widget _heading(BuildContext context, AppLocalizations s) {
-    if (browser.searching || browser.section == LibrarySection.folders) {
+    if (browser.searching) {
       return Padding(
         padding: const EdgeInsetsDirectional.only(start: 24),
         child: Align(
           alignment: AlignmentDirectional.centerStart,
           child: Text(
-            browser.searching ? _resultTitle(s) : s.folders,
+            _resultTitle(s),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.titleLarge,

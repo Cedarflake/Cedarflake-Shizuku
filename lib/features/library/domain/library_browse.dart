@@ -39,6 +39,9 @@ class LibraryGroup {
   String? artist;
   int count = 0;
   bool unavailable = true;
+  bool hasDirectSongs = false;
+  bool hasSubfolders = false;
+  late final List<String> folderCovers = [];
 
   void add(TrackSummary track) {
     count++;
@@ -50,6 +53,25 @@ class LibraryGroup {
     } else if (credit != null && artist != credit) {
       artist = null;
     }
+  }
+}
+
+// Keep deduplication keys in the query worker, out of the published groups.
+class _Folder {
+  _Folder(CollectionKey key, String title) : group = LibraryGroup(key, title);
+
+  final LibraryGroup group;
+  final _keys = <String>{};
+
+  void add(TrackSummary track, {required bool direct}) {
+    group.add(track);
+    group.hasDirectSongs |= direct;
+    group.hasSubfolders |= !direct;
+    final path = track.artworkPath;
+    final covers = group.folderCovers;
+    if (covers.length == 4 || path == null || path.isEmpty) return;
+    if (covers.contains(path) || !_keys.add(track.artworkKey ?? path)) return;
+    covers.add(path);
   }
 }
 
@@ -100,9 +122,6 @@ class LibraryQuery {
   bool get isFolder => group?.section == LibrarySection.folders;
 
   LibraryResults evaluate(LibrarySnapshot catalog) {
-    if (isRoot && section == LibrarySection.folders) {
-      return const LibraryResults();
-    }
     if (isRoot &&
         section == LibrarySection.songs &&
         sort.order == TrackOrder.title &&
@@ -120,6 +139,7 @@ class LibraryQuery {
     final songs = <TrackSummary>[];
     final descendants = <TrackSummary>[];
     final groups = <CollectionKey, LibraryGroup>{};
+    final folders = <CollectionKey, _Folder>{};
     final albumTrackIds = <CollectionKey, List<int>>{};
     final folder = isFolder ? group!.directory : null;
     final folderPrefix = folder == null
@@ -130,8 +150,8 @@ class LibraryQuery {
               .toLowerCase();
     final kind = group?.section ?? section;
     final tracks = _withinScope(catalog.tracks);
-    if (isSearch && kind == LibrarySection.folders) {
-      _searchFolders(catalog, tracks, matches, groups);
+    if (group == null && kind == LibrarySection.folders) {
+      _folders(catalog, tracks, matches, folders);
     } else {
       for (final track in tracks) {
         if (folderPrefix != null) {
@@ -149,10 +169,15 @@ class LibraryQuery {
           } else {
             final path = track.path.substring(0, separator);
             final key = folderKey(group!.sourceId!, path);
-            (groups[key] ??= LibraryGroup(
+            final child = folders[key] ??= _Folder(
               key,
               p.windows.basename(path),
-            )).add(track);
+            );
+            child.add(
+              track,
+              direct:
+                  track.path.indexOf(p.windows.separator, separator + 1) < 0,
+            );
           }
           continue;
         }
@@ -194,7 +219,10 @@ class LibraryQuery {
         }
       }
     }
-    final listing = groups.values.toList();
+    final listing = [
+      ...groups.values,
+      for (final folder in folders.values) folder.group,
+    ];
     listing.sort((a, b) {
       if ((a.title == null) != (b.title == null)) {
         return a.title == null ? 1 : -1;
@@ -213,20 +241,20 @@ class LibraryQuery {
     );
   }
 
-  void _searchFolders(
+  void _folders(
     LibrarySnapshot catalog,
     Iterable<TrackSummary> tracks,
     bool Function(String?) matches,
-    Map<CollectionKey, LibraryGroup> groups,
+    Map<CollectionKey, _Folder> folders,
   ) {
     final roots = {for (final source in catalog.sources) source.id: source};
-    final known = <(int, String)>{};
-    void consider(int id, String path) {
-      final title = p.windows.basename(path);
-      if (!matches(title)) return;
+    final inDirectory = scope?.section == LibrarySection.folders;
+    _Folder? consider(int id, String path) {
       final key = folderKey(id, path);
-      groups[key] = LibraryGroup(key, title)
-        ..unavailable = roots[id]?.state == SourceScanState.unavailable;
+      if (folders[key] case final existing?) return existing;
+      final title = p.windows.basename(path);
+      if (isSearch && !matches(title)) return null;
+      return folders[key] = _Folder(key, title);
     }
 
     if (scope == null) {
@@ -234,23 +262,40 @@ class LibraryQuery {
         consider(source.id, source.path);
       }
     }
-    // A scoped search must not expose parent paths above its starting folder.
+    // Resolve matching ancestors once per directory, then feed songs to
+    // those matches in catalog order, including later songs from the same path.
+    final known = <(int, String), List<(_Folder, bool)>>{};
     for (final track in tracks) {
       final id = track.sourceId;
       if (id == null) continue;
-      final inDirectory = scope?.section == LibrarySection.folders;
       final root = inDirectory ? scope!.directory : roots[id]?.path;
       if (root == null) continue;
-      var path = p.windows.dirname(track.path);
-      while (known.add((id, path))) {
-        if (p.windows.equals(root, path)) {
-          if (scope != null && !inDirectory) consider(id, path);
-          break;
+      final directory = p.windows.dirname(track.path);
+      final parents = known.putIfAbsent((id, directory), () {
+        if (!p.windows.isWithin(root, track.path)) return const [];
+        final found = <(_Folder, bool)>[];
+        if (!inDirectory) {
+          if (consider(id, root) case final source?) {
+            found.add((source, p.windows.equals(directory, root)));
+          }
         }
-        if (!p.windows.isWithin(root, path)) break;
-        consider(id, path);
-        path = p.windows.dirname(path);
+        var path = directory;
+        while (isSearch && p.windows.isWithin(root, path)) {
+          if (consider(id, path) case final match?) {
+            found.add((match, path == directory));
+          }
+          path = p.windows.dirname(path);
+        }
+        return found;
+      });
+      for (final (folder, direct) in parents) {
+        folder.add(track, direct: direct);
       }
+    }
+    for (final folder in folders.values) {
+      folder.group.unavailable =
+          roots[folder.group.key.sourceId]?.state ==
+          SourceScanState.unavailable;
     }
   }
 
@@ -290,12 +335,6 @@ int compareTrackTitles(TrackSummary a, TrackSummary b) {
 }
 
 extension LibraryOrdering on LibrarySort {
-  int compareSources(SourceSummary a, SourceSummary b) {
-    final name = _text(p.windows.basename(a.path), p.windows.basename(b.path));
-    final stable = name != 0 ? name : _text(a.path, b.path);
-    return descending ? -stable : stable;
-  }
-
   int compareTracks(TrackSummary a, TrackSummary b) {
     final value = switch (order) {
       TrackOrder.title => 0,

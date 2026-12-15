@@ -130,12 +130,10 @@ class CollectionHeader extends StatelessWidget {
   const CollectionHeader({
     required this.browser,
     required this.onPlay,
-    this.count,
     super.key,
   });
   final LibraryBrowser browser;
   final ValueChanged<LibrarySelection>? onPlay;
-  final Widget? count;
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
@@ -146,9 +144,6 @@ class CollectionHeader extends StatelessWidget {
             ? browser.results.songs
             : browser.results.descendants;
         final album = browser.current?.key.section == LibrarySection.albums;
-        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-        // Keep space for the path after the rail, queue and trailing actions.
-        final showCount = count != null && box.maxWidth >= 320 + 180 * scale;
         return Row(
           children: [
             IconButton(
@@ -158,7 +153,6 @@ class CollectionHeader extends StatelessWidget {
               icon: const Icon(Symbols.arrow_back_rounded),
             ),
             Expanded(child: _Breadcrumbs(browser: browser)),
-            if (showCount) ?count,
             const SizedBox(width: 8),
             CollectionActions(
               availableWidth: box.maxWidth,

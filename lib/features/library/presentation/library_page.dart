@@ -108,10 +108,10 @@ class _LibraryPageState extends State<LibraryPage> {
         final index = LibraryHeader.tabs.indexOf(browser.section);
         Widget content(Widget body) =>
             tabbed ? _LibraryTabs(index: index, body: body) : body;
-        final albumGrid =
+        final kind = browser.results.groups.firstOrNull?.key.section;
+        final grid =
             browser.results.songs.isEmpty &&
-            browser.results.groups.firstOrNull?.key.section ==
-                LibrarySection.albums;
+            (kind == LibrarySection.albums || kind == LibrarySection.folders);
         final page = SongSelection(
           scope: (
             browser.destination,
@@ -132,15 +132,11 @@ class _LibraryPageState extends State<LibraryPage> {
                       toolbar ??
                       LibraryHeader(
                         browser: browser,
-                        sourceCount: data.sources.length,
                         locateButton: _locateButton(s),
                         enabled: loaded && !empty,
-                        playCollection: widget.playCollection,
                       ),
                 ),
-                if (toolbar == null &&
-                    detail != null &&
-                    detail != LibrarySection.folders)
+                if (toolbar == null && detail != null)
                   Padding(
                     padding: const EdgeInsetsDirectional.only(
                       start: 12,
@@ -154,7 +150,7 @@ class _LibraryPageState extends State<LibraryPage> {
                     ),
                   )
                 else
-                  SizedBox(height: albumGrid ? 8 : 12),
+                  SizedBox(height: grid ? 8 : 12),
                 Expanded(
                   child: content(
                     BrowseTransition(
@@ -173,7 +169,7 @@ class _LibraryPageState extends State<LibraryPage> {
                         padding: waiting || browser.loading
                             ? const EdgeInsets.symmetric(horizontal: 24)
                             : ShizukuScrollBehavior.contentPadding(
-                                horizontal: albumGrid ? 16 : 12,
+                                horizontal: grid ? 16 : 12,
                               ),
                         child: ScrollTooltipDismissal(
                           child: waiting || browser.loading
@@ -249,7 +245,8 @@ class _LibraryPageState extends State<LibraryPage> {
         browser.section == LibrarySection.folders) {
       final busy = widget.selectingFolder || !controller.canMutate;
       return LibrarySourcesView(
-        sources: browser.sources,
+        sources: data.sources,
+        groups: results.groups,
         onOpen: (source) => browser.open(
           LibraryGroup(
             folderKey(source.id, source.path),

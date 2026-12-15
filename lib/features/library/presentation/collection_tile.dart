@@ -1,18 +1,21 @@
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/presentation/action_menu_button.dart';
 import '../domain/library_browse.dart';
 import 'collection_artwork.dart';
 
-/// Albums and playlists use identical column, cover and caption geometry.
+/// The caption leaves space for either two lines or a row of folder actions.
 class CollectionGrid extends StatelessWidget {
   const CollectionGrid({
     required this.itemCount,
     required this.itemBuilder,
+    this.withActions = false,
     super.key,
   });
   final int itemCount;
   final IndexedWidgetBuilder itemBuilder;
+  final bool withActions;
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +23,10 @@ class CollectionGrid extends StatelessWidget {
     final scale = MediaQuery.textScalerOf(context);
     double line(TextStyle style) =>
         scale.scale(style.fontSize!) * (style.height ?? 1.3);
-    final labels = line(styles.titleSmall!) + line(styles.bodySmall!) + 12;
+    final title = line(styles.titleSmall!);
+    final labels = withActions
+        ? title.clamp(ActionMenuButton.extent, double.infinity)
+        : title + line(styles.bodySmall!) + 12;
     final tiles = SliverChildBuilderDelegate(
       itemBuilder,
       childCount: itemCount,
@@ -32,9 +38,14 @@ class CollectionGrid extends StatelessWidget {
           124.0,
           200.0,
         );
-        final columns = ((box.crossAxisExtent + gap) / (maxSide + gap))
-            .ceil()
-            .clamp(1, 1000);
+        final available = box.crossAxisExtent + gap;
+        // Keep space for the name beside both source actions.
+        final minWidth = (2 * ActionMenuButton.extent + 16 + scale.scale(56))
+            .clamp(168.0, maxSide < 168 ? 168.0 : maxSide);
+        final limit = withActions
+            ? (available ~/ (minWidth + gap)).clamp(1, 1000)
+            : 1000;
+        final columns = (available / (maxSide + gap)).ceil().clamp(1, limit);
         final side = (box.crossAxisExtent + gap) / columns - gap;
         return SliverGrid(
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -57,6 +68,8 @@ class CollectionTile extends StatelessWidget {
     required this.onOpen,
     this.subtitle,
     this.heroTag,
+    this.trailing,
+    this.unavailable = false,
     super.key,
   });
 
@@ -67,7 +80,9 @@ class CollectionTile extends StatelessWidget {
     this.subtitle,
     bool shareCover = true,
     super.key,
-  }) : heroTag = shareCover ? album.key : null,
+  }) : trailing = null,
+       unavailable = false,
+       heroTag = shareCover ? album.key : null,
        artwork = CollectionArtwork(
          path: album.artwork,
          radius: coverRadius,
@@ -81,11 +96,21 @@ class CollectionTile extends StatelessWidget {
   final String title;
   final String? subtitle;
   final Object? heroTag;
+  final Widget? trailing;
+  final bool unavailable;
   final ValueChanged<BuildContext> onOpen;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final caption = Text(
+      title,
+      style: unavailable
+          ? theme.textTheme.titleSmall?.copyWith(color: theme.disabledColor)
+          : theme.textTheme.titleSmall,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
     return InkWell(
       onTap: () => onOpen(context),
       borderRadius: BorderRadius.circular(radius),
@@ -101,15 +126,20 @@ class CollectionTile extends StatelessWidget {
                 curve: Curves.easeInOutCubicEmphasized,
                 child: artwork,
               )
+            else if (unavailable)
+              Opacity(opacity: .5, child: artwork)
             else
               artwork,
-            const SizedBox(height: 8),
-            Text(
-              title,
-              style: theme.textTheme.titleSmall,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
+            if (trailing == null) const SizedBox(height: 8),
+            if (trailing case final actions?)
+              Row(
+                children: [
+                  Expanded(child: caption),
+                  actions,
+                ],
+              )
+            else
+              caption,
             if (subtitle case final caption?) ...[
               const SizedBox(height: 2),
               Text(
@@ -126,4 +156,47 @@ class CollectionTile extends StatelessWidget {
       ),
     );
   }
+}
+
+class FolderTile extends StatelessWidget {
+  const FolderTile({
+    required this.group,
+    required this.actions,
+    required this.onOpen,
+    this.status,
+    super.key,
+  });
+
+  final LibraryGroup group;
+  final Widget actions;
+  final VoidCallback onOpen;
+  final String? status;
+
+  IconData _placeholder(int index) {
+    if (group.unavailable) return Symbols.folder_off_rounded;
+    final slot = index - group.folderCovers.length;
+    if (group.hasDirectSongs && (!group.hasSubfolders || slot.isEven)) {
+      return Symbols.music_note_rounded;
+    }
+    return Symbols.folder_rounded;
+  }
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: group.key.directory!,
+    child: CollectionTile(
+      title: group.title!,
+      unavailable: group.unavailable,
+      artwork: Semantics(
+        label: status,
+        child: CoverMosaic(
+          paths: group.folderCovers,
+          radius: CollectionTile.coverRadius,
+          placeholder: _placeholder,
+        ),
+      ),
+      trailing: actions,
+      onOpen: (_) => onOpen(),
+    ),
+  );
 }

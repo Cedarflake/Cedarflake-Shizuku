@@ -15,11 +15,10 @@ abstract interface class LibrarySortStore {
 enum BrowseDestination {
   home,
   library,
-  folders,
   favorites,
   playlists;
 
-  bool get personal => this == home || this == favorites || this == playlists;
+  bool get personal => this != library;
 }
 
 class _SearchState {
@@ -67,11 +66,8 @@ class LibraryBrowser extends ChangeNotifier {
   LibraryResults results = const LibraryResults();
 
   BrowseDestination get destination => _destination;
-  LibrarySection get section => switch (_destination) {
-    BrowseDestination.folders => LibrarySection.folders,
-    BrowseDestination.library => _libraryTab,
-    _ => LibrarySection.songs,
-  };
+  LibrarySection get section =>
+      _destination.personal ? LibrarySection.songs : _libraryTab;
   String get text => _search.text;
   bool get searching => text.isNotEmpty;
   List<LibraryGroup> get path => searching
@@ -91,8 +87,6 @@ class LibraryBrowser extends ChangeNotifier {
   LibrarySection get sortScope =>
       current?.key.section ?? (searching ? searchType : section);
   LibrarySort get sort => _orders[sortScope]!;
-  List<SourceSummary> get sources =>
-      [..._library.snapshot.sources]..sort(sort.compareSources);
 
   LibrarySelection? selectAll({required bool shuffle}) => loading || failed
       ? null
@@ -167,7 +161,6 @@ class LibraryBrowser extends ChangeNotifier {
 
   void selectTab(LibrarySection tab) {
     assert(_destination == BrowseDestination.library && !searching);
-    assert(tab != LibrarySection.folders);
     if (section == tab) return;
     _search.currentOnly = null;
     _libraryTab = tab;
@@ -290,10 +283,9 @@ class LibraryBrowser extends ChangeNotifier {
     final cached = _reuse(query);
     final simple =
         query.isRoot &&
-        (section == LibrarySection.folders ||
-            (section == LibrarySection.songs &&
-                sort.order == TrackOrder.title &&
-                !sort.descending));
+        section == LibrarySection.songs &&
+        sort.order == TrackOrder.title &&
+        !sort.descending;
     if (cached != null || simple || _catalog.total < _workerThreshold) {
       _publish(query, cached ?? query.evaluate(_catalog));
     } else {

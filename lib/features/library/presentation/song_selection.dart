@@ -125,7 +125,7 @@ class SongSelectionState extends State<SongSelection> {
       child: Focus(
         focusNode: _focus,
         skipTraversal: true,
-        autofocus: true,
+        autofocus: widget.tracks.isNotEmpty,
         child: widget.builder(this, active ? _toolbar(context) : null),
       ),
     );
