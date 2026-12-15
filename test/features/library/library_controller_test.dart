@@ -1,11 +1,55 @@
 import 'dart:async';
 
+import 'package:cedarflake_shizuku/features/library/application/library_browser.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_controller.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_gateway.dart';
+import 'package:cedarflake_shizuku/features/library/domain/library_browse.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('revisiting albums respects sorting and a refreshed catalog', () async {
+    TrackSummary song(int id, String album, int number) => TrackSummary(
+      id: id,
+      sourceId: 1,
+      path: 'C:/Music/$id.flac',
+      title: 'Track $id',
+      album: album,
+      trackNumber: number,
+    );
+    final gateway = _Gateway()
+      ..onSnapshot = () async => LibrarySnapshot(
+        tracks: [song(1, 'A', 2), song(2, 'A', 1), song(3, 'B', 1)],
+      );
+    final controller = LibraryController(() async => gateway);
+    await controller.initialize();
+    final browser = LibraryBrowser(controller, null);
+    addTearDown(() async {
+      browser.dispose();
+      await controller.retire();
+      controller.dispose();
+    });
+
+    browser.selectTab(LibrarySection.albums);
+    browser.open(browser.results.groups.first);
+    expect(browser.results.songs.map((t) => t.id), [2, 1]);
+    browser.backTo(0);
+    browser.reorder((order: TrackOrder.sequence, descending: true));
+    expect(browser.results.groups.map((g) => g.title), ['B', 'A']);
+    browser.open(browser.results.groups.last);
+    expect(browser.results.songs.map((t) => t.id), [1, 2]);
+    browser.backTo(0);
+
+    browser.navigate(BrowseDestination.home);
+    gateway.onSnapshot = () async =>
+        LibrarySnapshot(tracks: [song(1, 'C', 1), song(4, 'A', 1)]);
+    await controller.refresh();
+    browser.navigate(BrowseDestination.library);
+    expect(browser.results.groups.map((g) => g.title), ['C', 'A']);
+    browser.open(browser.results.groups.last);
+    expect(browser.results.songs.single.id, 4);
+  });
+
   test('a stale refresh cannot replace the latest collection', () async {
     final gateway = _Gateway();
     final controller = LibraryController(() async => gateway);

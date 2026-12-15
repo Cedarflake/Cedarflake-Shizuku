@@ -78,6 +78,17 @@ class _SongTileState extends State<SongTile> {
 
   @override
   Widget build(BuildContext context) {
+    // Reuse the row while a rail or queue animation stays in one width range.
+    final largeType = MediaQuery.textScalerOf(context).scale(14) > 22;
+    Widget row({bool cramped = true, bool heart = true, bool status = true}) =>
+        Builder(
+          builder: (context) =>
+              _tile(context, cramped: cramped, heart: heart, status: status),
+        );
+    late final regular = row(cramped: false);
+    late final compact = row();
+    late final withoutHeart = row(heart: false);
+    late final minimal = row(heart: false, status: false);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 1),
       child: Focus(
@@ -90,7 +101,14 @@ class _SongTileState extends State<SongTile> {
             type: MaterialType.transparency,
             child: GestureDetector(
               onSecondaryTapUp: _openMenu,
-              child: LayoutBuilder(builder: _tile),
+              child: LayoutBuilder(
+                builder: (context, bounds) => switch (bounds.maxWidth) {
+                  < 350 => minimal,
+                  < 360 => withoutHeart,
+                  < 404 => compact,
+                  _ => largeType ? compact : regular,
+                },
+              ),
             ),
           ),
         ),
@@ -98,16 +116,18 @@ class _SongTileState extends State<SongTile> {
     );
   }
 
-  Widget _tile(BuildContext context, BoxConstraints bounds) {
+  Widget _tile(
+    BuildContext context, {
+    required bool cramped,
+    required bool heart,
+    required bool status,
+  }) {
     final track = widget.track;
     final selection = widget.selection;
     final actions = SongActions.of(context);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final s = AppLocalizations.of(context);
-    final cramped =
-        bounds.maxWidth < 404 ||
-        MediaQuery.textScalerOf(context).scale(14) > 22;
     final current = actions.isCurrent(track);
     final selected = selection.contains(track.id);
     final textColor = !track.playable
@@ -184,8 +204,8 @@ class _SongTileState extends State<SongTile> {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (bounds.maxWidth >= 360) _heart(actions, colors, s),
-          if (bounds.maxWidth >= 350)
+          if (heart) _heart(actions, colors, s),
+          if (status)
             SizedBox(
               width: cramped ? 52 : 60,
               child: Center(child: _status(canRetry, theme, s)),

@@ -21,6 +21,10 @@ class CollectionGrid extends StatelessWidget {
     double line(TextStyle style) =>
         scale.scale(style.fontSize!) * (style.height ?? 1.3);
     final labels = line(styles.titleSmall!) + line(styles.bodySmall!) + 12;
+    final tiles = SliverChildBuilderDelegate(
+      itemBuilder,
+      childCount: itemCount,
+    );
     return SliverLayoutBuilder(
       builder: (context, box) {
         const gap = CollectionTile.gap;
@@ -32,15 +36,14 @@ class CollectionGrid extends StatelessWidget {
             .ceil()
             .clamp(1, 1000);
         final side = (box.crossAxisExtent + gap) / columns - gap;
-        return SliverGrid.builder(
+        return SliverGrid(
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: columns,
             crossAxisSpacing: gap,
             mainAxisSpacing: gap,
             mainAxisExtent: side + labels,
           ),
-          itemCount: itemCount,
-          itemBuilder: itemBuilder,
+          delegate: tiles,
         );
       },
     );

@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:material_ui/material_ui.dart';
 
 bool reduceBrowseMotion(BuildContext context) =>
@@ -46,28 +47,8 @@ class BrowseSwap extends StatelessWidget {
         children: [
           // A resize can cross the same breakpoint repeatedly before settling.
           if (previous.lastOrNull case final outgoing?)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: ExcludeFocus(
-                  child: ExcludeSemantics(
-                    child: HeroMode(
-                      enabled: false,
-                      child: resize
-                          ? OverflowBox(
-                              alignment: alignment,
-                              minWidth: 0,
-                              maxWidth: slideTabs ? null : double.infinity,
-                              minHeight: 0,
-                              maxHeight: double.infinity,
-                              child: outgoing,
-                            )
-                          : Align(alignment: alignment, child: outgoing),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ?current,
+            _layer(outgoing, outgoing: true),
+          if (current != null) _layer(current, outgoing: false),
         ],
       ),
       child: KeyedSubtree(key: ValueKey<Object>(identity), child: child),
@@ -82,6 +63,43 @@ class BrowseSwap extends StatelessWidget {
       child: clipBehavior == Clip.none
           ? content
           : ClipRect(clipBehavior: clipBehavior, child: content),
+    );
+  }
+
+  // Keep the switcher's key and element path when a section starts leaving.
+  // Only the incoming layer contributes to the size of the stack.
+  Widget _layer(Widget transition, {required bool outgoing}) {
+    if (!resize && !outgoing) return transition;
+    final inset = outgoing ? 0.0 : null;
+    return Positioned(
+      key: transition.key,
+      top: inset,
+      bottom: inset,
+      left: inset,
+      right: inset,
+      child: IgnorePointer(
+        ignoring: outgoing,
+        child: ExcludeFocus(
+          excluding: outgoing,
+          child: ExcludeSemantics(
+            excluding: outgoing,
+            child: HeroMode(
+              enabled: !outgoing,
+              child: resize
+                  ? OverflowBox(
+                      alignment: alignment,
+                      fit: OverflowBoxFit.deferToChild,
+                      minWidth: inset,
+                      maxWidth: outgoing && !slideTabs ? double.infinity : null,
+                      minHeight: inset,
+                      maxHeight: outgoing ? double.infinity : null,
+                      child: transition,
+                    )
+                  : Align(alignment: alignment, child: transition),
+            ),
+          ),
+        ),
+      ),
     );
   }
 

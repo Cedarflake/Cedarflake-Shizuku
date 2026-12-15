@@ -58,80 +58,80 @@ class _HomePageState extends State<HomePage> {
     final session = widget.session;
     final recent = lists.recent.take(5).toList();
     final added = lists.newestAlbums.take(4).toList();
-    return LayoutBuilder(
-      builder: (context, box) {
-        final wide =
-            box.maxWidth >= MediaQuery.textScalerOf(context).scale(765);
-        final showRecent = wide || !_showAdded;
-        return SongSelection(
-          tracks: showRecent ? recent : const [],
-          builder: (selection, toolbar) {
-            final recentView = _RecentSongs(
-              tracks: recent,
-              selection: selection,
-            );
-            final gallery = _RecentAlbums(
-              paired: wide,
-              groups: added,
-              onOpen: (tile, group) {
-                if (wide) setState(() => _showAdded = true);
-                openAlbum(tile, group);
-              },
-            );
-            Widget more(bool added) => TextButton(
-              onPressed: (added ? lists.added : lists.recent).isEmpty
-                  ? null
-                  : () => setState(
-                      () => _view = added ? _HomeView.added : _HomeView.recent,
-                    ),
-              child: Text(
-                s.viewAll,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+    final breakpoint = MediaQuery.textScalerOf(context).scale(765);
+    Widget overview(bool wide) {
+      final showRecent = wide || !_showAdded;
+      return SongSelection(
+        tracks: showRecent ? recent : const [],
+        builder: (selection, toolbar) {
+          final recentView = _RecentSongs(tracks: recent, selection: selection);
+          final gallery = _RecentAlbums(
+            paired: wide,
+            groups: added,
+            onOpen: (tile, group) {
+              if (wide) setState(() => _showAdded = true);
+              openAlbum(tile, group);
+            },
+          );
+          Widget more(bool added) => TextButton(
+            onPressed: (added ? lists.added : lists.recent).isEmpty
+                ? null
+                : () => setState(
+                    () => _view = added ? _HomeView.added : _HomeView.recent,
+                  ),
+            child: Text(
+              s.viewAll,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          );
+          return Column(
+            children: [
+              AnimatedSize(
+                alignment: Alignment.topCenter,
+                curve: Easing.standard,
+                duration: reduceBrowseMotion(context)
+                    ? Duration.zero
+                    : Durations.short3,
+                child: toolbar ?? const SizedBox.shrink(),
               ),
-            );
-            return Column(
-              children: [
-                AnimatedSize(
-                  alignment: Alignment.topCenter,
-                  curve: Easing.standard,
-                  duration: reduceBrowseMotion(context)
-                      ? Duration.zero
-                      : Durations.short3,
-                  child: toolbar ?? const SizedBox.shrink(),
-                ),
-                Expanded(
-                  child: ScrollTooltipDismissal(
-                    child: SingleChildScrollView(
-                      key: const PageStorageKey('home-contents'),
-                      padding: ShizukuScrollBehavior.contentPadding(
-                        horizontal: 16,
-                        top: 16,
-                        bottom: 18,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (session != null &&
-                              session.playback.snapshot.track != null) ...[
-                            ListenableBuilder(
-                              listenable: session.playback.controls,
-                              builder: (context, _) =>
-                                  _ResumeCard(session: session, wide: wide),
-                            ),
-                            const SizedBox(height: 6),
-                          ],
-                          _sections(context, wide, recentView, gallery, more),
+              Expanded(
+                child: ScrollTooltipDismissal(
+                  child: SingleChildScrollView(
+                    key: const PageStorageKey('home-contents'),
+                    padding: ShizukuScrollBehavior.contentPadding(
+                      horizontal: 16,
+                      top: 16,
+                      bottom: 18,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (session != null &&
+                            session.playback.snapshot.track != null) ...[
+                          ListenableBuilder(
+                            listenable: session.playback.controls,
+                            builder: (context, _) =>
+                                _ResumeCard(session: session, wide: wide),
+                          ),
+                          const SizedBox(height: 6),
                         ],
-                      ),
+                        _sections(context, wide, recentView, gallery, more),
+                      ],
                     ),
                   ),
                 ),
-              ],
-            );
-          },
-        );
-      },
+              ),
+            ],
+          );
+        },
+      );
+    }
+
+    late final narrow = overview(false);
+    late final wide = overview(true);
+    return LayoutBuilder(
+      builder: (context, box) => box.maxWidth >= breakpoint ? wide : narrow,
     );
   }
 
@@ -440,6 +440,14 @@ class _RecentAlbums extends StatelessWidget {
         ),
       );
     }
+    final tiles = [
+      for (final group in groups)
+        CollectionTile.album(
+          album: group,
+          title: groupName(s, group),
+          onOpen: (tile) => onOpen(tile, group),
+        ),
+    ];
     return LayoutBuilder(
       builder: (context, box) {
         const gap = CollectionTile.gap;
@@ -455,15 +463,11 @@ class _RecentAlbums extends StatelessWidget {
               spacing: gap,
               runSpacing: gap,
               children: [
-                for (final group in groups)
+                for (final (index, tile) in tiles.indexed)
                   SizedBox(
-                    key: ValueKey(group.key),
+                    key: ValueKey(groups[index].key),
                     width: width,
-                    child: CollectionTile.album(
-                      album: group,
-                      title: groupName(s, group),
-                      onOpen: (tile) => onOpen(tile, group),
-                    ),
+                    child: tile,
                   ),
               ],
             ),

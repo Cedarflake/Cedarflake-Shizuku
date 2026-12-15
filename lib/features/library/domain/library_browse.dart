@@ -58,10 +58,14 @@ class LibraryResults {
     this.songs = const [],
     this.descendants = const [],
     this.groups = const [],
+    this.albumTrackIds = const {},
   });
   final List<TrackSummary> songs;
   final List<TrackSummary> descendants;
   final List<LibraryGroup> groups;
+  // Only the album tab builds this index. Keep IDs instead of copying the
+  // whole catalog back from the query isolate.
+  final Map<CollectionKey, List<int>> albumTrackIds;
   bool get empty => songs.isEmpty && groups.isEmpty;
 
   LibrarySelection select(TrackSummary song, {String? origin}) =>
@@ -116,6 +120,7 @@ class LibraryQuery {
     final songs = <TrackSummary>[];
     final descendants = <TrackSummary>[];
     final groups = <CollectionKey, LibraryGroup>{};
+    final albumTrackIds = <CollectionKey, List<int>>{};
     final folder = isFolder ? group!.directory : null;
     final folderPrefix = folder == null
         ? null
@@ -182,6 +187,9 @@ class LibraryQuery {
             if (key == group) songs.add(track);
           } else {
             (groups[key] ??= LibraryGroup(key, name)).add(track);
+            if (isRoot && kind == LibrarySection.albums) {
+              (albumTrackIds[key] ??= []).add(track.id);
+            }
           }
         }
       }
@@ -200,6 +208,7 @@ class LibraryQuery {
     return LibraryResults(
       songs: songs,
       groups: listing,
+      albumTrackIds: albumTrackIds,
       descendants: descendants,
     );
   }

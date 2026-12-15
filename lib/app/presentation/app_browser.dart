@@ -82,7 +82,12 @@ class _AppBrowserState extends State<AppBrowser>
       ),
     ]),
   );
-  VoidCallback? _pendingNavigation;
+  // The rail responds to the tap immediately. The page follows at the
+  // transparent point, without rebuilding the rest of the window.
+  late final _railSelection = ValueNotifier<BrowseDestination?>(
+    _browser.destination,
+  );
+  final _leaving = ValueNotifier(false);
 
   bool _settings = false;
   bool _picking = false;
@@ -112,38 +117,37 @@ class _AppBrowserState extends State<AppBrowser>
   }
 
   void _navigate(BrowseDestination? destination) {
-    if (destination == (_settings ? null : _browser.destination) &&
-        _pendingNavigation == null) {
-      return;
-    }
-    void change() {
-      if (destination == null) {
-        _browser.resetSearch();
-        _search.clear();
-      } else if (destination != _browser.destination) {
-        _browser.navigate(destination);
-        _search.clear();
-      }
-      _settings = destination == null;
-    }
-
+    if (destination == _railSelection.value) return;
+    _railSelection.value = destination;
     if (MediaQuery.disableAnimationsOf(context) ||
         MediaQuery.reduceMotionOf(context)) {
-      _pendingNavigation = null;
+      _leaving.value = false;
       _navigationMotion.value = 1;
-      setState(change);
+      _showSelection();
       return;
     }
-    final leaving = _pendingNavigation != null;
-    setState(() => _pendingNavigation = change);
-    if (!leaving) _navigationMotion.forward(from: (1 - _opacity.value) / 3);
+    if (_leaving.value) return;
+    _leaving.value = true;
+    _navigationMotion.forward(from: (1 - _opacity.value) / 3);
   }
 
   void _commitDestination() {
-    final change = _pendingNavigation;
-    if (change == null || _navigationMotion.value < 1 / 3) return;
-    _pendingNavigation = null;
-    setState(change);
+    if (!_leaving.value || _navigationMotion.value < 1 / 3) return;
+    _leaving.value = false;
+    _showSelection();
+  }
+
+  void _showSelection() {
+    final destination = _railSelection.value;
+    if (destination == null) {
+      _browser.resetSearch();
+      _search.clear();
+    } else if (destination != _browser.destination) {
+      _browser.navigate(destination);
+      _search.clear();
+    }
+    final settings = destination == null;
+    if (_settings != settings) setState(() => _settings = settings);
   }
 
   Future<void> _import() => _pickFolder(null);
@@ -182,24 +186,31 @@ class _AppBrowserState extends State<AppBrowser>
     builder: (context, _) {
       final library = widget.library;
       final busy = _picking || !library.canMutate;
+      final contents = _contents();
+      Widget rail(bool wide) => ValueListenableBuilder(
+        valueListenable: _railSelection,
+        builder: (context, selection, _) => AppNavigation(
+          layout: _navigation,
+          wide: wide,
+          nativeRegions: widget.nativeRegions,
+          menuFocus: _menuFocus,
+          importFocus: _importFocus,
+          selectedIndex: selection?.index,
+          onDestinationSelected: (index) =>
+              _navigate(BrowseDestination.values[index]),
+          onImport: busy ? null : _import,
+          onSettings: () => _navigate(null),
+        ),
+      );
+      late final wideRail = rail(true);
+      late final narrowRail = rail(false);
       return LibraryFeedback(
         onImport: _import,
         controller: library,
         child: LayoutBuilder(
           builder: (context, constraints) => Row(
             children: [
-              AppNavigation(
-                layout: _navigation,
-                wide: constraints.maxWidth >= 1000,
-                nativeRegions: widget.nativeRegions,
-                menuFocus: _menuFocus,
-                importFocus: _importFocus,
-                selectedIndex: _settings ? null : _browser.destination.index,
-                onDestinationSelected: (index) =>
-                    _navigate(BrowseDestination.values[index]),
-                onImport: busy ? null : _import,
-                onSettings: () => _navigate(null),
-              ),
+              constraints.maxWidth >= 1000 ? wideRail : narrowRail,
               Expanded(
                 child: Column(
                   children: [
@@ -246,8 +257,13 @@ class _AppBrowserState extends State<AppBrowser>
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(28),
                               ),
-                              child: IgnorePointer(
-                                ignoring: _pendingNavigation != null,
+                              child: ValueListenableBuilder(
+                                valueListenable: _leaving,
+                                builder: (context, leaving, child) =>
+                                    IgnorePointer(
+                                      ignoring: leaving,
+                                      child: child,
+                                    ),
                                 child: FadeTransition(
                                   opacity: _opacity,
                                   child: Stack(
@@ -256,7 +272,7 @@ class _AppBrowserState extends State<AppBrowser>
                                       Visibility(
                                         visible: !_settings,
                                         maintainState: true,
-                                        child: _contents(),
+                                        child: contents,
                                       ),
                                       if (_settings)
                                         SettingsPage(theme: widget.theme),
@@ -332,6 +348,8 @@ class _AppBrowserState extends State<AppBrowser>
   @override
   void dispose() {
     _navigationMotion.dispose();
+    _railSelection.dispose();
+    _leaving.dispose();
     _importFocus.dispose();
     _menuFocus.dispose();
     _search.dispose();

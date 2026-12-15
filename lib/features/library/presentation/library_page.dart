@@ -145,6 +145,8 @@ class _LibraryPageState extends State<LibraryPage> {
                     padding: const EdgeInsetsDirectional.only(
                       start: 12,
                       end: 16,
+                      top: 8,
+                      bottom: 8,
                     ),
                     child: CollectionHeader(
                       browser: browser,

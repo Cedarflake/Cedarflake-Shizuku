@@ -50,6 +50,10 @@ class LibraryBrowser extends ChangeNotifier {
   final LibrarySortStore? _preferences;
   late LibrarySnapshot _catalog;
   final _orders = <LibrarySection, LibrarySort>{};
+  // At most one grouping per tab for the current catalog. Search and detail
+  // results are transient, including every folder visited.
+  final _groups = <LibrarySection, LibraryResults>{};
+  static const _workerThreshold = 512;
   final _locations = <LibrarySection, List<LibraryGroup>>{};
   LibrarySection _libraryTab = LibrarySection.songs;
   BrowseDestination _destination = BrowseDestination.library;
@@ -129,6 +133,7 @@ class LibraryBrowser extends ChangeNotifier {
     }
     final oldSources = _catalog.sources;
     _catalog = next;
+    _groups.clear();
     for (final route in [_search.route, ..._locations.values]) {
       final id = route.firstOrNull?.key.sourceId;
       if (id != null &&
@@ -245,11 +250,30 @@ class LibraryBrowser extends ChangeNotifier {
     final target = sortScope;
     final saved = _preferences?.save(target, order) ?? true;
     _orders[target] = order;
+    _groups.remove(target);
     _refresh();
     return saved;
   }
 
   void retry() => _refresh();
+
+  LibraryResults? _reuse(LibraryQuery query) {
+    if (searching) return null;
+    final root = _groups[query.section];
+    if (query.isRoot) return root;
+    final ids = root?.albumTrackIds[query.group];
+    if (ids == null || ids.length >= _workerThreshold) return null;
+    final tracks = _library.lists.ordered(ids)..sort(query.sort.compareTracks);
+    return LibraryResults(songs: tracks);
+  }
+
+  void _publish(LibraryQuery query, LibraryResults value) {
+    if (query.isRoot && value.groups.isNotEmpty) {
+      _groups[query.section] = value;
+    }
+    results = value;
+    loading = false;
+  }
 
   void _refresh({bool debounce = false}) {
     _typing?.cancel();
@@ -262,16 +286,16 @@ class LibraryBrowser extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    final query = _query;
+    final cached = _reuse(query);
     final simple =
-        !searching &&
-        current == null &&
+        query.isRoot &&
         (section == LibrarySection.folders ||
             (section == LibrarySection.songs &&
                 sort.order == TrackOrder.title &&
                 !sort.descending));
-    if (simple || _catalog.total < 512) {
-      results = _query.evaluate(_catalog);
-      loading = false;
+    if (cached != null || simple || _catalog.total < _workerThreshold) {
+      _publish(query, cached ?? query.evaluate(_catalog));
     } else {
       loading = true;
       if (debounce) {
@@ -302,17 +326,18 @@ class LibraryBrowser extends ChangeNotifier {
       while (!_disposed && loading && _typing == null) {
         final revision = _revision;
         try {
+          final query = _query;
           final value = await compute(_project, (
-            _query,
+            query,
             _catalog,
           ), debugLabel: 'Library query');
           if (_disposed || revision != _revision) continue;
-          results = value;
+          _publish(query, value);
         } catch (_) {
           if (_disposed || revision != _revision) continue;
           failed = true;
+          loading = false;
         }
-        loading = false;
         notifyListeners();
       }
     } finally {
