@@ -40,8 +40,7 @@ class CollectionGrid extends StatelessWidget {
         );
         final available = box.crossAxisExtent + gap;
         // Keep space for the name beside both source actions.
-        final minWidth = (2 * ActionMenuButton.extent + 16 + scale.scale(56))
-            .clamp(168.0, maxSide < 168 ? 168.0 : maxSide);
+        const minWidth = 168.0;
         final limit = withActions
             ? (available ~/ (minWidth + gap)).clamp(1, 1000)
             : 1000;

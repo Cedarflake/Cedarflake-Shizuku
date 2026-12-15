@@ -69,8 +69,13 @@ class LibrarySourcesView extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (source.hasProblems)
-                    _issuesMenu(context, source, source.missingCount),
-                  _sourceMenu(context, source),
+                    SizedBox(
+                      width: 40,
+                      child: _issuesMenu(context, source, source.missingCount),
+                    ),
+                  SizedBox(width: 40, child: _sourceMenu(context, source)),
+                  // Keep the overflow icon aligned with single-menu subfolders.
+                  const SizedBox(width: 4),
                 ],
               ),
             );
