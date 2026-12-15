@@ -199,10 +199,7 @@ class _PlaylistDetailState extends State<PlaylistDetail> {
                                     message: s.sortByDrag,
                                     child: const SizedBox.square(
                                       dimension: 40,
-                                      child: Icon(
-                                        Symbols.drag_indicator_rounded,
-                                        size: 20,
-                                      ),
+                                      child: Icon(Symbols.drag_handle_rounded),
                                     ),
                                   ),
                                 ),

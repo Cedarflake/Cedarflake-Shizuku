@@ -121,10 +121,7 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
               children: [
                 PanelHeader(
                   child: Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      start: 16,
-                      end: 8,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Row(
                       children: [
                         Expanded(
@@ -366,6 +363,7 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                                           ),
                                         ],
                                       ),
+                                      const SizedBox(width: 4),
                                       ReorderableDragStartListener(
                                         key: ValueKey('queue-drag-${entry.id}'),
                                         index: index,

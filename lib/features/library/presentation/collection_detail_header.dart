@@ -210,7 +210,7 @@ class CollectionDetailHeader extends SliverPersistentHeaderDelegate {
                         album: album,
                       ),
                       ...trailing,
-                      const SizedBox(width: 12),
+                      if (trailing.isEmpty) const SizedBox(width: 12),
                     ],
                   );
                   return heading;
