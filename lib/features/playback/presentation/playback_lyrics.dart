@@ -241,8 +241,8 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
             PlayerChrome(
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: IconButton(
-                  tooltip: strings.lyricsSettings,
+                child: TextButton.icon(
+                  label: Text(strings.lyricsSettings),
                   icon: const Icon(Symbols.tune_rounded),
                   onPressed: () => showLyricStyleDialog(context),
                 ),
@@ -490,10 +490,10 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
   String _offsetLabel(AppLocalizations strings, Duration offset) =>
       strings.lyricsOffsetValue(_offsetSeconds(offset));
 
-  Widget _settingsButton(AppLocalizations strings) => IconButton(
+  Widget _settingsButton(AppLocalizations strings) => TextButton.icon(
     key: const ValueKey('lyrics-offset'),
     focusNode: _offsetFocus,
-    tooltip: strings.lyricsSettings,
+    label: Text(strings.lyricsSettings),
     icon: const Icon(Symbols.tune_rounded),
     onPressed: _showSettingsDialog,
   );

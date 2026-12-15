@@ -1,9 +1,10 @@
-import 'package:material_symbols_icons/symbols.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../desktop/desktop_settings.dart';
 import '../window/player_window.dart';
+import 'shizuku_scroll_behavior.dart';
 
 class ClosePrompt {
   final navigator = GlobalKey<NavigatorState>();
@@ -24,11 +25,30 @@ class ClosePrompt {
         builder: (_) =>
             _CloseDialog(settings: settings, trayAvailable: trayAvailable),
       );
+      // A hovered Tooltip consumes Escape before the route's DismissIntent.
+      KeyEventResult cancelMini(KeyEvent event) {
+        if (event is! KeyDownEvent ||
+            event.logicalKey != LogicalKeyboardKey.escape ||
+            !route.isCurrent) {
+          return KeyEventResult.ignored;
+        }
+        route.navigator!.pop();
+        return KeyEventResult.handled;
+      }
+
+      final mini =
+          context
+              .getInheritedWidgetOfExactType<PlayerWindowScope>()
+              ?.notifier
+              ?.mini ??
+          false;
+      if (mini) FocusManager.instance.addEarlyKeyEventHandler(cancelMini);
       try {
         final selected = await navigator.currentState!.push(route);
         if (selected == null) return false;
         choice = selected;
       } finally {
+        if (mini) FocusManager.instance.removeEarlyKeyEventHandler(cancelMini);
         _route = null;
       }
     }
@@ -78,26 +98,13 @@ class _CloseDialogState extends State<_CloseDialog> {
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        if (mini)
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  s.closePromptTitle,
-                  style: theme.textTheme.titleLarge,
-                ),
-              ),
-              IconButton(
-                tooltip: s.libraryCancel,
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Symbols.close_rounded),
-              ),
-            ],
-          )
-        else ...[
-          Text(s.closePromptTitle, style: theme.textTheme.headlineSmall),
-          const SizedBox(height: 10),
-        ],
+        Text(
+          s.closePromptTitle,
+          style: mini
+              ? theme.textTheme.titleLarge
+              : theme.textTheme.headlineSmall,
+        ),
+        if (!mini) const SizedBox(height: 10),
         if (!widget.trayAvailable) Text(s.noSystemTray),
         CheckboxListTile(
           value: remember,
@@ -117,16 +124,21 @@ class _CloseDialogState extends State<_CloseDialog> {
         if (!mini) const SizedBox(height: 14),
         Wrap(
           alignment: WrapAlignment.end,
-          spacing: 8,
+          spacing: mini ? 4 : 8,
           children: [
-            TextButton(
-              onPressed: () => widget.trayAvailable
-                  ? _choose(CloseAction.tray)
-                  : Navigator.pop(context),
-              child: Text(
-                widget.trayAvailable ? s.closeToTray : s.libraryCancel,
+            if (mini || !widget.trayAvailable)
+              TextButton(
+                style: mini
+                    ? TextButton.styleFrom(minimumSize: const Size(48, 40))
+                    : null,
+                onPressed: () => Navigator.pop(context),
+                child: Text(s.libraryCancel),
               ),
-            ),
+            if (widget.trayAvailable)
+              TextButton(
+                onPressed: () => _choose(CloseAction.tray),
+                child: Text(s.closeToTray),
+              ),
             FilledButton(
               onPressed: () => _choose(CloseAction.exit),
               child: Text(s.trayExit),
@@ -142,9 +154,10 @@ class _CloseDialogState extends State<_CloseDialog> {
             final inset = bounds.maxWidth < 360 ? 16.0 : 22.0;
             final vertical = bounds.maxHeight < 156 ? 6.0 : 12.0;
             return SingleChildScrollView(
-              padding: EdgeInsets.symmetric(
+              padding: ShizukuScrollBehavior.contentPadding(
                 horizontal: inset,
-                vertical: vertical,
+                top: vertical,
+                bottom: vertical,
               ),
               child: ConstrainedBox(
                 constraints: BoxConstraints(

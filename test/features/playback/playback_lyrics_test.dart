@@ -200,7 +200,7 @@ void main() {
     expect(cueVisible(), isFalse);
 
     tester
-        .widget<IconButton>(find.byKey(const ValueKey('lyrics-offset')))
+        .widget<TextButton>(find.byKey(const ValueKey('lyrics-offset')))
         .focusNode!
         .requestFocus();
     await tester.pump();

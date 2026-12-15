@@ -131,7 +131,7 @@ void main() {
       final view = find.byType(LyricView);
       final original = tester.widget<LyricView>(view);
       final offsetFocus = tester
-          .widget<IconButton>(find.byKey(const ValueKey('lyrics-offset')))
+          .widget<TextButton>(find.byKey(const ValueKey('lyrics-offset')))
           .focusNode!;
       offsetFocus.requestFocus();
       await tester.pump();

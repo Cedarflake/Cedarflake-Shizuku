@@ -258,16 +258,23 @@ class _PlaybackBarState extends State<PlaybackBar> {
 }
 
 class SessionProgress extends StatelessWidget {
-  const SessionProgress({required this.session, this.tempo, super.key});
+  const SessionProgress({
+    required this.session,
+    this.tempo,
+    this.compact = false,
+    super.key,
+  });
 
   final PlaybackSession session;
   final PlaybackTempo? tempo;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([session.playback, tempo]),
     builder: (context, _) => PlaybackProgress(
       state: session.playback.snapshot,
+      compact: compact,
       bpm: tempo?.bpm,
       kicks: tempo?.kicks ?? const [],
       phrasing: tempo?.phrasing,

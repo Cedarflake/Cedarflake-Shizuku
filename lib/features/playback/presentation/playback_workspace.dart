@@ -19,6 +19,7 @@ import 'playback_bar.dart';
 import 'playback_feedback.dart';
 import 'playback_queue_panel.dart';
 import 'player_chrome.dart';
+import 'player_form_motion.dart';
 import 'track_artwork.dart';
 
 class PlaybackWorkspace extends StatefulWidget {
@@ -314,50 +315,52 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
         if (window?.mini ?? false) window?.restore();
         _showQueue(true);
       },
-      child: Focus(
-        autofocus: true,
-        child: LayoutBuilder(
-          builder: (context, bounds) {
-            // Retain the live route and its geometry while the native host shrinks.
-            final mini = window?.mini ?? false;
-            if (!mini) _regularSize = bounds.biggest;
-            final frozen = mini ? _regularSize : null;
-            return Stack(
-              fit: StackFit.expand,
-              children: [
-                Offstage(
-                  offstage: mini,
-                  child: ExcludeFocus(
-                    excluding: mini,
-                    child: TickerMode(
-                      enabled: !mini,
-                      child: OverflowBox(
-                        minWidth: frozen?.width,
-                        maxWidth: frozen?.width,
-                        minHeight: frozen?.height,
-                        maxHeight: frozen?.height,
-                        child: MediaQuery(
-                          data: MediaQuery.of(context).copyWith(size: frozen),
-                          child: navigator,
+      child: PlayerFormMotion(
+        child: Focus(
+          autofocus: true,
+          child: LayoutBuilder(
+            builder: (context, bounds) {
+              // Retain the live route and its geometry while the native host shrinks.
+              final mini = window?.mini ?? false;
+              if (!mini) _regularSize = bounds.biggest;
+              final frozen = mini ? _regularSize : null;
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  Offstage(
+                    offstage: mini,
+                    child: ExcludeFocus(
+                      excluding: mini,
+                      child: TickerMode(
+                        enabled: !mini,
+                        child: OverflowBox(
+                          minWidth: frozen?.width,
+                          maxWidth: frozen?.width,
+                          minHeight: frozen?.height,
+                          maxHeight: frozen?.height,
+                          child: MediaQuery(
+                            data: MediaQuery.of(context).copyWith(size: frozen),
+                            child: navigator,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                if (window != null && mini)
-                  ArtworkTheme(
-                    colors: _artworkColors,
-                    child: MiniPlayer(
-                      session: widget.session,
-                      listening: widget.listening,
-                      tempo: widget.tempo,
-                      window: window,
-                      nativeRegions: widget.nativeRegions,
+                  if (window != null && mini)
+                    ArtworkTheme(
+                      colors: _artworkColors,
+                      child: MiniPlayer(
+                        session: widget.session,
+                        listening: widget.listening,
+                        tempo: widget.tempo,
+                        window: window,
+                        nativeRegions: widget.nativeRegions,
+                      ),
                     ),
-                  ),
-              ],
-            );
-          },
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
@@ -476,7 +479,10 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
                                     onBack: _closeNowPlaying,
                                   ),
                                 ),
-                                _playerBarTransition(),
+                                PlayerPartTransition(
+                                  PlayerPart.bar,
+                                  child: _playerBarTransition(),
+                                ),
                               ],
                             ),
                           ),

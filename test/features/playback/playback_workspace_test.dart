@@ -107,6 +107,21 @@ void main() {
     await mouse.moveTo(const Offset(20, 70));
     await finishTransitions(tester);
     expect(play, findsNothing);
+    final seek = find.byKey(const ValueKey('playback-seek'));
+    final center = tester.getCenter(seek);
+    await mouse.moveTo(center);
+    await tester.pump();
+    expect(backend.seeks, isEmpty);
+    await mouse.down(center);
+    await mouse.moveBy(const Offset(40, 0));
+    await tester.pump();
+    final preview = tester.widget<Slider>(seek).value;
+    expect(backend.seeks, isEmpty);
+    await mouse.up();
+    await finishTransitions(tester);
+    expect(backend.seeks.single.inMilliseconds, closeTo(preview, 1));
+    await mouse.moveTo(const Offset(20, 70));
+    await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await finishTransitions(tester);
     expect(play, findsOneWidget);
@@ -662,7 +677,7 @@ void main() {
     );
     expect(
       tester
-          .widget<IconButton>(find.byKey(const ValueKey('lyrics-offset')))
+          .widget<TextButton>(find.byKey(const ValueKey('lyrics-offset')))
           .focusNode
           ?.hasFocus,
       isTrue,

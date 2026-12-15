@@ -14,8 +14,12 @@ import '../application/playback_session.dart';
 import '../application/playback_tempo.dart';
 import 'playback_bar.dart';
 import 'playback_transport.dart';
+import 'player_form_motion.dart';
 import 'track_artwork.dart';
 import 'track_change_transition.dart';
+
+// Align the visible restore glyph with the track while keeping its full hit area.
+const _actionOutset = 12.0;
 
 class MiniPlayer extends StatelessWidget {
   const MiniPlayer({
@@ -65,7 +69,7 @@ class MiniPlayer extends StatelessWidget {
                   padding: EdgeInsets.fromLTRB(
                     inset,
                     vertical,
-                    inset,
+                    inset - _actionOutset,
                     vertical - 2,
                   ),
                   child: Column(
@@ -80,9 +84,19 @@ class MiniPlayer extends StatelessWidget {
                           builder: (context, _) => _content(context, narrow),
                         ),
                       ),
-                      AppNotificationAnchor(
-                        active: true,
-                        child: SessionProgress(session: session, tempo: tempo),
+                      Padding(
+                        padding: const EdgeInsets.only(right: _actionOutset),
+                        child: AppNotificationAnchor(
+                          active: true,
+                          child: PlayerPartTransition(
+                            PlayerPart.bar,
+                            child: SessionProgress(
+                              session: session,
+                              tempo: tempo,
+                              compact: true,
+                            ),
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -113,13 +127,16 @@ class MiniPlayer extends StatelessWidget {
           narrow ? 92.0 : 114.0,
           math.max(0.0, space.maxHeight - 8),
         );
-        final artwork = TrackArtwork(
-          path: track?.artworkPath,
-          bytes: details?.artwork,
-          loading: listening?.loading ?? false,
-          size: size,
-          decodeSize: 114,
-          cornerRadius: 16,
+        final artwork = PlayerPartTransition(
+          PlayerPart.artwork,
+          child: TrackArtwork(
+            path: track?.artworkPath,
+            bytes: details?.artwork,
+            loading: listening?.loading ?? false,
+            size: size,
+            decodeSize: 114,
+            cornerRadius: 16,
+          ),
         );
         return Row(
           children: [
@@ -135,33 +152,39 @@ class MiniPlayer extends StatelessWidget {
             ),
             SizedBox(width: narrow ? 12 : 18),
             Expanded(
-              child: _MiniControls(
-                window: window,
-                transport: PlaybackTransport(session: session, compact: true),
-                information: TrackChangeTransition(
-                  identity: (title, artist, album),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        line(
-                          title,
-                          text.titleLarge?.copyWith(
-                            fontSize: narrow ? 20 : 24,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        if (track != null) ...[
-                          const SizedBox(height: 4),
+              child: PlayerPartTransition(
+                PlayerPart.information,
+                child: _MiniControls(
+                  window: window,
+                  transport: PlaybackTransport(session: session, compact: true),
+                  information: TrackChangeTransition(
+                    identity: (title, artist, album),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
                           line(
-                            artist,
-                            text.titleMedium?.copyWith(color: muted),
+                            title,
+                            text.titleLarge?.copyWith(
+                              fontSize: narrow ? 20 : 24,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                          if (album != null)
-                            line(album, text.bodySmall?.copyWith(color: muted)),
+                          if (track != null) ...[
+                            const SizedBox(height: 4),
+                            line(
+                              artist,
+                              text.titleMedium?.copyWith(color: muted),
+                            ),
+                            if (album != null)
+                              line(
+                                album,
+                                text.bodySmall?.copyWith(color: muted),
+                              ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -279,7 +302,10 @@ class _MiniControlsState extends State<_MiniControls> {
                   behavior: HitTestBehavior.opaque,
                   onTap: _reveal,
                   child: Padding(
-                    padding: const EdgeInsets.only(top: 14),
+                    padding: const EdgeInsets.only(
+                      top: 14,
+                      right: _actionOutset,
+                    ),
                     child: LayoutBuilder(
                       builder: (context, bounds) => FittedBox(
                         fit: BoxFit.scaleDown,
@@ -332,6 +358,7 @@ class _MiniControlsState extends State<_MiniControls> {
                     ),
                     Positioned.fill(
                       top: 18,
+                      right: _actionOutset,
                       child: Center(
                         child: FittedBox(
                           fit: BoxFit.scaleDown,

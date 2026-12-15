@@ -162,7 +162,8 @@ The tray icon remains present while the process runs. A click restores the activ
 Hovering shows playback status, title and artist. The menu opens Shizuku, controls transport
 and exits directly. Closing the window or pressing Alt+F4 asks by default. The choice can be
 remembered or changed under Settings → Behavior. Escape and outside clicks dismiss the prompt.
-In mini the confirmation temporarily fills the window. Cancel or Escape returns to the same frame.
+In mini the confirmation fills the window. Cancel sits beside the tray and exit actions.
+Cancel and Escape return to the same frame without saving a new preference.
 Hiding preserves playback. If the tray is unavailable, keep a visible choice to cancel or exit.
 
 Windows owns selection among system media sessions. A paused restore publishes the current
@@ -173,8 +174,11 @@ or Delete clears one binding. A conflict leaves the previous shortcut active.
 
 ## Listening forms and appearance
 
-Now playing opens mini or fullscreen in the same window. Mini keeps the progress track
-visible. Hover or keyboard focus replaces centered track information with controls.
+Now playing opens mini or fullscreen in the same window. Artwork, information and transport
+move into place within the destination frame, respecting reduced motion. Mini keeps the
+wave visible across the available width. Hovering over the track or dragging the thumb
+shows elapsed or preview time and duration above the thumb. Hover or keyboard focus in
+the information area replaces centered track information with controls.
 Drag the cover to move the window. Pinning applies only to mini. Returning restores the
 normal frame and the existing page. Fullscreen hides toolbars after three idle seconds,
 keeps progress available and places the queue at the right edge. Escape closes the queue
@@ -182,7 +186,8 @@ before leaving fullscreen. With no lyrics, center the cover and metadata.
 
 Interface font and artwork-derived color are independent of the light/dark preference.
 Regular and fullscreen listening share lyric font, size, weight, spacing and alignment.
-Changes preview in the style dialog. Resetting lyric styles preserves other preferences.
+The style tab places the live preview beside the controls on wide windows and above them
+on narrow windows. Resetting lyric styles preserves other preferences.
 Empty content regions show an indeterminate indicator after 250 ms. Keep existing content
 during refresh and use measured progress when a task has a known total.
 

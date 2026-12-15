@@ -14,6 +14,7 @@ class PlayerWindow extends ChangeNotifier {
   PlayerForm _form = PlayerForm.regular;
   bool _pinned = false;
 
+  PlayerForm get form => _form;
   bool get mini => _form == PlayerForm.mini;
   bool get fullscreen => _form == PlayerForm.fullscreen;
   bool get pinned => _pinned;

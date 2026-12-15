@@ -2,6 +2,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/dialog_section.dart';
+import '../../../app/presentation/shizuku_scroll_behavior.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/appearance_controller.dart';
 import '../domain/appearance_preferences.dart';
@@ -79,176 +80,204 @@ class _LyricSettingsDialogState extends State<LyricSettingsDialog>
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final compact = MediaQuery.sizeOf(context).height < 668;
+    final size = MediaQuery.sizeOf(context);
+    final wide = widget.controller != null && size.width >= 800;
+    final compact = !wide && size.height < 668;
+    const side = EdgeInsets.symmetric(horizontal: 24);
     final sections = widget.timing != null && widget.controller != null;
     final timing = widget.controller == null || (sections && _timing);
     void close() => Navigator.of(context).pop();
     return Dialog(
-      constraints: const BoxConstraints(maxWidth: 480),
+      constraints: BoxConstraints(maxWidth: wide ? 840 : 480),
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: 24,
-          vertical: compact ? 8 : 16,
-        ),
+        padding: EdgeInsets.symmetric(vertical: compact ? 8 : 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    widget.timing == null
-                        ? strings.r7LyricStyle
-                        : strings.lyricsSettings,
-                    style: theme.textTheme.titleLarge,
+            Padding(
+              padding: side,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.timing == null
+                          ? strings.r7LyricStyle
+                          : strings.lyricsSettings,
+                      style: theme.textTheme.titleLarge,
+                    ),
                   ),
-                ),
-                IconButton(
-                  tooltip: strings.closeWindow,
-                  onPressed: close,
-                  icon: const Icon(Symbols.close_rounded),
-                ),
-              ],
-            ),
-            if (sections)
-              TabBar(
-                controller: _tabs,
-                tabs: [
-                  Tab(text: strings.lyricStyleTab),
-                  Tab(text: strings.lyricTimingTab),
+                  IconButton(
+                    tooltip: strings.closeWindow,
+                    onPressed: close,
+                    icon: const Icon(Symbols.close_rounded),
+                  ),
                 ],
               ),
-            SizedBox(height: compact ? 6 : 12),
+            ),
+            if (sections)
+              Padding(
+                padding: side,
+                child: TabBar(
+                  controller: _tabs,
+                  tabs: [
+                    Tab(text: strings.lyricStyleTab),
+                    Tab(text: strings.lyricTimingTab),
+                  ],
+                ),
+              ),
+            SizedBox(height: compact ? 6 : 16),
             Flexible(
               child: DialogSection(
                 section: timing,
                 child: SingleChildScrollView(
                   key: ValueKey(timing),
+                  padding: ShizukuScrollBehavior.contentPadding(horizontal: 24),
                   child: timing
                       ? widget.timing
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _Preview(style: _style, compact: compact),
-                            if (!compact) const SizedBox(height: 8),
-                            Wrap(
-                              alignment: WrapAlignment.spaceBetween,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                Text(strings.r7Font),
-                                SettingsChoiceButton<LyricFont>(
-                                  buttonKey: const ValueKey('lyric-font'),
-                                  label: strings.r7Font,
-                                  value: _style.font,
-                                  labels: lyricFontLabels(strings),
-                                  onSelected: (font) =>
-                                      _apply(_style.copyWith(font: font)),
-                                ),
-                              ],
-                            ),
-                            _slider(
-                              label: strings.r7FontSize,
-                              value: _style.size,
-                              min: 18,
-                              max: 40,
-                              update: (v) => _style.copyWith(size: v),
-                            ),
-                            _slider(
-                              label: strings.r7FontWeight,
-                              value: _style.weight,
-                              min: 400,
-                              max: 800,
-                              step: 100,
-                              update: (v) => _style.copyWith(weight: v),
-                            ),
-                            _slider(
-                              label: strings.r7LineSpacing,
-                              value: _style.spacingTenths,
-                              min: 12,
-                              max: 24,
-                              decimals: true,
-                              update: (v) => _style.copyWith(spacingTenths: v),
-                            ),
-                            Wrap(
-                              alignment: WrapAlignment.spaceBetween,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                Text(strings.r7Alignment),
-                                SegmentedButton<LyricAlignment>(
-                                  showSelectedIcon: false,
-                                  segments: [
-                                    ButtonSegment(
-                                      value: LyricAlignment.left,
-                                      tooltip: strings.r7AlignLeft,
-                                      icon: const Icon(
-                                        Symbols.format_align_left_rounded,
-                                      ),
-                                    ),
-                                    ButtonSegment(
-                                      value: LyricAlignment.center,
-                                      tooltip: strings.r7AlignCenter,
-                                      icon: const Icon(
-                                        Symbols.format_align_center_rounded,
-                                      ),
-                                    ),
-                                    ButtonSegment(
-                                      value: LyricAlignment.right,
-                                      tooltip: strings.r7AlignRight,
-                                      icon: const Icon(
-                                        Symbols.format_align_right_rounded,
-                                      ),
-                                    ),
-                                  ],
-                                  selected: {_style.alignment},
-                                  onSelectionChanged: (selection) => _apply(
-                                    _style.copyWith(
-                                      alignment: selection.single,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
+                      : _stylePage(strings, wide: wide, compact: compact),
                 ),
               ),
             ),
             if (_saveFailed && !timing)
-              Row(
+              Padding(
+                padding: side,
+                child: Row(
+                  children: [
+                    Expanded(child: Text(strings.r7AppearanceSaveFailed)),
+                    TextButton(
+                      onPressed: () => _apply(_style),
+                      child: Text(strings.retry),
+                    ),
+                  ],
+                ),
+              ),
+            SizedBox(height: compact ? 6 : 16),
+            Padding(
+              padding: side,
+              child: OverflowBar(
+                alignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Expanded(child: Text(strings.r7AppearanceSaveFailed)),
-                  TextButton(
-                    onPressed: () => _apply(_style),
-                    child: Text(strings.retry),
-                  ),
+                  if (timing)
+                    TextButton(
+                      onPressed: widget.onResetTiming,
+                      child: Text(strings.lyricsResetOffset),
+                    )
+                  else
+                    TextButton(
+                      onPressed: () => _apply(defaultAppearance.lyrics),
+                      child: Text(
+                        widget.timing == null
+                            ? strings.r7ResetLyricStyle
+                            : strings.resetLyricAppearance,
+                      ),
+                    ),
+                  FilledButton(onPressed: close, child: Text(strings.done)),
                 ],
               ),
-            SizedBox(height: compact ? 6 : 12),
-            OverflowBar(
-              alignment: MainAxisAlignment.spaceBetween,
-              children: [
-                if (timing)
-                  TextButton(
-                    onPressed: widget.onResetTiming,
-                    child: Text(strings.lyricsResetOffset),
-                  )
-                else
-                  TextButton(
-                    onPressed: () => _apply(defaultAppearance.lyrics),
-                    child: Text(
-                      widget.timing == null
-                          ? strings.r7ResetLyricStyle
-                          : strings.resetLyricAppearance,
-                    ),
-                  ),
-                FilledButton(onPressed: close, child: Text(strings.done)),
-              ],
             ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _stylePage(
+    AppLocalizations strings, {
+    required bool wide,
+    required bool compact,
+  }) {
+    final controls = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: wide ? 10 : 0,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(strings.r7Font),
+            SettingsChoiceButton<LyricFont>(
+              buttonKey: const ValueKey('lyric-font'),
+              label: strings.r7Font,
+              value: _style.font,
+              labels: lyricFontLabels(strings),
+              onSelected: (font) => _apply(_style.copyWith(font: font)),
+            ),
+          ],
+        ),
+        _slider(
+          label: strings.r7FontSize,
+          value: _style.size,
+          min: 18,
+          max: 40,
+          update: (v) => _style.copyWith(size: v),
+        ),
+        _slider(
+          label: strings.r7FontWeight,
+          value: _style.weight,
+          min: 400,
+          max: 800,
+          step: 100,
+          update: (v) => _style.copyWith(weight: v),
+        ),
+        _slider(
+          label: strings.r7LineSpacing,
+          value: _style.spacingTenths,
+          min: 12,
+          max: 24,
+          decimals: true,
+          update: (v) => _style.copyWith(spacingTenths: v),
+        ),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(strings.r7Alignment),
+            SegmentedButton<LyricAlignment>(
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment(
+                  value: LyricAlignment.left,
+                  tooltip: strings.r7AlignLeft,
+                  icon: const Icon(Symbols.format_align_left_rounded),
+                ),
+                ButtonSegment(
+                  value: LyricAlignment.center,
+                  tooltip: strings.r7AlignCenter,
+                  icon: const Icon(Symbols.format_align_center_rounded),
+                ),
+                ButtonSegment(
+                  value: LyricAlignment.right,
+                  tooltip: strings.r7AlignRight,
+                  icon: const Icon(Symbols.format_align_right_rounded),
+                ),
+              ],
+              selected: {_style.alignment},
+              onSelectionChanged: (selection) =>
+                  _apply(_style.copyWith(alignment: selection.single)),
+            ),
+          ],
+        ),
+      ],
+    );
+    if (wide) {
+      return Row(
+        spacing: 24,
+        children: [
+          Expanded(child: _Preview(style: _style, compact: false, wide: true)),
+          Expanded(child: controls),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Preview(style: _style, compact: compact),
+        if (!compact) const SizedBox(height: 8),
+        controls,
+      ],
     );
   }
 
@@ -301,10 +330,15 @@ class _LyricSettingsDialogState extends State<LyricSettingsDialog>
 }
 
 class _Preview extends StatelessWidget {
-  const _Preview({required this.style, required this.compact});
+  const _Preview({
+    required this.style,
+    required this.compact,
+    this.wide = false,
+  });
 
   final LyricStyle style;
   final bool compact;
+  final bool wide;
 
   @override
   Widget build(BuildContext context) {
@@ -316,7 +350,13 @@ class _Preview extends StatelessWidget {
       fontSize: (style.size * .72).clamp(15.0, 26.0).toDouble(),
     );
     return Container(
-      constraints: BoxConstraints(minHeight: compact ? 104 : 164),
+      constraints: BoxConstraints(
+        minHeight: wide
+            ? 240
+            : compact
+            ? 104
+            : 164,
+      ),
       padding: EdgeInsets.symmetric(vertical: compact ? 6 : 12, horizontal: 16),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest,

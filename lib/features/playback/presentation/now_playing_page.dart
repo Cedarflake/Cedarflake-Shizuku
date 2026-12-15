@@ -13,6 +13,7 @@ import '../application/playback_controller.dart';
 import '../domain/playback_state.dart';
 import 'playback_lyrics.dart';
 import 'player_chrome.dart';
+import 'player_form_motion.dart';
 import 'song_info_menu.dart';
 import 'track_artwork.dart';
 import 'track_change_transition.dart';
@@ -103,15 +104,18 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           size: size,
           decodeSize: _maximumArtworkSize,
         );
-        return widget.artworkHeroTag == null
-            ? cover
-            : Hero(
-                tag: widget.artworkHeroTag!,
-                curve: nowPlayingMotionCurve,
-                reverseCurve: nowPlayingMotionCurve,
-                flightShuttleBuilder: TrackArtwork.buildHeroFlight,
-                child: cover,
-              );
+        return PlayerPartTransition(
+          PlayerPart.artwork,
+          child: widget.artworkHeroTag == null
+              ? cover
+              : Hero(
+                  tag: widget.artworkHeroTag!,
+                  curve: nowPlayingMotionCurve,
+                  reverseCurve: nowPlayingMotionCurve,
+                  flightShuttleBuilder: TrackArtwork.buildHeroFlight,
+                  child: cover,
+                ),
+        );
       }
 
       final title = details?.title ?? track?.title ?? strings.nothingPlaying;
@@ -228,15 +232,18 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                   children: [
                     artwork(coverSize),
                     SizedBox(height: gap),
-                    SizedBox(
-                      width: width,
-                      height: detailsHeight,
-                      child: ClipRect(
-                        child: OverflowBox(
-                          alignment: AlignmentDirectional.topStart,
-                          minHeight: 0,
-                          maxHeight: double.infinity,
-                          child: information,
+                    PlayerPartTransition(
+                      PlayerPart.information,
+                      child: SizedBox(
+                        width: width,
+                        height: detailsHeight,
+                        child: ClipRect(
+                          child: OverflowBox(
+                            alignment: AlignmentDirectional.topStart,
+                            minHeight: 0,
+                            maxHeight: double.infinity,
+                            child: information,
+                          ),
                         ),
                       ),
                     ),
@@ -286,21 +293,24 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                   artwork(size),
                   const SizedBox(width: 16),
                   Expanded(
-                    child: TrackChangeTransition(
-                      identity: (title, artist, album),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Flexible(child: songTitle(text.titleLarge)),
-                          const SizedBox(height: 4),
-                          Flexible(
-                            child: creditLine(
-                              [artist, ?album].join(' · '),
-                              albumStyle,
+                    child: PlayerPartTransition(
+                      PlayerPart.information,
+                      child: TrackChangeTransition(
+                        identity: (title, artist, album),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Flexible(child: songTitle(text.titleLarge)),
+                            const SizedBox(height: 4),
+                            Flexible(
+                              child: creditLine(
+                                [artist, ?album].join(' · '),
+                                albumStyle,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -340,7 +350,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                           backgroundColor: Colors.transparent,
                           title: Padding(
                             padding: EdgeInsetsDirectional.only(
-                              end: window == null ? 0 : 104,
+                              end: window == null ? 0 : windowControlSize * 2,
                             ),
                             child: Text(
                               strings.nowPlaying,
@@ -360,13 +370,18 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                         Padding(
                           padding: EdgeInsetsDirectional.only(
                             start: 24,
-                            end: fullscreen ? 24 : windowControlsWidth + 8,
+                            end: fullscreen ? 24 : windowControlsWidth,
                           ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.end,
                             children: [
                               IconButton(
                                 key: const ValueKey('mini-player'),
+                                style: IconButton.styleFrom(
+                                  fixedSize: const Size.square(
+                                    windowControlSize,
+                                  ),
+                                ),
                                 tooltip: strings.r7MiniPlayer,
                                 icon: const Icon(
                                   Symbols.picture_in_picture_alt_rounded,
@@ -376,6 +391,11 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                               if (fullscreen) const Spacer(),
                               IconButton(
                                 key: const ValueKey('fullscreen-player'),
+                                style: IconButton.styleFrom(
+                                  fixedSize: const Size.square(
+                                    windowControlSize,
+                                  ),
+                                ),
                                 tooltip: fullscreen
                                     ? strings.r7ExitFullscreen
                                     : strings.r7Fullscreen,
