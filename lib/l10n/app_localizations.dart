@@ -1693,11 +1693,35 @@ abstract class AppLocalizations {
   /// **'拖动排序'**
   String get sortByDrag;
 
-  /// No description provided for @playlistMinutes.
+  /// No description provided for @collectionHours.
   ///
   /// In zh, this message translates to:
-  /// **'{count} 分钟'**
-  String playlistMinutes(int count);
+  /// **'{hours} 小时'**
+  String collectionHours(int hours);
+
+  /// No description provided for @collectionHoursMinutes.
+  ///
+  /// In zh, this message translates to:
+  /// **'{hours} 小时 {minutes} 分钟'**
+  String collectionHoursMinutes(int hours, int minutes);
+
+  /// No description provided for @collectionMinutes.
+  ///
+  /// In zh, this message translates to:
+  /// **'{minutes} 分钟'**
+  String collectionMinutes(int minutes);
+
+  /// No description provided for @collectionMinutesSeconds.
+  ///
+  /// In zh, this message translates to:
+  /// **'{minutes} 分 {seconds} 秒'**
+  String collectionMinutesSeconds(int minutes, int seconds);
+
+  /// No description provided for @collectionSeconds.
+  ///
+  /// In zh, this message translates to:
+  /// **'{seconds} 秒'**
+  String collectionSeconds(int seconds);
 
   /// No description provided for @deletePlaylistConfirm.
   ///

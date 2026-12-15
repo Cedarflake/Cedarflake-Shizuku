@@ -76,7 +76,12 @@ class CollectionDetailHeader extends SliverPersistentHeaderDelegate {
     required this.onBack,
     required this.artwork,
     required this.locator,
-  }) : duration = tracks.fold<int>(0, (sum, t) => sum + (t.durationMs ?? 0));
+  }) : _duration = Duration(
+         milliseconds: tracks.fold<int>(
+           0,
+           (sum, t) => sum + (t.durationMs ?? 0),
+         ),
+       );
 
   final String title;
   final String description;
@@ -89,9 +94,24 @@ class CollectionDetailHeader extends SliverPersistentHeaderDelegate {
   );
   final List<TrackSummary> tracks;
   final VoidCallback onBack;
-  final int duration;
+  final Duration _duration;
   final Widget artwork;
   final Widget locator;
+
+  String _durationLabel(AppLocalizations s) {
+    final hours = _duration.inHours;
+    final minutes = _duration.inMinutes % Duration.minutesPerHour;
+    final seconds = _duration.inSeconds % Duration.secondsPerMinute;
+    if (hours > 0) {
+      return minutes == 0
+          ? s.collectionHours(hours)
+          : s.collectionHoursMinutes(hours, minutes);
+    }
+    if (minutes == 0) return s.collectionSeconds(seconds);
+    return seconds == 0
+        ? s.collectionMinutes(minutes)
+        : s.collectionMinutesSeconds(minutes, seconds);
+  }
 
   @override
   double get minExtent => CollectionScrollPhysics.collapsed;
@@ -151,20 +171,21 @@ class CollectionDetailHeader extends SliverPersistentHeaderDelegate {
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                            if (showInfo)
+                            if (showInfo) ...[
+                              const SizedBox(height: 4),
                               Text(
                                 [
                                   s.groupCount(tracks.length),
-                                  if (duration > 0)
-                                    s.playlistMinutes(
-                                      (duration / 60000).ceil(),
-                                    ),
+                                  if (_duration.inSeconds > 0)
+                                    _durationLabel(s),
                                 ].join(' · '),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall,
+                                style: theme.textTheme.bodyMedium,
                               ),
-                            if (showDescription)
+                            ],
+                            if (showDescription) ...[
+                              const SizedBox(height: 4),
                               Text(
                                 description,
                                 style: theme.textTheme.bodySmall?.copyWith(
@@ -173,6 +194,7 @@ class CollectionDetailHeader extends SliverPersistentHeaderDelegate {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
+                            ],
                           ],
                         ),
                       ),

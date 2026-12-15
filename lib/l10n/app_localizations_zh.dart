@@ -861,8 +861,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sortByDrag => '拖动排序';
 
   @override
-  String playlistMinutes(int count) {
-    return '$count 分钟';
+  String collectionHours(int hours) {
+    return '$hours 小时';
+  }
+
+  @override
+  String collectionHoursMinutes(int hours, int minutes) {
+    return '$hours 小时 $minutes 分钟';
+  }
+
+  @override
+  String collectionMinutes(int minutes) {
+    return '$minutes 分钟';
+  }
+
+  @override
+  String collectionMinutesSeconds(int minutes, int seconds) {
+    return '$minutes 分 $seconds 秒';
+  }
+
+  @override
+  String collectionSeconds(int seconds) {
+    return '$seconds 秒';
   }
 
   @override
