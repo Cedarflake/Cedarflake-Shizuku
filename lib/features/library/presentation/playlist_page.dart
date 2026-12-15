@@ -5,11 +5,12 @@ import '../../../app/presentation/panel_header.dart';
 import '../../../app/presentation/scroll_tooltip_dismissal.dart';
 import '../../../app/presentation/shizuku_scroll_behavior.dart';
 import '../../../l10n/app_localizations.dart';
+import '../domain/personal_library.dart';
 import 'collection_artwork.dart';
 import 'library_empty_state.dart';
 import 'playlist_actions.dart';
-import 'playlist_detail.dart';
 import 'playlist_editor.dart';
+import 'playlist_route.dart';
 import 'song_actions.dart';
 
 class PlaylistPage extends StatefulWidget {
@@ -20,7 +21,29 @@ class PlaylistPage extends StatefulWidget {
 }
 
 class _PlaylistPageState extends State<PlaylistPage> {
-  int? _selected;
+  final _heroes = HeroController();
+
+  @override
+  Widget build(BuildContext context) => HeroControllerScope(
+    controller: _heroes,
+    child: Navigator(
+      routeTraversalEdgeBehavior: TraversalEdgeBehavior.parentScope,
+      onGenerateRoute: (settings) => PageRouteBuilder<void>(
+        settings: settings,
+        pageBuilder: (_, _, _) => const _PlaylistGrid(),
+      ),
+    ),
+  );
+}
+
+class _PlaylistGrid extends StatefulWidget {
+  const _PlaylistGrid();
+
+  @override
+  State<_PlaylistGrid> createState() => _PlaylistGridState();
+}
+
+class _PlaylistGridState extends State<_PlaylistGrid> {
   bool _importing = false;
 
   Future<void> _import() async {
@@ -38,14 +61,6 @@ class _PlaylistPageState extends State<PlaylistPage> {
     final s = AppLocalizations.of(context);
     final library = SongActions.of(context).library;
     final data = library.snapshot.personal;
-    final selected = _selected == null ? null : data.playlist(_selected!);
-    if (selected != null) {
-      return PlaylistDetail(
-        key: ValueKey(selected.id),
-        playlist: selected,
-        onBack: () => setState(() => _selected = null),
-      );
-    }
     final theme = Theme.of(context);
     final scale = MediaQuery.textScalerOf(context);
     final lists = data.playlists;
@@ -108,9 +123,9 @@ class _PlaylistPageState extends State<PlaylistPage> {
                 )
               : Padding(
                   padding: ShizukuScrollBehavior.contentPadding(
-                    horizontal: 22,
-                    top: 16,
-                    bottom: 14,
+                    horizontal: 16,
+                    top: 8,
+                    bottom: 8,
                   ),
                   child: ScrollTooltipDismissal(
                     child: CustomScrollView(
@@ -118,59 +133,33 @@ class _PlaylistPageState extends State<PlaylistPage> {
                       slivers: [
                         SliverLayoutBuilder(
                           builder: (context, box) {
-                            const spacing = 18.0;
-                            final n = ((box.crossAxisExtent + spacing) / 204)
-                                .ceil()
-                                .clamp(1, 1000);
+                            const spacing = 4.0;
+                            final columns =
+                                ((box.crossAxisExtent + spacing) / 204)
+                                    .ceil()
+                                    .clamp(1, 1000);
                             final side =
-                                (box.crossAxisExtent + spacing) / n - spacing;
+                                (box.crossAxisExtent + spacing) / columns -
+                                spacing;
+                            double line(TextStyle style) =>
+                                scale.scale(style.fontSize!) *
+                                (style.height ?? 1.3);
+                            final labels =
+                                line(theme.textTheme.titleSmall!) +
+                                line(theme.textTheme.bodySmall!);
                             return SliverGrid.builder(
                               gridDelegate:
                                   SliverGridDelegateWithFixedCrossAxisCount(
-                                    crossAxisCount: n,
+                                    crossAxisCount: columns,
                                     crossAxisSpacing: spacing,
-                                    mainAxisSpacing: 16,
-                                    mainAxisExtent: side + scale.scale(44) + 12,
+                                    mainAxisSpacing: spacing,
+                                    mainAxisExtent: side + labels + 12,
                                   ),
                               itemCount: lists.length,
-                              itemBuilder: (context, i) {
-                                final list = lists[i];
-                                return InkWell(
-                                  key: ValueKey('playlist-${list.id}'),
-                                  onTap: () =>
-                                      setState(() => _selected = list.id),
-                                  borderRadius: BorderRadius.circular(16),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      PlaylistArtwork(
-                                        library: library,
-                                        playlist: list,
-                                        tracks: library.lists.playlistArt(list),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        list.name,
-                                        style: theme.textTheme.titleSmall,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                      Text(
-                                        s.groupCount(list.trackIds.length),
-                                        style: theme.textTheme.bodySmall
-                                            ?.copyWith(
-                                              color: theme
-                                                  .colorScheme
-                                                  .onSurfaceVariant,
-                                            ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              },
+                              itemBuilder: (context, i) => _PlaylistTile(
+                                key: ValueKey('playlist-${lists[i].id}'),
+                                list: lists[i],
+                              ),
                             );
                           },
                         ),
@@ -180,6 +169,54 @@ class _PlaylistPageState extends State<PlaylistPage> {
                 ),
         ),
       ],
+    );
+  }
+}
+
+class _PlaylistTile extends StatelessWidget {
+  const _PlaylistTile({required this.list, required super.key});
+  final Playlist list;
+  @override
+  Widget build(BuildContext context) {
+    final library = SongActions.of(context).library;
+    final theme = Theme.of(context);
+    final s = AppLocalizations.of(context);
+    return InkWell(
+      onTap: () => openPlaylist(context, list),
+      borderRadius: BorderRadius.circular(playlistTileRadius),
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Hero(
+              tag: ('playlist', list.id),
+              curve: Curves.easeInOutCubicEmphasized,
+              child: PlaylistArtwork(
+                library: library,
+                playlist: list,
+                tracks: library.lists.playlistArt(list),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              list.name,
+              style: theme.textTheme.titleSmall,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 2),
+            Text(
+              s.groupCount(list.trackIds.length),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

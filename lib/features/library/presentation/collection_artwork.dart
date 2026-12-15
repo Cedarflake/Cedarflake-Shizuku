@@ -233,6 +233,7 @@ class _AlbumPickerState extends State<AlbumPicker> {
               onPressed: widget.onBack,
               icon: const Icon(Symbols.arrow_back_rounded),
             ),
+            const SizedBox(width: 8),
             Expanded(
               child: Text(
                 s.coverPick,

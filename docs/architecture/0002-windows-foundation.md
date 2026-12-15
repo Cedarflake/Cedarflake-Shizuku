@@ -151,6 +151,22 @@ not distinguish successful secondary delivery from transport failure, and the Wi
 has no acknowledgement. Use the narrow runner bridge until an admitted maintained API provides
 bounded, acknowledged forwarding and startup buffering. No additional native dependency is required.
 
+## Library motion
+
+Library and Favorites keep one [tab controller](https://pub.dev/documentation/material_ui/latest/material_ui/TabBar-class.html)
+across changes of section. TabBarView moves peer content together. Only the active section
+queries the catalog. The departing view retains its rows with a separate scroll position
+until it leaves the viewport. Selection belongs to the current section.
+
+A [local Navigator](https://docs.flutter.dev/cookbook/effects/nested-nav) limits the
+[container transform](https://m3.material.io/styles/motion/transitions/transition-patterns)
+to the playlist panel. Reuse the [player's fixed-layout clip](0005-listening-presentation.md)
+and let Hero move the cover independently. Both endpoints remain on screen, so use
+[emphasized easing](https://m3.material.io/styles/motion/easing-and-duration/applying-easing-duration)
+in each direction. Opening takes 500 ms and collapsing takes 300 ms. Match the visibility
+of the grid and details to the container bounds to keep text clear of the moving edge.
+Reduced motion preserves the destination and scroll state without the transition.
+
 ## Playlist interaction
 
 Keep action input, focus and accessibility on Material controls. Only the artwork changes

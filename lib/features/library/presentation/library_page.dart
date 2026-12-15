@@ -42,7 +42,9 @@ class LibraryPage extends StatefulWidget {
 }
 
 class _LibraryPageState extends State<LibraryPage> {
-  final _locator = LibrarySongLocator();
+  final _locators = <LibrarySection, LibrarySongLocator>{};
+  LibrarySongLocator get _locator =>
+      _locators.putIfAbsent(browser.section, LibrarySongLocator.new);
   LibraryGroup? _revealIn;
   LibraryController get controller => widget.controller;
   LibraryBrowser get browser => widget.browser;
@@ -64,7 +66,9 @@ class _LibraryPageState extends State<LibraryPage> {
 
   @override
   void dispose() {
-    _locator.dispose();
+    for (final locator in _locators.values) {
+      locator.dispose();
+    }
     super.dispose();
   }
 
@@ -97,14 +101,20 @@ class _LibraryPageState extends State<LibraryPage> {
             });
           }
         }
-        return SongSelection(
-          key: ValueKey((
+        final tabbed =
+            !browser.searching &&
+            browser.destination == BrowseDestination.library;
+        final index = LibraryHeader.tabs.indexOf(browser.section);
+        Widget content(Widget body) =>
+            tabbed ? _LibraryTabs(index: index, body: body) : body;
+        final page = SongSelection(
+          scope: (
             browser.destination,
             browser.section,
             browser.text,
             browser.searchType,
             browser.current?.key,
-          )),
+          ),
           tracks: browser.loading ? const [] : browser.results.songs,
           builder: (selection, toolbar) => Padding(
             padding: const EdgeInsets.only(bottom: 20),
@@ -135,26 +145,39 @@ class _LibraryPageState extends State<LibraryPage> {
                 else
                   const SizedBox(height: 12),
                 Expanded(
-                  child: Padding(
-                    padding: waiting || browser.loading
-                        ? const EdgeInsets.symmetric(horizontal: 24)
-                        : ShizukuScrollBehavior.contentPadding(
-                            horizontal: browser.results.songs.isNotEmpty
-                                ? 12
-                                : 24,
-                          ),
-                    child: ScrollTooltipDismissal(
-                      child: waiting || browser.loading
-                          ? const Center(child: CircularProgressIndicator())
-                          : !loaded || browser.failed
-                          ? _error(context, s)
-                          : _body(context, s, data, selection),
+                  child: content(
+                    Padding(
+                      padding: waiting || browser.loading
+                          ? const EdgeInsets.symmetric(horizontal: 24)
+                          : ShizukuScrollBehavior.contentPadding(
+                              horizontal: browser.results.songs.isNotEmpty
+                                  ? 12
+                                  : 24,
+                            ),
+                      child: ScrollTooltipDismissal(
+                        child: waiting || browser.loading
+                            ? const Center(child: CircularProgressIndicator())
+                            : !loaded || browser.failed
+                            ? _error(context, s)
+                            : _body(context, s, data, selection),
+                      ),
                     ),
                   ),
                 ),
               ],
             ),
           ),
+        );
+        if (!tabbed) return page;
+        return DefaultTabController(
+          initialIndex: index,
+          length: LibraryHeader.tabs.length,
+          animationDuration:
+              MediaQuery.disableAnimationsOf(context) ||
+                  MediaQuery.reduceMotionOf(context)
+              ? Duration.zero
+              : null,
+          child: page,
         );
       },
     );
@@ -311,5 +334,49 @@ class _LibraryPageState extends State<LibraryPage> {
     if (confirmed == true && context.mounted) {
       await controller.cleanIssues(source, kind, count);
     }
+  }
+}
+
+// Only the active section queries the catalog. Each visible tab keeps its
+// previous rows while it slides away, including during a pending query.
+class _LibraryTabs extends InheritedWidget {
+  _LibraryTabs({required this.index, required this.body})
+    : super(
+        child: TabBarView(
+          physics: const NeverScrollableScrollPhysics(),
+          children: [
+            for (var i = 0; i < LibraryHeader.tabs.length; i++) _LibraryTab(i),
+          ],
+        ),
+      );
+
+  final int index;
+  final Widget body;
+
+  @override
+  bool updateShouldNotify(_LibraryTabs oldWidget) =>
+      index != oldWidget.index || body != oldWidget.body;
+}
+
+class _LibraryTab extends StatefulWidget {
+  const _LibraryTab(this.index);
+  final int index;
+
+  @override
+  State<_LibraryTab> createState() => _LibraryTabState();
+}
+
+class _LibraryTabState extends State<_LibraryTab> {
+  Widget? _body;
+
+  @override
+  Widget build(BuildContext context) {
+    final tabs = context.dependOnInheritedWidgetOfExactType<_LibraryTabs>()!;
+    final active = tabs.index == widget.index;
+    if (active) _body = tabs.body;
+    return ExcludeFocus(
+      excluding: !active,
+      child: IgnorePointer(ignoring: !active, child: _body),
+    );
   }
 }

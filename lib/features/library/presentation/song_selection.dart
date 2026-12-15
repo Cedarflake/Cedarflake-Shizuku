@@ -19,11 +19,14 @@ class SongSelection extends StatefulWidget {
     required this.tracks,
     required this.builder,
     this.remove,
+    this.scope,
     super.key,
   });
 
   final List<TrackSummary> tracks;
   final SelectionBuilder builder;
+  // Reset the selection without replacing the header and its tab controller.
+  final Object? scope;
   final ValueChanged<List<TrackSummary>>? remove;
 
   @override
@@ -47,7 +50,7 @@ class SongSelectionState extends State<SongSelection> {
   @override
   void didUpdateWidget(SongSelection oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.tracks.isEmpty) {
+    if (widget.scope != oldWidget.scope || widget.tracks.isEmpty) {
       _ids.clear();
       _ordered = null;
       _anchor = null;

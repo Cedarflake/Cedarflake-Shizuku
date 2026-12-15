@@ -144,6 +144,12 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await finishTransitions(tester);
       expect(_item('track-1').hitTestable(), findsOneWidget);
+      final s = AppLocalizations.of(tester.element(_item('track-1')));
+      await _tap(tester, find.byTooltip(s.goBack));
+      expect(_item('playlist-1').hitTestable(), findsOneWidget);
+      await _tap(tester, _item('playlist-1'));
+      expect(_item('track-1').hitTestable(), findsOneWidget);
+      expect(ids().take(3), [48, 47, 46]);
       await _tap(tester, _item('playlist-locate'));
       expect(_item('track-48').hitTestable(), findsOneWidget);
       expect(opened(), ['song-7.flac', 'song-2.flac', 'song-48.flac']);

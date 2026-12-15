@@ -89,10 +89,14 @@ class _PlaylistDetailState extends State<PlaylistDetail> {
     final header = _PlaylistHeader(
       list: data,
       tracks: tracks,
-      artwork: PlaylistArtwork(
-        library: actions.library,
-        playlist: data,
-        tracks: tracks,
+      artwork: Hero(
+        tag: ('playlist', data.id),
+        curve: Curves.easeInOutCubicEmphasized,
+        child: PlaylistArtwork(
+          library: actions.library,
+          playlist: data,
+          tracks: tracks,
+        ),
       ),
       onBack: widget.onBack,
       locator: _locator.button(const ValueKey('playlist-locate')),
@@ -262,13 +266,13 @@ class _PlaylistHeader extends SliverPersistentHeaderDelegate {
                     bounds.maxHeight >= scale.scale(105);
                 final heading = Row(
                   children: [
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 12),
                     IconButton(
                       tooltip: s.goBack,
                       onPressed: onBack,
                       icon: const Icon(Symbols.arrow_back_rounded),
                     ),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: 8),
                     SizedBox.square(dimension: side, child: artwork),
                     SizedBox(width: lerpDouble(18, 12, progress)),
                     Expanded(
@@ -350,7 +354,7 @@ class _PlaylistHeader extends SliverPersistentHeaderDelegate {
                         ),
                       ],
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 12),
                   ],
                 );
                 return heading;

@@ -21,7 +21,7 @@ class LibraryHeader extends StatelessWidget {
   final bool enabled;
   final ValueChanged<LibrarySelection>? playCollection;
 
-  static const _tabs = [
+  static const tabs = [
     LibrarySection.songs,
     LibrarySection.albums,
     LibrarySection.artists,
@@ -114,33 +114,29 @@ class LibraryHeader extends StatelessWidget {
         ),
       );
     }
-    return DefaultTabController(
-      length: _tabs.length,
-      initialIndex: _tabs.indexOf(browser.section),
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final large = MediaQuery.textScalerOf(context).scale(14) > 18;
-          final inset = box.maxWidth < 420 || large ? 10.0 : 16.0;
-          return TabBar(
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            dividerHeight: 0,
-            splashBorderRadius: const BorderRadius.vertical(
-              top: Radius.circular(12),
-            ),
-            padding: EdgeInsetsDirectional.only(start: 24 - inset, end: 8),
-            labelPadding: EdgeInsets.symmetric(horizontal: inset),
-            onTap: (i) => browser.selectTab(_tabs[i]),
-            tabs: [
-              for (final section in _tabs)
-                Tab(
-                  key: ValueKey('library-${section.name}-tab'),
-                  text: sectionName(s, section),
-                ),
-            ],
-          );
-        },
-      ),
+    return LayoutBuilder(
+      builder: (context, box) {
+        final large = MediaQuery.textScalerOf(context).scale(14) > 18;
+        final inset = box.maxWidth < 420 || large ? 10.0 : 16.0;
+        return TabBar(
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          dividerHeight: 0,
+          splashBorderRadius: const BorderRadius.vertical(
+            top: Radius.circular(12),
+          ),
+          padding: EdgeInsetsDirectional.only(start: 24 - inset, end: 8),
+          labelPadding: EdgeInsets.symmetric(horizontal: inset),
+          onTap: (i) => browser.selectTab(tabs[i]),
+          tabs: [
+            for (final section in tabs)
+              Tab(
+                key: ValueKey('library-${section.name}-tab'),
+                text: sectionName(s, section),
+              ),
+          ],
+        );
+      },
     );
   }
 }
