@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/presentation/app_notifications.dart';
 import '../../../app/presentation/shizuku_licenses.dart';
 import '../../../app/presentation/shizuku_scroll_behavior.dart';
+import '../../../app/presentation/trailing_menu_anchor.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../playback/presentation/wave_sync_scope.dart';
 import 'settings_section.dart';
@@ -162,8 +163,7 @@ class _ThemeChoiceState extends State<_ThemeChoice> {
       AppThemeMode.light: strings.themeLight,
       AppThemeMode.dark: strings.themeDark,
     };
-    return MenuAnchor(
-      crossAxisUnconstrained: false,
+    return TrailingMenuAnchor(
       style: const MenuStyle(
         visualDensity: VisualDensity.standard,
         padding: WidgetStatePropertyAll(EdgeInsets.symmetric(vertical: 8)),
@@ -171,9 +171,6 @@ class _ThemeChoiceState extends State<_ThemeChoice> {
         maximumSize: WidgetStatePropertyAll(Size(280, double.infinity)),
       ),
       childFocusNode: _buttonFocus,
-      animated:
-          !(MediaQuery.disableAnimationsOf(context) ||
-              MediaQuery.reduceMotionOf(context)),
       semanticLabel: strings.theme,
       onOpen: () => setState(() => _open = true),
       onClose: () => setState(() => _open = false),

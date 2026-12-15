@@ -1,11 +1,14 @@
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'trailing_menu_anchor.dart';
+
 class ActionMenuButton extends StatefulWidget {
   const ActionMenuButton({
     required this.tooltip,
     required this.children,
     this.controller,
+    this.anchorKey,
     this.icon = const Icon(Symbols.more_vert_rounded),
     super.key,
   });
@@ -13,6 +16,7 @@ class ActionMenuButton extends StatefulWidget {
 
   final String tooltip;
   final MenuController? controller;
+  final GlobalKey? anchorKey;
   final Widget icon;
   final List<Widget> children;
 
@@ -24,19 +28,17 @@ class _ActionMenuButtonState extends State<ActionMenuButton> {
   final _focus = FocusNode();
 
   @override
-  Widget build(BuildContext context) => MenuAnchor(
-    childFocusNode: _focus,
-    controller: widget.controller,
-    alignmentOffset: Offset(-MediaQuery.textScalerOf(context).scale(128), 0),
-    animated:
-        !MediaQuery.disableAnimationsOf(context) &&
-        !MediaQuery.reduceMotionOf(context),
-    menuChildren: widget.children,
-    // Keep tooltip layout valid when a hovered row enters the keep-alive cache.
-    builder: (context, controller, _) => SizedBox.square(
-      dimension: ActionMenuButton.extent,
-      child: Align(
-        child: IconButton(
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: ActionMenuButton.extent,
+    // Keep the row slot stable while anchoring to the actual button bounds.
+    child: Align(
+      child: TrailingMenuAnchor(
+        key: widget.anchorKey,
+        gap: 4,
+        childFocusNode: _focus,
+        controller: widget.controller,
+        menuChildren: widget.children,
+        builder: (context, controller, _) => IconButton(
           focusNode: _focus,
           tooltip: widget.tooltip,
           onPressed: () =>

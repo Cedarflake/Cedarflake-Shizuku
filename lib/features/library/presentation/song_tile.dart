@@ -310,7 +310,7 @@ class _SongTileState extends State<SongTile> {
     return KeyedSubtree(
       key: ValueKey('track-menu-${track.id}'),
       child: ActionMenuButton(
-        key: _anchor,
+        anchorKey: _anchor,
         controller: _menu,
         tooltip: s.trackActions,
         children: [

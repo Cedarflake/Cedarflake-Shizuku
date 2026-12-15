@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/presentation/app_notifications.dart';
 import '../../../app/presentation/explorer_actions.dart';
 import '../../../app/presentation/shizuku_scroll_behavior.dart';
+import '../../../app/presentation/trailing_menu_anchor.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/library_browser.dart';
 import '../domain/library_browse.dart';
@@ -79,15 +80,9 @@ class SongSortMenu extends StatelessWidget {
           onPressed: pressed,
           child: Text(label),
         );
-    return MenuAnchor(
-      alignmentOffset: Offset(
-        -MediaQuery.textScalerOf(context).scale(orderOptions ? 92 : 50),
-        4,
-      ),
+    return TrailingMenuAnchor(
+      gap: 4,
       reservedPadding: const EdgeInsets.all(20),
-      animated:
-          !MediaQuery.disableAnimationsOf(context) &&
-          !MediaQuery.reduceMotionOf(context),
       menuChildren: [
         if (restoreFavoriteOrder case final restore?)
           option(s.favoriteOrder, current == null, restore),
