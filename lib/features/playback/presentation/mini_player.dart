@@ -389,6 +389,7 @@ class _MiniControlsState extends State<_MiniControls>
   Widget _toolbar(BuildContext context) {
     final window = widget.window;
     final strings = AppLocalizations.of(context);
+    final colors = Theme.of(context).colorScheme;
     final actions = [
       PlaybackShuffleButton(session: widget.session),
       PlaybackRepeatButton(session: widget.session),
@@ -424,7 +425,7 @@ class _MiniControlsState extends State<_MiniControls>
         onPressed: window.restore,
       ),
     ];
-    final width = widget.narrow ? _actionHeight : 40.0;
+    final width = widget.narrow ? 34.0 : 40.0;
     return Padding(
       padding: EdgeInsetsDirectional.only(end: (40 - width) / 2),
       child: SizedBox(
@@ -432,7 +433,17 @@ class _MiniControlsState extends State<_MiniControls>
         height: _actionHeight,
         child: IconButtonTheme(
           data: IconButtonThemeData(
-            style: IconButton.styleFrom(padding: EdgeInsets.zero),
+            style: ButtonStyle(
+              padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+              shape: const WidgetStatePropertyAll(CircleBorder()),
+              backgroundColor: WidgetStateProperty<Color?>.fromMap({
+                WidgetState.selected: colors.primaryContainer,
+              }),
+              foregroundColor: WidgetStateProperty<Color?>.fromMap({
+                WidgetState.disabled: null,
+                WidgetState.selected: colors.onPrimaryContainer,
+              }),
+            ),
           ),
           child: Row(
             children: [for (final action in actions) Expanded(child: action)],
