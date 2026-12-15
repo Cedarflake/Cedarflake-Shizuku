@@ -152,7 +152,7 @@ class _LibraryPageState extends State<LibraryPage> {
                     ),
                   )
                 else
-                  const SizedBox(height: 12),
+                  SizedBox(height: albumGrid ? 8 : 12),
                 Expanded(
                   child: content(
                     BrowseTransition(
@@ -171,7 +171,7 @@ class _LibraryPageState extends State<LibraryPage> {
                         padding: waiting || browser.loading
                             ? const EdgeInsets.symmetric(horizontal: 24)
                             : ShizukuScrollBehavior.contentPadding(
-                                horizontal: albumGrid ? 24 : 12,
+                                horizontal: albumGrid ? 16 : 12,
                               ),
                         child: ScrollTooltipDismissal(
                           child: waiting || browser.loading

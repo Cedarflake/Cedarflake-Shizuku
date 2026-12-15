@@ -7,14 +7,13 @@ import '../../../app/presentation/shizuku_scroll_behavior.dart';
 import '../../../l10n/app_localizations.dart';
 import '../domain/personal_library.dart';
 import 'collection_artwork.dart';
+import 'collection_route.dart';
+import 'collection_tile.dart';
 import 'library_empty_state.dart';
 import 'playlist_actions.dart';
 import 'playlist_editor.dart';
-import 'collection_route.dart';
 import 'playlist_detail.dart';
 import 'song_actions.dart';
-
-const _tileRadius = 20.0;
 
 class PlaylistPage extends StatefulWidget {
   const PlaylistPage({super.key});
@@ -111,37 +110,12 @@ class _PlaylistPageState extends State<PlaylistPage> {
                     child: CustomScrollView(
                       key: const PageStorageKey('playlist-grid'),
                       slivers: [
-                        SliverLayoutBuilder(
-                          builder: (context, box) {
-                            const spacing = 4.0;
-                            final columns =
-                                ((box.crossAxisExtent + spacing) / 204)
-                                    .ceil()
-                                    .clamp(1, 1000);
-                            final side =
-                                (box.crossAxisExtent + spacing) / columns -
-                                spacing;
-                            double line(TextStyle style) =>
-                                scale.scale(style.fontSize!) *
-                                (style.height ?? 1.3);
-                            final labels =
-                                line(theme.textTheme.titleSmall!) +
-                                line(theme.textTheme.bodySmall!);
-                            return SliverGrid.builder(
-                              gridDelegate:
-                                  SliverGridDelegateWithFixedCrossAxisCount(
-                                    crossAxisCount: columns,
-                                    crossAxisSpacing: spacing,
-                                    mainAxisSpacing: spacing,
-                                    mainAxisExtent: side + labels + 12,
-                                  ),
-                              itemCount: lists.length,
-                              itemBuilder: (context, i) => _PlaylistTile(
-                                key: ValueKey('playlist-${lists[i].id}'),
-                                list: lists[i],
-                              ),
-                            );
-                          },
+                        CollectionGrid(
+                          itemCount: lists.length,
+                          itemBuilder: (context, i) => _PlaylistTile(
+                            key: ValueKey('playlist-${lists[i].id}'),
+                            list: lists[i],
+                          ),
                         ),
                       ],
                     ),
@@ -159,12 +133,20 @@ class _PlaylistTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final library = SongActions.of(context).library;
-    final theme = Theme.of(context);
     final s = AppLocalizations.of(context);
-    return InkWell(
-      onTap: () => openCollection(
-        context,
-        radius: _tileRadius,
+    return CollectionTile(
+      title: list.name,
+      subtitle: s.groupCount(list.trackIds.length),
+      heroTag: ('playlist', list.id),
+      artwork: PlaylistArtwork(
+        library: library,
+        playlist: list,
+        tracks: library.lists.playlistArt(list),
+        radius: CollectionTile.coverRadius,
+      ),
+      onOpen: (tile) => openCollection(
+        tile,
+        radius: CollectionTile.radius,
         detail: (context, back) {
           final data = SongActions.of(context).library.snapshot.personal;
           return PlaylistDetail(
@@ -172,40 +154,6 @@ class _PlaylistTile extends StatelessWidget {
             onBack: back,
           );
         },
-      ),
-      borderRadius: BorderRadius.circular(_tileRadius),
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Hero(
-              tag: ('playlist', list.id),
-              curve: Curves.easeInOutCubicEmphasized,
-              child: PlaylistArtwork(
-                library: library,
-                playlist: list,
-                tracks: library.lists.playlistArt(list),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              list.name,
-              style: theme.textTheme.titleSmall,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 2),
-            Text(
-              s.groupCount(list.trackIds.length),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
       ),
     );
   }

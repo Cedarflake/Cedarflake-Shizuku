@@ -196,7 +196,10 @@ list. Tab state layers round the upper corners and meet the divider at the botto
 
 Songs, artists, genres and folders use flat rows on the content surface. Apply hover,
 focus and selection highlights to individual rows. Leave space around artwork and text
-inside album and playlist hit targets.
+inside album and playlist hit targets. Use a square cover with rounded corners above
+a left-aligned, single-line title on the shared surface. Full grids add the artist or
+folder for albums and the song count for playlists. Home keeps two compact columns
+with titles only.
 
 Library subviews share an optically centered empty-state layout with an icon, title and action guidance.
 

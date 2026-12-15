@@ -9,6 +9,7 @@ import 'collection_artwork.dart';
 import 'collection_detail_header.dart';
 import 'collection_header.dart';
 import 'collection_route.dart';
+import 'collection_tile.dart';
 import 'library_songs_view.dart';
 import 'song_actions.dart';
 import 'song_selection.dart';
@@ -16,7 +17,7 @@ import 'song_selection.dart';
 void openAlbum(BuildContext tile, LibraryGroup album) {
   openCollection(
     tile,
-    radius: 16,
+    radius: CollectionTile.radius,
     detail: (context, back) => _AlbumDetail(album: album, onBack: back),
   );
 }
@@ -54,6 +55,7 @@ class _AlbumDetailState extends State<_AlbumDetail> {
         curve: Curves.easeInOutCubicEmphasized,
         child: CollectionArtwork(
           path: album.artwork,
+          radius: CollectionTile.coverRadius,
           placeholder: Symbols.album_rounded,
         ),
       ),

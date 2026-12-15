@@ -57,9 +57,9 @@ class _FavoritesPageState extends State<FavoritesPage> {
           )
         : Padding(
             padding: ShizukuScrollBehavior.contentPadding(
-              horizontal: 24,
-              top: 12,
-              bottom: 16,
+              horizontal: 16,
+              top: 8,
+              bottom: 8,
             ),
             child: CustomScrollView(
               key: const PageStorageKey('saved-albums'),

@@ -13,6 +13,7 @@ import 'album_detail.dart';
 import 'browse_motion.dart';
 import 'collection_artwork.dart';
 import 'collection_header.dart';
+import 'collection_tile.dart';
 import 'library_empty_state.dart';
 import 'personal_songs.dart';
 import 'song_actions.dart';
@@ -348,6 +349,7 @@ class _ResumeCard extends StatelessWidget {
               identity: wide,
               alignment: AlignmentDirectional.centerEnd,
               resize: true,
+              clipBehavior: Clip.none,
               duration: time,
               child: wide
                   ? FilledButton.icon(
@@ -440,7 +442,7 @@ class _RecentAlbums extends StatelessWidget {
     }
     return LayoutBuilder(
       builder: (context, box) {
-        const gap = 4.0;
+        const gap = CollectionTile.gap;
         final width = ((box.maxWidth - gap) / 2).clamp(
           64.0,
           paired ? 136.0 : 190.0,
@@ -457,34 +459,10 @@ class _RecentAlbums extends StatelessWidget {
                   SizedBox(
                     key: ValueKey(group.key),
                     width: width,
-                    child: Builder(
-                      builder: (tile) => InkWell(
-                        onTap: () => onOpen(tile, group),
-                        borderRadius: BorderRadius.circular(20),
-                        child: Padding(
-                          padding: const EdgeInsets.all(8),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Hero(
-                                tag: group.key,
-                                curve: Curves.easeInOutCubicEmphasized,
-                                child: CollectionArtwork(
-                                  path: group.artwork,
-                                  placeholder: Symbols.album_rounded,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                groupName(s, group),
-                                style: Theme.of(context).textTheme.titleSmall,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                    child: CollectionTile.album(
+                      album: group,
+                      title: groupName(s, group),
+                      onOpen: (tile) => onOpen(tile, group),
                     ),
                   ),
               ],

@@ -50,6 +50,7 @@ class CollectionActions extends StatelessWidget {
           key: const ValueKey('collection-play'),
           identity: wide,
           resize: true,
+          clipBehavior: Clip.none,
           duration: Durations.medium1,
           alignment: AlignmentDirectional.centerEnd,
           child: wide

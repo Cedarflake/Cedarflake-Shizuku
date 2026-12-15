@@ -11,6 +11,7 @@ class BrowseSwap extends StatelessWidget {
     required this.identity,
     this.duration = Durations.short3,
     this.resize = false,
+    this.clipBehavior = Clip.hardEdge,
     this.slideTabs = false,
     this.alignment = AlignmentDirectional.topStart,
     super.key,
@@ -20,6 +21,7 @@ class BrowseSwap extends StatelessWidget {
   final Object identity;
   final Duration duration;
   final bool resize;
+  final Clip clipBehavior;
   final bool slideTabs;
   final AlignmentGeometry alignment;
 
@@ -40,6 +42,7 @@ class BrowseSwap extends StatelessWidget {
           : AnimatedSwitcher.defaultTransitionBuilder,
       layoutBuilder: (current, previous) => Stack(
         alignment: alignment,
+        clipBehavior: clipBehavior,
         children: [
           // A resize can cross the same breakpoint repeatedly before settling.
           if (previous.lastOrNull case final outgoing?)
@@ -74,7 +77,11 @@ class BrowseSwap extends StatelessWidget {
       duration: time,
       curve: Easing.standard,
       alignment: alignment,
-      child: ClipRect(child: content),
+      // A tight rectangular clip cuts into button edges at fractional offsets.
+      clipBehavior: clipBehavior,
+      child: clipBehavior == Clip.none
+          ? content
+          : ClipRect(clipBehavior: clipBehavior, child: content),
     );
   }
 
