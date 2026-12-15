@@ -208,6 +208,16 @@ void main() {
       await tap(edit);
       await tester.enterText(key('edit-tag-title'), 'Updated title');
       await tester.pumpAndSettle();
+      await tap(find.text(s.coverPick));
+      await esc();
+      final titleField = find.descendant(
+        of: key('edit-tag-title'),
+        matching: find.byType(EditableText),
+      );
+      expect(
+        tester.widget<EditableText>(titleField).controller.text,
+        'Updated title',
+      );
       await tap(find.text(s.tagLyrics));
       await tester.enterText(key('edit-tag-lyrics'), '[00:01.00] Sample');
       await tester.pumpAndSettle();
@@ -219,7 +229,7 @@ void main() {
         'save single tags',
       );
       await esc();
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(Dialog), findsNothing);
       for (final id in order.reversed) {
         await tap(key('track-choice-$id'));
       }

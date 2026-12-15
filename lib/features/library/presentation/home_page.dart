@@ -9,6 +9,7 @@ import '../../playback/domain/playback_state.dart';
 import '../../playback/presentation/playback_progress.dart' show playbackTime;
 import '../domain/library_browse.dart';
 import '../domain/library_snapshot.dart';
+import 'album_detail.dart';
 import 'browse_motion.dart';
 import 'collection_artwork.dart';
 import 'collection_header.dart';

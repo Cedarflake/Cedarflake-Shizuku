@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/presentation/dialog_section.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../library/application/library_controller.dart';
 import '../../library/domain/library_snapshot.dart';
@@ -15,8 +16,8 @@ import 'tag_cover.dart';
 import 'tag_footer.dart';
 import 'tag_preview.dart';
 
-class TagEditorDialog extends StatefulWidget {
-  const TagEditorDialog({
+class TagEditorPanel extends StatefulWidget {
+  const TagEditorPanel({
     required this.library,
     required this.store,
     required this.tracks,
@@ -37,10 +38,10 @@ class TagEditorDialog extends StatefulWidget {
   final bool playlistOrder;
 
   @override
-  State<TagEditorDialog> createState() => _TagEditorDialogState();
+  State<TagEditorPanel> createState() => _TagEditorPanelState();
 }
 
-class _TagEditorDialogState extends State<TagEditorDialog>
+class _TagEditorPanelState extends State<TagEditorPanel>
     with SingleTickerProviderStateMixin {
   late final _editor = TagEditController(
     widget.store,
@@ -148,26 +149,21 @@ class _TagEditorDialogState extends State<TagEditorDialog>
           onPopInvokedWithResult: (popped, _) {
             if (!popped) _back();
           },
-          child: Dialog(
-            insetPadding: const EdgeInsets.symmetric(
-              horizontal: 24,
-              vertical: 16,
-            ),
-            clipBehavior: Clip.antiAlias,
-            constraints: const BoxConstraints(maxWidth: 648),
-            child: SizedBox(
-              width: 648,
-              height: scale.scale(474).clamp(474.0, 640.0),
-              child: _picker
-                  ? Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: AlbumPicker(
-                        library: widget.library,
-                        onBack: _back,
-                        onSelect: _chooseAlbum,
-                      ),
-                    )
-                  : Column(
+          child: DialogSection(
+            section: _picker,
+            child: _picker
+                ? Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: AlbumPicker(
+                      library: widget.library,
+                      onBack: _back,
+                      onSelect: _chooseAlbum,
+                    ),
+                  )
+                : SizedBox(
+                    width: 648,
+                    height: scale.scale(474).clamp(474.0, 640.0),
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Padding(
@@ -237,7 +233,7 @@ class _TagEditorDialogState extends State<TagEditorDialog>
                         ),
                       ],
                     ),
-            ),
+                  ),
           ),
         );
       },
@@ -281,13 +277,15 @@ class _TagEditorDialogState extends State<TagEditorDialog>
             onChanged: _changed,
             playlistOrder: widget.playlistOrder,
           ),
-          if (detail == null)
-            TagPreview(
-              editor: _editor,
-              open: (i) => setState(() => _detail = i),
-            )
-          else
-            TagDifferences(editor: _editor, index: detail, onBack: _back),
+          DialogSection(
+            section: detail,
+            child: detail == null
+                ? TagPreview(
+                    editor: _editor,
+                    open: (i) => setState(() => _detail = i),
+                  )
+                : TagDifferences(editor: _editor, index: detail, onBack: _back),
+          ),
         ] else ...[
           TagLyrics(
             lyrics: inputs[TagField.lyrics],

@@ -47,6 +47,8 @@ class LibrarySongsView extends StatelessWidget {
     required this.selection,
     this.listKey = const PageStorageKey('library-songs'),
     this.prefix = const [],
+    this.physics,
+    this.rowPadding = EdgeInsets.zero,
     this.playTrack,
     this.compact = false,
     super.key,
@@ -57,6 +59,8 @@ class LibrarySongsView extends StatelessWidget {
   final LibrarySongLocator locator;
   final Key listKey;
   final List<Widget> prefix;
+  final ScrollPhysics? physics;
+  final EdgeInsetsGeometry rowPadding;
   final ValueChanged<TrackSummary>? playTrack;
   final bool compact;
 
@@ -66,24 +70,27 @@ class LibrarySongsView extends StatelessWidget {
       CustomScrollView(
         key: listKey,
         controller: locator.scroll,
-        physics: TrackListPhysics(),
+        physics: physics ?? TrackListPhysics(),
         scrollCacheExtent: TrackListPhysics.cacheExtent,
         slivers: [
           ...prefix,
           if (tracks.isNotEmpty)
-            SliverPrototypeExtentList(
-              key: locator.rows,
-              prototypeItem: SongTile.prototype(compact: compact),
-              delegate: SliverChildBuilderDelegate(
-                (context, index) => SongTile(
-                  key: ValueKey(tracks[index].id),
-                  track: tracks[index],
-                  index: index,
-                  selection: selection,
-                  playTrack: playTrack,
-                  compact: compact,
+            SliverPadding(
+              padding: rowPadding,
+              sliver: SliverPrototypeExtentList(
+                key: locator.rows,
+                prototypeItem: SongTile.prototype(compact: compact),
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) => SongTile(
+                    key: ValueKey(tracks[index].id),
+                    track: tracks[index],
+                    index: index,
+                    selection: selection,
+                    playTrack: playTrack,
+                    compact: compact,
+                  ),
+                  childCount: tracks.length,
                 ),
-                childCount: tracks.length,
               ),
             ),
         ],

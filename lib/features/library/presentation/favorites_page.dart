@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/shizuku_scroll_behavior.dart';
 import '../../../l10n/app_localizations.dart';
+import 'album_detail.dart';
 import 'library_empty_state.dart';
 import 'library_groups.dart';
 import 'personal_songs.dart';

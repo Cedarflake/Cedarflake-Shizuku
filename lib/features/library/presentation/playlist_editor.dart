@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/presentation/dialog_section.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/library_controller.dart';
 import '../application/library_gateway.dart';
@@ -214,57 +215,64 @@ class _PlaylistEditorState extends State<_PlaylistEditor> {
       child: Dialog(
         insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
         constraints: const BoxConstraints(maxWidth: 544),
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: _pick
-              ? AlbumPicker(
-                  library: widget.library,
-                  tracks: _songs,
-                  onSelect: _selected,
-                  onBack: () => setState(() => _pick = false),
-                )
-              : SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        title,
-                        style: Theme.of(context).textTheme.headlineSmall,
-                      ),
-                      const SizedBox(height: 24),
-                      if (compact) ...[
-                        Center(child: picture),
-                        Center(child: choose),
-                        spacing,
-                        fields,
-                      ] else
+        clipBehavior: Clip.antiAlias,
+        child: DialogSection(
+          section: _pick,
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: _pick
+                ? AlbumPicker(
+                    library: widget.library,
+                    tracks: _songs,
+                    onSelect: _selected,
+                    onBack: () => setState(() => _pick = false),
+                  )
+                : SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          title,
+                          style: Theme.of(context).textTheme.headlineSmall,
+                        ),
+                        const SizedBox(height: 24),
+                        if (compact) ...[
+                          Center(child: picture),
+                          Center(child: choose),
+                          spacing,
+                          fields,
+                        ] else
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              picture,
+                              const SizedBox(width: 22),
+                              Expanded(child: fields),
+                            ],
+                          ),
+                        if (_error != null)
+                          Text(
+                            _error!,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                        const SizedBox(height: 20),
                         Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            picture,
-                            const SizedBox(width: 22),
-                            Expanded(child: fields),
+                            if (!compact)
+                              SizedBox(
+                                width: 150,
+                                child: Center(child: choose),
+                              ),
+                            Expanded(child: buttons),
                           ],
                         ),
-                      if (_error != null)
-                        Text(
-                          _error!,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                        ),
-                      const SizedBox(height: 20),
-                      Row(
-                        children: [
-                          if (!compact)
-                            SizedBox(width: 150, child: Center(child: choose)),
-                          Expanded(child: buttons),
-                        ],
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+          ),
         ),
       ),
     );

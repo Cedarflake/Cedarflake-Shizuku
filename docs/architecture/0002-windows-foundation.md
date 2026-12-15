@@ -183,6 +183,16 @@ and let Hero move the cover independently. Both endpoints remain on screen, so u
 [emphasized easing](https://m3.material.io/styles/motion/easing-and-duration/applying-easing-duration)
 in each direction. Opening takes 500 ms and collapsing takes 300 ms. Match the visibility
 of the grid and details to the container bounds to keep text clear of the moving edge.
+Album and playlist details share a [pinned header](https://api.flutter.dev/flutter/widgets/SliverPersistentHeader-class.html).
+The expanded artwork is the destination of the opening flight. The scroll position drives
+the header and cover sizes together. Keep the collapsed height clear when locating a track.
+
+Keep a single [Dialog](https://api.flutter.dev/flutter/material/Dialog-class.html) surface
+across song information and tag editing. Dialog inset animation follows system insets.
+[AnimatedSize](https://api.flutter.dev/flutter/widgets/AnimatedSize-class.html) follows
+the active panel's natural size. Fade the incoming panel with the fast effects spring.
+The editor retains the draft while only the active panel handles input and Escape.
+
 Reduced motion preserves the destination and scroll state without the transition.
 
 ## Playlist interaction

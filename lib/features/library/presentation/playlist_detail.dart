@@ -1,5 +1,3 @@
-import 'dart:ui' show lerpDouble;
-
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,11 +9,10 @@ import '../../../l10n/app_localizations.dart';
 import '../domain/library_browse.dart';
 import '../domain/library_snapshot.dart';
 import '../domain/personal_library.dart';
-import 'browse_motion.dart';
 import 'collection_artwork.dart';
+import 'collection_detail_header.dart';
 import 'library_empty_state.dart';
 import 'library_songs_view.dart';
-import 'personal_songs.dart';
 import 'playlist_actions.dart';
 import 'playlist_editor.dart';
 import 'playlist_scroll.dart';
@@ -37,7 +34,7 @@ class PlaylistDetail extends StatefulWidget {
 
 class _PlaylistDetailState extends State<PlaylistDetail> {
   final _locator = LibrarySongLocator(
-    pinnedExtent: PlaylistScrollPhysics.collapsed,
+    pinnedExtent: CollectionScrollPhysics.collapsed,
   );
   List<int>? _pending;
   Playlist? _dragged;
@@ -87,8 +84,38 @@ class _PlaylistDetailState extends State<PlaylistDetail> {
     final results = LibraryResults(songs: tracks);
     final colors = Theme.of(context).colorScheme;
     _locator.select(tracks, actions.current);
-    final header = _PlaylistHeader(
-      list: data,
+    final header = CollectionDetailHeader(
+      title: data.name,
+      description: data.description,
+      trailing: [
+        ActionMenuButton(
+          key: const ValueKey('playlist-menu'),
+          tooltip: s.playlistActions,
+          children: [
+            MenuItemButton(
+              leadingIcon: const Icon(Symbols.edit_rounded),
+              onPressed: () =>
+                  editPlaylist(context, actions.library, playlist: data),
+              child: Text(s.editPlaylist),
+            ),
+            MenuItemButton(
+              leadingIcon: const Icon(Symbols.file_upload_rounded),
+              onPressed: () => exportPlaylist(context, data.name, tracks),
+              child: Text(s.exportPlaylist),
+            ),
+            MenuItemButton(
+              leadingIcon: const Icon(Symbols.delete_rounded),
+              onPressed: () async {
+                if (await confirmDeletePlaylist(context, data) &&
+                    context.mounted) {
+                  widget.onBack();
+                }
+              },
+              child: Text(s.deletePlaylist),
+            ),
+          ],
+        ),
+      ],
       tracks: tracks,
       artwork: Hero(
         tag: ('playlist', data.id),
@@ -101,7 +128,6 @@ class _PlaylistDetailState extends State<PlaylistDetail> {
       ),
       onBack: widget.onBack,
       locator: _locator.button(const ValueKey('playlist-locate')),
-      duration: tracks.fold(0, (sum, t) => sum + (t.durationMs ?? 0)),
     );
 
     return SongSelection(
@@ -112,13 +138,10 @@ class _PlaylistDetailState extends State<PlaylistDetail> {
           CustomScrollView(
             controller: _locator.scroll,
             key: PageStorageKey(('playlist', data.id)),
-            physics: PlaylistScrollPhysics(),
+            physics: CollectionScrollPhysics(),
             scrollCacheExtent: TrackListPhysics.cacheExtent,
             slivers: [
-              SliverPersistentHeader(
-                pinned: true,
-                delegate: toolbar == null ? header : _ToolbarHeader(toolbar),
-              ),
+              header.pinned(toolbar),
               if (tracks.isEmpty)
                 SliverFillRemaining(
                   hasScrollBody: false,
@@ -200,181 +223,4 @@ class _PlaylistDetailState extends State<PlaylistDetail> {
     _locator.dispose();
     super.dispose();
   }
-}
-
-class _ToolbarHeader extends SliverPersistentHeaderDelegate {
-  _ToolbarHeader(this.bar);
-  final Widget bar;
-  @override
-  double get minExtent => PlaylistScrollPhysics.selection;
-  @override
-  double get maxExtent => PlaylistScrollPhysics.selection;
-  @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) => BrowseSwap(identity: true, child: bar);
-  @override
-  bool shouldRebuild(_ToolbarHeader oldDelegate) => bar != oldDelegate.bar;
-}
-
-class _PlaylistHeader extends SliverPersistentHeaderDelegate {
-  _PlaylistHeader({
-    required this.list,
-    required this.tracks,
-    required this.onBack,
-    required this.artwork,
-    required this.duration,
-    required this.locator,
-  });
-  final Playlist list;
-  final List<TrackSummary> tracks;
-  final VoidCallback onBack;
-  final int duration;
-  final Widget artwork;
-  final Widget locator;
-
-  @override
-  double get minExtent => PlaylistScrollPhysics.collapsed;
-  @override
-  double get maxExtent => PlaylistScrollPhysics.expanded;
-
-  @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) {
-    final actions = SongActions.of(context);
-    final s = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final progress = (shrinkOffset / (maxExtent - minExtent)).clamp(0.0, 1.0);
-    final side = lerpDouble(96, 40, progress)!;
-    final font = lerpDouble(26, 17, progress)!;
-    final scale = MediaQuery.textScalerOf(context);
-    return BrowseSwap(
-      identity: false,
-      child: ColoredBox(
-        color: theme.colorScheme.surfaceBright,
-        child: Column(
-          children: [
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, bounds) {
-                  final wide = bounds.maxWidth >= scale.scale(650);
-                  final showInfo = bounds.maxHeight >= scale.scale(54);
-                  final showDescription =
-                      list.description.isNotEmpty &&
-                      bounds.maxHeight >= scale.scale(105);
-                  final heading = Row(
-                    children: [
-                      const SizedBox(width: 12),
-                      IconButton(
-                        tooltip: s.goBack,
-                        onPressed: onBack,
-                        icon: const Icon(Symbols.arrow_back_rounded),
-                      ),
-                      const SizedBox(width: 8),
-                      SizedBox.square(dimension: side, child: artwork),
-                      SizedBox(width: lerpDouble(18, 12, progress)),
-                      Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                list.name,
-                                style: theme.textTheme.titleLarge?.copyWith(
-                                  fontSize: font,
-                                  height: 1.2,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            if (showInfo)
-                              Text(
-                                [
-                                  s.groupCount(tracks.length),
-                                  if (duration > 0)
-                                    s.playlistMinutes(
-                                      (duration / 60000).ceil(),
-                                    ),
-                                ].join(' · '),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall,
-                              ),
-                            if (showDescription)
-                              Text(
-                                list.description,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                          ],
-                        ),
-                      ),
-                      locator,
-                      const SizedBox(width: 8),
-                      CollectionPlayButtons(
-                        tracks: tracks,
-                        title: list.name,
-                        extended: wide,
-                        tonal: true,
-                      ),
-                      ActionMenuButton(
-                        key: const ValueKey('playlist-menu'),
-                        tooltip: s.playlistActions,
-                        children: [
-                          MenuItemButton(
-                            leadingIcon: const Icon(Symbols.edit_rounded),
-                            onPressed: () => editPlaylist(
-                              context,
-                              actions.library,
-                              playlist: list,
-                            ),
-                            child: Text(s.editPlaylist),
-                          ),
-                          MenuItemButton(
-                            leadingIcon: const Icon(
-                              Symbols.file_upload_rounded,
-                            ),
-                            onPressed: () =>
-                                exportPlaylist(context, list.name, tracks),
-                            child: Text(s.exportPlaylist),
-                          ),
-                          MenuItemButton(
-                            leadingIcon: const Icon(Symbols.delete_rounded),
-                            onPressed: () async {
-                              if (await confirmDeletePlaylist(context, list) &&
-                                  context.mounted) {
-                                onBack();
-                              }
-                            },
-                            child: Text(s.deletePlaylist),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(width: 12),
-                    ],
-                  );
-                  return heading;
-                },
-              ),
-            ),
-            const Divider(height: 1),
-          ],
-        ),
-      ),
-    );
-  }
-
-  @override
-  bool shouldRebuild(_PlaylistHeader oldDelegate) => true;
 }

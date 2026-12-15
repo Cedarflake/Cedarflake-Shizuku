@@ -7,7 +7,7 @@ import '../../../app/presentation/shizuku_scroll_behavior.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/library_browser.dart';
 import '../domain/library_browse.dart';
-import 'song_actions.dart';
+import 'collection_actions.dart';
 
 String sectionName(AppLocalizations s, LibrarySection section) =>
     switch (section) {
@@ -147,47 +147,13 @@ class CollectionHeader extends StatelessWidget {
     final path = browser.path;
     return LayoutBuilder(
       builder: (context, box) {
-        final actions = SongActions.of(context);
         final tracks = browser.results.descendants.isEmpty
             ? browser.results.songs
             : browser.results.descendants;
         final album = browser.current?.key.section == LibrarySection.albums;
-        final saved =
-            tracks.isNotEmpty &&
-            actions.library.snapshot.personal.savedAlbumTracks.contains(
-              tracks.first.id,
-            );
         final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
         // Keep space for the path after the rail, queue and trailing actions.
         final showCount = count != null && box.maxWidth >= 320 + 180 * scale;
-        final full = box.maxWidth >= (count == null ? 640 : 750) * scale;
-        Widget play(bool shuffle) {
-          final icon = Icon(
-            shuffle ? Symbols.shuffle_rounded : Symbols.play_arrow_rounded,
-          );
-          final label = shuffle ? s.shufflePlayback : s.playAll;
-          final selection = browser.selectAll(shuffle: shuffle);
-          final enabled = onPlay != null && selection != null;
-          void start() => onPlay!(selection!);
-
-          final key = ValueKey(
-            shuffle ? 'collection-shuffle' : 'collection-play',
-          );
-          return full
-              ? TextButton.icon(
-                  key: key,
-                  onPressed: enabled ? start : null,
-                  icon: icon,
-                  label: Text(label, maxLines: 1),
-                )
-              : IconButton(
-                  key: key,
-                  onPressed: enabled ? start : null,
-                  tooltip: label,
-                  icon: icon,
-                );
-        }
-
         return Row(
           children: [
             IconButton(
@@ -198,20 +164,14 @@ class CollectionHeader extends StatelessWidget {
             ),
             Expanded(child: _Breadcrumbs(browser: browser)),
             if (showCount) ?count,
-            play(false),
-            play(true),
-            if (album && tracks.isNotEmpty)
-              IconButton(
-                tooltip: saved ? s.unsaveAlbum : s.saveAlbum,
-                onPressed: () => actions.favorite(context, tracks, album: true),
-                icon: Icon(Symbols.favorite_rounded, fill: saved ? 1 : 0),
-              ),
-            if (tracks.isNotEmpty && actions.addToPlaylist != null)
-              IconButton(
-                tooltip: s.addToPlaylist,
-                onPressed: () => actions.addToPlaylist!(context, tracks),
-                icon: const Icon(Symbols.playlist_add_rounded),
-              ),
+            const SizedBox(width: 8),
+            CollectionActions(
+              availableWidth: box.maxWidth,
+              onPlay: onPlay,
+              select: browser.selectAll,
+              tracks: browser.loading || browser.failed ? const [] : tracks,
+              album: album,
+            ),
           ],
         );
       },

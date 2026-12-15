@@ -51,8 +51,12 @@ Preserve visible ordering across multi-song actions regardless of selection orde
   Removing a collection never deletes audio files.
 - Favorites has Songs and Albums tabs. Saving an album leaves individual hearts unchanged.
   Liked songs form an exportable special playlist. Artist bookmarks are outside scope.
-- Playlists has a cover grid. Scroll a detail page to collapse its header from 128 to 64 dp
-  while keeping playback actions available. Drag to reorder. Reject duplicate references to
+- Collection headers use a filled Play all button and a tonal Shuffle icon, followed by
+  the actions available for that collection. Compact headers keep both button fills
+  and show only the icons.
+- Album details from Home and Favorites share the playlist header. Scrolling collapses it
+  from 128 to 64 dp while keeping playback actions available.
+- Playlists has a cover grid. Drag to reorder tracks in a playlist. Reject duplicate references to
   the same file within a playlist. Equal titles alone do not establish a duplicate.
 - Import M3U and M3U8 into independent playlists, including local songs outside registered
   folders. Keep unavailable local paths in their original slots. Skip nonlocal entries,

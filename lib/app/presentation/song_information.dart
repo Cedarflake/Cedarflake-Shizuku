@@ -11,12 +11,13 @@ import '../../features/playback/presentation/playback_progress.dart'
 import '../../features/playback/presentation/track_artwork.dart';
 import '../../features/tags/application/tag_edit_controller.dart';
 import '../../features/tags/domain/song_tags.dart';
-import '../../features/tags/presentation/tag_editor_dialog.dart';
+import '../../features/tags/presentation/tag_editor_panel.dart';
 import '../../features/tags/presentation/tag_labels.dart';
 import '../../l10n/app_localizations.dart';
 import '../library_playback.dart';
 import '../song_details.dart';
 import 'app_notifications.dart';
+import 'dialog_section.dart';
 
 class SongInformation extends InheritedWidget {
   const SongInformation({
@@ -65,13 +66,16 @@ class SongInformation extends InheritedWidget {
     final s = AppLocalizations.of(context);
     final saved = await showDialog<int>(
       context: context,
-      builder: (context) => TagEditorDialog(
-        library: library,
-        store: store,
-        tracks: tracks,
-        playlistOrder: playlistOrder,
-        onChanged: scope.onEdited,
-        onClose: (count) => Navigator.pop(context, count),
+      builder: (context) => _SongSurface(
+        editing: true,
+        child: TagEditorPanel(
+          library: library,
+          store: store,
+          tracks: tracks,
+          playlistOrder: playlistOrder,
+          onChanged: scope.onEdited,
+          onClose: (count) => Navigator.pop(context, count),
+        ),
       ),
     );
     if (saved != null && saved > 0 && notices.mounted) {
@@ -84,6 +88,20 @@ class SongInformation extends InheritedWidget {
       readFile != oldWidget.readFile ||
       library != oldWidget.library ||
       onEdited != oldWidget.onEdited;
+}
+
+class _SongSurface extends StatelessWidget {
+  const _SongSurface({required this.editing, required this.child});
+  final bool editing;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Dialog(
+    insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+    constraints: const BoxConstraints(maxWidth: 648),
+    clipBehavior: Clip.antiAlias,
+    child: DialogSection(section: editing, child: child),
+  );
 }
 
 class _SongDialog extends StatefulWidget {
@@ -148,13 +166,16 @@ class _SongDialogState extends State<_SongDialog> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      _SongSurface(editing: _editing, child: _panel(context));
+
+  Widget _panel(BuildContext context) {
     final library = widget.scope.library;
     final store = library?.tagStore;
     final entry = track;
     final strings = AppLocalizations.of(context);
     if (_editing && library != null && store != null && entry != null) {
-      return TagEditorDialog(
+      return TagEditorPanel(
         library: library,
         store: store,
         tracks: [entry],
@@ -176,54 +197,83 @@ class _SongDialogState extends State<_SongDialog> {
         ),
       );
     }
-    return AlertDialog(
+    final theme = Theme.of(context);
+    return ConstrainedBox(
       constraints: BoxConstraints(
-        maxWidth: 560,
+        maxWidth: 488,
         maxHeight: (MediaQuery.sizeOf(context).height * .7).clamp(0.0, 560.0),
       ),
-      title: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(child: Text(strings.songInformation)),
-          if (entry?.playable == true && store != null)
-            Tooltip(
-              message: _reason == null
-                  ? strings.editTags
-                  : tagError(strings, _reason!),
-              child: IconButton(
-                key: const ValueKey('song-edit'),
-                onPressed: _editable == null
-                    ? null
-                    : () => setState(() => _editing = true),
-                icon: const Icon(Symbols.edit_rounded),
-              ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    namesRoute: true,
+                    header: true,
+                    child: Text(
+                      strings.songInformation,
+                      style: theme.textTheme.headlineSmall,
+                    ),
+                  ),
+                ),
+                if (entry?.playable == true && store != null)
+                  Tooltip(
+                    message: _reason == null
+                        ? strings.editTags
+                        : tagError(strings, _reason!),
+                    child: IconButton(
+                      key: const ValueKey('song-edit'),
+                      onPressed: _editable == null
+                          ? null
+                          : () => setState(() => _editing = true),
+                      icon: const Icon(Symbols.edit_rounded),
+                    ),
+                  ),
+              ],
             ),
-        ],
-      ),
-      contentPadding: const EdgeInsets.symmetric(vertical: 16),
-      content: SizedBox(
-        width: 488,
-        child: FutureBuilder<SongFileDetails?>(
-          future: file,
-          builder: (context, snapshot) => SingleChildScrollView(
-            primary: false,
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: SelectionArea(
-              child: _content(
-                context,
-                snapshot.data,
-                snapshot.connectionState == ConnectionState.waiting,
+          ),
+          Flexible(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: DefaultTextStyle(
+                style: theme.textTheme.bodyMedium!.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                child: FutureBuilder<SongFileDetails?>(
+                  future: file,
+                  builder: (context, snapshot) => SingleChildScrollView(
+                    primary: false,
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: SelectionArea(
+                      child: _content(
+                        context,
+                        snapshot.data,
+                        snapshot.connectionState == ConnectionState.waiting,
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
-        ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton(
+                autofocus: true,
+                onPressed: () => Navigator.pop(context),
+                child: Text(MaterialLocalizations.of(context).closeButtonLabel),
+              ),
+            ),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          autofocus: true,
-          onPressed: () => Navigator.pop(context),
-          child: Text(MaterialLocalizations.of(context).closeButtonLabel),
-        ),
-      ],
     );
   }
 
