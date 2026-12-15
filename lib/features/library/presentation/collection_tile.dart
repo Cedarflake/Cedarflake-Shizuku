@@ -110,51 +110,55 @@ class CollectionTile extends StatelessWidget {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
     );
-    return InkWell(
-      onTap: () => onOpen(context),
-      borderRadius: BorderRadius.circular(radius),
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (heroTag case final tag?)
-              // Keep the flight placeholder square even if the grid resizes.
-              AspectRatio(
-                aspectRatio: 1,
-                child: Hero(
-                  tag: tag,
-                  curve: Curves.easeInOutCubicEmphasized,
-                  child: artwork,
-                ),
-              )
-            else if (unavailable)
-              Opacity(opacity: .5, child: artwork)
-            else
-              artwork,
-            if (trailing == null) const SizedBox(height: 8),
-            if (trailing case final actions?)
-              Row(
-                children: [
-                  Expanded(child: caption),
-                  actions,
-                ],
-              )
-            else
-              caption,
-            if (subtitle case final caption?) ...[
-              const SizedBox(height: 2),
-              Text(
+    // Paint ink inside the scroll viewport, below its pinned header.
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: () => onOpen(context),
+        borderRadius: BorderRadius.circular(radius),
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (heroTag case final tag?)
+                // Keep the flight placeholder square even if the grid resizes.
+                AspectRatio(
+                  aspectRatio: 1,
+                  child: Hero(
+                    tag: tag,
+                    curve: Curves.easeInOutCubicEmphasized,
+                    child: artwork,
+                  ),
+                )
+              else if (unavailable)
+                Opacity(opacity: .5, child: artwork)
+              else
+                artwork,
+              if (trailing == null) const SizedBox(height: 8),
+              if (trailing case final actions?)
+                Row(
+                  children: [
+                    Expanded(child: caption),
+                    actions,
+                  ],
+                )
+              else
                 caption,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+              if (subtitle case final caption?) ...[
+                const SizedBox(height: 2),
+                Text(
+                  caption,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

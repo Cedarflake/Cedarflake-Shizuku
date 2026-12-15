@@ -96,29 +96,24 @@ class LibraryHeader extends StatelessWidget {
         ),
       );
     }
-    return LayoutBuilder(
-      builder: (context, box) {
-        final large = MediaQuery.textScalerOf(context).scale(14) > 18;
-        final inset = box.maxWidth < 420 || large ? 10.0 : 16.0;
-        return TabBar(
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
-          dividerHeight: 0,
-          splashBorderRadius: const BorderRadius.vertical(
-            top: Radius.circular(12),
+    final large = MediaQuery.textScalerOf(context).scale(14) > 18;
+    // Keep the labels in place when the count or folder locator changes.
+    final inset = large ? 10.0 : 16.0;
+    return TabBar(
+      isScrollable: true,
+      tabAlignment: TabAlignment.start,
+      dividerHeight: 0,
+      splashBorderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+      padding: EdgeInsetsDirectional.only(start: 24 - inset, end: 8),
+      labelPadding: EdgeInsets.symmetric(horizontal: inset),
+      onTap: (i) => browser.selectTab(tabs[i]),
+      tabs: [
+        for (final section in tabs)
+          Tab(
+            key: ValueKey('library-${section.name}-tab'),
+            text: sectionName(s, section),
           ),
-          padding: EdgeInsetsDirectional.only(start: 24 - inset, end: 8),
-          labelPadding: EdgeInsets.symmetric(horizontal: inset),
-          onTap: (i) => browser.selectTab(tabs[i]),
-          tabs: [
-            for (final section in tabs)
-              Tab(
-                key: ValueKey('library-${section.name}-tab'),
-                text: sectionName(s, section),
-              ),
-          ],
-        );
-      },
+      ],
     );
   }
 }

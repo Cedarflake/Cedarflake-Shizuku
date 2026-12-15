@@ -150,7 +150,7 @@ class _LibraryPageState extends State<LibraryPage> {
                     ),
                   )
                 else
-                  SizedBox(height: grid ? 8 : 12),
+                  const SizedBox(height: 12),
                 Expanded(
                   child: content(
                     BrowseTransition(
@@ -170,6 +170,9 @@ class _LibraryPageState extends State<LibraryPage> {
                             ? const EdgeInsets.symmetric(horizontal: 24)
                             : ShizukuScrollBehavior.contentPadding(
                                 horizontal: grid ? 16 : 12,
+                                // The cover has 8 dp of its own inset. Match
+                                // the 12 dp leading above the first row of text.
+                                top: grid && detail == null ? 4 : 0,
                               ),
                         child: ScrollTooltipDismissal(
                           child: waiting || browser.loading

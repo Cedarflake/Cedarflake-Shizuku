@@ -78,17 +78,20 @@ class GroupSliver extends StatelessWidget {
                 s.groupCount(group.count),
                 style: Theme.of(context).textTheme.bodySmall,
               );
-        return ListTile(
+        return Material(
           key: ValueKey(group.key),
-          shape: libraryItemShape,
-          onTap: () => onOpen(context, group),
-          leading: Icon(
-            kind == LibrarySection.artists
-                ? Symbols.artist_rounded
-                : Symbols.piano_rounded,
+          type: MaterialType.transparency,
+          child: ListTile(
+            shape: libraryItemShape,
+            onTap: () => onOpen(context, group),
+            leading: Icon(
+              kind == LibrarySection.artists
+                  ? Symbols.artist_rounded
+                  : Symbols.piano_rounded,
+            ),
+            title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            trailing: count,
           ),
-          title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-          trailing: count,
         );
       },
     );
