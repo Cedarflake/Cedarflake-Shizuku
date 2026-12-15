@@ -31,7 +31,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_playback_backend.dart';
 import '../../support/fake_window_backend.dart';
-import '../../support/window_hit_test.dart';
+import '../../support/window_hit_testing.dart';
 
 void main() {
   testWidgets(
@@ -100,7 +100,13 @@ void main() {
     expect(host.form, PlayerForm.mini);
     expect(hitsDragRegion(tester, const Offset(150, 8)), isTrue);
     expect(hitsDragRegion(tester, const Offset(150, 28)), isTrue);
-    expect(hitsDragRegion(tester, const Offset(50, 65)), isTrue);
+    final favorite = find
+        .byKey(const ValueKey('playback-favorite'))
+        .hitTestable();
+    final cover = tester.getRect(find.byType(TrackArtwork));
+    expect(tester.getRect(favorite), cover);
+    expect(favorite.hitTestable(at: const Alignment(-.7, -.7)), findsOneWidget);
+    expect(hitsDragRegion(tester, const Offset(50, 28)), isFalse);
     final play = find.byKey(const ValueKey('play-pause')).hitTestable();
     expect(play, findsNothing);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
@@ -130,6 +136,8 @@ void main() {
     await mouse.moveTo(const Offset(20, 70));
     await finishTransitions(tester);
     expect(play, findsNothing);
+    expect(favorite, findsOneWidget);
+    expect(hitsDragRegion(tester, tester.getCenter(favorite)), isFalse);
     final seek = find.byKey(const ValueKey('playback-seek'));
     final center = tester.getCenter(seek);
     await mouse.moveTo(center);
@@ -143,10 +151,14 @@ void main() {
     await mouse.up();
     await finishTransitions(tester);
     expect(backend.seeks.single.inMilliseconds, closeTo(preview, 1));
-    await mouse.moveTo(const Offset(20, 70));
+    await mouse.moveTo(const Offset(150, 8));
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await finishTransitions(tester);
+    expect(Focus.of(tester.element(favorite)).hasFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await finishTransitions(tester);
+    expect(Focus.of(tester.element(favorite)).hasFocus, isFalse);
     expect(play, findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('mini-restore')));
     tester.view.physicalSize = const Size(1100, 760);

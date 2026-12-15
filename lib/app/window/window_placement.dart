@@ -6,9 +6,60 @@ final class WindowPlacement {
 
   static const defaultSize = Size(1100, 760);
   static const minimumSize = Size(720, 560);
+  static const miniMinimum = Size(304, 158);
+  static const miniMaximum = Size(620, 200);
 
   final Rect normalBounds;
   final bool maximized;
+
+  static Rect? _overlappingArea(List<Rect> workAreas, Rect frame) {
+    Rect? target;
+    var bestArea = 0.0;
+    for (final area in workAreas) {
+      final overlap = area.intersect(frame);
+      if (overlap.isEmpty) continue;
+      final surface = overlap.width * overlap.height;
+      if (surface > bestArea) {
+        target = area;
+        bestArea = surface;
+      }
+    }
+    return target;
+  }
+
+  static Rect restoreMiniBounds(
+    List<Rect> workAreas, {
+    required Rect current,
+    required Rect? saved,
+  }) {
+    if (saved != null) {
+      return restoreBounds(
+            workAreas,
+            saved,
+            minimum: miniMinimum,
+            maximum: miniMaximum,
+          ) ??
+          saved;
+    }
+    const size = Size(436, 192);
+    const inset = 16.0;
+    final area = _overlappingArea(workAreas, current) ?? workAreas.firstOrNull;
+    if (area == null) {
+      return Rect.fromCenter(
+        center: current.center,
+        width: size.width,
+        height: size.height,
+      );
+    }
+    final width = math.min(size.width, area.width);
+    final height = math.min(size.height, area.height);
+    return Rect.fromLTWH(
+      math.max(area.left, area.right - width - inset),
+      math.min(area.top + inset, area.bottom - height),
+      width,
+      height,
+    );
+  }
 
   // The first work area is the primary display. Both the saved frame and
   // display rectangles use nativeapi's logical desktop coordinates.
@@ -19,19 +70,8 @@ final class WindowPlacement {
     Size maximum = Size.infinite,
   }) {
     if (workAreas.isEmpty) return null;
-    var target = workAreas.first;
-    var bestArea = 0.0;
-    if (saved != null) {
-      for (final area in workAreas) {
-        final overlap = area.intersect(saved);
-        if (overlap.isEmpty) continue;
-        final surface = overlap.width * overlap.height;
-        if (surface > bestArea) {
-          target = area;
-          bestArea = surface;
-        }
-      }
-    }
+    final match = saved == null ? null : _overlappingArea(workAreas, saved);
+    final target = match ?? workAreas.first;
     final size = saved?.size ?? defaultSize;
     final width = math.min(
       target.width,
@@ -41,7 +81,7 @@ final class WindowPlacement {
       target.height,
       size.height.clamp(minimum.height, maximum.height).toDouble(),
     );
-    if (saved == null || bestArea == 0) {
+    if (saved == null || match == null) {
       return Rect.fromCenter(
         center: target.center,
         width: width,

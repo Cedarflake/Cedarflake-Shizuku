@@ -353,6 +353,7 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
                       colors: _artworkColors,
                       child: MiniPlayer(
                         session: widget.session,
+                        favoriteButton: widget.favoriteButton,
                         listening: widget.listening,
                         tempo: widget.tempo,
                         window: window,

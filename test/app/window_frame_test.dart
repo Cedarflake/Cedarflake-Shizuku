@@ -8,7 +8,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/fake_window_backend.dart';
-import '../support/window_hit_test.dart';
+import '../support/window_hit_testing.dart';
 
 void main() {
   testWidgets('caption gaps and titles drag while controls stay separate', (

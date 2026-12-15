@@ -83,8 +83,6 @@ class NativeWindowBackend implements WindowBackend, PlayerWindowHost {
   PlayerForm _form = PlayerForm.regular;
   bool _changingForm = false;
   final foreground = ValueNotifier(true);
-  static const _miniMinimum = Size(304, 158);
-  static const _miniMaximum = Size(620, 200);
   Timer? _saveTimer;
   desktop.ListenerId? _listener;
   final _maximized = StreamController<bool>.broadcast(sync: true);
@@ -221,26 +219,19 @@ class NativeWindowBackend implements WindowBackend, PlayerWindowHost {
         if (_placement.maximized) _window.maximize();
       }
       if (form == PlayerForm.mini) {
-        final saved =
-            _miniPlacement?.normalBounds ??
-            Rect.fromCenter(
-              center: _window.bounds.toRect().center,
-              width: 436,
-              height: 192,
-            );
+        final frame = WindowPlacement.restoreMiniBounds(
+          _workAreas(),
+          current: _window.bounds.toRect(),
+          saved: _miniPlacement?.normalBounds,
+        );
         if (_window.isMaximized) _window.unmaximize();
         _window.isMaximizable = false;
-        _window.minimumSize = _miniMinimum.toNative();
-        _window.maximumSize = _miniMaximum.toNative();
-        _window.bounds =
-            (WindowPlacement.restoreBounds(
-                      _workAreas(),
-                      saved,
-                      minimum: _miniMinimum,
-                      maximum: _miniMaximum,
-                    ) ??
-                    saved)
-                .toNative();
+        _window.minimumSize = Size(
+          math.min(WindowPlacement.miniMinimum.width, frame.width),
+          math.min(WindowPlacement.miniMinimum.height, frame.height),
+        ).toNative();
+        _window.maximumSize = WindowPlacement.miniMaximum.toNative();
+        _window.bounds = frame.toNative();
         _window.isAlwaysOnTop = pinned;
       } else if (form == PlayerForm.fullscreen) {
         _window.isFullScreen = true;

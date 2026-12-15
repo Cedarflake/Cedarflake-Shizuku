@@ -21,11 +21,13 @@ import 'track_change_transition.dart';
 // Align the visible restore glyph with the track while keeping its full hit area.
 const _actionOutset = 12.0;
 const _actionHeight = 32.0;
+const _coverRadius = 16.0;
 
 class MiniPlayer extends StatelessWidget {
   const MiniPlayer({
     required this.session,
     required this.window,
+    required this.favoriteButton,
     required this.nativeRegions,
     this.listening,
     this.tempo,
@@ -34,6 +36,7 @@ class MiniPlayer extends StatelessWidget {
 
   final PlaybackSession session;
   final PlayerWindow window;
+  final Widget favoriteButton;
   final bool nativeRegions;
   final ListeningController? listening;
   final PlaybackTempo? tempo;
@@ -142,28 +145,30 @@ class MiniPlayer extends StatelessWidget {
           narrow ? 92.0 : 114.0,
           math.max(0.0, space.maxHeight - 8),
         );
-        final artwork = PlayerPartTransition(
-          PlayerPart.artwork,
-          child: TrackArtwork(
-            path: track?.artworkPath,
-            bytes: details?.artwork,
-            loading: listening?.loading ?? false,
-            size: size,
-            decodeSize: 114,
-            cornerRadius: 16,
-          ),
-        );
         return Row(
           children: [
             Tooltip(
               message: [title, if (track != null) artist, ?album].join('\n'),
               excludeFromSemantics: true,
-              child: nativeRegions
-                  ? MouseRegion(
-                      cursor: SystemMouseCursors.move,
-                      child: DragToMoveArea(child: artwork),
-                    )
-                  : artwork,
+              child: PlayerPartTransition(
+                PlayerPart.artwork,
+                child: Stack(
+                  children: [
+                    TrackArtwork(
+                      path: track?.artworkPath,
+                      bytes: details?.artwork,
+                      loading: listening?.loading ?? false,
+                      size: size,
+                      decodeSize: 114,
+                      cornerRadius: _coverRadius,
+                    ),
+                    if (track != null)
+                      Positioned.fill(
+                        child: _MiniFavorite(button: favoriteButton),
+                      ),
+                  ],
+                ),
+              ),
             ),
             SizedBox(width: narrow ? 12 : 18),
             Expanded(
@@ -208,6 +213,73 @@ class MiniPlayer extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _MiniFavorite extends StatefulWidget {
+  const _MiniFavorite({required this.button});
+
+  final Widget button;
+
+  @override
+  State<_MiniFavorite> createState() => _MiniFavoriteState();
+}
+
+class _MiniFavoriteState extends State<_MiniFavorite> {
+  bool _hovering = false;
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final visible =
+        _hovering ||
+        (_focused &&
+            FocusManager.instance.highlightMode ==
+                FocusHighlightMode.traditional);
+    final reduced =
+        MediaQuery.disableAnimationsOf(context) ||
+        MediaQuery.reduceMotionOf(context);
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovering = true),
+      onExit: (_) => setState(() => _hovering = false),
+      child: Focus(
+        canRequestFocus: false,
+        onFocusChange: (focused) => setState(() => _focused = focused),
+        // Only the affordance fades. The whole cover accepts the first click.
+        child: AnimatedOpacity(
+          opacity: visible ? 1 : 0,
+          alwaysIncludeSemantics: true,
+          duration: reduced ? Duration.zero : Durations.short3,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Center(
+                child: SizedBox.square(
+                  dimension: 40,
+                  child: Material(
+                    color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                    shape: const CircleBorder(),
+                  ),
+                ),
+              ),
+              Material(
+                type: MaterialType.transparency,
+                child: IconButtonTheme(
+                  data: IconButtonThemeData(
+                    style: IconButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(_coverRadius),
+                      ),
+                    ),
+                  ),
+                  child: widget.button,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -359,7 +431,7 @@ class _MiniControlsState extends State<_MiniControls> {
                                   fill: window.pinned ? 1 : 0,
                                 ),
                               ),
-                              iconSize: 20,
+                              iconSize: 24,
                               padding: EdgeInsets.zero,
                               onPressed: window.togglePin,
                             ),

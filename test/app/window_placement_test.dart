@@ -34,6 +34,45 @@ void main() {
     );
   });
 
+  test(
+    'first mini placement follows the current display and its work area',
+    () {
+      expect(
+        WindowPlacement.restoreMiniBounds(
+          [primary, left],
+          current: const Rect.fromLTWH(-800, 60, 1080, 580),
+          saved: null,
+        ),
+        const Rect.fromLTWH(-452, 16, 436, 192),
+      );
+      expect(
+        WindowPlacement.restoreMiniBounds(
+          [primary, left],
+          current: primary.inflate(8),
+          saved: null,
+        ),
+        const Rect.fromLTWH(988, 56, 436, 192),
+      );
+    },
+  );
+
+  test('mini restores its own display and fits a reduced work area', () {
+    const saved = Rect.fromLTWH(-1100, 80, 350, 180);
+    expect(
+      WindowPlacement.restoreMiniBounds(
+        [primary, left],
+        current: primary,
+        saved: saved,
+      ),
+      saved,
+    );
+    const small = Rect.fromLTWH(20, 40, 400, 190);
+    expect(
+      WindowPlacement.restoreMiniBounds([small], current: small, saved: null),
+      small,
+    );
+  });
+
   test('maximizing and then minimizing keeps the last restored frame', () {
     const frame = Rect.fromLTWH(200, 100, 960, 680);
     const saved = WindowPlacement(frame, maximized: false);
