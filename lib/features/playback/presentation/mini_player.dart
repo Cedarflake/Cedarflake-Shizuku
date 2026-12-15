@@ -251,32 +251,22 @@ class _MiniFavoriteState extends State<_MiniFavorite> {
           opacity: visible ? 1 : 0,
           alwaysIncludeSemantics: true,
           duration: reduced ? Duration.zero : Durations.short3,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Center(
-                child: SizedBox.square(
-                  dimension: 40,
-                  child: Material(
-                    color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                    shape: const CircleBorder(),
+          child: Material(
+            type: MaterialType.transparency,
+            child: IconButtonTheme(
+              data: IconButtonThemeData(
+                style: IconButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.scrim
+                      .withValues(alpha: .46),
+                  foregroundColor: Colors.white,
+                  overlayColor: Colors.black,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(_coverRadius),
                   ),
                 ),
               ),
-              Material(
-                type: MaterialType.transparency,
-                child: IconButtonTheme(
-                  data: IconButtonThemeData(
-                    style: IconButton.styleFrom(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(_coverRadius),
-                      ),
-                    ),
-                  ),
-                  child: widget.button,
-                ),
-              ),
-            ],
+              child: widget.button,
+            ),
           ),
         ),
       ),

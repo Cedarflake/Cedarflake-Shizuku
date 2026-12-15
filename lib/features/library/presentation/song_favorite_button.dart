@@ -78,7 +78,6 @@ class SongFavoriteButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
-    final colors = Theme.of(context).colorScheme;
     return IconButton(
       key: buttonKey,
       tooltip: liked ? strings.unlikeSong : strings.likeSong,
@@ -86,7 +85,6 @@ class SongFavoriteButton extends StatelessWidget {
       iconSize: inPlayer ? 22 : 19,
       // The rounded heart carries more visual weight above its center.
       padding: inPlayer ? const EdgeInsets.fromLTRB(8, 9, 8, 7) : null,
-      color: liked ? colors.primary : colors.onSurfaceVariant,
       onPressed: onPressed,
       icon: TweenAnimationBuilder<double>(
         tween: Tween(end: liked ? 1.0 : 0.0),
