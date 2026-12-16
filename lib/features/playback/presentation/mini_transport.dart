@@ -30,9 +30,11 @@ class MiniTransport extends StatelessWidget {
 
   static const _curve = Cubic(.32, 0, .22, 1);
 
+  Size get playSize => narrow ? const Size(54, 42) : const Size(64, 48);
+
   @override
   Widget build(BuildContext context) {
-    final play = narrow ? const Size(54, 42) : const Size(64, 48);
+    final play = playSize;
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 228),

@@ -390,6 +390,42 @@ class _MiniControlsState extends State<_MiniControls>
     );
   }
 
+  Widget _controls(bool reduced) {
+    final transport = MiniTransport(
+      session: widget.session,
+      narrow: widget.narrow,
+      expansion: reduced
+          ? AlwaysStoppedAnimation(_adjusting ? 1.0 : 0.0)
+          : _expansion,
+      adjusting: _adjusting,
+      dragging: _dragging,
+      onDragChanged: _dragChanged,
+      volumeFocus: _volumeSlider,
+    );
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        // Move both rows together so the transport keeps its full layout and hit area.
+        final gap =
+            (bounds.maxHeight - _actionHeight - transport.playSize.height) / 2;
+        return Transform.translate(
+          offset: Offset(0, math.max(0.0, gap / 2)),
+          child: Stack(
+            alignment: Alignment.topCenter,
+            children: [
+              _toolbar(context),
+              Positioned.fill(
+                top: _actionHeight,
+                left: _toolbarOutset,
+                right: _toolbarOutset,
+                child: transport,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final reduced =
@@ -471,31 +507,7 @@ class _MiniControlsState extends State<_MiniControls>
                   ),
                 ),
               ),
-              swap(
-                controls: true,
-                child: Stack(
-                  alignment: Alignment.topCenter,
-                  children: [
-                    _toolbar(context),
-                    Positioned.fill(
-                      top: _actionHeight,
-                      left: _toolbarOutset,
-                      right: _toolbarOutset,
-                      child: MiniTransport(
-                        session: widget.session,
-                        narrow: widget.narrow,
-                        expansion: reduced
-                            ? AlwaysStoppedAnimation(_adjusting ? 1.0 : 0.0)
-                            : _expansion,
-                        adjusting: _adjusting,
-                        dragging: _dragging,
-                        onDragChanged: _dragChanged,
-                        volumeFocus: _volumeSlider,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              swap(controls: true, child: _controls(reduced)),
             ],
           ),
         ),
