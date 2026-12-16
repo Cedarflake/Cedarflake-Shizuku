@@ -7,11 +7,13 @@ import '../../playback/domain/equalizer.dart';
 class EqualizerBands extends StatelessWidget {
   const EqualizerBands({
     super.key,
+    required this.height,
     required this.gains,
     required this.range,
     required this.onAdjust,
   });
 
+  final double height;
   final List<double> gains;
   final double range;
   final void Function(int index, double gain) onAdjust;
@@ -20,10 +22,6 @@ class EqualizerBands extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final label = Theme.of(context).textTheme.labelMedium;
-    final height = (MediaQuery.sizeOf(context).height * .29).clamp(
-      150.0,
-      200.0,
-    );
     return Row(
       children: [
         for (final (index, hz) in EqualizerProfile.frequencies.indexed)

@@ -34,6 +34,10 @@ Future<void> showEqualizerDialog(
         bottom: 16,
       ),
       child: _Editor(
+        bandHeight: (MediaQuery.sizeOf(context).height * .29).clamp(
+          150.0,
+          200.0,
+        ),
         settings: settings,
         outputId: outputId,
         onChanged: onChanged,
@@ -79,27 +83,34 @@ class EqualizerPage extends StatelessWidget {
             ],
           ),
         ),
-        Expanded(
-          child: ListView(
-            key: const PageStorageKey('equalizer-settings'),
-            padding: ShizukuScrollBehavior.contentPadding(
-              horizontal: 32,
-              top: 4,
-              bottom: 36,
+        Expanded(child: LayoutBuilder(builder: _buildContent)),
+      ],
+    );
+  }
+
+  Widget _buildContent(BuildContext context, BoxConstraints viewport) {
+    // On short windows let the footer scroll below the fold, while keeping
+    // the entire gain range and frequency labels visible together.
+    final minimum = (viewport.maxHeight - 120).clamp(160.0, 232.0);
+    final bandHeight = (viewport.maxHeight - 192).clamp(minimum, 500.0);
+    return ListView(
+      key: const PageStorageKey('equalizer-settings'),
+      padding: ShizukuScrollBehavior.contentPadding(
+        horizontal: 32,
+        top: 4,
+        bottom: 36,
+      ),
+      children: [
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 800),
+            child: _Editor(
+              bandHeight: bandHeight,
+              settings: settings,
+              outputId: outputId,
+              onChanged: onChanged,
+              sampleRate: sampleRate,
             ),
-            children: [
-              Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 800),
-                  child: _Editor(
-                    settings: settings,
-                    outputId: outputId,
-                    onChanged: onChanged,
-                    sampleRate: sampleRate,
-                  ),
-                ),
-              ),
-            ],
           ),
         ),
       ],
@@ -109,12 +120,14 @@ class EqualizerPage extends StatelessWidget {
 
 class _Editor extends StatelessWidget {
   const _Editor({
+    required this.bandHeight,
     required this.settings,
     required this.outputId,
     required this.onChanged,
     this.sampleRate,
   });
 
+  final double bandHeight;
   final ValueListenable<EqualizerSettings> settings;
   final ValueChanged<EqualizerSettings> onChanged;
   final ValueListenable<String?> outputId;
@@ -174,6 +187,7 @@ class _Editor extends StatelessWidget {
             ],
           ),
           EqualizerBands(
+            height: bandHeight,
             gains: profile.gains,
             range: profile.bandRange,
             onAdjust: (index, gain) =>
