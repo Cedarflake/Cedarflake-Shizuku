@@ -8,6 +8,7 @@ import '../application/playback_audio.dart';
 import '../application/playback_backend.dart';
 import '../domain/playback_dynamics.dart';
 import '../domain/playback_state.dart';
+import 'local_audio_resources.dart';
 import 'mpv_audio_processing.dart';
 import 'mpv_playback_dynamics.dart';
 import 'mpv_prepared_queue.dart';
@@ -75,11 +76,15 @@ class MpvPlaybackBackend
   static void registerLicenses() => mpv.registerLibmpvLicenses();
 
   static Future<PlaybackBackend> create() async {
+    if (!canOpenAudio()) {
+      throw const PlaybackBackendException(PlaybackFailure.unavailable);
+    }
     MpvPlaybackBackend? backend;
     try {
       mpv.MpvAudioKit.ensureInitialized();
       backend = MpvPlaybackBackend._();
       await backend._player.initialized;
+      await useLocalAudio(backend._player);
       backend._dynamics = MpvPlaybackDynamics(
         backend._player.stream.tap(
           mpv.AudioFilter.aformat,
@@ -179,7 +184,7 @@ class MpvPlaybackBackend
       await _player.initialized;
       await _player.setRawProperty('audio-fallback-to-null', 'no');
       final uri = await localPlaybackUri(path);
-      if (_closing) {
+      if (_closing || !canOpenAudio()) {
         throw const PlaybackBackendException(PlaybackFailure.unavailable);
       }
       await _player.open(mpv.Media(uri), play: false);

@@ -8,6 +8,7 @@ import '../../../audio/ima_wave.dart';
 import '../../../audio/local_file_access.dart';
 import '../application/playback_backend.dart';
 import '../domain/playback_state.dart';
+import 'local_audio_resources.dart';
 
 /// Mirrors only the next occurrence selected by PlaybackSession. The native
 /// playlist never owns shuffle, repeat, history or recovery policy.
@@ -88,7 +89,12 @@ class MpvPreparedQueue {
   Future<void> _sync(int revision, PlaybackSuccessor? next) async {
     bool stale() => _closed || revision != _revision || crossing || _seeking;
     if (_prune) await _clear();
-    if (next == null || stale() || next.track.unavailable) return;
+    if (next == null ||
+        stale() ||
+        next.track.unavailable ||
+        !canPrepareAudio()) {
+      return;
+    }
     final path = next.track.path;
     if (!await _isReadable(path) || stale()) return;
     final uri = await localPlaybackUri(path);
@@ -103,7 +109,7 @@ class MpvPreparedQueue {
     }
     if (stale()) return;
     final state = _player.state.playback;
-    if (state.eofReached || state.completed) return;
+    if (state.eofReached || state.completed || !canPrepareAudio()) return;
     // Repeating the same queue occurrence still needs a new token. mpv
     // retains extras by native entry ID even for identical file URIs.
     _queued = revision;

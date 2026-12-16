@@ -43,6 +43,12 @@ publishing track information. Seek and transport commands converge to the most
 recent accepted intent. A failure cannot be overwritten by a late command result.
 
 Opening is paused and the application volume is applied before playback begins.
+Shizuku resolves playlist entries before opening them. Use the same local
+`lavf` demuxer as the library probe for playback, calibration and tempo analysis.
+This avoids the native directory and playlist probe's fatal allocation path.
+Check [available commit](https://learn.microsoft.com/en-us/windows/win32/api/sysinfoapi/ns-sysinfoapi-memorystatusex)
+before optional work. Defer tempo analysis and successor preparation before
+refusing a new primary decoder. Leave active playback and its live wave intact.
 Use exact seeking and disable libmpv's silent null-output fallback: failure to
 open an output must produce a recoverable playback error. Application shutdown
 joins playback before closing the library and native window. Failed retirement
