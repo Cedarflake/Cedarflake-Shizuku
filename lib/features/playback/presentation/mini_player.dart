@@ -19,11 +19,11 @@ import 'player_form_motion.dart';
 import 'track_artwork.dart';
 import 'track_change_transition.dart';
 
-// Align the visible restore glyph with the track while keeping its full hit area.
-const _actionOutset = 12.0;
+// The toolbar can use a little of both side margins at the minimum width.
+const _toolbarOutset = 4.0;
 const _actionHeight = 32.0;
 // Leave at least a square target for each of the six toolbar actions.
-const _toolbarMinWidth = 6 * _actionHeight + 4;
+const _toolbarMinWidth = 6 * _actionHeight;
 
 class MiniPlayer extends StatelessWidget {
   const MiniPlayer({
@@ -75,7 +75,7 @@ class MiniPlayer extends StatelessWidget {
                   padding: EdgeInsets.fromLTRB(
                     inset,
                     vertical,
-                    inset - _actionOutset,
+                    inset - _toolbarOutset,
                     vertical - 2,
                   ),
                   child: Column(
@@ -91,7 +91,7 @@ class MiniPlayer extends StatelessWidget {
                         ),
                       ),
                       Padding(
-                        padding: const EdgeInsets.only(right: _actionOutset),
+                        padding: const EdgeInsets.only(right: _toolbarOutset),
                         child: AppNotificationAnchor(
                           active: true,
                           child: PlayerPartTransition(
@@ -143,7 +143,7 @@ class MiniPlayer extends StatelessWidget {
         Text(value, style: style, maxLines: 1, overflow: TextOverflow.ellipsis);
     return LayoutBuilder(
       builder: (context, space) {
-        final gap = narrow ? 12.0 : 18.0;
+        final gap = (narrow ? 12.0 : 18.0) - _toolbarOutset;
         final size = math
             .min(space.maxHeight - 8, space.maxWidth - gap - _toolbarMinWidth)
             .clamp(0.0, narrow ? 92.0 : 114.0);
@@ -366,28 +366,25 @@ class _MiniControlsState extends State<_MiniControls>
       ),
     ];
     final width = widget.narrow ? 34.0 : 40.0;
-    return Padding(
-      padding: EdgeInsetsDirectional.only(end: (40 - width) / 2),
-      child: SizedBox(
-        width: actions.length * width,
-        height: _actionHeight,
-        child: IconButtonTheme(
-          data: IconButtonThemeData(
-            style: ButtonStyle(
-              padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-              shape: const WidgetStatePropertyAll(CircleBorder()),
-              backgroundColor: WidgetStateProperty<Color?>.fromMap({
-                WidgetState.selected: colors.primaryContainer,
-              }),
-              foregroundColor: WidgetStateProperty<Color?>.fromMap({
-                WidgetState.disabled: null,
-                WidgetState.selected: colors.onPrimaryContainer,
-              }),
-            ),
+    return SizedBox(
+      width: actions.length * width,
+      height: _actionHeight,
+      child: IconButtonTheme(
+        data: IconButtonThemeData(
+          style: ButtonStyle(
+            padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+            shape: const WidgetStatePropertyAll(CircleBorder()),
+            backgroundColor: WidgetStateProperty<Color?>.fromMap({
+              WidgetState.selected: colors.primaryContainer,
+            }),
+            foregroundColor: WidgetStateProperty<Color?>.fromMap({
+              WidgetState.disabled: null,
+              WidgetState.selected: colors.onPrimaryContainer,
+            }),
           ),
-          child: Row(
-            children: [for (final action in actions) Expanded(child: action)],
-          ),
+        ),
+        child: Row(
+          children: [for (final action in actions) Expanded(child: action)],
         ),
       ),
     );
@@ -456,9 +453,11 @@ class _MiniControlsState extends State<_MiniControls>
                   behavior: HitTestBehavior.translucent,
                   onTap: _reveal,
                   child: Padding(
-                    padding: const EdgeInsets.only(
-                      top: 14,
-                      right: _actionOutset,
+                    padding: const EdgeInsets.fromLTRB(
+                      _toolbarOutset,
+                      14,
+                      _toolbarOutset,
+                      0,
                     ),
                     child: LayoutBuilder(
                       builder: (context, bounds) => FittedBox(
@@ -475,14 +474,13 @@ class _MiniControlsState extends State<_MiniControls>
               swap(
                 controls: true,
                 child: Stack(
+                  alignment: Alignment.topCenter,
                   children: [
-                    Align(
-                      alignment: AlignmentDirectional.topEnd,
-                      child: _toolbar(context),
-                    ),
+                    _toolbar(context),
                     Positioned.fill(
                       top: _actionHeight,
-                      right: _actionOutset,
+                      left: _toolbarOutset,
+                      right: _toolbarOutset,
                       child: MiniTransport(
                         session: widget.session,
                         narrow: widget.narrow,
