@@ -47,3 +47,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/branding/shizuku.png
+    - assets/icons/LICENSE.txt
+  fonts:
+    - family: ShizukuSeek
+      fonts:
+        - asset: assets/icons/seek.ttf

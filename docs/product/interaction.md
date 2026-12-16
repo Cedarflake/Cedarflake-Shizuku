@@ -11,6 +11,7 @@ components and verify the actual window against the reference at each affected d
 
 - Use Flutter Material 3 components, shared color/type/shape roles and Material Symbols Rounded.
   Icons use a thin rounded appearance, with filled selected states where the symbol supports them.
+  Use the paired 15-second seek icons from Pictogrammers in all transport layouts.
 - With navigation collapsed, align the 28dp primary-colored Shizuku mark and name with
   the content surface. Hide the pair when the full search field no longer fits.
   With navigation expanded, center the Shizuku mark on the same vertical axis as the

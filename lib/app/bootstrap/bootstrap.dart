@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:bass_bpm/bass_bpm.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:file_selector/file_selector.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
@@ -60,6 +61,11 @@ import '../window/native_window_placement_store.dart';
 void bootstrap() {
   WidgetsFlutterBinding.ensureInitialized();
   MpvPlaybackBackend.registerLicenses();
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks([
+      'Material Design Icons (Pictogrammers)',
+    ], await rootBundle.loadString('assets/icons/LICENSE.txt'));
+  });
   LicenseRegistry.addLicense(
     () => Stream.fromIterable([
       LicenseEntryWithLineBreaks(['BASS'], bassLicense),

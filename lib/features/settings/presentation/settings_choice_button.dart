@@ -1,8 +1,6 @@
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/presentation/trailing_menu_anchor.dart';
-
 class SettingsChoiceButton<T> extends StatefulWidget {
   const SettingsChoiceButton({
     required this.buttonKey,
@@ -25,8 +23,32 @@ class SettingsChoiceButton<T> extends StatefulWidget {
 }
 
 class _SettingsChoiceButtonState<T> extends State<SettingsChoiceButton<T>> {
+  static const _itemPadding = EdgeInsetsDirectional.fromSTEB(12, 0, 16, 0);
+  static const _markerWidth = 8.0;
+  static const _iconGap = 12.0;
+  static const _minWidth = 112.0;
+  static const _maxWidth = 280.0;
+
   final _buttonFocus = FocusNode();
   bool _open = false;
+
+  // Keep the menu's native reading direction so its scrollbar stays at the end.
+  double _menuWidth(BuildContext context) {
+    if (!_open) return _minWidth;
+    final label = Theme.of(context).textTheme.labelLarge!;
+    final style = MediaQuery.boldTextOf(context)
+        ? label.copyWith(fontWeight: FontWeight.bold)
+        : label;
+    // One unwrapped paragraph measures the longest label at the current scale.
+    final width = TextPainter.computeWidth(
+      text: TextSpan(text: widget.labels.values.join('\n'), style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.maybeLocaleOf(context),
+    );
+    final inset = _itemPadding.horizontal + _markerWidth + _iconGap;
+    return (width.ceilToDouble() + inset).clamp(_minWidth, _maxWidth);
+  }
 
   @override
   void dispose() {
@@ -36,16 +58,23 @@ class _SettingsChoiceButtonState<T> extends State<SettingsChoiceButton<T>> {
 
   @override
   Widget build(BuildContext context) {
-    return TrailingMenuAnchor(
+    final width = _menuWidth(context);
+    return MenuAnchor(
+      animated:
+          !MediaQuery.disableAnimationsOf(context) &&
+          !MediaQuery.reduceMotionOf(context),
+      crossAxisUnconstrained: false,
+      alignmentOffset: Offset(-width, 0),
       style: MenuStyle(
+        alignment: AlignmentDirectional.bottomEnd,
         visualDensity: VisualDensity.standard,
         padding: const WidgetStatePropertyAll(
           EdgeInsets.symmetric(vertical: 8),
         ),
-        minimumSize: const WidgetStatePropertyAll(Size(112, 0)),
+        minimumSize: WidgetStatePropertyAll(Size(width, 0)),
         maximumSize: WidgetStatePropertyAll(
           Size(
-            280,
+            width,
             (MediaQuery.sizeOf(context).height * .45).clamp(0.0, 336.0),
           ),
         ),
@@ -61,16 +90,13 @@ class _SettingsChoiceButtonState<T> extends State<SettingsChoiceButton<T>> {
             inMutuallyExclusiveGroup: true,
             child: MenuItemButton(
               style: const ButtonStyle(
-                padding: WidgetStatePropertyAll(
-                  EdgeInsets.symmetric(horizontal: 12),
-                ),
-                minimumSize: WidgetStatePropertyAll(Size(112, 40)),
+                padding: WidgetStatePropertyAll(_itemPadding),
+                minimumSize: WidgetStatePropertyAll(Size(_minWidth, 40)),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                maximumSize: WidgetStatePropertyAll(Size(280, double.infinity)),
               ),
               onPressed: () => widget.onSelected(entry.key),
               leadingIcon: SizedBox(
-                width: 8,
+                width: _markerWidth,
                 child: entry.key == widget.value
                     ? const Icon(Symbols.circle_rounded, size: 6, fill: 1)
                     : null,

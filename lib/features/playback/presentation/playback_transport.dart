@@ -7,6 +7,9 @@ import '../domain/playback_queue.dart';
 import '../domain/playback_state.dart';
 import 'track_change_transition.dart';
 
+const _rewind15 = IconData(0xf1946, fontFamily: 'ShizukuSeek');
+const _forward15 = IconData(0xf193a, fontFamily: 'ShizukuSeek');
+
 class PlaybackTransport extends StatelessWidget {
   const PlaybackTransport({
     required this.session,
@@ -56,29 +59,7 @@ class PlaybackTransport extends StatelessWidget {
               shape: const CircleBorder(),
             )
           : null,
-      icon: ExcludeSemantics(
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Transform.flip(
-              flipX: forward,
-              child: const Icon(Symbols.replay_rounded, size: 28, weight: 400),
-            ),
-            const Padding(
-              padding: EdgeInsets.only(top: 4),
-              child: Text(
-                '15',
-                textScaler: TextScaler.noScaling,
-                style: TextStyle(
-                  fontSize: 10,
-                  height: 1,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+      icon: Icon(forward ? _forward15 : _rewind15, size: 26),
     );
     return IconButtonTheme(
       data: const IconButtonThemeData(

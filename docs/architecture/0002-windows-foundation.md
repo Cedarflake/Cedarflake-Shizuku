@@ -30,6 +30,7 @@ Prefer a fixed stable release containing the repair after its Shizuku checks pas
 | `material_ui` | 1.14.0 | Official Flutter Material components and localization delegates | BSD-3-Clause |
 | `material_navigation` | 0.1.1 | Expressive navigation rail built on Material UI | MIT |
 | `material_symbols_icons` | 4.2960.0 | Established Google rounded symbols | Apache-2.0 |
+| [Material Design Icons](https://github.com/Templarian/MaterialDesign-Webfont/tree/v7.4.47) | 7.4.47 | Two 15-second seek glyphs missing from Material Symbols, distributed as a [font subset](../../assets/icons/LICENSE.txt) | Apache-2.0 |
 | `window_manager` | 0.7.0 | Native window actions, drag/resize regions and Windows snap target | MIT |
 
 Flutter's built-in Material import is deprecated in the selected SDK; use the official
