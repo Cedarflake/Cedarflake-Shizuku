@@ -83,7 +83,8 @@ class SongFavoriteButton extends StatelessWidget {
       tooltip: liked ? strings.unlikeSong : strings.likeSong,
       isSelected: liked,
       iconSize: inPlayer ? 22 : 19,
-      padding: inPlayer ? EdgeInsets.zero : null,
+      // Center the top-heavy heart optically, keeping the button and its state layer fixed.
+      padding: inPlayer ? const EdgeInsets.only(top: 2) : null,
       onPressed: onPressed,
       icon: TweenAnimationBuilder<double>(
         tween: Tween(end: liked ? 1.0 : 0.0),
