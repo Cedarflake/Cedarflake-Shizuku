@@ -26,6 +26,8 @@ class EqualizerProfile {
     required this.custom,
     this.enabled = false,
     this.preamp = 0,
+    this.autoPreamp = true,
+    this.extendedRange = false,
     this.clippingProtection = true,
   });
 
@@ -42,17 +44,25 @@ class EqualizerProfile {
     16000,
   ];
   static const limit = 12.0;
+  static const defaultRange = 6.0;
 
   final bool enabled;
   final String selection;
   final List<double> gains;
   final List<double> custom;
   final double preamp;
+  final bool autoPreamp;
+  final bool extendedRange;
+  bool get needsExtendedRange => gains.any((gain) => gain.abs() > defaultRange);
+  double get bandRange =>
+      extendedRange || needsExtendedRange ? limit : defaultRange;
   final bool clippingProtection;
 
   EqualizerProfile copyWith({
     bool? enabled,
     double? preamp,
+    bool? autoPreamp,
+    bool? extendedRange,
     bool? clippingProtection,
   }) => EqualizerProfile._(
     selection: selection,
@@ -62,6 +72,8 @@ class EqualizerProfile {
     preamp: preamp != null && preamp.isFinite
         ? preamp.clamp(-limit, limit)
         : this.preamp,
+    autoPreamp: autoPreamp ?? this.autoPreamp,
+    extendedRange: extendedRange ?? this.extendedRange,
     clippingProtection: clippingProtection ?? this.clippingProtection,
   );
 
@@ -71,6 +83,8 @@ class EqualizerProfile {
     custom: id == EqualizerPreset.custom.name ? values : custom,
     enabled: enabled,
     preamp: preamp,
+    autoPreamp: autoPreamp,
+    extendedRange: extendedRange,
     clippingProtection: clippingProtection,
   );
 
@@ -80,12 +94,18 @@ class EqualizerProfile {
     return _curve(
       EqualizerPreset.custom.name,
       List.unmodifiable(next),
-    ).copyWith(enabled: true);
+    ).copyWith(
+      enabled: true,
+      // Keep the scale stable when dragging a restored boost back below 6 dB.
+      extendedRange: extendedRange || needsExtendedRange,
+    );
   }
 
   EqualizerProfile reset() => const EqualizerProfile().copyWith(
     enabled: enabled,
     preamp: preamp,
+    autoPreamp: autoPreamp,
+    extendedRange: extendedRange,
     clippingProtection: clippingProtection,
   );
 
@@ -94,6 +114,8 @@ class EqualizerProfile {
     'selection': selection,
     'custom': custom,
     'preamp': preamp,
+    'autoPreamp': autoPreamp,
+    'extendedRange': extendedRange,
     'clippingProtection': clippingProtection,
   };
 }
@@ -260,6 +282,8 @@ class EqualizerSettings {
       return _select(base, selected, presets)?.copyWith(
             enabled: raw['enabled'] == true,
             preamp: preamp is num ? preamp.toDouble() : 0,
+            autoPreamp: raw['autoPreamp'] != false,
+            extendedRange: raw['extendedRange'] == true,
             clippingProtection: raw['clippingProtection'] != false,
           ) ??
           fallback;

@@ -59,7 +59,7 @@ class PlaybackTransport extends StatelessWidget {
               shape: const CircleBorder(),
             )
           : null,
-      icon: Icon(forward ? _forward15 : _rewind15, size: 26),
+      icon: Icon(forward ? _forward15 : _rewind15, size: 24),
     );
     return IconButtonTheme(
       data: const IconButtonThemeData(

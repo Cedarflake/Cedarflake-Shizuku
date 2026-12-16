@@ -4,6 +4,7 @@ import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
 
 import '../application/playback_audio.dart';
 import '../domain/equalizer.dart';
+import '../domain/equalizer_response.dart';
 import 'windows_wave_output.dart';
 
 mpv.Device playbackDevice(String? id) => id == null
@@ -11,26 +12,37 @@ mpv.Device playbackDevice(String? id) => id == null
     : mpv.Device(name: WindowsWaveOutput.audioDeviceName(id), description: '');
 
 /// The first stage anchors the pre-processing wave tap across EQ edits.
-List<mpv.AudioEffect> playbackEffects(EqualizerProfile eq) => [
-  const mpv.AformatEffect(),
-  if (eq.enabled) ...[
-    for (final (index, frequency) in EqualizerProfile.frequencies.indexed)
-      mpv.EqualizerEffect(
-        frequency: frequency.toDouble(),
-        gain: eq.gains[index],
-        // Integer bands can clip boosted samples before the limiter sees them.
-        precision: mpv.EqualizerPrecision.f32,
-        widthType: mpv.EqualizerWidthType.o,
-      ),
-    if (eq.clippingProtection)
-      mpv.AlimiterEffect(
-        levelIn: math.pow(10, eq.preamp / 20).toDouble(),
-        level: false,
-        latency: true,
-        limit: .98,
-      ),
-  ],
-];
+List<mpv.AudioEffect> playbackEffects(
+  EqualizerProfile eq, {
+  required int sampleRate,
+}) {
+  final scale = eq.enabled && eq.clippingProtection
+      ? math.pow(10, eq.effectivePreamp(sampleRate) / 20).toDouble()
+      : 1.0;
+  final levelIn = math.max(scale, mpv.AlimiterEffect.levelInMin);
+  return [
+    const mpv.AformatEffect(),
+    if (eq.enabled) ...[
+      for (final (index, frequency) in EqualizerProfile.frequencies.indexed)
+        if (frequency * 2 < sampleRate)
+          mpv.EqualizerEffect(
+            frequency: frequency.toDouble(),
+            gain: eq.gains[index],
+            // Integer bands can clip boosted samples before the limiter sees them.
+            precision: mpv.EqualizerPrecision.f32,
+            widthType: mpv.EqualizerWidthType.o,
+          ),
+      if (eq.clippingProtection)
+        mpv.AlimiterEffect(
+          levelIn: levelIn,
+          levelOut: scale / levelIn,
+          level: false,
+          latency: true,
+          limit: .98,
+        ),
+    ],
+  ];
+}
 
 class MpvAudioProcessing {
   MpvAudioProcessing(this.player);
@@ -60,15 +72,27 @@ class MpvAudioProcessing {
       );
     }
     final eq = next.equalizer;
-    if (old?.equalizer != eq) {
+    final previous = old?.equalizer;
+    if (previous == null ||
+        previous.enabled != eq.enabled ||
+        eq.enabled &&
+            (old?.sampleRate != next.sampleRate ||
+                previous.gains != eq.gains ||
+                previous.preamp != eq.preamp ||
+                previous.autoPreamp != eq.autoPreamp ||
+                previous.clippingProtection != eq.clippingProtection)) {
       // The packaged build has no lavfi volume stage. Put gain before the
       // limiter when enabled, otherwise use mpv's independent dB gain.
-      double gain(EqualizerProfile? e) =>
-          e != null && e.enabled && !e.clippingProtection ? e.preamp : 0;
-      final from = gain(old?.equalizer);
-      final to = gain(eq);
+      double gain(PlaybackOptions? options) =>
+          options != null && !options.equalizer.clippingProtection
+          ? options.equalizer.effectivePreamp(options.sampleRate)
+          : 0;
+      final from = gain(old);
+      final to = gain(next);
       if (to < from) await player.setVolumeGain(to);
-      await player.setAudioEffects(playbackEffects(eq));
+      await player.setAudioEffects(
+        playbackEffects(eq, sampleRate: next.sampleRate),
+      );
       if (to > from) await player.setVolumeGain(to);
     }
     _applied = next;

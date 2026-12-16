@@ -27,6 +27,12 @@ class MpvPlaybackBackend
         ),
       ) {
     _subscriptions.addAll([
+      _player.stream.audioParams
+          .map((params) => params.sampleRate)
+          .distinct()
+          .listen((hz) {
+            if (hz != null && hz > 0) _emit(PlaybackUpdate(sampleRate: hz));
+          }),
       _player.stream.audioOutputState.listen((state) {
         if (state == mpv.AudioOutputState.failed) {
           _failOpen(PlaybackFailure.output);
@@ -145,6 +151,7 @@ class MpvPlaybackBackend
     _emit(
       PlaybackUpdate(
         advanced: next,
+        sampleRate: _player.state.file.audioParams.sampleRate,
         duration: state.duration,
         position: state.position,
         seekable: state.seekable,

@@ -1,37 +1,18 @@
-Material Design Icons 7.4.47 - ShizukuSeek
-Pictogrammers and Material Design Icons contributors
-Upstream package: @mdi/font 7.4.47 (Austin Andrews)
-Source: https://github.com/Templarian/MaterialDesign-Webfont/tree/v7.4.47
-Original file: fonts/materialdesignicons-webfont.ttf
-Original SHA-256: 61e8aba5a4e981fe22cf7c8e8bcdbea00476e75c62c37f01bf7ee33361d68428
-License: https://github.com/Templarian/MaterialDesign-Webfont/blob/v7.4.47/LICENSE
+ShizukuSeek - 15-second playback icons
+Derived from Google Material Symbols Rounded, version 2.960.
+Copyright 2026 Google LLC.  All Rights Reserved.
 
-Modified by Cedarflake Shizuku. With FontTools 4.60.1, we renamed the font
-to ShizukuSeek and reduced it to rewind-15 (U+F1946), fast-forward-15
-(U+F193A) and the empty fallback glyph. Both icons retain their original
-outlines and horizontal metrics. This subset is distributed as seek.ttf.
+Source: https://github.com/google/material-design-icons
+Distribution: https://pub.dev/packages/material_symbols_icons/versions/4.2960.0
+Original file: lib/fonts/MaterialSymbolsRounded.ttf
+Original SHA-256: 0ff80fedb8afa8eba26c58426a569f03da4da3597b9cb8806408a568a98dd031
 
-Pictogrammers Free License
---------------------------
-
-This icon collection is released as free, open source, and GPL friendly by
-the [Pictogrammers](http://pictogrammers.com/) icon group. You may use it
-for commercial projects, open source projects, or anything really.
-
-# Icons: Apache 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
-Some of the icons are redistributed under the Apache 2.0 license. All other
-icons are either redistributed under their respective licenses or are
-distributed under the Apache 2.0 license.
-
-# Fonts: Apache 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
-All web and desktop fonts are distributed under the Apache 2.0 license. Web
-and desktop fonts contain some icons that are redistributed under the Apache
-2.0 license. All other icons are either redistributed under their respective
-licenses or are distributed under the Apache 2.0 license.
-
-# Code: MIT (https://opensource.org/licenses/MIT)
-The MIT license applies to all non-font and non-icon files.
-
+Modified by Cedarflake Shizuku using FontTools 4.60.1. We instantiated the
+font at wght=300, opsz=24, FILL=0 and GRAD=0, retained the arrows and the
+digit 1 from replay_10 and forward_10, and placed the digit 5 from replay_5
+beside the 1. We adjusted horizontal spacing and centering, renamed the
+font ShizukuSeek and packaged it as seek.ttf with two mapped glyphs,
+replay_15 (U+F1946) and forward_15 (U+F193A).
 
                                  Apache License
                            Version 2.0, January 2004
@@ -221,7 +202,7 @@ The MIT license applies to all non-font and non-icon files.
       same "printed page" as the copyright notice for easier
       identification within third-party archives.
 
-   Copyright [yyyy] [name of copyright owner]
+   Copyright 2023 [Google (material symbols icon fonts) and Tim Maffett (part package code)]
 
    Licensed under the Apache License, Version 2.0 (the "License");
    you may not use this file except in compliance with the License.

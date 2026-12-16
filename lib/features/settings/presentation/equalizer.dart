@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/presentation/shizuku_scroll_behavior.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../playback/domain/equalizer.dart';
+import '../../playback/domain/equalizer_response.dart';
 import 'equalizer_bands.dart';
 import 'equalizer_presets.dart';
 import 'settings_choice_button.dart';
@@ -36,7 +37,6 @@ Future<void> showEqualizerDialog(
         settings: settings,
         outputId: outputId,
         onChanged: onChanged,
-        quick: true,
       ),
     ),
   ),
@@ -46,12 +46,14 @@ class EqualizerPage extends StatelessWidget {
   const EqualizerPage({
     super.key,
     required this.onBack,
+    required this.sampleRate,
     required this.settings,
     required this.onChanged,
     required this.outputId,
   });
 
   final VoidCallback onBack;
+  final ValueListenable<int> sampleRate;
   final ValueListenable<EqualizerSettings> settings;
   final ValueChanged<EqualizerSettings> onChanged;
   final ValueListenable<String?> outputId;
@@ -93,7 +95,7 @@ class EqualizerPage extends StatelessWidget {
                     settings: settings,
                     outputId: outputId,
                     onChanged: onChanged,
-                    quick: false,
+                    sampleRate: sampleRate,
                   ),
                 ),
               ),
@@ -110,13 +112,13 @@ class _Editor extends StatelessWidget {
     required this.settings,
     required this.outputId,
     required this.onChanged,
-    required this.quick,
+    this.sampleRate,
   });
 
   final ValueListenable<EqualizerSettings> settings;
   final ValueChanged<EqualizerSettings> onChanged;
   final ValueListenable<String?> outputId;
-  final bool quick;
+  final ValueListenable<int>? sampleRate;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -127,6 +129,8 @@ class _Editor extends StatelessWidget {
       final profile = state.profileFor(device);
       final strings = AppLocalizations.of(context);
       final theme = Theme.of(context);
+      final sourceRate = sampleRate;
+      final quick = sourceRate == null;
       void change(EqualizerProfile next) =>
           onChanged(settings.value.update(device, next));
       final editor = Column(
@@ -171,6 +175,7 @@ class _Editor extends StatelessWidget {
           ),
           EqualizerBands(
             gains: profile.gains,
+            range: profile.bandRange,
             onAdjust: (index, gain) =>
                 change(settings.value.profileFor(device).adjust(index, gain)),
           ),
@@ -197,7 +202,7 @@ class _Editor extends StatelessWidget {
           ),
         ],
       );
-      if (quick) return editor;
+      if (sourceRate == null) return editor;
       const padding = EdgeInsets.symmetric(horizontal: 20, vertical: 8);
       final titleStyle = theme.textTheme.bodyLarge?.copyWith(
         fontWeight: FontWeight.w600,
@@ -217,6 +222,24 @@ class _Editor extends StatelessWidget {
           SettingsSection(
             title: strings.r8EqAdvanced,
             children: [
+              SwitchListTile(
+                key: const ValueKey('eq-extended-range'),
+                contentPadding: padding,
+                minLeadingWidth: 24,
+                horizontalTitleGap: 20,
+                secondary: const Icon(Symbols.expand_rounded),
+                title: Text(strings.r8EqRange, style: titleStyle),
+                subtitle: Text(
+                  profile.needsExtendedRange
+                      ? strings.r8EqRangeRequired
+                      : '±${profile.bandRange.round()} dB',
+                ),
+                value: profile.bandRange == EqualizerProfile.limit,
+                onChanged: profile.needsExtendedRange
+                    ? null
+                    : (enabled) =>
+                          change(profile.copyWith(extendedRange: enabled)),
+              ),
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 20,
@@ -240,11 +263,32 @@ class _Editor extends StatelessWidget {
                     SizedBox(
                       width: MediaQuery.textScalerOf(context).scale(64),
                       child: Text(
-                        '${profile.preamp > 0 ? '+' : ''}${profile.preamp.round()} dB',
+                        '${signedGain(profile.preamp)} dB',
                         textAlign: TextAlign.end,
                       ),
                     ),
                   ],
+                ),
+              ),
+              ValueListenableBuilder<int>(
+                valueListenable: sourceRate,
+                builder: (context, hz, _) => SwitchListTile(
+                  key: const ValueKey('eq-auto-preamp'),
+                  contentPadding: padding,
+                  minLeadingWidth: 24,
+                  horizontalTitleGap: 20,
+                  secondary: const Icon(Symbols.tune_rounded),
+                  title: Text(strings.r8EqAutoPreamp, style: titleStyle),
+                  subtitle: profile.autoPreamp
+                      ? Text(
+                          strings.r8EqCompensation(
+                            signedGain(profile.compensation(hz)),
+                          ),
+                        )
+                      : null,
+                  value: profile.autoPreamp,
+                  onChanged: (enabled) =>
+                      change(profile.copyWith(autoPreamp: enabled)),
                 ),
               ),
               SwitchListTile(

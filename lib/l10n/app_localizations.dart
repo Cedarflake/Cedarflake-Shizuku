@@ -349,6 +349,30 @@ abstract class AppLocalizations {
   /// **'前级增益'**
   String get r8EqPreamp;
 
+  /// No description provided for @r8EqRange.
+  ///
+  /// In zh, this message translates to:
+  /// **'扩展调节范围'**
+  String get r8EqRange;
+
+  /// No description provided for @r8EqRangeRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前增益超过 ±6 dB，已扩展至 ±12 dB'**
+  String get r8EqRangeRequired;
+
+  /// No description provided for @r8EqAutoPreamp.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动前级补偿'**
+  String get r8EqAutoPreamp;
+
+  /// No description provided for @r8EqCompensation.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前补偿 {gain} dB'**
+  String r8EqCompensation(String gain);
+
   /// No description provided for @r8EqProtect.
   ///
   /// In zh, this message translates to:

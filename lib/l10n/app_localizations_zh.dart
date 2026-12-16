@@ -139,6 +139,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get r8EqPreamp => '前级增益';
 
   @override
+  String get r8EqRange => '扩展调节范围';
+
+  @override
+  String get r8EqRangeRequired => '当前增益超过 ±6 dB，已扩展至 ±12 dB';
+
+  @override
+  String get r8EqAutoPreamp => '自动前级补偿';
+
+  @override
+  String r8EqCompensation(String gain) {
+    return '当前补偿 $gain dB';
+  }
+
+  @override
   String get r8EqProtect => '自动防削波';
 
   @override

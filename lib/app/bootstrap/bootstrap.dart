@@ -63,7 +63,7 @@ void bootstrap() {
   MpvPlaybackBackend.registerLicenses();
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks([
-      'Material Design Icons (Pictogrammers)',
+      'ShizukuSeek (Material Symbols Rounded)',
     ], await rootBundle.loadString('assets/icons/LICENSE.txt'));
   });
   LicenseRegistry.addLicense(

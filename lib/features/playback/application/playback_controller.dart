@@ -425,6 +425,7 @@ class PlaybackController extends ChangeNotifier {
       handoff(previous);
       if (generation != _generation || _inactive) return;
     }
+    if (update.sampleRate case final hz?) audio.setSourceRate(hz);
     if (update.duration case final duration?) {
       _duration = _track?.measuredDuration ?? duration;
     }

@@ -52,6 +52,7 @@ class _SettingsPageState extends State<SettingsPage> {
     void back() => _selectPage(false);
     final page = _showEqualizer && audio != null
         ? EqualizerPage(
+            sampleRate: audio.sampleRate,
             settings: audio.equalizer,
             onChanged: audio.setEqualizer,
             outputId: audio.outputId,

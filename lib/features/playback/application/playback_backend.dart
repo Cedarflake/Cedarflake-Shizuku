@@ -14,6 +14,7 @@ abstract interface class PreparedPlaybackBackend {
 
 class PlaybackUpdate {
   const PlaybackUpdate({
+    this.sampleRate,
     this.position,
     this.duration,
     this.playing,
@@ -24,6 +25,7 @@ class PlaybackUpdate {
     this.advanced,
   });
 
+  final int? sampleRate;
   final Duration? position;
   final Duration? duration;
 

@@ -36,7 +36,7 @@ void main() {
       final first = await File(p.join(dir.path, 'first.wav'))
           .writeAsBytes(silentWav(seconds: 3));
       final second = await File(p.join(dir.path, 'second.wav'))
-          .writeAsBytes(silentWav(seconds: 4));
+          .writeAsBytes(silentWav(seconds: 4, sampleRate: 44100));
       final a = PlaybackTrack(path: first.path, title: 'A');
       final b = PlaybackTrack(path: second.path, title: 'B');
       var opened = 0;
@@ -60,6 +60,7 @@ void main() {
         );
         expect(opened, 1);
         expect(playback.snapshot.track, b);
+        await until(() => audio.sampleRate.value == 44100);
         expect(playback.snapshot.rate, 1.5);
         audio.setPreservePitch(false);
         audio.setRate(2);

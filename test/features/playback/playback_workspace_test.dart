@@ -1173,6 +1173,39 @@ void main() {
     await tester.tapAt(tester.getCenter(gain) + const Offset(0, 30));
     await finishTransitions(tester);
     expect(playback.audio.options.equalizer.gains[2], lessThan(0));
+    final value = playback.audio.options.equalizer.gains[2];
+    expect(value * 2, (value * 2).round());
+    final bandPosition = tester.getCenter(gain);
+    await tester.sendEventToBinding(
+      PointerScrollEvent(
+        position: bandPosition,
+        scrollDelta: const Offset(0, 120),
+      ),
+    );
+    await finishTransitions(tester);
+    expect(
+      playback.audio.options.equalizer.gains[2],
+      closeTo(value - .1, .001),
+    );
+    expect(tester.getCenter(gain), bandPosition);
+    final thumb = bandPosition + const Offset(0, 30);
+    await tester.tapAt(thumb);
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.tapAt(thumb);
+    await finishTransitions(tester);
+    expect(playback.audio.options.equalizer.gains[2], 0);
+    final compensation = find.byKey(const ValueKey('eq-auto-preamp'));
+    await tester.ensureVisible(compensation);
+    await finishTransitions(tester);
+    await tester.tap(compensation);
+    await finishTransitions(tester);
+    expect(playback.audio.options.equalizer.autoPreamp, isFalse);
+    final range = find.byKey(const ValueKey('eq-extended-range'));
+    await tester.ensureVisible(range);
+    await finishTransitions(tester);
+    await tester.tap(range);
+    await finishTransitions(tester);
+    expect(playback.audio.options.equalizer.bandRange, 12);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await finishTransitions(tester);
     expect(page.hitTestable(), findsOneWidget);

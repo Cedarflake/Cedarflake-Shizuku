@@ -84,6 +84,11 @@ The adapter keeps the waveform tap before the ten EQ bands. Floating-point bands
 headroom between boosts and the limiter, including for integer input. With protection enabled,
 the limiter applies input gain before limiting, with automatic makeup gain disabled.
 Without protection, mpv applies preamp gain independently of the user's volume.
+Automatic compensation subtracts the peak boost of the combined one-octave
+[peaking filters](https://www.w3.org/TR/audio-eq-cookbook/) from manual trim.
+Use the decoded sample rate (48 kHz before discovery) and exclude bands at or
+above Nyquist. Recalculate when a prepared track changes the source rate.
+This estimate covers the steady-state response. The limiter still handles transients.
 The EQ controls retain the Material slider's input and semantics. Its default secondary
 segment only extends toward the maximum, so the track shape directs that segment
 toward zero for both cuts and boosts.

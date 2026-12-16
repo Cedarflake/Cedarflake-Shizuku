@@ -1,12 +1,32 @@
 import 'dart:convert';
 
 import 'package:cedarflake_shizuku/features/playback/domain/equalizer.dart';
+import 'package:cedarflake_shizuku/features/playback/domain/equalizer_response.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 EqualizerSettings reload(EqualizerSettings settings) =>
     EqualizerSettings.fromJson(jsonDecode(jsonEncode(settings.toJson())));
 
 void main() {
+  test(
+    'restoring a wide curve preserves fine gains, range and manual trim',
+    () {
+      var settings = const EqualizerSettings();
+      expect(settings.global.bandRange, 6);
+      final wide = settings.global.adjust(3, 9.1).copyWith(preamp: -2.5);
+      settings = reload(settings.update(null, wide));
+      final profile = settings.global;
+      expect(profile.bandRange, 12);
+      expect(profile.effectivePreamp(48000), closeTo(-11.6, .001));
+      final edited = profile.adjust(3, 5.9).copyWith(autoPreamp: false);
+      final restored = reload(settings.update(null, edited)).global;
+      expect(restored.gains[3], 5.9);
+      expect(restored.bandRange, 12);
+      expect(restored.effectivePreamp(48000), -2.5);
+      expect(restored.copyWith(enabled: false).effectivePreamp(48000), 0);
+    },
+  );
+
   test(
     'manual changes survive preset switches without overwriting a preset',
     () {

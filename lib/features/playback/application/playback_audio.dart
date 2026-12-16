@@ -17,6 +17,7 @@ typedef AudioPreferences = ({
 });
 
 typedef PlaybackOptions = ({
+  int sampleRate,
   double rate,
   bool preservePitch,
   LoudnessMode loudness,
@@ -49,6 +50,8 @@ class PlaybackAudio extends ChangeNotifier {
   final AudioPreferenceStore? _store;
   late final PlaybackOutput? output;
   final _outputId = ValueNotifier<String?>(null);
+  final _sampleRate = ValueNotifier(48000);
+  ValueListenable<int> get sampleRate => _sampleRate;
   final _equalizer = ValueNotifier(const EqualizerSettings());
   ValueListenable<String?> get outputId => _outputId;
   ValueListenable<EqualizerSettings> get equalizer => _equalizer;
@@ -64,6 +67,7 @@ class PlaybackAudio extends ChangeNotifier {
   bool _dirty = false;
 
   PlaybackOptions get options => (
+    sampleRate: _sampleRate.value,
     rate: rate,
     preservePitch: preservePitch,
     loudness: loudness == LoudnessMode.automatic
@@ -81,6 +85,12 @@ class PlaybackAudio extends ChangeNotifier {
 
   static double _snapRate(double value) =>
       (value.clamp(minRate, maxRate) * 10).round() / 10;
+
+  void setSourceRate(int hz) {
+    if (_retired || hz <= 0 || hz == _sampleRate.value) return;
+    _sampleRate.value = hz;
+    notifyListeners();
+  }
 
   void setRate(double value) {
     if (_retired || !value.isFinite) return;
@@ -166,6 +176,7 @@ class PlaybackAudio extends ChangeNotifier {
   void dispose() {
     _flush();
     _outputId.dispose();
+    _sampleRate.dispose();
     _equalizer.dispose();
     output?.dispose();
     super.dispose();

@@ -11,7 +11,7 @@ components and verify the actual window against the reference at each affected d
 
 - Use Flutter Material 3 components, shared color/type/shape roles and Material Symbols Rounded.
   Icons use a thin rounded appearance, with filled selected states where the symbol supports them.
-  Use the paired 15-second seek icons from Pictogrammers in all transport layouts.
+  Use the paired 15-second icons derived from Material Symbols Rounded in all transport layouts.
 - With navigation collapsed, align the 28dp primary-colored Shizuku mark and name with
   the content surface. Hide the pair when the full search field no longer fits.
   With navigation expanded, center the Shizuku mark on the same vertical axis as the
@@ -179,9 +179,14 @@ The EQ button opens a dialog. Share its enable switch, preset selector, ten
 vertical sliders and reset with a subpage inside the Settings content area.
 Keep navigation and transport visible. Back and Escape restore the previous
 settings position. Use 24 dp tracks,
-±12 dB around zero at 31, 63, 125, 250 and 500 Hz and 1, 2, 4, 8 and 16 kHz.
-EQ starts off. Advanced options belong to Settings only. Start preamp at 0 dB
-and clipping protection on. Share EQ globally unless per-output memory is enabled.
+±6 dB around zero at 31, 63, 125, 250 and 500 Hz and 1, 2, 4, 8 and 16 kHz.
+Drag in 0.5 dB steps with a gentle snap to zero. Fine-tune by 0.1 dB with
+the wheel or arrow keys. Double-click to reset one control.
+Advanced options in Settings can extend the bands to ±12 dB. Expand the
+range automatically for larger saved gains without changing them.
+EQ starts off. Start manual preamp at 0 dB with automatic preamp compensation
+and clipping protection on. Show the compensation from the combined response
+separately from the manual value. Share EQ globally unless per-output memory is enabled.
 
 Offer flat, pop, rock, electronic, classical, jazz, vocal, bass and treble presets.
 Manual edits update a recalled custom slot. Switching presets preserves that slot.

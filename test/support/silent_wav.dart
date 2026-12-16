@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
-Uint8List silentWav({int seconds = 12}) {
-  const sampleRate = 48000;
+Uint8List silentWav({int seconds = 12, int sampleRate = 48000}) {
   final size = sampleRate * seconds * 2;
   final bytes = Uint8List(44 + size);
   final header = ByteData.sublistView(bytes);
