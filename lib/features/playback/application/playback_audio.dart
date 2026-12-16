@@ -35,7 +35,7 @@ class PlaybackAudio extends ChangeNotifier {
   PlaybackAudio({AudioPreferenceStore? store, OutputDeviceSource? devices})
     : _store = store {
     final saved = store?.load();
-    _rate = saved?.rate ?? 1;
+    _rate = _snapRate(saved?.rate ?? 1);
     _preservePitch = saved?.preservePitch ?? true;
     _loudness = saved?.loudness ?? LoudnessMode.off;
     _equalizer.value = saved?.equalizer ?? const EqualizerSettings();
@@ -73,9 +73,18 @@ class PlaybackAudio extends ChangeNotifier {
     selectedId: output?.selectedId,
   );
 
+  static const _minTenths = 5;
+  static const _maxTenths = 20;
+  static const minRate = _minTenths / 10;
+  static const maxRate = _maxTenths / 10;
+  static const rateDivisions = _maxTenths - _minTenths;
+
+  static double _snapRate(double value) =>
+      (value.clamp(minRate, maxRate) * 10).round() / 10;
+
   void setRate(double value) {
     if (_retired || !value.isFinite) return;
-    final bounded = (value.clamp(.5, 2.0) * 20).round() / 20;
+    final bounded = _snapRate(value);
     if (bounded == _rate) return;
     _rate = bounded;
     _changed();

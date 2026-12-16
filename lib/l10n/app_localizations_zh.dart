@@ -40,10 +40,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get resetPlaybackRate => '恢复原速';
 
   @override
-  String get preservePitch => '保持音调';
+  String get playbackPitch => '音调';
+
+  @override
+  String get preservePitch => '保持原调';
 
   @override
   String get preservePitchHelp => '调整倍速时保持原有音高';
+
+  @override
+  String get followRate => '随倍速变化';
+
+  @override
+  String get followRateHelp => '加速时音调升高，减速时降低';
 
   @override
   String get seekBack15 => '快退 15 秒';

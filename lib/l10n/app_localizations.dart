@@ -151,10 +151,16 @@ abstract class AppLocalizations {
   /// **'恢复原速'**
   String get resetPlaybackRate;
 
+  /// No description provided for @playbackPitch.
+  ///
+  /// In zh, this message translates to:
+  /// **'音调'**
+  String get playbackPitch;
+
   /// No description provided for @preservePitch.
   ///
   /// In zh, this message translates to:
-  /// **'保持音调'**
+  /// **'保持原调'**
   String get preservePitch;
 
   /// No description provided for @preservePitchHelp.
@@ -162,6 +168,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'调整倍速时保持原有音高'**
   String get preservePitchHelp;
+
+  /// No description provided for @followRate.
+  ///
+  /// In zh, this message translates to:
+  /// **'随倍速变化'**
+  String get followRate;
+
+  /// No description provided for @followRateHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'加速时音调升高，减速时降低'**
+  String get followRateHelp;
 
   /// No description provided for @seekBack15.
   ///

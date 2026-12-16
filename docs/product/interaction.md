@@ -150,9 +150,10 @@ components and verify the actual window against the reference at each affected d
 ## Playback preferences
 
 The speed button shows the multiplier, including x1 at normal speed. Its anchored
-panel contains a speed icon, a slider from 0.5× to 2× in 0.05× steps and the current
+panel contains a speed icon, a slider from 0.5× to 2× in 0.1× steps and the current
 value, all on one line. Select the value to return to x1. A change applies to all tracks and persists until changed.
-Preserve pitch by default and offer a switch in playback preferences. Use media
+The pitch menu in playback preferences offers preserving the original pitch
+(default) or letting it change with speed. Use media
 time for seeks, progress, lyrics, wave timing and the Windows timeline.
 
 Back and forward move 15 seconds from the current or pending seek position. Stop
@@ -174,7 +175,9 @@ Automatic uses album gain for consecutive album playback and track gain for
 shuffle or playback across albums.
 
 The EQ button opens a dialog. Share its enable switch, preset selector, ten
-vertical sliders and reset with the dedicated Settings page. Use 24 dp tracks,
+vertical sliders and reset with a subpage inside the Settings content area.
+Keep navigation and transport visible. Back and Escape restore the previous
+settings position. Use 24 dp tracks,
 ±12 dB around zero at 31, 63, 125, 250 and 500 Hz and 1, 2, 4, 8 and 16 kHz.
 EQ starts off. Advanced options belong to Settings only. Start preamp at 0 dB
 and clipping protection on. Share EQ globally unless per-output memory is enabled.
@@ -224,6 +227,8 @@ shows elapsed or preview time and duration above the thumb. Hover or keyboard fo
 the information area replaces centered track information with controls.
 Favorite, shuffle and repeat sit to the left of volume and share their state with the main player.
 Put back and forward 15 seconds outside previous, play/pause and next in the lower row.
+Align the seek buttons with the outer toolbar buttons and use a subtler circular fill
+than previous and next.
 The mini volume button expands the play button into an equally tall volume slider.
 It toggles the controls without changing the volume. Dragging to zero mutes playback.
 A second click or Escape returns to playback controls. Leaving the controls restores

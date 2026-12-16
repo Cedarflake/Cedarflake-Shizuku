@@ -75,6 +75,7 @@ void main() {
     first.onConfigure = () => gate.future;
     player.audio.setRate(.5);
     player.audio.setRate(1.25);
+    expect(player.audio.rate, 1.3);
     player.audio.setRate(1.5);
     player.audio.setPreservePitch(false);
     final switched = player.playTrack(b);

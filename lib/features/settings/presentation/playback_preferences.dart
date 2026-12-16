@@ -5,15 +5,20 @@ import '../../../l10n/app_localizations.dart';
 import '../../playback/application/playback_audio.dart';
 import '../../playback/application/playback_output.dart';
 import '../../playback/application/wave_sync_controller.dart';
-import 'equalizer.dart';
 import 'settings_choice_button.dart';
 import 'settings_section.dart';
 import 'wave_sync_setting.dart';
 
 class PlaybackPreferences extends StatelessWidget {
-  const PlaybackPreferences({required this.audio, this.sync, super.key});
+  const PlaybackPreferences({
+    required this.audio,
+    required this.openEqualizer,
+    this.sync,
+    super.key,
+  });
 
   final PlaybackAudio audio;
+  final VoidCallback openEqualizer;
   final WaveSyncController? sync;
 
   @override
@@ -27,13 +32,17 @@ class PlaybackPreferences extends StatelessWidget {
           if (audio.output case final output?) _device(context, output),
           SettingsRow(
             icon: Symbols.speed_rounded,
-            title: s.preservePitch,
-            subtitle: Text(s.preservePitchHelp),
-            trailing: Switch(
-              value: audio.preservePitch,
-              onChanged: audio.setPreservePitch,
+            title: s.playbackPitch,
+            subtitle: Text(
+              audio.preservePitch ? s.preservePitchHelp : s.followRateHelp,
             ),
-            onTap: () => audio.setPreservePitch(!audio.preservePitch),
+            trailing: SettingsChoiceButton<bool>(
+              buttonKey: const ValueKey('playback-pitch'),
+              label: s.playbackPitch,
+              value: audio.preservePitch,
+              labels: {true: s.preservePitch, false: s.followRate},
+              onSelected: audio.setPreservePitch,
+            ),
           ),
           SettingsRow(
             icon: Symbols.volume_up_rounded,
@@ -58,16 +67,7 @@ class PlaybackPreferences extends StatelessWidget {
             title: s.r8Equalizer,
             subtitle: Text(s.equalizerHelp),
             trailing: const Icon(Symbols.chevron_right_rounded),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                allowSnapshotting: false,
-                builder: (_) => EqualizerPage(
-                  settings: audio.equalizer,
-                  onChanged: audio.setEqualizer,
-                  outputId: audio.outputId,
-                ),
-              ),
-            ),
+            onTap: openEqualizer,
           ),
           if (sync case final controller?) WaveSyncSetting(sync: controller),
         ],

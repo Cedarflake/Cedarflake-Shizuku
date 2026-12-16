@@ -123,6 +123,8 @@ void main() {
       'mini-volume',
       'mini-pin',
       'mini-restore',
+      'seek-back',
+      'seek-forward',
       'play-pause',
       'playback-seek',
     ]) {
@@ -1106,7 +1108,10 @@ void main() {
     final slider = find.byKey(const ValueKey('rate-slider'));
     await tester.tapAt(tester.getCenter(slider));
     await finishTransitions(tester);
-    expect(playback.audio.rate, 1.25);
+    expect(playback.audio.rate, 1.3);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await finishTransitions(tester);
+    expect(playback.audio.rate, 1.2);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await finishTransitions(tester);
     expect(slider, findsNothing);
@@ -1130,7 +1135,7 @@ void main() {
       find.byKey(const ValueKey('playback-eq')).hitTestable(),
       findsOneWidget,
     );
-    expect(find.text('x1.25'), findsOneWidget);
+    expect(find.text('x1.2'), findsOneWidget);
     await tester.tap(rate);
     await finishTransitions(tester);
     await tester.tap(find.byKey(const ValueKey('rate-reset')));
@@ -1140,11 +1145,25 @@ void main() {
     await finishTransitions(tester);
     await tester.tap(find.byKey(const ValueKey('settings')).hitTestable());
     await finishTransitions(tester);
+    final pitch = find.byKey(const ValueKey('playback-pitch'));
+    await tester.ensureVisible(pitch);
+    await finishTransitions(tester);
+    await tester.tap(pitch);
+    await finishTransitions(tester);
+    final strings = AppLocalizations.of(tester.element(pitch));
+    await tester.tap(find.text(strings.followRate).hitTestable());
+    await finishTransitions(tester);
+    expect(playback.audio.preservePitch, isFalse);
     final page = find.byKey(const ValueKey('open-equalizer'));
     await tester.ensureVisible(page);
     await finishTransitions(tester);
     await tester.tap(page);
     await finishTransitions(tester);
+    expect(rate.hitTestable(), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('library-destination')).hitTestable(),
+      findsOneWidget,
+    );
     expect(
       tester
           .widget<Switch>(find.byKey(const ValueKey('equalizer-enabled')))
@@ -1156,7 +1175,8 @@ void main() {
     expect(playback.audio.options.equalizer.gains[2], lessThan(0));
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await finishTransitions(tester);
-    expect(page, findsOneWidget);
+    expect(page.hitTestable(), findsOneWidget);
+    expect(playback.audio.preservePitch, isFalse);
     expect(backend.opened, isEmpty);
   });
 

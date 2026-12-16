@@ -37,11 +37,18 @@ class _SettingsChoiceButtonState<T> extends State<SettingsChoiceButton<T>> {
   @override
   Widget build(BuildContext context) {
     return TrailingMenuAnchor(
-      style: const MenuStyle(
+      style: MenuStyle(
         visualDensity: VisualDensity.standard,
-        padding: WidgetStatePropertyAll(EdgeInsets.symmetric(vertical: 8)),
-        minimumSize: WidgetStatePropertyAll(Size(112, 0)),
-        maximumSize: WidgetStatePropertyAll(Size(280, double.infinity)),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(vertical: 8),
+        ),
+        minimumSize: const WidgetStatePropertyAll(Size(112, 0)),
+        maximumSize: WidgetStatePropertyAll(
+          Size(
+            280,
+            (MediaQuery.sizeOf(context).height * .45).clamp(0.0, 336.0),
+          ),
+        ),
       ),
       childFocusNode: _buttonFocus,
       semanticLabel: widget.label,
@@ -57,7 +64,8 @@ class _SettingsChoiceButtonState<T> extends State<SettingsChoiceButton<T>> {
                 padding: WidgetStatePropertyAll(
                   EdgeInsets.symmetric(horizontal: 12),
                 ),
-                minimumSize: WidgetStatePropertyAll(Size(112, 48)),
+                minimumSize: WidgetStatePropertyAll(Size(112, 40)),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 maximumSize: WidgetStatePropertyAll(Size(280, double.infinity)),
               ),
               onPressed: () => widget.onSelected(entry.key),

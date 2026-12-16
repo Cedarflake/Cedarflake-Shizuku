@@ -22,8 +22,11 @@ class NativeAudioPreferenceStore implements AudioPreferenceStore {
         if (data is! Map<String, dynamic>) return null;
         final rate = data['rate'];
         return (
-          rate: rate is num && rate >= .5 && rate <= 2
-              ? (rate * 20).round() / 20
+          rate:
+              rate is num &&
+                  rate >= PlaybackAudio.minRate &&
+                  rate <= PlaybackAudio.maxRate
+              ? rate.toDouble()
               : 1.0,
           preservePitch: data['preservePitch'] != false,
           loudness:

@@ -194,7 +194,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('rate-slider')));
       await tester.pumpAndSettle();
-      expect(playback.snapshot.rate, 1.25);
+      expect(playback.snapshot.rate, 1.3);
       expect(playback.snapshot.phase, PlaybackPhase.paused);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();

@@ -10,25 +10,28 @@ import 'track_change_transition.dart';
 class PlaybackTransport extends StatelessWidget {
   const PlaybackTransport({
     required this.session,
-    this.compactSize,
+    this.mini,
     this.fold = 0,
     this.showModes = true,
     super.key,
   });
   final PlaybackSession session;
-  final Size? compactSize;
+  final ({Size play, double side})? mini;
   final double fold;
   final bool showModes;
 
   @override
   Widget build(BuildContext context) {
-    final compact = compactSize != null;
-    Widget sideButton(Widget button, double direction) => compact
-        ? Transform.translate(
-            offset: Offset(direction * 14 * fold, 0),
-            child: button,
-          )
-        : button;
+    final compact = mini != null;
+    Widget sideButton(Widget button, double direction) {
+      final size = mini?.side;
+      if (size == null) return button;
+      return Transform.translate(
+        offset: Offset(direction * 14 * fold, 0),
+        child: SizedBox.square(dimension: size, child: button),
+      );
+    }
+
     final state = session.playback.snapshot;
     final queue = session.snapshot;
     final strings = AppLocalizations.of(context);
@@ -46,6 +49,13 @@ class PlaybackTransport extends StatelessWidget {
           : () =>
                 session.playback.seekBy(Duration(seconds: forward ? 15 : -15)),
       padding: EdgeInsets.zero,
+      style: compact
+          ? IconButton.styleFrom(
+              backgroundColor: colors.secondaryContainer.withValues(alpha: .55),
+              disabledBackgroundColor: colors.onSurface.withValues(alpha: .06),
+              shape: const CircleBorder(),
+            )
+          : null,
       icon: ExcludeSemantics(
         child: Stack(
           alignment: Alignment.center,
@@ -75,13 +85,15 @@ class PlaybackTransport extends StatelessWidget {
         variant: StyleVariant.material3Expressive,
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: compact ? MainAxisSize.max : MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           if (!compact && showModes) PlaybackShuffleButton(session: session),
           sideButton(skip(false), 2),
           sideButton(
             IconButton.filledTonal(
               key: const ValueKey('previous-track'),
+              padding: compact ? EdgeInsets.zero : null,
               tooltip: strings.previousTrack,
               onPressed: session.canPrevious ? session.previous : null,
               icon: const Icon(Symbols.skip_previous_rounded, fill: 1),
@@ -89,7 +101,7 @@ class PlaybackTransport extends StatelessWidget {
             1,
           ),
           SizedBox.fromSize(
-            size: compactSize ?? const Size(72, 56),
+            size: mini?.play ?? const Size(72, 56),
             child: IconButton.filled(
               key: const ValueKey('play-pause'),
               iconSize: 28,
@@ -164,6 +176,7 @@ class PlaybackTransport extends StatelessWidget {
           sideButton(
             IconButton.filledTonal(
               key: const ValueKey('next-track'),
+              padding: compact ? EdgeInsets.zero : null,
               tooltip: strings.nextTrack,
               onPressed: session.canNext ? session.next : null,
               icon: const Icon(Symbols.skip_next_rounded, fill: 1),

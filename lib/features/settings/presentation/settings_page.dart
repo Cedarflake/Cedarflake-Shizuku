@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,13 +13,14 @@ import '../application/theme_controller.dart';
 import '../domain/app_theme_mode.dart';
 import '../domain/appearance_preferences.dart';
 import 'appearance_scope.dart';
+import 'equalizer.dart';
 import 'lyric_style_dialog.dart';
 import 'playback_preferences.dart';
 import 'settings_choice_button.dart';
 import 'settings_section.dart';
 import 'wave_sync_setting.dart';
 
-class SettingsPage extends StatelessWidget {
+class SettingsPage extends StatefulWidget {
   const SettingsPage({this.theme, this.behavior, this.audio, super.key});
 
   final ThemeController? theme;
@@ -26,7 +28,67 @@ class SettingsPage extends StatelessWidget {
   final PlaybackAudio? audio;
 
   @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<SettingsPage> {
+  final _contentFocus = FocusNode(skipTraversal: true);
+  bool _showEqualizer = false;
+
+  void _selectPage(bool equalizer) {
+    _contentFocus.requestFocus();
+    setState(() => _showEqualizer = equalizer);
+  }
+
+  @override
+  void dispose() {
+    _contentFocus.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final audio = widget.audio;
+    void back() => _selectPage(false);
+    final page = _showEqualizer && audio != null
+        ? EqualizerPage(
+            settings: audio.equalizer,
+            onChanged: audio.setEqualizer,
+            outputId: audio.outputId,
+            onBack: back,
+          )
+        : _settings(context);
+    final reduced =
+        MediaQuery.disableAnimationsOf(context) ||
+        MediaQuery.reduceMotionOf(context);
+    return CallbackShortcuts(
+      bindings: {
+        if (_showEqualizer)
+          const SingleActivator(LogicalKeyboardKey.escape): back,
+      },
+      child: Focus(
+        focusNode: _contentFocus,
+        child: AnimatedSwitcher(
+          duration: reduced ? Duration.zero : Durations.medium1,
+          switchInCurve: Easing.standardDecelerate,
+          switchOutCurve: Easing.standardAccelerate,
+          layoutBuilder: (current, outgoing) => Stack(
+            fit: StackFit.expand,
+            children: [
+              if (outgoing.lastOrNull case final previous?)
+                ExcludeSemantics(
+                  child: ExcludeFocus(child: IgnorePointer(child: previous)),
+                ),
+              ?current,
+            ],
+          ),
+          child: page,
+        ),
+      ),
+    );
+  }
+
+  Widget _settings(BuildContext context) {
     final strings = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final appearance = AppearanceScope.of(context);
@@ -59,15 +121,15 @@ class SettingsPage extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 36),
-                    if (behavior case final section?) ...[
+                    if (widget.behavior case final section?) ...[
                       section,
                       const SizedBox(height: 28),
                     ],
-                    if (this.theme != null || appearance != null) ...[
+                    if (widget.theme != null || appearance != null) ...[
                       SettingsSection(
                         title: strings.personalization,
                         children: [
-                          if (this.theme case final controller?)
+                          if (widget.theme case final controller?)
                             _ThemeSetting(controller: controller),
                           if (appearance != null)
                             ..._appearanceSettings(context, appearance),
@@ -75,9 +137,10 @@ class SettingsPage extends StatelessWidget {
                       ),
                       const SizedBox(height: 28),
                     ],
-                    if (audio case final preferences?) ...[
+                    if (widget.audio case final preferences?) ...[
                       PlaybackPreferences(
                         audio: preferences,
+                        openEqualizer: () => _selectPage(true),
                         sync: WaveSyncScope.of(context),
                       ),
                       const SizedBox(height: 28),

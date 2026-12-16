@@ -29,22 +29,34 @@ class MiniTransport extends StatelessWidget {
   final FocusNode volumeFocus;
 
   static const _curve = Cubic(.32, 0, .22, 1);
+  static const toolbarSlots = 6;
+  static const sideInset = 4.0;
 
-  Size get playSize => narrow ? const Size(54, 42) : const Size(64, 48);
+  // The two seek buttons share the centers of the outer toolbar slots.
+  double slotWidth(double available) =>
+      math.min(available / toolbarSlots, narrow ? 34.0 : 40.0);
+
+  double get playHeight => narrow ? 42 : 48;
 
   @override
   Widget build(BuildContext context) {
-    final play = playSize;
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 228),
+        constraints: const BoxConstraints(maxWidth: toolbarSlots * 40.0),
         child: LayoutBuilder(
           builder: (context, bounds) => AnimatedBuilder(
             animation: expansion,
             builder: (context, _) {
               final progress = _curve.transform(expansion.value);
               final fold = const Interval(0, .36).transform(progress);
-              final width = lerpDouble(play.width, bounds.maxWidth, progress)!;
+              final slot = slotWidth(bounds.maxWidth);
+              // Four round buttons and a wider play button leave four equal gaps.
+              final play = Size(slot * 1.6, playHeight);
+              final volumeWidth = (bounds.maxWidth - 2 * sideInset).clamp(
+                0.0,
+                228.0,
+              );
+              final width = lerpDouble(play.width, volumeWidth, progress)!;
               return Stack(
                 alignment: Alignment.center,
                 children: [
@@ -62,11 +74,11 @@ class MiniTransport extends StatelessWidget {
                       volume: false,
                       child: Opacity(
                         opacity: 1 - fold,
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
+                        child: SizedBox(
+                          width: slot * toolbarSlots,
                           child: PlaybackTransport(
                             session: session,
-                            compactSize: play,
+                            mini: (play: play, side: slot),
                             fold: fold,
                           ),
                         ),

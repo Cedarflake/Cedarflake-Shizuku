@@ -9,7 +9,7 @@ import '../application/playback_session.dart';
 import '../domain/playback_queue.dart';
 
 String _multiplier(double rate) =>
-    'x${(rate * 100).round() / 100}'.replaceFirst(RegExp(r'\.0$'), '');
+    'x${rate.toStringAsFixed(rate == rate.round() ? 0 : 1)}';
 
 class PlaybackRateButton extends StatefulWidget {
   const PlaybackRateButton({super.key, required this.audio});
@@ -61,9 +61,9 @@ class _PlaybackRateButtonState extends State<PlaybackRateButton> {
                     child: Slider(
                       key: const ValueKey('rate-slider'),
                       autofocus: true,
-                      min: .5,
-                      max: 2,
-                      divisions: 30,
+                      min: PlaybackAudio.minRate,
+                      max: PlaybackAudio.maxRate,
+                      divisions: PlaybackAudio.rateDivisions,
                       value: audio.rate,
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       semanticFormatterCallback: (value) =>

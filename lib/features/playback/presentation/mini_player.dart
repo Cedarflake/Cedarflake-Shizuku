@@ -20,10 +20,10 @@ import 'track_artwork.dart';
 import 'track_change_transition.dart';
 
 // The toolbar can use a little of both side margins at the minimum width.
-const _toolbarOutset = 4.0;
+const _toolbarOutset = MiniTransport.sideInset;
 const _actionHeight = 32.0;
 // Leave at least a square target for each of the six toolbar actions.
-const _toolbarMinWidth = 6 * _actionHeight;
+const _toolbarMinWidth = MiniTransport.toolbarSlots * _actionHeight;
 
 class MiniPlayer extends StatelessWidget {
   const MiniPlayer({
@@ -325,7 +325,7 @@ class _MiniControlsState extends State<_MiniControls>
     super.dispose();
   }
 
-  Widget _toolbar(BuildContext context) {
+  Widget _toolbar(BuildContext context, double slotWidth) {
     final window = widget.window;
     final strings = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
@@ -365,9 +365,8 @@ class _MiniControlsState extends State<_MiniControls>
         onPressed: window.restore,
       ),
     ];
-    final width = widget.narrow ? 34.0 : 40.0;
     return SizedBox(
-      width: actions.length * width,
+      width: MiniTransport.toolbarSlots * slotWidth,
       height: _actionHeight,
       child: IconButtonTheme(
         data: IconButtonThemeData(
@@ -384,7 +383,11 @@ class _MiniControlsState extends State<_MiniControls>
           ),
         ),
         child: Row(
-          children: [for (final action in actions) Expanded(child: action)],
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            for (final action in actions)
+              SizedBox(width: slotWidth, child: action),
+          ],
         ),
       ),
     );
@@ -406,19 +409,14 @@ class _MiniControlsState extends State<_MiniControls>
       builder: (context, bounds) {
         // Move both rows together so the transport keeps its full layout and hit area.
         final gap =
-            (bounds.maxHeight - _actionHeight - transport.playSize.height) / 2;
+            (bounds.maxHeight - _actionHeight - transport.playHeight) / 2;
         return Transform.translate(
           offset: Offset(0, math.max(0.0, gap / 2)),
           child: Stack(
             alignment: Alignment.topCenter,
             children: [
-              _toolbar(context),
-              Positioned.fill(
-                top: _actionHeight,
-                left: _toolbarOutset,
-                right: _toolbarOutset,
-                child: transport,
-              ),
+              _toolbar(context, transport.slotWidth(bounds.maxWidth)),
+              Positioned.fill(top: _actionHeight, child: transport),
             ],
           ),
         );

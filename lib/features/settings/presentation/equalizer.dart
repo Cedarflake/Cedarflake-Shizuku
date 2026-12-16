@@ -1,12 +1,8 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:window_manager/window_manager.dart' show DragToMoveArea;
 
-import '../../../app/presentation/shizuku_layout.dart';
 import '../../../app/presentation/shizuku_scroll_behavior.dart';
-import '../../../app/window/window_frame.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../playback/domain/equalizer.dart';
 import 'equalizer_bands.dart';
@@ -49,46 +45,44 @@ Future<void> showEqualizerDialog(
 class EqualizerPage extends StatelessWidget {
   const EqualizerPage({
     super.key,
+    required this.onBack,
     required this.settings,
     required this.onChanged,
     required this.outputId,
   });
 
+  final VoidCallback onBack;
   final ValueListenable<EqualizerSettings> settings;
   final ValueChanged<EqualizerSettings> onChanged;
   final ValueListenable<String?> outputId;
 
   @override
   Widget build(BuildContext context) {
-    final native =
-        context.findAncestorWidgetOfExactType<WindowFrame>()?.nativeRegions ??
-        false;
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.escape): () =>
-            Navigator.of(context).maybePop(),
-      },
-      child: Focus(
-        autofocus: true,
-        child: Scaffold(
-          backgroundColor: Theme.of(context).colorScheme.surface,
-          appBar: AppBar(
-            leading: const BackButton(),
-            title: Text(AppLocalizations.of(context).r8Equalizer),
-            flexibleSpace: native
-                ? Padding(
-                    padding: const EdgeInsets.only(
-                      left: kToolbarHeight,
-                      right: windowControlsWidth,
-                    ),
-                    child: DragToMoveArea(child: const SizedBox.expand()),
-                  )
-                : null,
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 16, 8),
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                onPressed: onBack,
+                icon: const Icon(Symbols.arrow_back_rounded),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                AppLocalizations.of(context).r8Equalizer,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ],
           ),
-          body: ListView(
+        ),
+        Expanded(
+          child: ListView(
+            key: const PageStorageKey('equalizer-settings'),
             padding: ShizukuScrollBehavior.contentPadding(
               horizontal: 32,
-              top: 20,
+              top: 4,
               bottom: 36,
             ),
             children: [
@@ -106,7 +100,7 @@ class EqualizerPage extends StatelessWidget {
             ],
           ),
         ),
-      ),
+      ],
     );
   }
 }
