@@ -1,18 +1,16 @@
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:window_manager/window_manager.dart' show DragToMoveArea;
 
 import '../../features/settings/presentation/settings_section.dart';
 import '../../features/settings/presentation/settings_subpage.dart';
 import '../../l10n/app_localizations.dart';
 import '../desktop/desktop_settings.dart';
-import '../window/window_frame.dart';
-import 'shizuku_layout.dart';
 
 class ShortcutPage extends StatefulWidget {
-  const ShortcutPage({super.key, required this.settings});
+  const ShortcutPage({super.key, required this.settings, required this.onBack});
   final DesktopSettings settings;
+  final VoidCallback onBack;
 
   @override
   State<ShortcutPage> createState() => _ShortcutPageState();
@@ -73,15 +71,11 @@ class _ShortcutPageState extends State<ShortcutPage> {
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
+    if (_recording == null) return KeyEventResult.ignored;
     if (key == LogicalKeyboardKey.escape) {
-      if (_recording == null) {
-        Navigator.of(context).maybePop();
-      } else {
-        _cancel();
-      }
+      _cancel();
       return KeyEventResult.handled;
     }
-    if (_recording == null) return KeyEventResult.ignored;
     if (key == LogicalKeyboardKey.backspace ||
         key == LogicalKeyboardKey.delete) {
       _assign(null);
@@ -142,9 +136,6 @@ class _ShortcutPageState extends State<ShortcutPage> {
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
     final settings = widget.settings;
-    final native =
-        context.findAncestorWidgetOfExactType<WindowFrame>()?.nativeRegions ??
-        false;
     final labels = {
       DesktopCommand.togglePlay: (Symbols.play_pause_rounded, s.togglePlayback),
       DesktopCommand.previous: (Symbols.skip_previous_rounded, s.previousTrack),
@@ -163,92 +154,72 @@ class _ShortcutPageState extends State<ShortcutPage> {
         if (!focused) _cancel();
       },
       onKeyEvent: _onKey,
-      child: Scaffold(
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        body: Column(
+      child: SettingsSubpage(
+        title: s.globalShortcuts,
+        onBack: () {
+          _cancel();
+          widget.onBack();
+        },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
-              height: windowAppBarHeight,
-              width: double.infinity,
-              child: native
-                  ? DragToMoveArea(child: const SizedBox.expand())
-                  : null,
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                _error ??
+                    (_recording == null
+                        ? s.globalShortcutHelp
+                        : s.keyRecordHelp),
+                style: _error == null
+                    ? null
+                    : TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
             ),
-            Expanded(
-              child: SettingsSubpage(
-                title: s.globalShortcuts,
-                onBack: () {
-                  _cancel();
-                  Navigator.of(context).pop();
-                },
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Semantics(
-                      liveRegion: true,
+            const SizedBox(height: 18),
+            SettingsSection(
+              title: s.globalShortcutActions,
+              children: [
+                for (final command in DesktopCommand.values)
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 6,
+                    ),
+                    leading: Icon(labels[command]!.$1),
+                    title: Text(labels[command]!.$2),
+                    subtitle: settings.unavailable(command)
+                        ? Text(s.keyOccupied)
+                        : null,
+                    trailing: FilledButton.tonal(
+                      key: ValueKey('bind-${command.name}'),
+                      onPressed: () => _start(command),
                       child: Text(
-                        _error ??
-                            (_recording == null
-                                ? s.globalShortcutHelp
-                                : s.keyRecordHelp),
-                        style: _error == null
-                            ? null
-                            : TextStyle(
-                                color: Theme.of(context).colorScheme.error,
-                              ),
+                        _recording == command
+                            ? s.recordShortcut
+                            : settings
+                                      .binding(command)
+                                      ?.replaceAll('+', ' + ') ??
+                                  s.keyUnset,
                       ),
                     ),
-                    const SizedBox(height: 18),
-                    SettingsSection(
-                      title: s.globalShortcutActions,
-                      children: [
-                        for (final command in DesktopCommand.values)
-                          ListTile(
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 20,
-                              vertical: 6,
-                            ),
-                            leading: Icon(labels[command]!.$1),
-                            title: Text(labels[command]!.$2),
-                            subtitle: settings.unavailable(command)
-                                ? Text(s.keyOccupied)
-                                : null,
-                            trailing: FilledButton.tonal(
-                              key: ValueKey('bind-${command.name}'),
-                              onPressed: () => _start(command),
-                              child: Text(
-                                _recording == command
-                                    ? s.recordShortcut
-                                    : settings
-                                              .binding(command)
-                                              ?.replaceAll('+', ' + ') ??
-                                          s.keyUnset,
-                              ),
-                            ),
-                            onTap: () => _start(command),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: TextButton(
-                        onPressed: !settings.hasBindings
-                            ? null
-                            : () {
-                                _cancel();
-                                final saved = settings.clear();
-                                setState(
-                                  () => _error = saved
-                                      ? null
-                                      : s.behaviorSaveError,
-                                );
-                              },
-                        child: Text(s.clearShortcuts),
-                      ),
-                    ),
-                  ],
-                ),
+                    onTap: () => _start(command),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton(
+                onPressed: !settings.hasBindings
+                    ? null
+                    : () {
+                        _cancel();
+                        final saved = settings.clear();
+                        setState(
+                          () => _error = saved ? null : s.behaviorSaveError,
+                        );
+                      },
+                child: Text(s.clearShortcuts),
               ),
             ),
           ],

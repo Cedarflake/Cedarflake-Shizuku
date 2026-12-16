@@ -33,19 +33,27 @@ class SettingsSubpage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: ShizukuScrollBehavior.contentPadding(
-        horizontal: 32,
-        top: 4,
-        bottom: 36,
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 800),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [_header(context), child],
+      padding: const EdgeInsets.only(bottom: 36),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 12),
+            child: _header(context),
           ),
-        ),
+          Padding(
+            padding: ShizukuScrollBehavior.contentPadding(
+              horizontal: 32,
+              top: 4,
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 800),
+                child: child,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

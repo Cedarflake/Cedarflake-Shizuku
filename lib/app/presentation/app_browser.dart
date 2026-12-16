@@ -281,7 +281,7 @@ class _AppBrowserState extends State<AppBrowser>
                                           audio: widget.session?.playback.audio,
                                           theme: widget.theme,
                                           behavior:
-                                              DesktopSettingsScope.section(
+                                              DesktopSettingsScope.behavior(
                                                 context,
                                               ),
                                         ),

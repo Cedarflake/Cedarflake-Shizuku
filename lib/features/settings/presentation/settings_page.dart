@@ -20,11 +20,18 @@ import 'settings_choice_button.dart';
 import 'settings_section.dart';
 import 'wave_sync_setting.dart';
 
+typedef SettingsBehavior = ({
+  Widget Function(VoidCallback openShortcuts) section,
+  Widget Function(VoidCallback onBack) shortcuts,
+});
+
+enum _SettingsView { main, equalizer, shortcuts }
+
 class SettingsPage extends StatefulWidget {
   const SettingsPage({this.theme, this.behavior, this.audio, super.key});
 
   final ThemeController? theme;
-  final Widget? behavior;
+  final SettingsBehavior? behavior;
   final PlaybackAudio? audio;
 
   @override
@@ -33,11 +40,11 @@ class SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<SettingsPage> {
   final _contentFocus = FocusNode(skipTraversal: true);
-  bool _showEqualizer = false;
+  _SettingsView _view = _SettingsView.main;
 
-  void _selectPage(bool equalizer) {
+  void _selectPage(_SettingsView view) {
     _contentFocus.requestFocus();
-    setState(() => _showEqualizer = equalizer);
+    setState(() => _view = view);
   }
 
   @override
@@ -49,22 +56,25 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) {
     final audio = widget.audio;
-    void back() => _selectPage(false);
-    final page = _showEqualizer && audio != null
-        ? EqualizerPage(
-            sampleRate: audio.sampleRate,
-            settings: audio.equalizer,
-            onChanged: audio.setEqualizer,
-            outputId: audio.outputId,
-            onBack: back,
-          )
-        : _settings(context);
+    final behavior = widget.behavior;
+    void back() => _selectPage(_SettingsView.main);
+    final page = switch (_view) {
+      _SettingsView.shortcuts when behavior != null => behavior.shortcuts(back),
+      _SettingsView.equalizer when audio != null => EqualizerPage(
+        sampleRate: audio.sampleRate,
+        settings: audio.equalizer,
+        onChanged: audio.setEqualizer,
+        outputId: audio.outputId,
+        onBack: back,
+      ),
+      _ => _settings(context),
+    };
     final reduced =
         MediaQuery.disableAnimationsOf(context) ||
         MediaQuery.reduceMotionOf(context);
     return CallbackShortcuts(
       bindings: {
-        if (_showEqualizer)
+        if (_view != _SettingsView.main)
           const SingleActivator(LogicalKeyboardKey.escape): back,
       },
       child: Focus(
@@ -122,8 +132,10 @@ class _SettingsPageState extends State<SettingsPage> {
                       ],
                     ),
                     const SizedBox(height: 36),
-                    if (widget.behavior case final section?) ...[
-                      section,
+                    if (widget.behavior case final behavior?) ...[
+                      behavior.section(
+                        () => _selectPage(_SettingsView.shortcuts),
+                      ),
                       const SizedBox(height: 28),
                     ],
                     if (widget.theme != null || appearance != null) ...[
@@ -141,7 +153,8 @@ class _SettingsPageState extends State<SettingsPage> {
                     if (widget.audio case final preferences?) ...[
                       PlaybackPreferences(
                         audio: preferences,
-                        openEqualizer: () => _selectPage(true),
+                        openEqualizer: () =>
+                            _selectPage(_SettingsView.equalizer),
                         sync: WaveSyncScope.of(context),
                       ),
                       const SizedBox(height: 28),

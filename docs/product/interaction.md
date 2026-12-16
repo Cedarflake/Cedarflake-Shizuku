@@ -61,6 +61,9 @@ components and verify the actual window against the reference at each affected d
   Group window behavior and shortcuts under Behavior, theme and typography under
   Personalization, and calibration under Playback. The application information group
   displays the version and opens the full-window Material license page.
+  Equalizer and Global shortcuts open inside the Settings content area. Their
+  back buttons and titles start at the leading edge of the content area and scroll
+  with the centered settings controls.
   Keep window controls available and restore the focused row and scroll position on return.
 - Wave sync in Settings shows the current audio output and its saved correction.
   At startup or when the active output changes to a Bluetooth headset without a saved
@@ -220,8 +223,9 @@ Hiding preserves playback. If the tray is unavailable, keep a visible choice to 
 
 Windows owns selection among system media sessions. A paused restore publishes the current
 track without starting playback. Media keys and the Windows panel share the player queue.
-Settings → Behavior → Global shortcuts opens a separate page. Play/pause, previous, next,
-volume up/down and window visibility start unassigned. Escape cancels recording. Backspace
+Settings → Behavior → Global shortcuts keeps the rail and transport visible. Play/pause,
+previous, next, volume up/down and window visibility start unassigned. Escape cancels
+recording or returns to Settings when idle. Backspace
 or Delete clears one binding. A conflict leaves the previous shortcut active.
 
 ## Listening forms and appearance
