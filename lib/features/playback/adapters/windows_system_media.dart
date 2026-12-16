@@ -58,7 +58,7 @@ class WindowsSystemMedia implements SystemMedia {
     final playback = mpv.MediaSessionPlaybackSnapshot(
       playing: state.playing,
       position: state.position,
-      rate: 1,
+      rate: state.rate,
       seekable: state.seekable,
       loop: switch (state.repeat) {
         PlaybackRepeatMode.off => mpv.Loop.off,
@@ -110,18 +110,18 @@ class WindowsSystemMedia implements SystemMedia {
   }
 }
 
-SystemMediaCommand? _translate(mpv.MediaSessionCommand event) =>
-    switch (event) {
-      mpv.MediaSessionCommandPlay() => SystemMediaAction.play,
-      mpv.MediaSessionCommandPause() => SystemMediaAction.pause,
-      mpv.MediaSessionCommandPlayPause() => SystemMediaAction.toggle,
-      mpv.MediaSessionCommandNext() => SystemMediaAction.next,
-      mpv.MediaSessionCommandPrevious() => SystemMediaAction.previous,
-      mpv.MediaSessionCommandSeekTo(:final position) => SystemMediaSeek(
-        position,
-      ),
-      _ => null,
-    };
+SystemMediaCommand? _translate(
+  mpv.MediaSessionCommand event,
+) => switch (event) {
+  mpv.MediaSessionCommandPlay() => SystemMediaAction.play,
+  mpv.MediaSessionCommandPause() => SystemMediaAction.pause,
+  mpv.MediaSessionCommandPlayPause() => SystemMediaAction.toggle,
+  mpv.MediaSessionCommandNext() => SystemMediaAction.next,
+  mpv.MediaSessionCommandPrevious() => SystemMediaAction.previous,
+  mpv.MediaSessionCommandSetPlaybackRate(:final rate) => SystemMediaRate(rate),
+  mpv.MediaSessionCommandSeekTo(:final position) => SystemMediaSeek(position),
+  _ => null,
+};
 
 mpv.CoverArt? _cover(Uint8List? bytes) {
   if (bytes == null || bytes.isEmpty) return null;

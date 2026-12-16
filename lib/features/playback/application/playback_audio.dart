@@ -1,0 +1,164 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../domain/equalizer.dart';
+import 'playback_output.dart';
+import 'wave_output.dart';
+
+enum LoudnessMode { off, automatic, track, album }
+
+typedef AudioPreferences = ({
+  double rate,
+  bool preservePitch,
+  LoudnessMode loudness,
+  EqualizerSettings equalizer,
+  String? preferredId,
+});
+
+typedef PlaybackOptions = ({
+  double rate,
+  bool preservePitch,
+  LoudnessMode loudness,
+  EqualizerProfile equalizer,
+  String? selectedId,
+});
+
+abstract interface class AudioPreferenceStore {
+  AudioPreferences? load();
+  bool save(AudioPreferences value);
+}
+
+/// Global choices outlive the native player. A device fallback changes only
+/// the effective processing, never the user's preferred device.
+class PlaybackAudio extends ChangeNotifier {
+  PlaybackAudio({AudioPreferenceStore? store, OutputDeviceSource? devices})
+    : _store = store {
+    final saved = store?.load();
+    _rate = saved?.rate ?? 1;
+    _preservePitch = saved?.preservePitch ?? true;
+    _loudness = saved?.loudness ?? LoudnessMode.off;
+    _equalizer.value = saved?.equalizer ?? const EqualizerSettings();
+    output = devices == null
+        ? null
+        : PlaybackOutput(devices, preferredId: saved?.preferredId);
+    output?.addListener(_outputChanged);
+    _outputId.value = output?.current?.id;
+  }
+
+  final AudioPreferenceStore? _store;
+  late final PlaybackOutput? output;
+  final _outputId = ValueNotifier<String?>(null);
+  final _equalizer = ValueNotifier(const EqualizerSettings());
+  ValueListenable<String?> get outputId => _outputId;
+  ValueListenable<EqualizerSettings> get equalizer => _equalizer;
+  late double _rate;
+  late bool _preservePitch;
+  late LoudnessMode _loudness;
+  double get rate => _rate;
+  bool get preservePitch => _preservePitch;
+  LoudnessMode get loudness => _loudness;
+  bool _album = false;
+  bool _retired = false;
+  Timer? _write;
+  bool _dirty = false;
+
+  PlaybackOptions get options => (
+    rate: rate,
+    preservePitch: preservePitch,
+    loudness: loudness == LoudnessMode.automatic
+        ? (_album ? LoudnessMode.album : LoudnessMode.track)
+        : loudness,
+    equalizer: _equalizer.value.profileFor(_outputId.value),
+    selectedId: output?.selectedId,
+  );
+
+  void setRate(double value) {
+    if (_retired || !value.isFinite) return;
+    final bounded = (value.clamp(.5, 2.0) * 20).round() / 20;
+    if (bounded == _rate) return;
+    _rate = bounded;
+    _changed();
+  }
+
+  void setPreservePitch(bool value) {
+    if (_retired || value == _preservePitch) return;
+    _preservePitch = value;
+    _changed();
+  }
+
+  void setLoudness(LoudnessMode value) {
+    if (_retired || value == _loudness) return;
+    _loudness = value;
+    _changed();
+  }
+
+  void setAlbumPlayback(bool value) {
+    if (_retired || value == _album) return;
+    _album = value;
+    if (_loudness == LoudnessMode.automatic) notifyListeners();
+  }
+
+  void setEqualizer(EqualizerSettings value) {
+    if (_retired || value == _equalizer.value) return;
+    _equalizer.value = value;
+    _changed();
+  }
+
+  void selectOutput(String? id) {
+    if (_retired || output == null || id == output!.preferredId) return;
+    output!.select(id);
+    _scheduleWrite();
+  }
+
+  void _outputChanged() {
+    if (_retired) return;
+    _outputId.value = output?.current?.id;
+    notifyListeners();
+  }
+
+  void _changed() {
+    _scheduleWrite();
+    notifyListeners();
+  }
+
+  void _scheduleWrite() {
+    if (_store == null) return;
+    _dirty = true;
+    _write?.cancel();
+    _write = Timer(const Duration(milliseconds: 250), _flush);
+  }
+
+  void _flush() {
+    _write?.cancel();
+    if (!_dirty) return;
+    try {
+      _dirty = !_store!.save((
+        rate: _rate,
+        preservePitch: _preservePitch,
+        loudness: _loudness,
+        equalizer: _equalizer.value,
+        preferredId: output?.preferredId,
+      ));
+    } catch (error) {
+      debugPrint('Audio preference write failed: $error');
+    }
+    if (_dirty) debugPrint('Audio preferences pending retry');
+  }
+
+  Future<void> retire() {
+    _retired = true;
+    output?.removeListener(_outputChanged);
+    _flush();
+    return output?.retire() ?? Future.value();
+  }
+
+  @override
+  void dispose() {
+    _flush();
+    _outputId.dispose();
+    _equalizer.dispose();
+    output?.dispose();
+    super.dispose();
+  }
+}

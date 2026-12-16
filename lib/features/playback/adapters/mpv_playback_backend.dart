@@ -4,12 +4,19 @@ import 'dart:io';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
 
 import '../../../audio/ima_wave.dart';
+import '../application/playback_audio.dart';
 import '../application/playback_backend.dart';
-import '../domain/playback_state.dart';
 import '../domain/playback_dynamics.dart';
+import '../domain/playback_state.dart';
+import 'mpv_audio_processing.dart';
 import 'mpv_playback_dynamics.dart';
+import 'mpv_prepared_queue.dart';
 
-class MpvPlaybackBackend implements PlaybackBackend, PlaybackDynamicsSource {
+class MpvPlaybackBackend
+    implements
+        PlaybackBackend,
+        PlaybackDynamicsSource,
+        PreparedPlaybackBackend {
   MpvPlaybackBackend._()
     : _player = mpv.Player(
         configuration: const mpv.PlayerConfiguration(
@@ -37,20 +44,31 @@ class MpvPlaybackBackend implements PlaybackBackend, PlaybackDynamicsSource {
       _player.stream.buffering.listen(
         (value) => _emit(PlaybackUpdate(buffering: value)),
       ),
-      _player.stream.completed.listen(
-        (value) => _emit(PlaybackUpdate(completed: value)),
-      ),
+      _player.stream.completed.listen((value) {
+        // A very short final entry can park before its first restart.
+        if (value) _queue.restarted();
+        _emit(PlaybackUpdate(completed: value));
+      }),
       _player.stream.playbackState.listen((_) => _checkReady()),
       _player.stream.playing.listen(
         (value) => _emit(PlaybackUpdate(playing: value)),
       ),
-      _player.stream.error.listen((error) {
-        if (error is! mpv.EndFileError) return;
-        final failure = error.isAudioOutputError
-            ? PlaybackFailure.output
-            : PlaybackFailure.invalidMedia;
-        _failOpen(failure);
+      _player.stream.endFile.listen((event) {
+        if (event.reachedNaturalEnd) {
+          _queue.ended();
+        } else if (event.error < 0) {
+          if (_queue.crossing) {
+            _queue.ended();
+          } else {
+            _failOpen(
+              event.error == mpv.MpvError.mpvErrorAoInitFailed
+                  ? PlaybackFailure.output
+                  : PlaybackFailure.invalidMedia,
+            );
+          }
+        }
       }),
+      _player.stream.seekCompleted.listen((_) => _queue.restarted()),
     ]);
   }
 
@@ -76,6 +94,18 @@ class MpvPlaybackBackend implements PlaybackBackend, PlaybackDynamicsSource {
   }
 
   final mpv.Player _player;
+  late final _processing = MpvAudioProcessing(_player);
+  late final _queue = MpvPreparedQueue(_player, _handoff, _failOpen);
+  late String _activePath;
+
+  @override
+  Future<void> configure(PlaybackOptions options) =>
+      _command(() => _processing.apply(options));
+
+  @override
+  Future<void> prepare(PlaybackSuccessor? successor) =>
+      _queue.prepare(successor);
+
   MpvPlaybackDynamics? _dynamics;
   @override
   Stream<PlaybackDynamics> get dynamics =>
@@ -91,7 +121,33 @@ class MpvPlaybackBackend implements PlaybackBackend, PlaybackDynamicsSource {
   Stream<PlaybackUpdate> get updates => _updates.stream;
 
   void _emit(PlaybackUpdate update) {
-    if (!_closing && !_closed) _updates.add(update);
+    if (_closing || _closed) return;
+    if (_queue.crossing && update.failure == null) return;
+    _updates.add(update);
+  }
+
+  void _handoff(PlaybackSuccessor? next) {
+    if (_closing || _closed) return;
+    _dynamics?.reset();
+    if (next == null) {
+      _updates.add(
+        const PlaybackUpdate(completed: true, playing: false, buffering: false),
+      );
+      return;
+    }
+    _activePath = next.track.path;
+    final state = _player.state.playback;
+    _emit(
+      PlaybackUpdate(
+        advanced: next,
+        duration: state.duration,
+        position: state.position,
+        seekable: state.seekable,
+        playing: state.playing,
+        buffering: _player.state.network.buffering,
+        completed: false,
+      ),
+    );
   }
 
   void _checkReady() {
@@ -116,14 +172,11 @@ class MpvPlaybackBackend implements PlaybackBackend, PlaybackDynamicsSource {
     if (!await File(path).exists()) {
       throw const PlaybackBackendException(PlaybackFailure.missingFile);
     }
+    _activePath = path;
     _opened = Completer<void>();
     _opened!.future.ignore();
     await _command(() async {
       await _player.initialized;
-      // A dedicated, unconstrained stage isolates this tap from offline players.
-      await _player.updateAudioEffects(
-        (effects) => [...effects, const mpv.AformatEffect()],
-      );
       await _player.setRawProperty('audio-fallback-to-null', 'no');
       final uri = await localPlaybackUri(path);
       if (_closing) {
@@ -164,10 +217,22 @@ class MpvPlaybackBackend implements PlaybackBackend, PlaybackDynamicsSource {
 
   @override
   Future<void> seek(Duration position) => _command(() async {
-    if ((_player.state.playback.position - position).abs() <
-        const Duration(milliseconds: 10)) {
+    final state = _player.state.playback;
+    if (!_queue.crossing &&
+        (state.position - position).abs() < const Duration(milliseconds: 10)) {
       return;
     }
+    try {
+      final reopen = await _queue.beginSeek();
+      if (reopen) await open(_activePath);
+      if (!reopen || position != Duration.zero) await _seek(position);
+      if (reopen && state.playWhenReady) await _player.play();
+    } finally {
+      _queue.finishSeek();
+    }
+  });
+
+  Future<void> _seek(Duration position) async {
     final completion = Completer<void>();
     _dynamics?.reset();
     final subscription = _player.stream.seekCompleted.listen((_) {
@@ -180,7 +245,7 @@ class MpvPlaybackBackend implements PlaybackBackend, PlaybackDynamicsSource {
       _dynamics?.reset();
       await subscription.cancel();
     }
-  });
+  }
 
   @override
   Future<void> close() {
@@ -191,6 +256,7 @@ class MpvPlaybackBackend implements PlaybackBackend, PlaybackDynamicsSource {
   Future<void> _close() async {
     _closing = true;
     try {
+      final pending = _queue.close();
       for (final subscription in _subscriptions) {
         await subscription.cancel();
       }
@@ -202,6 +268,7 @@ class MpvPlaybackBackend implements PlaybackBackend, PlaybackDynamicsSource {
         );
       }
       await _player.dispose();
+      await pending;
       await _updates.close();
       _closed = true;
     } finally {

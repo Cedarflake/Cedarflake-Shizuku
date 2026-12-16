@@ -18,6 +18,8 @@ PlaybackTrack libraryPlaybackTrack(TrackSummary track) => PlaybackTrack(
   title: track.title,
   artist: track.artist,
   album: track.album,
+  trackNumber: track.trackNumber,
+  discNumber: track.discNumber,
   artworkPath: track.artworkPath,
   measuredDuration: track.durationMeasured && track.durationMs != null
       ? Duration(milliseconds: track.durationMs!)

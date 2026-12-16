@@ -152,6 +152,12 @@ void main() {
     expect(playback.snapshot.position.inMilliseconds, 21500);
     expect(backends, isEmpty);
 
+    playback.audio.setRate(1.5);
+    await Future<void>.delayed(Duration.zero);
+    final changed = calls.lastWhere((c) => c.method == 'updatePlayback');
+    expect((changed.arguments as Map)['rate'], 1.5);
+    expect(backends, isEmpty);
+
     await start('play', 0);
     await send('play');
     expect(backends.single.playing, [true]);

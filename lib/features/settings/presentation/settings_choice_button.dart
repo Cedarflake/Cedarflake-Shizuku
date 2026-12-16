@@ -81,7 +81,11 @@ class _SettingsChoiceButtonState<T> extends State<SettingsChoiceButton<T>> {
           icon: Icon(
             _open ? Symbols.expand_less_rounded : Symbols.expand_more_rounded,
           ),
-          label: Text(widget.labels[widget.value]!),
+          label: Text(
+            widget.labels[widget.value]!,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
       ),
     );

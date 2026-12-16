@@ -16,6 +16,7 @@ class PlaybackSeekTrack extends StatefulWidget {
     required this.child,
     this.bpm,
     this.position = Duration.zero,
+    this.rate = 1,
     this.delay = Duration.zero,
     this.kicks = const [],
     this.phrasing,
@@ -28,6 +29,7 @@ class PlaybackSeekTrack extends StatefulWidget {
   final Widget child;
   final double? bpm;
   final Duration position;
+  final double rate;
   final Duration delay;
   final List<PlaybackKick> kicks;
   final PlaybackPhrasing? phrasing;
@@ -60,12 +62,12 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
       _bpm = _tempos.removeFirst().bpm;
     }
     _wave.value = _motion.advance(
-      seconds: seconds,
+      seconds: seconds * widget.rate,
       visibleWidth: _visibleWaveWidth,
       features: _signalAge <= 0.5 ? _features : null,
       accent: _signalAge <= 0.5 ? _pendingAccent : null,
       bpm: _bpm,
-      position: widget.position - widget.delay,
+      position: widget.position - widget.delay * widget.rate,
       kicks: widget.kicks,
       phrasing: widget.phrasing,
     );
@@ -162,6 +164,7 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
   void didUpdateWidget(PlaybackSeekTrack oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.delay != widget.delay ||
+        oldWidget.rate != widget.rate ||
         widget.position < oldWidget.position ||
         widget.position - oldWidget.position >
             const Duration(milliseconds: 500)) {

@@ -1,0 +1,288 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:window_manager/window_manager.dart' show DragToMoveArea;
+
+import '../../../app/presentation/shizuku_layout.dart';
+import '../../../app/presentation/shizuku_scroll_behavior.dart';
+import '../../../app/window/window_frame.dart';
+import '../../../l10n/app_localizations.dart';
+import '../../playback/domain/equalizer.dart';
+import 'equalizer_bands.dart';
+import 'equalizer_presets.dart';
+import 'settings_choice_button.dart';
+import 'settings_section.dart';
+
+Future<void> showEqualizerDialog(
+  BuildContext context, {
+  required ValueListenable<EqualizerSettings> settings,
+  required ValueChanged<EqualizerSettings> onChanged,
+  required ValueListenable<String?> outputId,
+}) => showDialog<void>(
+  context: context,
+  animationStyle:
+      MediaQuery.disableAnimationsOf(context) ||
+          MediaQuery.reduceMotionOf(context)
+      ? AnimationStyle.noAnimation
+      : null,
+  builder: (_) => Dialog(
+    key: const ValueKey('equalizer-dialog'),
+    constraints: const BoxConstraints(maxWidth: 560),
+    insetPadding: const EdgeInsets.all(16),
+    child: SingleChildScrollView(
+      padding: ShizukuScrollBehavior.contentPadding(
+        horizontal: 24,
+        top: 16,
+        bottom: 16,
+      ),
+      child: _Editor(
+        settings: settings,
+        outputId: outputId,
+        onChanged: onChanged,
+        quick: true,
+      ),
+    ),
+  ),
+);
+
+class EqualizerPage extends StatelessWidget {
+  const EqualizerPage({
+    super.key,
+    required this.settings,
+    required this.onChanged,
+    required this.outputId,
+  });
+
+  final ValueListenable<EqualizerSettings> settings;
+  final ValueChanged<EqualizerSettings> onChanged;
+  final ValueListenable<String?> outputId;
+
+  @override
+  Widget build(BuildContext context) {
+    final native =
+        context.findAncestorWidgetOfExactType<WindowFrame>()?.nativeRegions ??
+        false;
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            Navigator.of(context).maybePop(),
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
+          backgroundColor: Theme.of(context).colorScheme.surface,
+          appBar: AppBar(
+            leading: const BackButton(),
+            title: Text(AppLocalizations.of(context).r8Equalizer),
+            flexibleSpace: native
+                ? Padding(
+                    padding: const EdgeInsets.only(
+                      left: kToolbarHeight,
+                      right: windowControlsWidth,
+                    ),
+                    child: DragToMoveArea(child: const SizedBox.expand()),
+                  )
+                : null,
+          ),
+          body: ListView(
+            padding: ShizukuScrollBehavior.contentPadding(
+              horizontal: 32,
+              top: 20,
+              bottom: 36,
+            ),
+            children: [
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 800),
+                  child: _Editor(
+                    settings: settings,
+                    outputId: outputId,
+                    onChanged: onChanged,
+                    quick: false,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Editor extends StatelessWidget {
+  const _Editor({
+    required this.settings,
+    required this.outputId,
+    required this.onChanged,
+    required this.quick,
+  });
+
+  final ValueListenable<EqualizerSettings> settings;
+  final ValueChanged<EqualizerSettings> onChanged;
+  final ValueListenable<String?> outputId;
+  final bool quick;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([settings, outputId]),
+    builder: (context, _) {
+      final state = settings.value;
+      final device = outputId.value;
+      final profile = state.profileFor(device);
+      final strings = AppLocalizations.of(context);
+      final theme = Theme.of(context);
+      void change(EqualizerProfile next) =>
+          onChanged(settings.value.update(device, next));
+      final editor = Column(
+        key: ValueKey((state.rememberByDevice, device)),
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 16,
+        children: [
+          Row(
+            children: [
+              Text(
+                quick ? strings.r8Equalizer : strings.r8EqEnable,
+                style: quick
+                    ? theme.textTheme.titleLarge
+                    : theme.textTheme.titleMedium,
+              ),
+              const SizedBox(width: 12),
+              Semantics(
+                label: strings.r8EqEnable,
+                child: Switch(
+                  key: const ValueKey('equalizer-enabled'),
+                  value: profile.enabled,
+                  onChanged: (enabled) =>
+                      change(profile.copyWith(enabled: enabled)),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: SettingsChoiceButton<String>(
+                    buttonKey: const ValueKey('equalizer-preset'),
+                    label: strings.r8EqPreset,
+                    value: profile.selection,
+                    labels: presetLabels(strings, state),
+                    onSelected: (id) =>
+                        onChanged(settings.value.select(device, id)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          EqualizerBands(
+            gains: profile.gains,
+            onAdjust: (index, gain) =>
+                change(settings.value.profileFor(device).adjust(index, gain)),
+          ),
+          OverflowBar(
+            alignment: MainAxisAlignment.spaceBetween,
+            children: [
+              TextButton(
+                onPressed: () => change(profile.reset()),
+                child: Text(strings.r8EqReset),
+              ),
+              if (quick)
+                FilledButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(strings.done),
+                )
+              else
+                FilledButton.tonalIcon(
+                  onPressed: () =>
+                      saveEqualizerPreset(context, settings, onChanged, device),
+                  icon: const Icon(Symbols.save_as_rounded),
+                  label: Text(strings.r8EqSaveAs),
+                ),
+            ],
+          ),
+        ],
+      );
+      if (quick) return editor;
+      const padding = EdgeInsets.symmetric(horizontal: 20, vertical: 8);
+      final titleStyle = theme.textTheme.bodyLarge?.copyWith(
+        fontWeight: FontWeight.w600,
+      );
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 28,
+        children: [
+          Card.filled(
+            margin: EdgeInsets.zero,
+            color: theme.colorScheme.surfaceContainerLow,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Padding(padding: const EdgeInsets.all(20), child: editor),
+          ),
+          SettingsSection(
+            title: strings.r8EqAdvanced,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 16,
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Symbols.volume_up_rounded),
+                    const SizedBox(width: 20),
+                    Text(strings.r8EqPreamp, style: titleStyle),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: GainSlider(
+                        key: ValueKey(('equalizer-preamp', device)),
+                        value: profile.preamp,
+                        label: strings.r8EqPreamp,
+                        onChanged: (gain) =>
+                            change(profile.copyWith(preamp: gain)),
+                      ),
+                    ),
+                    SizedBox(
+                      width: MediaQuery.textScalerOf(context).scale(64),
+                      child: Text(
+                        '${profile.preamp > 0 ? '+' : ''}${profile.preamp.round()} dB',
+                        textAlign: TextAlign.end,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              SwitchListTile(
+                contentPadding: padding,
+                minLeadingWidth: 24,
+                horizontalTitleGap: 20,
+                secondary: const Icon(Symbols.shield_rounded),
+                title: Text(strings.r8EqProtect, style: titleStyle),
+                value: profile.clippingProtection,
+                onChanged: (enabled) =>
+                    change(profile.copyWith(clippingProtection: enabled)),
+              ),
+              SwitchListTile(
+                contentPadding: padding,
+                minLeadingWidth: 24,
+                horizontalTitleGap: 20,
+                secondary: const Icon(Symbols.devices_rounded),
+                title: Text(strings.r8EqByDevice, style: titleStyle),
+                value: state.rememberByDevice,
+                onChanged: (enabled) =>
+                    onChanged(settings.value.remember(enabled)),
+              ),
+            ],
+          ),
+          if (state.presets.isNotEmpty)
+            SavedEqualizerPresets(
+              settings: settings,
+              onChanged: onChanged,
+              device: device,
+            ),
+        ],
+      );
+    },
+  );
+}

@@ -6,21 +6,24 @@ import '../../../app/presentation/shizuku_licenses.dart';
 import '../../../app/presentation/shizuku_scroll_behavior.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../playback/presentation/wave_sync_scope.dart';
+import '../../playback/application/playback_audio.dart';
 import '../application/appearance_controller.dart';
 import '../application/theme_controller.dart';
 import '../domain/app_theme_mode.dart';
 import '../domain/appearance_preferences.dart';
 import 'appearance_scope.dart';
 import 'lyric_style_dialog.dart';
+import 'playback_preferences.dart';
 import 'settings_choice_button.dart';
 import 'settings_section.dart';
 import 'wave_sync_setting.dart';
 
 class SettingsPage extends StatelessWidget {
-  const SettingsPage({this.theme, this.behavior, super.key});
+  const SettingsPage({this.theme, this.behavior, this.audio, super.key});
 
   final ThemeController? theme;
   final Widget? behavior;
+  final PlaybackAudio? audio;
 
   @override
   Widget build(BuildContext context) {
@@ -72,7 +75,13 @@ class SettingsPage extends StatelessWidget {
                       ),
                       const SizedBox(height: 28),
                     ],
-                    if (WaveSyncScope.of(context) case final sync?) ...[
+                    if (audio case final preferences?) ...[
+                      PlaybackPreferences(
+                        audio: preferences,
+                        sync: WaveSyncScope.of(context),
+                      ),
+                      const SizedBox(height: 28),
+                    ] else if (WaveSyncScope.of(context) case final sync?) ...[
                       SettingsSection(
                         title: strings.playbackSettings,
                         children: [WaveSyncSetting(sync: sync)],

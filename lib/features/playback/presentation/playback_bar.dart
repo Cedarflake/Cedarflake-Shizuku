@@ -8,6 +8,7 @@ import '../application/listening_controller.dart';
 import '../application/playback_tempo.dart';
 import '../domain/playback_state.dart';
 import 'playback_transport.dart';
+import 'playback_audio_controls.dart';
 import 'playback_progress.dart';
 import 'player_chrome.dart';
 import 'playback_volume_control.dart';
@@ -106,11 +107,12 @@ class _PlaybackBarState extends State<PlaybackBar> {
                       : scaler.scale(18);
                   final showDetails =
                       constraints.maxWidth >= coverSize + gap + minimumText;
+                  final size = constraints.maxWidth.clamp(0.0, coverSize);
                   final artwork = TrackArtwork(
                     path: track?.artworkPath,
                     bytes: details?.artwork,
                     loading: widget.listening?.loading ?? false,
-                    size: constraints.maxWidth.clamp(0.0, coverSize),
+                    size: size,
                     decodeSize: 48,
                   );
                   return Semantics(
@@ -123,12 +125,16 @@ class _PlaybackBarState extends State<PlaybackBar> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (widget.artworkHeroTag case final tag?)
-                          Hero(
-                            tag: tag,
-                            curve: nowPlayingMotionCurve,
-                            reverseCurve: nowPlayingMotionCurve,
-                            flightShuttleBuilder: TrackArtwork.buildHeroFlight,
-                            child: artwork,
+                          SizedBox.square(
+                            dimension: size,
+                            child: Hero(
+                              tag: tag,
+                              curve: nowPlayingMotionCurve,
+                              reverseCurve: nowPlayingMotionCurve,
+                              flightShuttleBuilder:
+                                  TrackArtwork.buildHeroFlight,
+                              child: artwork,
+                            ),
                           )
                         else
                           artwork,
@@ -186,9 +192,9 @@ class _PlaybackBarState extends State<PlaybackBar> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final wide =
-                  constraints.maxWidth >= 760 &&
-                  MediaQuery.textScalerOf(context).scale(14) < 22;
+              final enlarged = MediaQuery.textScalerOf(context).scale(14) >= 22;
+              final wide = constraints.maxWidth >= 972 && !enlarged;
+              final compact = constraints.maxWidth < (enlarged ? 790 : 710);
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -209,39 +215,54 @@ class _PlaybackBarState extends State<PlaybackBar> {
                                   ),
                           ),
                         ),
-                        SizedBox(width: wide ? 20 : 12),
-                        PlaybackTransport(session: widget.session),
-                        SizedBox(width: wide ? 20 : 12),
+                        SizedBox(width: wide ? 16 : 6),
+                        PlaybackTransport(
+                          session: widget.session,
+                          showModes: !compact,
+                        ),
+                        SizedBox(width: wide ? 16 : 6),
                         Expanded(
                           child: Align(
                             alignment: AlignmentDirectional.centerEnd,
-                            child: Wrap(
-                              alignment: WrapAlignment.end,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                if (wide)
-                                  SizedBox(
-                                    width: 180,
-                                    child: PlaybackVolumeControl(
-                                      controller: widget.session.playback,
-                                    ),
-                                  )
-                                else
-                                  PlaybackVolumeControl(
-                                    controller: widget.session.playback,
-                                    compact: true,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  PlaybackRateButton(
+                                    audio: widget.session.playback.audio,
                                   ),
-                                IconButton(
-                                  key: const ValueKey('open-queue'),
-                                  focusNode: widget.queueFocus,
-                                  tooltip: widget.queueOpen
-                                      ? strings.closeQueue
-                                      : strings.openQueue,
-                                  isSelected: widget.queueOpen,
-                                  onPressed: widget.toggleQueue,
-                                  icon: const Icon(Symbols.queue_music_rounded),
-                                ),
-                              ],
+                                  PlaybackOptionsButton(
+                                    session: widget.session,
+                                    compact: compact,
+                                  ),
+                                  if (wide)
+                                    SizedBox(
+                                      width: 180,
+                                      child: PlaybackVolumeControl(
+                                        controller: widget.session.playback,
+                                      ),
+                                    )
+                                  else
+                                    PlaybackVolumeControl(
+                                      controller: widget.session.playback,
+                                      compact: true,
+                                    ),
+                                  IconButton(
+                                    key: const ValueKey('open-queue'),
+                                    focusNode: widget.queueFocus,
+                                    tooltip: widget.queueOpen
+                                        ? strings.closeQueue
+                                        : strings.openQueue,
+                                    isSelected: widget.queueOpen,
+                                    onPressed: widget.toggleQueue,
+                                    icon: const Icon(
+                                      Symbols.queue_music_rounded,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),

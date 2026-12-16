@@ -9,6 +9,7 @@ import '../domain/playback_checkpoint.dart';
 import '../domain/playback_queue.dart';
 import '../domain/playback_state.dart';
 import 'playback_controller.dart';
+import 'playback_backend.dart';
 
 class PlaybackSession extends ChangeNotifier {
   PlaybackSession(
@@ -21,6 +22,7 @@ class PlaybackSession extends ChangeNotifier {
   }) : _meter = ListeningMeter(now: listeningClock),
        _random = random ?? Random() {
     playback.addListener(_observePlayback);
+    catalogChanges?.addListener(_prepareSuccessor);
   }
 
   final PlaybackController playback;
@@ -656,6 +658,59 @@ class PlaybackSession extends ChangeNotifier {
     _observePlayback();
   }
 
+  void _prepareSuccessor() {
+    if (isRetiring || _active == null) return;
+    final index = currentIndex;
+    final active = _active!;
+    final next = _repeat == PlaybackRepeatMode.one && index != null
+        ? active
+        : _nextEntry();
+    final album =
+        !_shuffle &&
+        index != null &&
+        ((index > 0 &&
+                active.track.continuesAlbum(_entries[index - 1].track)) ||
+            (index + 1 < _entries.length &&
+                _entries[index + 1].track.continuesAlbum(active.track)));
+    playback.audio.setAlbumPlayback(album);
+    PlaybackSuccessor? prepared;
+    if (!_loading && next != null) {
+      final track = resolveTrack?.call(next.track) ?? next.track;
+      if (!track.unavailable) prepared = (entryId: next.id, track: track);
+    }
+    playback.prepare(prepared, (previous) {
+      if (prepared != null) _acceptSuccessor(prepared, previous);
+    });
+  }
+
+  void _acceptSuccessor(PlaybackSuccessor next, PlaybackSnapshot previous) {
+    if (isRetiring) return;
+    final index = _indices[next.entryId];
+    if (index == null) return;
+    final completed = PlaybackSnapshot(
+      track: previous.track,
+      duration: previous.duration,
+      position: previous.duration,
+      phase: PlaybackPhase.completed,
+    );
+    if (_meter.observe(completed) case final event?) onListened?.call(event);
+    _meter.start();
+    _selectionRevision++;
+    final entry = QueueEntry(id: next.entryId, track: next.track);
+    if (!identical(_entries[index].track, next.track)) {
+      _entries[index] = entry;
+      _order = PlaybackOrder(List.unmodifiable(_entries), _order.baseOrder);
+    }
+    _active = entry;
+    _visited = false;
+    _terminalHandled = false;
+    _resuming = false;
+    _exhausted = false;
+    _retryId = next.entryId;
+    _priority.remove(next.entryId);
+    _publish();
+  }
+
   void _publish() {
     if (_disposed) return;
     _snapshot = QueueSnapshot(
@@ -670,6 +725,7 @@ class PlaybackSession extends ChangeNotifier {
       lastSkipped: _lastSkipped,
       exhausted: _exhausted,
     );
+    _prepareSuccessor();
     notifyListeners();
   }
 
@@ -681,6 +737,7 @@ class PlaybackSession extends ChangeNotifier {
     _selectionRevision++;
     _cancelLoad();
     playback.removeListener(_observePlayback);
+    catalogChanges?.removeListener(_prepareSuccessor);
     _publish();
     unawaited(_retire(completion));
     return completion.future;

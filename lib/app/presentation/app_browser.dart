@@ -278,6 +278,7 @@ class _AppBrowserState extends State<AppBrowser>
                                       ),
                                       if (_settings)
                                         SettingsPage(
+                                          audio: widget.session?.playback.audio,
                                           theme: widget.theme,
                                           behavior:
                                               DesktopSettingsScope.section(

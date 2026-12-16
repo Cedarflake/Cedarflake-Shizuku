@@ -10,7 +10,9 @@ import 'package:cedarflake_shizuku/features/library/adapters/local_song_file_rea
 import 'package:cedarflake_shizuku/features/library/adapters/sqlite_library_gateway.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/adapters/mpv_playback_backend.dart';
+import 'package:cedarflake_shizuku/features/playback/adapters/windows_wave_output.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_backend.dart';
+import 'package:cedarflake_shizuku/features/playback/application/playback_audio.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_recovery.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_session.dart';
@@ -26,6 +28,79 @@ import '../test/support/silent_wav.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets(
+    'native playback keeps one output across repeated queue entries',
+    (tester) async {
+      final dir = await Directory.systemTemp.createTemp('shizuku-continuous-');
+      addTearDown(() => dir.delete(recursive: true));
+      final first = await File(p.join(dir.path, 'first.wav'))
+          .writeAsBytes(silentWav(seconds: 3));
+      final second = await File(p.join(dir.path, 'second.wav'))
+          .writeAsBytes(silentWav(seconds: 4));
+      final a = PlaybackTrack(path: first.path, title: 'A');
+      final b = PlaybackTrack(path: second.path, title: 'B');
+      var opened = 0;
+      final playback = PlaybackController(() {
+        opened++;
+        return MpvPlaybackBackend.create();
+      }, initialVolume: 0);
+      final session = PlaybackSession(playback);
+      try {
+        final audio = playback.audio;
+        audio.setRate(1.5);
+        audio.setLoudness(LoudnessMode.track);
+        final eq = audio.equalizer.value;
+        audio.setEqualizer(eq.update(null, eq.global.adjust(3, 2)));
+        await session.playCollection(() async => [a, b, b], selected: a);
+        await until(() => playback.snapshot.phase == PlaybackPhase.playing);
+        await until(
+          () =>
+              session.currentIndex == 1 &&
+              playback.snapshot.phase == PlaybackPhase.playing,
+        );
+        expect(opened, 1);
+        expect(playback.snapshot.track, b);
+        expect(playback.snapshot.rate, 1.5);
+        audio.setPreservePitch(false);
+        audio.setRate(2);
+        await until(
+          () =>
+              session.currentIndex == 2 &&
+              playback.snapshot.phase == PlaybackPhase.playing,
+        );
+        expect(opened, 1);
+        expect(session.canPrevious, isTrue);
+        await session.togglePlaying();
+        await until(() => playback.snapshot.phase == PlaybackPhase.paused);
+        await playback.seekBy(const Duration(seconds: 15));
+        expect(playback.snapshot.position, playback.snapshot.duration);
+        await session.togglePlaying();
+        await until(
+          () =>
+              playback.snapshot.phase == PlaybackPhase.playing &&
+              playback.snapshot.position < const Duration(seconds: 2),
+        );
+        expect(playback.snapshot.failure, isNull);
+        await session.previous();
+        await until(
+          () =>
+              session.currentIndex == 1 &&
+              playback.snapshot.phase == PlaybackPhase.playing,
+        );
+        await playback.seekBy(const Duration(seconds: 15));
+        await until(
+          () =>
+              session.currentIndex == 2 &&
+              playback.snapshot.phase == PlaybackPhase.playing,
+        );
+        expect(playback.snapshot.failure, isNull);
+      } finally {
+        await session.retire();
+        session.dispose();
+        playback.dispose();
+      }
+    },
+  );
   testWidgets(
     'paused session resumes at the saved time through the transport',
     (tester) async {
@@ -70,6 +145,7 @@ void main() {
       final playback = PlaybackController(
         MpvPlaybackBackend.create,
         initialVolume: 0,
+        devices: const WindowsWaveOutput(),
       );
       final session = PlaybackSession(playback);
       final recovery = PlaybackRecovery(session);
@@ -114,6 +190,14 @@ void main() {
           .byKey(const ValueKey('now-playing-entry'))
           .hitTestable();
       final current = playback.snapshot.track!;
+      await tester.tap(find.byKey(const ValueKey('playback-rate')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('rate-slider')));
+      await tester.pumpAndSettle();
+      expect(playback.snapshot.rate, 1.25);
+      expect(playback.snapshot.phase, PlaybackPhase.paused);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
       await tester.tap(heart);
       await pumpUntil(
         tester,
@@ -229,6 +313,13 @@ void main() {
           await backend.seek(duration - const Duration(milliseconds: 400));
           await until(() => completed);
           expect(failure, isNull, reason: p.basename(file.path));
+        } on PlaybackBackendException catch (error, stack) {
+          Error.throwWithStackTrace(
+            TestFailure(
+              '${p.basename(file.path)}: ${error.failure} at $position of $duration',
+            ),
+            stack,
+          );
         } finally {
           await subscription.cancel();
           await backend.close();
@@ -247,6 +338,7 @@ void main() {
         await broken.close();
       }
     });
+    if (tester.takeException() case final Object error) throw error;
 
     final native = NativeWindowBackend.create();
     final library = LibraryController(

@@ -12,11 +12,13 @@ class PlaybackTransport extends StatelessWidget {
     required this.session,
     this.compactSize,
     this.fold = 0,
+    this.showModes = true,
     super.key,
   });
   final PlaybackSession session;
   final Size? compactSize;
   final double fold;
+  final bool showModes;
 
   @override
   Widget build(BuildContext context) {
@@ -36,6 +38,38 @@ class PlaybackTransport extends StatelessWidget {
         state.phase == PlaybackPhase.loading ||
         state.phase == PlaybackPhase.closing;
     final failed = state.failure != null;
+    Widget skip(bool forward) => IconButton(
+      key: ValueKey(forward ? 'seek-forward' : 'seek-back'),
+      tooltip: forward ? strings.seekForward15 : strings.seekBack15,
+      onPressed: !state.canSeek || busy
+          ? null
+          : () =>
+                session.playback.seekBy(Duration(seconds: forward ? 15 : -15)),
+      padding: EdgeInsets.zero,
+      icon: ExcludeSemantics(
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Transform.flip(
+              flipX: forward,
+              child: const Icon(Symbols.replay_rounded, size: 28, weight: 400),
+            ),
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text(
+                '15',
+                textScaler: TextScaler.noScaling,
+                style: TextStyle(
+                  fontSize: 10,
+                  height: 1,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
     return IconButtonTheme(
       data: const IconButtonThemeData(
         variant: StyleVariant.material3Expressive,
@@ -43,7 +77,8 @@ class PlaybackTransport extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (!compact) PlaybackShuffleButton(session: session),
+          if (!compact && showModes) PlaybackShuffleButton(session: session),
+          sideButton(skip(false), 2),
           sideButton(
             IconButton.filledTonal(
               key: const ValueKey('previous-track'),
@@ -135,7 +170,8 @@ class PlaybackTransport extends StatelessWidget {
             ),
             -1,
           ),
-          if (!compact) PlaybackRepeatButton(session: session),
+          sideButton(skip(true), -2),
+          if (!compact && showModes) PlaybackRepeatButton(session: session),
         ],
       ),
     );

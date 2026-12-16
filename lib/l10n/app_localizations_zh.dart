@@ -31,7 +31,146 @@ class AppLocalizationsZh extends AppLocalizations {
   String get personalization => '个性化';
 
   @override
-  String get playbackSettings => '播放';
+  String get playbackSettings => '播放偏好';
+
+  @override
+  String get playbackRate => '播放倍速';
+
+  @override
+  String get resetPlaybackRate => '恢复原速';
+
+  @override
+  String get preservePitch => '保持音调';
+
+  @override
+  String get preservePitchHelp => '调整倍速时保持原有音高';
+
+  @override
+  String get seekBack15 => '快退 15 秒';
+
+  @override
+  String get seekForward15 => '快进 15 秒';
+
+  @override
+  String get morePlayback => '更多播放选项';
+
+  @override
+  String get audioOutputDevice => '输出设备';
+
+  @override
+  String get outputAutomatic => '跟随系统';
+
+  @override
+  String get outputFallback => '所选设备已断开，暂时跟随系统';
+
+  @override
+  String get loudnessMode => '响度均衡';
+
+  @override
+  String get loudnessHelp => '根据 ReplayGain 标签调整音量';
+
+  @override
+  String get loudnessOff => '关闭';
+
+  @override
+  String get loudnessAuto => '自动';
+
+  @override
+  String get loudnessTrack => '曲目均衡';
+
+  @override
+  String get loudnessAlbum => '专辑均衡';
+
+  @override
+  String get equalizerHelp => '调整频段、前级增益和预设';
+
+  @override
+  String get r8Equalizer => '均衡器';
+
+  @override
+  String get r8EqEnable => '启用均衡器';
+
+  @override
+  String get r8EqPreset => '预设';
+
+  @override
+  String get r8EqFlat => '原声';
+
+  @override
+  String get r8EqPop => '流行';
+
+  @override
+  String get r8EqRock => '摇滚';
+
+  @override
+  String get r8EqElectronic => '电子';
+
+  @override
+  String get r8EqClassical => '古典';
+
+  @override
+  String get r8EqJazz => '爵士';
+
+  @override
+  String get r8EqVocal => '人声增强';
+
+  @override
+  String get r8EqBass => '低音增强';
+
+  @override
+  String get r8EqTreble => '高音增强';
+
+  @override
+  String get r8EqCustom => '自定义';
+
+  @override
+  String get r8EqAdvanced => '高级选项';
+
+  @override
+  String get r8EqPreamp => '前级增益';
+
+  @override
+  String get r8EqProtect => '自动防削波';
+
+  @override
+  String get r8EqByDevice => '按输出设备记忆均衡器';
+
+  @override
+  String get r8EqSaved => '自定义预设';
+
+  @override
+  String get r8EqSaveAs => '另存为新预设';
+
+  @override
+  String get r8EqPresetName => '预设名称';
+
+  @override
+  String get r8EqPresetExists => '此名称已被使用';
+
+  @override
+  String get r8EqRename => '重命名';
+
+  @override
+  String get r8EqOverwrite => '用当前调节覆盖';
+
+  @override
+  String get r8EqDelete => '删除';
+
+  @override
+  String r8EqConfirmDelete(String name) {
+    return '删除预设「$name」？';
+  }
+
+  @override
+  String r8EqConfirmOverwrite(String name) {
+    return '用当前调节覆盖「$name」？';
+  }
+
+  @override
+  String get r8EqActions => '预设操作';
+
+  @override
+  String get r8EqReset => '重置';
 
   @override
   String get themeHelp => '选择明暗外观，主题色跟随 Windows';
