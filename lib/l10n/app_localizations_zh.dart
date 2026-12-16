@@ -1417,10 +1417,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get keyUnset => '未设置';
 
   @override
-  String get globalShortcutHelp => '点击右侧按钮设置快捷键，切换到其他应用后也能使用';
+  String get globalShortcutHelp => '切换到其他应用后也能使用';
 
   @override
-  String get keyRecordHelp => '按组合键设置，按退格键清除，按 Esc 取消';
+  String get keyRecordHelp => '退格键清除，Esc 取消';
 
   @override
   String get globalShortcutActions => '快捷操作';

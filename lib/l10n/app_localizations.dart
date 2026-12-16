@@ -2704,13 +2704,13 @@ abstract class AppLocalizations {
   /// No description provided for @globalShortcutHelp.
   ///
   /// In zh, this message translates to:
-  /// **'点击右侧按钮设置快捷键，切换到其他应用后也能使用'**
+  /// **'切换到其他应用后也能使用'**
   String get globalShortcutHelp;
 
   /// No description provided for @keyRecordHelp.
   ///
   /// In zh, this message translates to:
-  /// **'按组合键设置，按退格键清除，按 Esc 取消'**
+  /// **'退格键清除，Esc 取消'**
   String get keyRecordHelp;
 
   /// No description provided for @globalShortcutActions.

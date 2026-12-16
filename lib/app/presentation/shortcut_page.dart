@@ -132,6 +132,18 @@ class _ShortcutPageState extends State<ShortcutPage> {
     }[key];
   }
 
+  Widget _feedback(String message) => Semantics(
+    liveRegion: true,
+    child: Text(
+      message,
+      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+        color: _error == null
+            ? Theme.of(context).colorScheme.onSurfaceVariant
+            : Theme.of(context).colorScheme.error,
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
@@ -163,19 +175,6 @@ class _ShortcutPageState extends State<ShortcutPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                _error ??
-                    (_recording == null
-                        ? s.globalShortcutHelp
-                        : s.keyRecordHelp),
-                style: _error == null
-                    ? null
-                    : TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ),
-            const SizedBox(height: 18),
             SettingsSection(
               title: s.globalShortcutActions,
               children: [
@@ -187,7 +186,9 @@ class _ShortcutPageState extends State<ShortcutPage> {
                     ),
                     leading: Icon(labels[command]!.$1),
                     title: Text(labels[command]!.$2),
-                    subtitle: settings.unavailable(command)
+                    subtitle: _recording == command
+                        ? _feedback(_error ?? s.keyRecordHelp)
+                        : settings.unavailable(command)
                         ? Text(s.keyOccupied)
                         : null,
                     trailing: FilledButton.tonal(
@@ -207,20 +208,24 @@ class _ShortcutPageState extends State<ShortcutPage> {
               ],
             ),
             const SizedBox(height: 8),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: TextButton(
-                onPressed: !settings.hasBindings
-                    ? null
-                    : () {
-                        _cancel();
-                        final saved = settings.clear();
-                        setState(
-                          () => _error = saved ? null : s.behaviorSaveError,
-                        );
-                      },
-                child: Text(s.clearShortcuts),
-              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                if (_recording == null && _error != null)
+                  Flexible(child: _feedback(_error!)),
+                TextButton(
+                  onPressed: !settings.hasBindings
+                      ? null
+                      : () {
+                          _cancel();
+                          final saved = settings.clear();
+                          setState(
+                            () => _error = saved ? null : s.behaviorSaveError,
+                          );
+                        },
+                  child: Text(s.clearShortcuts),
+                ),
+              ],
             ),
           ],
         ),
