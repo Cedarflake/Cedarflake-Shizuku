@@ -4,9 +4,31 @@ import 'dart:ui' as ui;
 
 import 'package:cedarflake_shizuku/features/playback/presentation/track_artwork.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as image;
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets(
+    'a wide cover fills a square without enlarging a decoded thumbnail',
+    (tester) async {
+      final bytes = image.encodePng(image.Image(width: 512, height: 288));
+      tester.view.devicePixelRatio = 1.25;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+      await tester.runAsync(
+        () => precacheImage(
+          TrackArtwork.coverProvider(MemoryImage(bytes), 160),
+          tester.element(find.byType(MaterialApp)),
+        ),
+      );
+      await tester.pumpWidget(_view(bytes: bytes));
+      await tester.pumpAndSettle();
+      final raster = tester.widget<RawImage>(find.byType(RawImage)).image!;
+      expect(raster.height, 160);
+      expect(raster.width / raster.height, closeTo(16 / 9, .01));
+    },
+  );
+
   testWidgets(
     'keeps artwork through loading and transitions cached replacements',
     (tester) async {
@@ -143,10 +165,9 @@ Future<ui.Image> _fixture(WidgetTester tester) async {
 Future<({Uint8List bytes, ImageProvider provider, _ImageCompleter completer})>
 _source(int id, {ui.Image? image, ImageProvider? provider}) async {
   final bytes = Uint8List.fromList([id]);
-  final resized = ResizeImage.resizeIfNeeded(
-    128,
-    null,
+  final resized = TrackArtwork.coverProvider(
     provider ?? MemoryImage(bytes),
+    128,
   );
   final key = await resized.obtainKey(ImageConfiguration.empty);
   final completer = _ImageCompleter();

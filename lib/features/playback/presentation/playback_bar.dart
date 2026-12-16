@@ -76,6 +76,7 @@ class _PlaybackBarState extends State<PlaybackBar> {
       final artist = details?.artist ?? track?.artist ?? strings.unknownArtist;
       final canToggle = widget.nowPlaying || track != null;
       const entryInset = 4.0;
+      const maxArtworkSize = 48.0;
       final entry = Semantics(
         container: true,
         button: true,
@@ -100,8 +101,8 @@ class _PlaybackBarState extends State<PlaybackBar> {
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final coverSize = track == null
-                      ? 48.0
-                      : (constraints.maxWidth * .4).clamp(36.0, 48.0);
+                      ? maxArtworkSize
+                      : (constraints.maxWidth * .4).clamp(36.0, maxArtworkSize);
                   final gap = coverSize / 4;
                   final scaler = MediaQuery.textScalerOf(context);
                   final minimumText = track == null
@@ -115,7 +116,7 @@ class _PlaybackBarState extends State<PlaybackBar> {
                     bytes: details?.artwork,
                     loading: widget.listening?.loading ?? false,
                     size: size,
-                    decodeSize: 48,
+                    decodeSize: maxArtworkSize * TrackArtwork.thumbnailScale,
                   );
                   return Semantics(
                     label: showDetails

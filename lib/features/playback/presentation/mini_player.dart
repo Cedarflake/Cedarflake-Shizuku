@@ -22,6 +22,7 @@ import 'track_change_transition.dart';
 // The toolbar can use a little of both side margins at the minimum width.
 const _toolbarOutset = MiniTransport.sideInset;
 const _actionHeight = 32.0;
+const _maxArtworkSize = 114.0;
 // Leave at least a square target for each of the six toolbar actions.
 const _toolbarMinWidth = MiniTransport.toolbarSlots * _actionHeight;
 
@@ -146,7 +147,7 @@ class MiniPlayer extends StatelessWidget {
         final gap = (narrow ? 12.0 : 18.0) - _toolbarOutset;
         final size = math
             .min(space.maxHeight - 8, space.maxWidth - gap - _toolbarMinWidth)
-            .clamp(0.0, narrow ? 92.0 : 114.0);
+            .clamp(0.0, narrow ? 92.0 : _maxArtworkSize);
         return Row(
           children: [
             Tooltip(
@@ -159,7 +160,7 @@ class MiniPlayer extends StatelessWidget {
                   bytes: details?.artwork,
                   loading: listening?.loading ?? false,
                   size: size,
-                  decodeSize: 114,
+                  decodeSize: _maxArtworkSize * TrackArtwork.thumbnailScale,
                   cornerRadius: 16,
                 ),
               ),

@@ -62,10 +62,9 @@ void main() {
         ),
       );
       await precacheImage(
-        ResizeImage.resizeIfNeeded(
-          520,
-          null,
+        TrackArtwork.coverProvider(
           trackArtworkProvider(path: 'test/fixtures/audio_metadata/cover.png')!,
+          520,
         ),
         tester.element(artwork),
       );

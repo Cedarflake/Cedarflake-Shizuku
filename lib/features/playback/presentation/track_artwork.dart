@@ -27,6 +27,19 @@ class TrackArtwork extends StatefulWidget {
 
   static const thumbnailRadius = 10.0;
 
+  // Leave room for downsampling fine detail in the two small current-track views.
+  static const thumbnailScale = 2.0;
+
+  // Match BoxFit.cover at decode time so cropping a wide image never stretches
+  // a width-only thumbnail to fill the square.
+  static ResizeImage coverProvider(ImageProvider source, int pixels) =>
+      ResizeImage(
+        source,
+        width: pixels,
+        height: pixels,
+        policy: ResizeImagePolicy.cover,
+      );
+
   double get _cornerRadius =>
       cornerRadius ?? (size > 100 ? 24 : thumbnailRadius);
 
@@ -134,7 +147,7 @@ class _TrackArtworkState extends State<TrackArtwork> {
 
   void _resolve(ImageProvider provider, {ImageProvider? fallback}) {
     final revision = _revision;
-    final image = ResizeImage.resizeIfNeeded(_pixels, null, provider);
+    final image = TrackArtwork.coverProvider(provider, _pixels);
     final stream = ScrollAwareImageProvider(
       context: _imageContext ??= DisposableBuildContext(this),
       imageProvider: image,
