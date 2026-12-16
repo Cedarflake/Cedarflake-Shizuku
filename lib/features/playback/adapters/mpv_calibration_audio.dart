@@ -9,9 +9,14 @@ import 'package:path/path.dart' as p;
 
 import '../application/wave_calibration_session.dart';
 import '../domain/wave_calibration.dart';
+import 'local_audio_resources.dart';
+import 'mpv_audio_processing.dart';
 
 /// A private, short-lived mpv stream keeps the listening queue and seek point intact.
 class MpvCalibrationAudio implements CalibrationAudio {
+  MpvCalibrationAudio({this.outputId});
+
+  final String? outputId;
   final _positions = StreamController<Duration>.broadcast();
   final _listeners = <StreamSubscription<Object?>>[];
   mpv.Player? _player;
@@ -30,6 +35,7 @@ class MpvCalibrationAudio implements CalibrationAudio {
 
   @override
   Future<void> start(double volume) async {
+    if (!canOpenAudio()) throw StateError('Insufficient audio resources');
     mpv.MpvAudioKit.ensureInitialized();
     final player = _player = mpv.Player(
       configuration: const mpv.PlayerConfiguration(
@@ -67,6 +73,8 @@ class MpvCalibrationAudio implements CalibrationAudio {
       }),
     ]);
     await player.setRawProperty('audio-fallback-to-null', 'no');
+    await useLocalAudio(player);
+    if (outputId != null) await player.setAudioDevice(playbackDevice(outputId));
     await player.setVolume(volume.clamp(0, 1) * 100);
     await player.open(mpv.Media(Uri.file(path).toString()), play: false);
     await player.setLoop(mpv.Loop.file);

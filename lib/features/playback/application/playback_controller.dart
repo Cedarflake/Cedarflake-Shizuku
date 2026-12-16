@@ -5,17 +5,56 @@ import 'package:flutter/foundation.dart';
 import '../domain/playback_state.dart';
 import '../domain/playback_dynamics.dart';
 import 'playback_backend.dart';
+import 'playback_audio.dart';
 import 'playback_volume.dart';
+import 'wave_output.dart';
 
 class PlaybackController extends ChangeNotifier {
   PlaybackController(
     this._create, {
     double initialVolume = 0.7,
     VolumePreferenceStore? volumeStore,
-  }) : _volumeSettings = PlaybackVolume(
+    AudioPreferenceStore? audioStore,
+    OutputDeviceSource? devices,
+  }) : audio = PlaybackAudio(store: audioStore, devices: devices),
+       _volumeSettings = PlaybackVolume(
          initialLevel: initialVolume,
          store: volumeStore,
-       );
+       ) {
+    audio.addListener(_audioChanged);
+  }
+
+  final PlaybackAudio audio;
+  PlaybackOptions? _appliedOptions;
+  bool _parkedAtEnd = false;
+  PlaybackSuccessor? _successor;
+  ValueChanged<PlaybackSnapshot>? _advance;
+
+  void prepare(
+    PlaybackSuccessor? next,
+    ValueChanged<PlaybackSnapshot> onAdvance,
+  ) {
+    if (_inactive || _successor == next) return;
+    _successor = next;
+    _advance = next == null ? null : onAdvance;
+    if (_loadedGeneration == _generation) _prepare();
+  }
+
+  void _prepare() {
+    if (_backend case final PreparedPlaybackBackend prepared) {
+      unawaited(
+        prepared.prepare(_successor).catchError((Object error) {
+          debugPrint('Unable to prepare the next track: $error');
+        }),
+      );
+    }
+  }
+
+  void _audioChanged() {
+    if (_inactive) return;
+    _notify();
+    unawaited(_schedule());
+  }
 
   final Future<PlaybackBackend> Function() _create;
   PlaybackBackend? _backend;
@@ -33,6 +72,7 @@ class PlaybackController extends ChangeNotifier {
           PlaybackFailure? failure,
           bool buffering,
           bool playWhenReady,
+          bool canSeek,
           double volume,
         })?
       >(null);
@@ -71,6 +111,7 @@ class PlaybackController extends ChangeNotifier {
     position: _position,
     duration: _duration,
     volume: _volume,
+    rate: audio.rate,
     buffering: _buffering,
     playWhenReady: _wantPlaying,
     seekable: _seekable,
@@ -116,6 +157,8 @@ class PlaybackController extends ChangeNotifier {
         : Duration.zero;
     _deferred = false;
     _generation++;
+    _successor = null;
+    _advance = null;
     _track = track;
     _phase = PlaybackPhase.loading;
     _failure = null;
@@ -128,6 +171,7 @@ class PlaybackController extends ChangeNotifier {
     _wantPlaying = true;
     _playing = false;
     _completed = false;
+    _parkedAtEnd = false;
     _notify();
     return _schedule();
   }
@@ -135,7 +179,8 @@ class PlaybackController extends ChangeNotifier {
   Future<void> togglePlaying() {
     if (_inactive || !snapshot.canControl) return Future<void>.value();
     if (_deferred) return playTrack(_track!, resume: true);
-    if (_phase == PlaybackPhase.completed && _seek == null) {
+    if ((_parkedAtEnd || _phase == PlaybackPhase.completed) && _seek == null) {
+      _parkedAtEnd = false;
       _seek = Duration.zero;
       _seekRevision++;
       _wantPlaying = true;
@@ -148,6 +193,18 @@ class PlaybackController extends ChangeNotifier {
 
   Future<void> seek(Duration position) {
     if (_inactive || !snapshot.canSeek) return Future<void>.value();
+    _parkedAtEnd = !_wantPlaying && position >= _duration;
+    if (_parkedAtEnd) {
+      // A native seek to EOF can publish completion and advance the queue.
+      // Keep a paused endpoint local until replay or another seek.
+      _position = _duration;
+      _phase = PlaybackPhase.paused;
+      _completed = false;
+      _seek = null;
+      _seekRevision++;
+      _notify();
+      return _schedule();
+    }
     _seek = Duration(
       microseconds: position.inMicroseconds.clamp(0, _duration.inMicroseconds),
     );
@@ -159,6 +216,8 @@ class PlaybackController extends ChangeNotifier {
     _notify();
     return _schedule();
   }
+
+  Future<void> seekBy(Duration offset) => seek((_seek ?? _position) + offset);
 
   Future<void> setVolume(double volume) {
     if (_inactive || !volume.isFinite) return Future<void>.value();
@@ -200,6 +259,7 @@ class PlaybackController extends ChangeNotifier {
             _playing = false;
             _appliedPlaying = false;
             _appliedVolume = null;
+            _appliedOptions = null;
             _subscription = backend.updates.listen(
               (update) => _receive(update, generation),
               onError: (Object error) => _receive(
@@ -238,14 +298,30 @@ class PlaybackController extends ChangeNotifier {
             if (_inactive || generation != _generation) continue;
             if (_failure != null) break;
             _appliedVolume = initialVolume;
+            if (audio.output case final output?) await output.ready;
+            if (_inactive || generation != _generation) continue;
+            final options = audio.options;
+            await backend.configure(options);
+            if (_inactive || generation != _generation) continue;
+            if (_failure != null) break;
+            _appliedOptions = options;
             await backend.open(track.path);
             if (_inactive || generation != _generation) continue;
             if (_failure != null) break;
             _loadedGeneration = generation;
             _updateReadyPhase();
+            if (_successor != null) _prepare();
           }
           final backend = _backend!;
           if (_failure != null) break;
+          final options = audio.options;
+          if (_appliedOptions != options) {
+            await backend.configure(options);
+            if (_inactive || generation != _generation) continue;
+            if (_failure != null) break;
+            _appliedOptions = options;
+            if (_appliedOptions != audio.options) continue;
+          }
           if (_appliedVolume != _volume) {
             final volume = _volume;
             await backend.setVolume(volume);
@@ -279,6 +355,7 @@ class PlaybackController extends ChangeNotifier {
           _notify();
           if (_loadedGeneration == _generation &&
               _seek == null &&
+              _appliedOptions == audio.options &&
               _appliedVolume == _volume &&
               _appliedPlaying == _wantPlaying) {
             break;
@@ -307,6 +384,7 @@ class PlaybackController extends ChangeNotifier {
           _track != null &&
           (_loadedGeneration != _generation ||
               _seek != null ||
+              _appliedOptions != audio.options ||
               _appliedVolume != _volume ||
               _appliedPlaying != _wantPlaying)) {
         unawaited(_drain(completion));
@@ -325,18 +403,41 @@ class PlaybackController extends ChangeNotifier {
       unawaited(_schedule());
       return;
     }
+    if (update.advanced case final next?) {
+      if (_successor != next || _advance == null) return;
+      final previous = snapshot;
+      final handoff = _advance!;
+      _successor = null;
+      _advance = null;
+      _track = next.track;
+      _completed = false;
+      _parkedAtEnd = false;
+      _seekRevision++;
+      _seek = null;
+      _position = update.position ?? Duration.zero;
+      _duration =
+          next.track.measuredDuration ?? update.duration ?? Duration.zero;
+      _seekable = update.seekable ?? false;
+      _playing = update.playing ?? _wantPlaying;
+      _buffering = update.buffering ?? false;
+      _dynamics.value = null;
+      _updateReadyPhase();
+      handoff(previous);
+      if (generation != _generation || _inactive) return;
+    }
+    if (update.sampleRate case final hz?) audio.setSourceRate(hz);
     if (update.duration case final duration?) {
       _duration = _track?.measuredDuration ?? duration;
     }
     if (update.position case final position?) {
-      if (_seek == null) _position = position;
+      if (_seek == null && !_parkedAtEnd) _position = position;
     }
     if (update.buffering case final buffering?) _buffering = buffering;
     if (update.seekable case final seekable?) _seekable = seekable;
-    if (update.playing case final playing?) _playing = playing;
+    if (update.playing case final playing?) _playing = playing && !_parkedAtEnd;
     if (update.completed case final completed?) {
       if (_phase != PlaybackPhase.completed || _seek != null || completed) {
-        _completed = completed;
+        _completed = completed && !_parkedAtEnd;
       }
     }
     if (_phase != PlaybackPhase.loading) _updateReadyPhase();
@@ -384,6 +485,7 @@ class PlaybackController extends ChangeNotifier {
   Future<void> retire() {
     if (_retirement case final retirement?) return retirement;
     _retiring = true;
+    audio.removeListener(_audioChanged);
     _volumeSettings.flush();
     _phase = PlaybackPhase.closing;
     _wantPlaying = false;
@@ -394,6 +496,7 @@ class PlaybackController extends ChangeNotifier {
 
   Future<void> _retire() async {
     try {
+      await audio.retire();
       await _work;
       await _release();
     } catch (_) {
@@ -416,6 +519,7 @@ class PlaybackController extends ChangeNotifier {
         failure: _failure,
         buffering: _buffering,
         playWhenReady: _wantPlaying,
+        canSeek: snapshot.canSeek,
         volume: _volume,
       );
       notifyListeners();
@@ -429,7 +533,10 @@ class PlaybackController extends ChangeNotifier {
     _controls.dispose();
     _dynamics.dispose();
     unawaited(
-      retire().catchError((Object error, StackTrace stack) {
+      retire().whenComplete(audio.dispose).catchError((
+        Object error,
+        StackTrace stack,
+      ) {
         FlutterError.reportError(
           FlutterErrorDetails(
             exception: error,

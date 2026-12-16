@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:bass_bpm/bass_bpm.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:file_selector/file_selector.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
@@ -22,6 +23,7 @@ import '../../features/playback/adapters/mpv_tempo_analyzer.dart';
 import '../../features/playback/adapters/local_listening_details_reader.dart';
 import '../../features/playback/adapters/native_lyric_offset_store.dart';
 import '../../features/playback/adapters/native_volume_preference_store.dart';
+import '../../features/playback/adapters/native_audio_preference_store.dart';
 import '../../features/playback/application/playback_session.dart';
 import '../../features/playback/application/playback_recovery.dart';
 import '../../features/playback/application/wave_sync_controller.dart';
@@ -59,6 +61,11 @@ import '../window/native_window_placement_store.dart';
 void bootstrap() {
   WidgetsFlutterBinding.ensureInitialized();
   MpvPlaybackBackend.registerLicenses();
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks([
+      'ShizukuSeek (Material Symbols Rounded)',
+    ], await rootBundle.loadString('assets/icons/LICENSE.txt'));
+  });
   LicenseRegistry.addLicense(
     () => Stream.fromIterable([
       LicenseEntryWithLineBreaks(['BASS'], bassLicense),
@@ -135,6 +142,8 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     _playback = PlaybackController(
       MpvPlaybackBackend.create,
       volumeStore: const NativeVolumePreferenceStore(),
+      audioStore: widget.isolated ? null : const NativeAudioPreferenceStore(),
+      devices: const WindowsWaveOutput(),
     );
     _session = PlaybackSession(
       _playback,
@@ -147,8 +156,8 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     _waveSync = WaveSyncController(
       _playback,
       const NativeWaveDelayStore(),
-      MpvCalibrationAudio.new,
-      const WindowsWaveOutput(),
+      () => MpvCalibrationAudio(outputId: _playback.audio.output!.selectedId),
+      _playback.audio.output!,
     );
     _listening = ListeningController(
       _playback,

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cedarflake_shizuku/features/playback/application/playback_backend.dart';
+import 'package:cedarflake_shizuku/features/playback/application/playback_audio.dart';
 
 class FakePlaybackBackend implements PlaybackBackend {
   final events = StreamController<PlaybackUpdate>.broadcast(sync: true);
@@ -8,6 +9,15 @@ class FakePlaybackBackend implements PlaybackBackend {
   final seeks = <Duration>[];
   final volumes = <double>[];
   final playing = <bool>[];
+  final configurations = <PlaybackOptions>[];
+  Future<void> Function()? onConfigure;
+
+  @override
+  Future<void> configure(PlaybackOptions options) async {
+    configurations.add(options);
+    await onConfigure?.call();
+  }
+
   Future<void> Function()? onOpen;
   Future<void> Function()? onSeek;
   Future<void> Function()? onPlaying;

@@ -1,7 +1,8 @@
 import 'package:cedarflake_shizuku/app/desktop/desktop_settings.dart';
 import 'package:cedarflake_shizuku/app/presentation/close_prompt.dart';
-import 'package:cedarflake_shizuku/app/presentation/shortcut_page.dart';
+import 'package:cedarflake_shizuku/app/presentation/desktop_settings_section.dart';
 import 'package:cedarflake_shizuku/app/window/window_controller.dart';
+import 'package:cedarflake_shizuku/features/settings/presentation/settings_page.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -96,7 +97,24 @@ void main() {
     final settings = DesktopSettings(null, keys, invoked.add);
     addTearDown(settings.dispose);
     final prompt = ClosePrompt();
-    await tester.pumpWidget(_app(prompt, ShortcutPage(settings: settings)));
+    await tester.pumpWidget(
+      _app(
+        prompt,
+        Scaffold(
+          body: DesktopSettingsScope(
+            notifier: settings,
+            child: Builder(
+              builder: (context) => SettingsPage(
+                behavior: DesktopSettingsScope.behavior(context),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final shortcuts = find.byKey(const ValueKey('open-shortcuts'));
+    await tester.tap(shortcuts);
+    await tester.pumpAndSettle();
     final play = find.byKey(const ValueKey('bind-togglePlay'));
     await tester.tap(play);
     await tester.pump();
@@ -130,6 +148,9 @@ void main() {
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
     expect(keys.active, isEmpty);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(shortcuts.hitTestable(), findsOneWidget);
   });
 
   testWidgets(

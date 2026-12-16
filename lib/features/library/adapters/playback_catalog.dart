@@ -98,6 +98,7 @@ PlaybackCheckpoint? readPlayback(Database db) {
   var detachedNext = 0;
   final rows = db.prepare('''
     SELECT q.slot,q.entry_id,q.base_slot,t.id,t.path,t.title,t.artist,t.album,t.artwork,
+           t.track_number,t.disc_number,
            t.duration_ms,t.duration_measured,t.file_key,i.token,i.legacy_key,
            (t.missing=1 OR t.detached_unplayable=1 OR s.state='unavailable' OR EXISTS(
              SELECT 1 FROM issues WHERE source_id=t.source_id
@@ -130,6 +131,8 @@ PlaybackCheckpoint? readPlayback(Database db) {
           title: row['title'] as String,
           artist: row['artist'] as String?,
           album: row['album'] as String?,
+          trackNumber: row['track_number'] as int?,
+          discNumber: row['disc_number'] as int?,
           artworkPath: row['artwork'] as String?,
           unavailable: row['unavailable'] == 1,
           measuredDuration: row['duration_measured'] == 1 && duration != null

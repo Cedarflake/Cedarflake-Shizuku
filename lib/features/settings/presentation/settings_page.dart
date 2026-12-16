@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,24 +7,99 @@ import '../../../app/presentation/shizuku_licenses.dart';
 import '../../../app/presentation/shizuku_scroll_behavior.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../playback/presentation/wave_sync_scope.dart';
+import '../../playback/application/playback_audio.dart';
 import '../application/appearance_controller.dart';
 import '../application/theme_controller.dart';
 import '../domain/app_theme_mode.dart';
 import '../domain/appearance_preferences.dart';
 import 'appearance_scope.dart';
+import 'equalizer.dart';
 import 'lyric_style_dialog.dart';
+import 'playback_preferences.dart';
 import 'settings_choice_button.dart';
 import 'settings_section.dart';
 import 'wave_sync_setting.dart';
 
-class SettingsPage extends StatelessWidget {
-  const SettingsPage({this.theme, this.behavior, super.key});
+typedef SettingsBehavior = ({
+  Widget Function(VoidCallback openShortcuts) section,
+  Widget Function(VoidCallback onBack) shortcuts,
+});
+
+enum _SettingsView { main, equalizer, shortcuts }
+
+class SettingsPage extends StatefulWidget {
+  const SettingsPage({this.theme, this.behavior, this.audio, super.key});
 
   final ThemeController? theme;
-  final Widget? behavior;
+  final SettingsBehavior? behavior;
+  final PlaybackAudio? audio;
+
+  @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<SettingsPage> {
+  final _contentFocus = FocusNode(skipTraversal: true);
+  _SettingsView _view = _SettingsView.main;
+
+  void _selectPage(_SettingsView view) {
+    _contentFocus.requestFocus();
+    setState(() => _view = view);
+  }
+
+  @override
+  void dispose() {
+    _contentFocus.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final audio = widget.audio;
+    final behavior = widget.behavior;
+    void back() => _selectPage(_SettingsView.main);
+    final page = switch (_view) {
+      _SettingsView.shortcuts when behavior != null => behavior.shortcuts(back),
+      _SettingsView.equalizer when audio != null => EqualizerPage(
+        sampleRate: audio.sampleRate,
+        settings: audio.equalizer,
+        onChanged: audio.setEqualizer,
+        outputId: audio.outputId,
+        onBack: back,
+      ),
+      _ => _settings(context),
+    };
+    final reduced =
+        MediaQuery.disableAnimationsOf(context) ||
+        MediaQuery.reduceMotionOf(context);
+    return CallbackShortcuts(
+      bindings: {
+        if (_view != _SettingsView.main)
+          const SingleActivator(LogicalKeyboardKey.escape): back,
+      },
+      child: Focus(
+        focusNode: _contentFocus,
+        child: AnimatedSwitcher(
+          duration: reduced ? Duration.zero : Durations.medium1,
+          switchInCurve: Easing.standardDecelerate,
+          switchOutCurve: Easing.standardAccelerate,
+          layoutBuilder: (current, outgoing) => Stack(
+            fit: StackFit.expand,
+            children: [
+              if (outgoing.lastOrNull case final previous?)
+                ExcludeSemantics(
+                  child: ExcludeFocus(child: IgnorePointer(child: previous)),
+                ),
+              ?current,
+            ],
+          ),
+          child: page,
+        ),
+      ),
+    );
+  }
+
+  Widget _settings(BuildContext context) {
     final strings = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final appearance = AppearanceScope.of(context);
@@ -56,15 +132,17 @@ class SettingsPage extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 36),
-                    if (behavior case final section?) ...[
-                      section,
+                    if (widget.behavior case final behavior?) ...[
+                      behavior.section(
+                        () => _selectPage(_SettingsView.shortcuts),
+                      ),
                       const SizedBox(height: 28),
                     ],
-                    if (this.theme != null || appearance != null) ...[
+                    if (widget.theme != null || appearance != null) ...[
                       SettingsSection(
                         title: strings.personalization,
                         children: [
-                          if (this.theme case final controller?)
+                          if (widget.theme case final controller?)
                             _ThemeSetting(controller: controller),
                           if (appearance != null)
                             ..._appearanceSettings(context, appearance),
@@ -72,7 +150,15 @@ class SettingsPage extends StatelessWidget {
                       ),
                       const SizedBox(height: 28),
                     ],
-                    if (WaveSyncScope.of(context) case final sync?) ...[
+                    if (widget.audio case final preferences?) ...[
+                      PlaybackPreferences(
+                        audio: preferences,
+                        openEqualizer: () =>
+                            _selectPage(_SettingsView.equalizer),
+                        sync: WaveSyncScope.of(context),
+                      ),
+                      const SizedBox(height: 28),
+                    ] else if (WaveSyncScope.of(context) case final sync?) ...[
                       SettingsSection(
                         title: strings.playbackSettings,
                         children: [WaveSyncSetting(sync: sync)],

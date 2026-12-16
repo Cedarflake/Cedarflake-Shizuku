@@ -7,26 +7,34 @@ import '../domain/playback_queue.dart';
 import '../domain/playback_state.dart';
 import 'track_change_transition.dart';
 
+const _rewind15 = IconData(0xf1946, fontFamily: 'ShizukuSeek');
+const _forward15 = IconData(0xf193a, fontFamily: 'ShizukuSeek');
+
 class PlaybackTransport extends StatelessWidget {
   const PlaybackTransport({
     required this.session,
-    this.compactSize,
+    this.mini,
     this.fold = 0,
+    this.showModes = true,
     super.key,
   });
   final PlaybackSession session;
-  final Size? compactSize;
+  final ({Size play, double side})? mini;
   final double fold;
+  final bool showModes;
 
   @override
   Widget build(BuildContext context) {
-    final compact = compactSize != null;
-    Widget sideButton(Widget button, double direction) => compact
-        ? Transform.translate(
-            offset: Offset(direction * 14 * fold, 0),
-            child: button,
-          )
-        : button;
+    final compact = mini != null;
+    Widget sideButton(Widget button, double direction) {
+      final size = mini?.side;
+      if (size == null) return button;
+      return Transform.translate(
+        offset: Offset(direction * 14 * fold, 0),
+        child: SizedBox.square(dimension: size, child: button),
+      );
+    }
+
     final state = session.playback.snapshot;
     final queue = session.snapshot;
     final strings = AppLocalizations.of(context);
@@ -36,17 +44,37 @@ class PlaybackTransport extends StatelessWidget {
         state.phase == PlaybackPhase.loading ||
         state.phase == PlaybackPhase.closing;
     final failed = state.failure != null;
+    Widget skip(bool forward) => IconButton(
+      key: ValueKey(forward ? 'seek-forward' : 'seek-back'),
+      tooltip: forward ? strings.seekForward15 : strings.seekBack15,
+      onPressed: !state.canSeek || busy
+          ? null
+          : () =>
+                session.playback.seekBy(Duration(seconds: forward ? 15 : -15)),
+      padding: EdgeInsets.zero,
+      style: compact
+          ? IconButton.styleFrom(
+              backgroundColor: colors.secondaryContainer.withValues(alpha: .55),
+              disabledBackgroundColor: colors.onSurface.withValues(alpha: .06),
+              shape: const CircleBorder(),
+            )
+          : null,
+      icon: Icon(forward ? _forward15 : _rewind15, size: 24),
+    );
     return IconButtonTheme(
       data: const IconButtonThemeData(
         variant: StyleVariant.material3Expressive,
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: compact ? MainAxisSize.max : MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          if (!compact) PlaybackShuffleButton(session: session),
+          if (!compact && showModes) PlaybackShuffleButton(session: session),
+          sideButton(skip(false), 2),
           sideButton(
             IconButton.filledTonal(
               key: const ValueKey('previous-track'),
+              padding: compact ? EdgeInsets.zero : null,
               tooltip: strings.previousTrack,
               onPressed: session.canPrevious ? session.previous : null,
               icon: const Icon(Symbols.skip_previous_rounded, fill: 1),
@@ -54,7 +82,7 @@ class PlaybackTransport extends StatelessWidget {
             1,
           ),
           SizedBox.fromSize(
-            size: compactSize ?? const Size(72, 56),
+            size: mini?.play ?? const Size(72, 56),
             child: IconButton.filled(
               key: const ValueKey('play-pause'),
               iconSize: 28,
@@ -129,13 +157,15 @@ class PlaybackTransport extends StatelessWidget {
           sideButton(
             IconButton.filledTonal(
               key: const ValueKey('next-track'),
+              padding: compact ? EdgeInsets.zero : null,
               tooltip: strings.nextTrack,
               onPressed: session.canNext ? session.next : null,
               icon: const Icon(Symbols.skip_next_rounded, fill: 1),
             ),
             -1,
           ),
-          if (!compact) PlaybackRepeatButton(session: session),
+          sideButton(skip(true), -2),
+          if (!compact && showModes) PlaybackRepeatButton(session: session),
         ],
       ),
     );

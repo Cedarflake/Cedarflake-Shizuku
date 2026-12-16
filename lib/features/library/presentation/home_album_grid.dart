@@ -31,31 +31,23 @@ class HomeAlbumGrid extends StatelessWidget {
           builder: (context, box) {
             const gap = CollectionTile.gap;
             final available = box.crossAxisExtent + gap;
-            // During the slide a compact pane crosses widths that are never
-            // available to the settled column. Keep its two-column layout.
-            final target = split == 1
+            double rowHeight(num columns) =>
+                available / columns - gap + caption;
+
+            // Prefer two columns in the compact tab. Add columns in a short
+            // viewport so the first row includes the album titles.
+            var target = split == 1
                 ? (available ~/ (160 + gap)).clamp(2, 4)
                 : 2;
-            final height = box.viewportMainAxisExtent;
-            final maxWidth = lerpDouble(
-              (height - caption).clamp(100.0, 190.0),
-              ((height - gap) / 2 - caption).clamp(136.0, 216.0),
-              split,
-            )!;
-
-            Widget grid(double columns) {
-              final width = (available / columns - gap).clamp(0.0, maxWidth);
-              final inset = (available - columns * (width + gap)) / 2;
-              return SliverPadding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: inset.clamp(0.0, double.infinity),
-                ),
-                sliver: SliverGrid(
-                  gridDelegate: _AlbumGridDelegate(columns, width + caption),
-                  delegate: tiles,
-                ),
-              );
+            while (target < 4 &&
+                rowHeight(target) > box.viewportMainAxisExtent) {
+              target++;
             }
+
+            Widget grid(double columns) => SliverGrid(
+              gridDelegate: _AlbumGridDelegate(columns, rowHeight(columns)),
+              delegate: tiles,
+            );
 
             if (reduced) return grid(target.toDouble());
             return TweenAnimationBuilder<double>(

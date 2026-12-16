@@ -35,7 +35,7 @@ Engine types, decoder events, local-file URIs and native lifetime stay in the
 adapter. The existing `material_ui` presentation and patched Flutter revision
 remain unchanged.
 
-Each selected source has one backend lifetime. Replacement first joins the old
+Each explicit selection starts a backend lifetime. Replacement first joins the old
 backend's retirement, then creates the next one. Requests arriving during that
 work replace the pending selection; they do not create an unbounded queue of
 players. Generation checks prevent an obsolete operation or event from
@@ -43,6 +43,12 @@ publishing track information. Seek and transport commands converge to the most
 recent accepted intent. A failure cannot be overwritten by a late command result.
 
 Opening is paused and the application volume is applied before playback begins.
+Shizuku resolves playlist entries before opening them. Use the same local
+`lavf` demuxer as the library probe for playback, calibration and tempo analysis.
+This avoids the native directory and playlist probe's fatal allocation path.
+Check [available commit](https://learn.microsoft.com/en-us/windows/win32/api/sysinfoapi/ns-sysinfoapi-memorystatusex)
+before optional work. Defer tempo analysis and successor preparation before
+refusing a new primary decoder. Leave active playback and its live wave intact.
 Use exact seeking and disable libmpv's silent null-output fallback: failure to
 open an output must produce a recoverable playback error. Application shutdown
 joins playback before closing the library and native window. Failed retirement
@@ -61,8 +67,31 @@ or retirement. Playback continues during a preference write failure.
 
 ## Application-owned playback session
 
-R3 adds `PlaybackSession` above the existing single-source engine controller. Keep the R2 backend
-and native lifetime model; do not delegate queue policy to a native playlist.
+`PlaybackSession` owns queue policy. For automatic transitions it may prepare one successor
+on the current backend. The native playlist mirrors only that decision. Edits invalidate the
+occurrence token, including when two entries point to the same file. The adapter confirms
+the incoming token after playback restarts before the session advances its cursor and
+listening history. A missing, failed or stale preparation returns control to normal queue
+selection. Explicit selections still join the previous backend before opening a new one.
+
+`PlaybackAudio` owns the global rate, pitch, loudness, preferred output and equalizer
+preferences. The effective output determines the calibration and optional per-device EQ.
+The controller serializes their application with seek, pause and replacement. Media time
+remains authoritative. Only interpolation between samples and conversion of output latency
+to a media position use the playback multiplier.
+
+The adapter keeps the waveform tap before the ten EQ bands. Floating-point bands preserve
+headroom between boosts and the limiter, including for integer input. With protection enabled,
+the limiter applies input gain before limiting, with automatic makeup gain disabled.
+Without protection, mpv applies preamp gain independently of the user's volume.
+Automatic compensation subtracts the peak boost of the combined one-octave
+[peaking filters](https://www.w3.org/TR/audio-eq-cookbook/) from manual trim.
+Use the decoded sample rate (48 kHz before discovery) and exclude bands at or
+above Nyquist. Recalculate when a prepared track changes the source rate.
+This estimate covers the steady-state response. The limiter still handles transients.
+The EQ controls retain the Material slider's input and semantics. Its default secondary
+segment only extends toward the maximum, so the track shape directs that segment
+toward zero for both cuts and boosts.
 
 | Owner | Responsibility |
 | --- | --- |
@@ -182,9 +211,9 @@ effects or queue policy. Those capabilities require their own later-stage checks
 
 ## Consequences
 
-One native player exists at a time, and every replacement pays its initialization
-and retirement cost. This keeps request and resource ownership explicit for basic
-playback; R8 must reassess the lifetime for audio transitions. The local snapshot
+Explicit replacement pays the cost of joining the previous player and opening
+another one. Automatic playback can reuse that player for a confirmed successor.
+Overlapping playback still needs a shared mix and a single output clock. The local snapshot
 adds a narrowly owned maintenance obligation until upstream provides equivalent
 disposal. A native destroy already in progress remains awaited; it cannot be
 abandoned or retried concurrently without risking a second free.

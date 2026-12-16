@@ -136,8 +136,320 @@ abstract class AppLocalizations {
   /// No description provided for @playbackSettings.
   ///
   /// In zh, this message translates to:
-  /// **'播放'**
+  /// **'播放偏好'**
   String get playbackSettings;
+
+  /// No description provided for @playbackRate.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放倍速'**
+  String get playbackRate;
+
+  /// No description provided for @resetPlaybackRate.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复原速'**
+  String get resetPlaybackRate;
+
+  /// No description provided for @playbackPitch.
+  ///
+  /// In zh, this message translates to:
+  /// **'音调'**
+  String get playbackPitch;
+
+  /// No description provided for @preservePitch.
+  ///
+  /// In zh, this message translates to:
+  /// **'保持原调'**
+  String get preservePitch;
+
+  /// No description provided for @preservePitchHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'调整倍速时保持原有音高'**
+  String get preservePitchHelp;
+
+  /// No description provided for @followRate.
+  ///
+  /// In zh, this message translates to:
+  /// **'随倍速变化'**
+  String get followRate;
+
+  /// No description provided for @followRateHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'加速时音调升高，减速时降低'**
+  String get followRateHelp;
+
+  /// No description provided for @seekBack15.
+  ///
+  /// In zh, this message translates to:
+  /// **'快退 15 秒'**
+  String get seekBack15;
+
+  /// No description provided for @seekForward15.
+  ///
+  /// In zh, this message translates to:
+  /// **'快进 15 秒'**
+  String get seekForward15;
+
+  /// No description provided for @morePlayback.
+  ///
+  /// In zh, this message translates to:
+  /// **'更多播放选项'**
+  String get morePlayback;
+
+  /// No description provided for @audioOutputDevice.
+  ///
+  /// In zh, this message translates to:
+  /// **'输出设备'**
+  String get audioOutputDevice;
+
+  /// No description provided for @outputAutomatic.
+  ///
+  /// In zh, this message translates to:
+  /// **'跟随系统'**
+  String get outputAutomatic;
+
+  /// No description provided for @outputFallback.
+  ///
+  /// In zh, this message translates to:
+  /// **'所选设备已断开，暂时跟随系统'**
+  String get outputFallback;
+
+  /// No description provided for @loudnessMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'响度均衡'**
+  String get loudnessMode;
+
+  /// No description provided for @loudnessHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'根据 ReplayGain 标签调整音量'**
+  String get loudnessHelp;
+
+  /// No description provided for @loudnessOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get loudnessOff;
+
+  /// No description provided for @loudnessAuto.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动'**
+  String get loudnessAuto;
+
+  /// No description provided for @loudnessTrack.
+  ///
+  /// In zh, this message translates to:
+  /// **'曲目均衡'**
+  String get loudnessTrack;
+
+  /// No description provided for @loudnessAlbum.
+  ///
+  /// In zh, this message translates to:
+  /// **'专辑均衡'**
+  String get loudnessAlbum;
+
+  /// No description provided for @equalizerHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'调整频段、前级增益和预设'**
+  String get equalizerHelp;
+
+  /// No description provided for @r8Equalizer.
+  ///
+  /// In zh, this message translates to:
+  /// **'均衡器'**
+  String get r8Equalizer;
+
+  /// No description provided for @r8EqEnable.
+  ///
+  /// In zh, this message translates to:
+  /// **'启用均衡器'**
+  String get r8EqEnable;
+
+  /// No description provided for @r8EqPreset.
+  ///
+  /// In zh, this message translates to:
+  /// **'预设'**
+  String get r8EqPreset;
+
+  /// No description provided for @r8EqFlat.
+  ///
+  /// In zh, this message translates to:
+  /// **'原声'**
+  String get r8EqFlat;
+
+  /// No description provided for @r8EqPop.
+  ///
+  /// In zh, this message translates to:
+  /// **'流行'**
+  String get r8EqPop;
+
+  /// No description provided for @r8EqRock.
+  ///
+  /// In zh, this message translates to:
+  /// **'摇滚'**
+  String get r8EqRock;
+
+  /// No description provided for @r8EqElectronic.
+  ///
+  /// In zh, this message translates to:
+  /// **'电子'**
+  String get r8EqElectronic;
+
+  /// No description provided for @r8EqClassical.
+  ///
+  /// In zh, this message translates to:
+  /// **'古典'**
+  String get r8EqClassical;
+
+  /// No description provided for @r8EqJazz.
+  ///
+  /// In zh, this message translates to:
+  /// **'爵士'**
+  String get r8EqJazz;
+
+  /// No description provided for @r8EqVocal.
+  ///
+  /// In zh, this message translates to:
+  /// **'人声增强'**
+  String get r8EqVocal;
+
+  /// No description provided for @r8EqBass.
+  ///
+  /// In zh, this message translates to:
+  /// **'低音增强'**
+  String get r8EqBass;
+
+  /// No description provided for @r8EqTreble.
+  ///
+  /// In zh, this message translates to:
+  /// **'高音增强'**
+  String get r8EqTreble;
+
+  /// No description provided for @r8EqCustom.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义'**
+  String get r8EqCustom;
+
+  /// No description provided for @r8EqAdvanced.
+  ///
+  /// In zh, this message translates to:
+  /// **'高级选项'**
+  String get r8EqAdvanced;
+
+  /// No description provided for @r8EqPreamp.
+  ///
+  /// In zh, this message translates to:
+  /// **'前级增益'**
+  String get r8EqPreamp;
+
+  /// No description provided for @r8EqRange.
+  ///
+  /// In zh, this message translates to:
+  /// **'扩展调节范围'**
+  String get r8EqRange;
+
+  /// No description provided for @r8EqRangeRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前增益超过 ±6 dB，已扩展至 ±12 dB'**
+  String get r8EqRangeRequired;
+
+  /// No description provided for @r8EqAutoPreamp.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动前级补偿'**
+  String get r8EqAutoPreamp;
+
+  /// No description provided for @r8EqCompensation.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前补偿 {gain} dB'**
+  String r8EqCompensation(String gain);
+
+  /// No description provided for @r8EqProtect.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动防削波'**
+  String get r8EqProtect;
+
+  /// No description provided for @r8EqByDevice.
+  ///
+  /// In zh, this message translates to:
+  /// **'按输出设备记忆均衡器'**
+  String get r8EqByDevice;
+
+  /// No description provided for @r8EqSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义预设'**
+  String get r8EqSaved;
+
+  /// No description provided for @r8EqSaveAs.
+  ///
+  /// In zh, this message translates to:
+  /// **'另存为新预设'**
+  String get r8EqSaveAs;
+
+  /// No description provided for @r8EqPresetName.
+  ///
+  /// In zh, this message translates to:
+  /// **'预设名称'**
+  String get r8EqPresetName;
+
+  /// No description provided for @r8EqPresetExists.
+  ///
+  /// In zh, this message translates to:
+  /// **'此名称已被使用'**
+  String get r8EqPresetExists;
+
+  /// No description provided for @r8EqRename.
+  ///
+  /// In zh, this message translates to:
+  /// **'重命名'**
+  String get r8EqRename;
+
+  /// No description provided for @r8EqOverwrite.
+  ///
+  /// In zh, this message translates to:
+  /// **'用当前调节覆盖'**
+  String get r8EqOverwrite;
+
+  /// No description provided for @r8EqDelete.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除'**
+  String get r8EqDelete;
+
+  /// No description provided for @r8EqConfirmDelete.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除预设「{name}」？'**
+  String r8EqConfirmDelete(String name);
+
+  /// No description provided for @r8EqConfirmOverwrite.
+  ///
+  /// In zh, this message translates to:
+  /// **'用当前调节覆盖「{name}」？'**
+  String r8EqConfirmOverwrite(String name);
+
+  /// No description provided for @r8EqActions.
+  ///
+  /// In zh, this message translates to:
+  /// **'预设操作'**
+  String get r8EqActions;
+
+  /// No description provided for @r8EqReset.
+  ///
+  /// In zh, this message translates to:
+  /// **'重置'**
+  String get r8EqReset;
 
   /// No description provided for @themeHelp.
   ///
@@ -2392,13 +2704,13 @@ abstract class AppLocalizations {
   /// No description provided for @globalShortcutHelp.
   ///
   /// In zh, this message translates to:
-  /// **'点击右侧按钮设置快捷键，切换到其他应用后也能使用'**
+  /// **'切换到其他应用后也能使用'**
   String get globalShortcutHelp;
 
   /// No description provided for @keyRecordHelp.
   ///
   /// In zh, this message translates to:
-  /// **'按组合键设置，按退格键清除，按 Esc 取消'**
+  /// **'退格键清除，Esc 取消'**
   String get keyRecordHelp;
 
   /// No description provided for @globalShortcutActions.

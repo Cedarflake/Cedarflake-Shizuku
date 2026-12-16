@@ -11,6 +11,7 @@ components and verify the actual window against the reference at each affected d
 
 - Use Flutter Material 3 components, shared color/type/shape roles and Material Symbols Rounded.
   Icons use a thin rounded appearance, with filled selected states where the symbol supports them.
+  Use the paired 15-second icons derived from Material Symbols Rounded in all transport layouts.
 - With navigation collapsed, align the 28dp primary-colored Shizuku mark and name with
   the content surface. Hide the pair when the full search field no longer fits.
   With navigation expanded, center the Shizuku mark on the same vertical axis as the
@@ -60,6 +61,9 @@ components and verify the actual window against the reference at each affected d
   Group window behavior and shortcuts under Behavior, theme and typography under
   Personalization, and calibration under Playback. The application information group
   displays the version and opens the full-window Material license page.
+  Equalizer and Global shortcuts open inside the Settings content area. Their
+  back buttons and titles start at the leading edge of the content area and scroll
+  with the centered settings controls.
   Keep window controls available and restore the focused row and scroll position on return.
 - Wave sync in Settings shows the current audio output and its saved correction.
   At startup or when the active output changes to a Bluetooth headset without a saved
@@ -93,14 +97,15 @@ components and verify the actual window against the reference at each affected d
 - Search belongs to the browsing header. The rail import action invokes source registration.
 - The bottom playback bar persists across browsing and the full now-playing presentation. The
   application session owns playback independently of navigation and widget lifetime.
-- In R8, place playback speed in the playback bar's overflow menu. Allow fine adjustments
-  from 0.5× to 2× and a direct reset to 1×. Preserve pitch by default. Keep lyrics and
-  the progress wave synchronized with the media position at the selected rate.
+- Keep the current [playback speed](#playback-preferences) visible on the regular bar.
 - Browsing content sits in a rounded surface beside the rail. The rounded playback bar shares
   that content column, leaving navigation full-height. The first row contains track identity,
   transport and volume controls. Keep the transport group centered at all supported widths,
   with track information and volume in equally sized flexible regions on either side.
-  Previous/play/next, shuffle and repeat share that central group and the application session.
+  Place shuffle, back 15 seconds, previous, play/pause, next, forward 15 seconds and repeat
+  in that order. The right side holds speed, EQ, volume and queue. Collapse the volume
+  slider first. When space is tighter, move shuffle, repeat and EQ into More between
+  speed and volume. Keep the central transport centered.
   The track entry, including its hover and hit area, fits the artwork
   and text up to its available width; long text truncates without displacing transport controls.
   When a track is present, place an independent Like button immediately after the title and
@@ -146,6 +151,51 @@ components and verify the actual window against the reference at each affected d
   The volume icon beside the slider toggles mute and restores the last nonzero volume. The compact
   panel's anchor button only opens or closes it. Noninteractive panel space uses the arrow cursor.
 
+## Playback preferences
+
+The speed button shows the multiplier, including x1 at normal speed. Its anchored
+panel contains a speed icon, a slider from 0.5× to 2× in 0.1× steps and the current
+value, all on one line. Select the value to return to x1. A change applies to all tracks and persists until changed.
+The pitch menu in playback preferences offers preserving the original pitch
+(default) or letting it change with speed. Use media
+time for seeks, progress, lyrics, wave timing and the Windows timeline.
+
+Back and forward move 15 seconds from the current or pending seek position. Stop
+at zero on rewind. Advancing to the end during playback follows the current queue
+mode. While paused, stay at the end of this track. Play then restarts it from zero.
+
+Use gapless playback by default. Crossfade is opt-in in playback preferences,
+with a 1–12 second range and a 5 second default. Use equal-power fades, keep
+consecutive album tracks and single-track repeats gapless, and use a short
+transition of about 300 ms for manual switches while playing. Never fade a
+paused switch. Transition artwork and colors together, change metadata and
+lyrics at the crossover, and follow the mixed audio for the wave.
+
+Follow the system output by default. If the chosen output disappears, continue
+through the system default and return when the chosen device reconnects. Keep
+volume and mute global. Recall wave compensation for the actual output.
+Loudness normalization defaults to off. Offer track, album and automatic modes.
+Automatic uses album gain for consecutive album playback and track gain for
+shuffle or playback across albums.
+
+The EQ button opens a dialog. Share its enable switch, preset selector, ten
+vertical sliders and reset with a subpage inside the Settings content area.
+Keep navigation and transport visible. Back and Escape restore the previous
+settings position. Use 24 dp tracks,
+±6 dB around zero at 31, 63, 125, 250 and 500 Hz and 1, 2, 4, 8 and 16 kHz.
+Drag in 0.5 dB steps with a gentle snap to zero. Fine-tune by 0.1 dB with
+the wheel or arrow keys. Double-click to reset one control.
+Advanced options in Settings can extend the bands to ±12 dB. Expand the
+range automatically for larger saved gains without changing them.
+EQ starts off. Start manual preamp at 0 dB with automatic preamp compensation
+and clipping protection on. Show the compensation from the combined response
+separately from the manual value. Share EQ globally unless per-output memory is enabled.
+
+Offer flat, pop, rock, electronic, classical, jazz, vocal, bass and treble presets.
+Manual edits update a recalled custom slot. Switching presets preserves that slot.
+Settings manages named presets, including save as, rename and delete. Overwriting a
+saved preset requires an explicit save. Built-ins cannot be overwritten.
+
 ## Launching and external files
 
 Keep one player window per Windows user session. Launching Shizuku again activates the existing
@@ -173,8 +223,9 @@ Hiding preserves playback. If the tray is unavailable, keep a visible choice to 
 
 Windows owns selection among system media sessions. A paused restore publishes the current
 track without starting playback. Media keys and the Windows panel share the player queue.
-Settings → Behavior → Global shortcuts opens a separate page. Play/pause, previous, next,
-volume up/down and window visibility start unassigned. Escape cancels recording. Backspace
+Settings → Behavior → Global shortcuts keeps the rail and transport visible. Play/pause,
+previous, next, volume up/down and window visibility start unassigned. Escape cancels
+recording or returns to Settings when idle. Backspace
 or Delete clears one binding. A conflict leaves the previous shortcut active.
 
 ## Listening forms and appearance
@@ -185,6 +236,9 @@ wave visible across the available width. Hovering over the track or dragging the
 shows elapsed or preview time and duration above the thumb. Hover or keyboard focus in
 the information area replaces centered track information with controls.
 Favorite, shuffle and repeat sit to the left of volume and share their state with the main player.
+Put back and forward 15 seconds outside previous, play/pause and next in the lower row.
+Align the seek buttons with the outer toolbar buttons and use a subtler circular fill
+than previous and next.
 The mini volume button expands the play button into an equally tall volume slider.
 It toggles the controls without changing the volume. Dragging to zero mutes playback.
 A second click or Escape returns to playback controls. Leaving the controls restores

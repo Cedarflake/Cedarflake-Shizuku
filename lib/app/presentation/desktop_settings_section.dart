@@ -2,6 +2,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../features/settings/presentation/settings_choice_button.dart';
+import '../../features/settings/presentation/settings_page.dart';
 import '../../features/settings/presentation/settings_section.dart';
 import '../../l10n/app_localizations.dart';
 import '../desktop/desktop_settings.dart';
@@ -14,17 +15,22 @@ class DesktopSettingsScope extends InheritedNotifier<DesktopSettings> {
     super.key,
   });
 
-  static Widget? section(BuildContext context) {
+  static SettingsBehavior? behavior(BuildContext context) {
     final controller = context
         .dependOnInheritedWidgetOfExactType<DesktopSettingsScope>()
         ?.notifier;
-    return controller == null ? null : _BehaviorSection(controller);
+    if (controller == null) return null;
+    return (
+      section: (open) => _BehaviorSection(controller, open),
+      shortcuts: (back) => ShortcutPage(settings: controller, onBack: back),
+    );
   }
 }
 
 class _BehaviorSection extends StatefulWidget {
-  const _BehaviorSection(this.controller);
+  const _BehaviorSection(this.controller, this.openShortcuts);
   final DesktopSettings controller;
+  final VoidCallback openShortcuts;
 
   @override
   State<_BehaviorSection> createState() => _BehaviorSectionState();
@@ -77,12 +83,7 @@ class _BehaviorSectionState extends State<_BehaviorSection> {
                 : s.keyUnset,
           ),
           trailing: const Icon(Symbols.chevron_right_rounded),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              allowSnapshotting: false,
-              builder: (_) => ShortcutPage(settings: controller),
-            ),
-          ),
+          onTap: widget.openShortcuts,
         ),
       ],
     );

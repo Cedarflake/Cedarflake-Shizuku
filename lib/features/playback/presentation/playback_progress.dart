@@ -99,6 +99,7 @@ class _PlaybackProgressState extends State<PlaybackProgress>
       _dragTrack = null;
     }
     if (changedTrack ||
+        old.rate != state.rate ||
         old.position != state.position ||
         old.phase != state.phase ||
         old.duration != state.duration ||
@@ -140,7 +141,10 @@ class _PlaybackProgressState extends State<PlaybackProgress>
       return;
     }
     if (reset) _position.value = reported;
-    final target = (reported + _prediction.inMilliseconds).clamp(0.0, maximum);
+    final target = (reported + _prediction.inMilliseconds * state.rate).clamp(
+      0.0,
+      maximum,
+    );
     if (target <= _position.value) {
       _position.stop();
       return;
@@ -148,7 +152,9 @@ class _PlaybackProgressState extends State<PlaybackProgress>
     // Retarget from the displayed value; ordinary clock samples never jump back.
     _position.animateTo(
       target,
-      duration: Duration(microseconds: ((target - reported) * 1000).round()),
+      duration: Duration(
+        microseconds: ((target - reported) * 1000 / state.rate).round(),
+      ),
       curve: Curves.linear,
     );
   }
@@ -218,6 +224,7 @@ class _PlaybackProgressState extends State<PlaybackProgress>
                     ? (_) => setState(() => _hovered = false)
                     : null,
                 child: PlaybackSeekTrack(
+                  rate: state.rate,
                   delay: Duration(
                     milliseconds: WaveSyncScope.of(context)?.delayMs ?? 0,
                   ),

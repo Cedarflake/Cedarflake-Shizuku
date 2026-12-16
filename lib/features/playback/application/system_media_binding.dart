@@ -25,6 +25,11 @@ final class SystemMediaSeek extends SystemMediaCommand {
   final Duration position;
 }
 
+final class SystemMediaRate extends SystemMediaCommand {
+  const SystemMediaRate(this.rate);
+  final double rate;
+}
+
 typedef SystemMediaState = ({
   String title,
   String? artist,
@@ -33,6 +38,7 @@ typedef SystemMediaState = ({
   String? artworkPath,
   Duration position,
   Duration duration,
+  double rate,
   bool playing,
   bool buffering,
   bool seekable,
@@ -128,6 +134,7 @@ class SystemMediaBinding {
       state.buffering,
       state.canSeek,
       state.duration,
+      state.rate,
       state.pendingSeek,
       state.playWhenReady ? position.inSeconds ~/ 5 : position.inMicroseconds,
     );
@@ -141,6 +148,7 @@ class SystemMediaBinding {
         artwork: details.artwork,
         artworkPath: track.artworkPath,
         position: position,
+        rate: state.rate,
         duration: state.duration > Duration.zero
             ? state.duration
             : track.measuredDuration ?? Duration.zero,
@@ -171,6 +179,8 @@ class SystemMediaBinding {
         unawaited(_session.previous());
       case SystemMediaSeek(:final position):
         unawaited(_session.playback.seek(position));
+      case SystemMediaRate(:final rate):
+        _session.playback.audio.setRate(rate);
       case SystemMediaAction.play:
       case SystemMediaAction.pause:
       case SystemMediaAction.toggle:

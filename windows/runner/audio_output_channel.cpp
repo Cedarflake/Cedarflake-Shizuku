@@ -109,22 +109,21 @@ bool IsBluetoothHeadset(IPropertyStore* properties,
                   L"BthLEAudio") == 0;
 }
 
-EncodableValue ReadOutput(IMMDeviceEnumerator* enumerator) {
-  // Match mpv's automatic WASAPI selection, including Windows app preferences.
-  ComPtr<IMMDevice> device;
-  if (FAILED(enumerator->GetDefaultAudioEndpoint(eRender, eMultimedia,
-                                                 &device))) {
-    return EncodableValue();
-  }
+std::wstring EndpointId(IMMDevice* device) {
   LPWSTR endpoint = nullptr;
-  if (FAILED(device->GetId(&endpoint))) return EncodableValue();
+  if (FAILED(device->GetId(&endpoint))) return {};
   const std::wstring endpoint_id(endpoint);
   CoTaskMemFree(endpoint);
+  return endpoint_id;
+}
+
+void AppendOutput(IMMDevice* device, flutter::EncodableList* outputs) {
+  const auto endpoint_id = EndpointId(device);
   const auto id = Utf8FromUtf16(endpoint_id.c_str());
 
   ComPtr<IPropertyStore> properties;
   if (id.empty() || FAILED(device->OpenPropertyStore(STGM_READ, &properties))) {
-    return EncodableValue();
+    return;
   }
   PROPVARIANT value{};
   std::string name;
@@ -133,12 +132,41 @@ EncodableValue ReadOutput(IMMDeviceEnumerator* enumerator) {
     name = Utf8FromUtf16(value.pwszVal);
   }
   PropVariantClear(&value);
-  if (name.empty()) return EncodableValue();
-  return EncodableValue(flutter::EncodableMap{
+  if (name.empty()) return;
+  outputs->emplace_back(flutter::EncodableMap{
       {EncodableValue("id"), EncodableValue(id)},
       {EncodableValue("name"), EncodableValue(name)},
       {EncodableValue("isBluetoothHeadset"),
        EncodableValue(IsBluetoothHeadset(properties.Get(), endpoint_id))}});
+}
+
+EncodableValue ReadOutputs(IMMDeviceEnumerator* enumerator) {
+  // Match mpv's automatic WASAPI selection, including Windows app preferences.
+  ComPtr<IMMDevice> preferred;
+  std::string default_id;
+  if (SUCCEEDED(enumerator->GetDefaultAudioEndpoint(eRender, eMultimedia,
+                                                    &preferred))) {
+    default_id = Utf8FromUtf16(EndpointId(preferred.Get()).c_str());
+  }
+
+  flutter::EncodableList outputs;
+  ComPtr<IMMDeviceCollection> devices;
+  UINT count = 0;
+  if (SUCCEEDED(enumerator->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE,
+                                              &devices)) &&
+      SUCCEEDED(devices->GetCount(&count))) {
+    for (UINT index = 0; index < count; ++index) {
+      ComPtr<IMMDevice> device;
+      if (SUCCEEDED(devices->Item(index, &device))) {
+        AppendOutput(device.Get(), &outputs);
+      }
+    }
+  } else if (preferred) {
+    AppendOutput(preferred.Get(), &outputs);
+  }
+  return EncodableValue(flutter::EncodableMap{
+      {EncodableValue("defaultId"), EncodableValue(default_id)},
+      {EncodableValue("devices"), EncodableValue(std::move(outputs))}});
 }
 
 }  // namespace
@@ -189,7 +217,7 @@ void AudioOutputChannel::Observe() {
             changes.Get()))) {
       const HANDLE events[] = {stop_, changes->changed.Get()};
       do {
-        Publish(ReadOutput(enumerator.Get()));
+        Publish(ReadOutputs(enumerator.Get()));
       } while (WaitForMultipleObjects(2, events, FALSE, INFINITE) ==
                WAIT_OBJECT_0 + 1);
       enumerator->UnregisterEndpointNotificationCallback(changes.Get());

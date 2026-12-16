@@ -12,15 +12,19 @@ import '../../../audio/ima_wave.dart';
 import '../../../audio/local_file_access.dart';
 import '../application/playback_tempo.dart';
 import 'kick_detector.dart';
+import 'local_audio_resources.dart';
 import 'phrase_detector.dart';
 
 typedef _FileKey = ({String path, int length, int modified});
 typedef _SegmentKey = ({_FileKey file, Duration start, Duration length});
 
 class MpvTempoAnalyzer implements TempoAnalyzer {
-  MpvTempoAnalyzer({Directory? temporaryDirectory})
-    : _temporaryDirectory = temporaryDirectory ?? Directory.systemTemp;
+  MpvTempoAnalyzer({
+    Directory? temporaryDirectory,
+    this.canAnalyze = canPrepareAudio,
+  }) : _temporaryDirectory = temporaryDirectory ?? Directory.systemTemp;
 
+  final bool Function() canAnalyze;
   final Directory _temporaryDirectory;
   final _cache = <_SegmentKey, TempoEstimate?>{};
 
@@ -35,7 +39,14 @@ class MpvTempoAnalyzer implements TempoAnalyzer {
         length > const Duration(seconds: bassBpmMaxSeconds)) {
       throw ArgumentError('Invalid tempo analysis window.');
     }
-    return _MpvTempoAnalysis(path, start, length, _cache, _temporaryDirectory);
+    return _MpvTempoAnalysis(
+      path,
+      start,
+      length,
+      _cache,
+      _temporaryDirectory,
+      canAnalyze,
+    );
   }
 }
 
@@ -46,6 +57,7 @@ class _MpvTempoAnalysis implements TempoAnalysis {
     this._length,
     this._cache,
     this._temporaryDirectory,
+    this._canAnalyze,
   ) {
     result = _run();
   }
@@ -53,6 +65,7 @@ class _MpvTempoAnalysis implements TempoAnalysis {
   static const _sampleRate = bassBpmSampleRate;
   static const _maxBytes = bassBpmMaxSeconds * _sampleRate * 4;
   final String _path;
+  final bool Function() _canAnalyze;
   final Duration _start;
   final Duration _length;
   final Map<_SegmentKey, TempoEstimate?> _cache;
@@ -79,6 +92,7 @@ class _MpvTempoAnalysis implements TempoAnalysis {
     Directory? temporary;
     final deadline = Timer(const Duration(seconds: 15), _requestCancel);
     try {
+      if (!_canAnalyze()) return null;
       final path = _path;
       final file = await Isolate.run(() => _inspect(path));
       if (file == null || _cancelled.isCompleted) return null;
@@ -89,9 +103,10 @@ class _MpvTempoAnalysis implements TempoAnalysis {
         return cached;
       }
       temporary = await _temporaryDirectory.createTemp('shizuku-tempo-');
-      if (_cancelled.isCompleted) return null;
+      if (_cancelled.isCompleted || !_canAnalyze()) return null;
       final pcmPath = p.join(temporary.path, 'samples.f32');
       if (!await _decode(pcmPath) || _cancelled.isCompleted) return null;
+      if (!_canAnalyze()) return null;
       final estimate = await _detectOffThread(pcmPath);
       if (_cancelled.isCompleted) return null;
       // File replacement during analysis must not poison the cache.
@@ -158,7 +173,8 @@ class _MpvTempoAnalysis implements TempoAnalysis {
       }
       if (_cancelled.isCompleted) return false;
       final uri = await localPlaybackUri(_path);
-      if (_cancelled.isCompleted) return false;
+      await useLocalAudio(player);
+      if (_cancelled.isCompleted || !_canAnalyze()) return false;
       await player.open(mpv.Media(uri));
       if (_cancelled.isCompleted) return false;
       await player.play();

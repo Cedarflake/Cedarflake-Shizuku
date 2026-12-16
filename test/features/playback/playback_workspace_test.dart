@@ -123,6 +123,8 @@ void main() {
       'mini-volume',
       'mini-pin',
       'mini-restore',
+      'seek-back',
+      'seek-forward',
       'play-pause',
       'playback-seek',
     ]) {
@@ -1095,6 +1097,126 @@ void main() {
     },
   );
 
+  testWidgets('rate and EQ remain available across compact and full controls', (
+    tester,
+  ) async {
+    final backend = FakePlaybackBackend();
+    final playback = await pumpPlayer(tester, backend);
+    final rate = find.byKey(const ValueKey('playback-rate'));
+    await tester.tap(rate);
+    await finishTransitions(tester);
+    final slider = find.byKey(const ValueKey('rate-slider'));
+    await tester.tapAt(tester.getCenter(slider));
+    await finishTransitions(tester);
+    expect(playback.audio.rate, 1.3);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await finishTransitions(tester);
+    expect(playback.audio.rate, 1.2);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await finishTransitions(tester);
+    expect(slider, findsNothing);
+    await tester.tap(find.byKey(const ValueKey('playback-more')));
+    await finishTransitions(tester);
+    await tester.tap(find.byKey(const ValueKey('playback-eq')));
+    await finishTransitions(tester);
+    final gain = find.byKey(const ValueKey('eq-band-125'));
+    await tester.tapAt(tester.getCenter(gain) - const Offset(0, 28));
+    await finishTransitions(tester);
+    expect(playback.audio.options.equalizer.gains[2], greaterThan(0));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await finishTransitions(tester);
+    tester.view.physicalSize = const Size(1360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await finishTransitions(tester);
+    expect(find.byKey(const ValueKey('playback-more')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('playback-eq')).hitTestable(),
+      findsOneWidget,
+    );
+    expect(find.text('x1.2'), findsOneWidget);
+    await tester.tap(rate);
+    await finishTransitions(tester);
+    await tester.tap(find.byKey(const ValueKey('rate-reset')));
+    await finishTransitions(tester);
+    expect(playback.audio.rate, 1);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await finishTransitions(tester);
+    await tester.tap(find.byKey(const ValueKey('settings')).hitTestable());
+    await finishTransitions(tester);
+    final pitch = find.byKey(const ValueKey('playback-pitch'));
+    await tester.ensureVisible(pitch);
+    await finishTransitions(tester);
+    await tester.tap(pitch);
+    await finishTransitions(tester);
+    final strings = AppLocalizations.of(tester.element(pitch));
+    await tester.tap(find.text(strings.followRate).hitTestable());
+    await finishTransitions(tester);
+    expect(playback.audio.preservePitch, isFalse);
+    final page = find.byKey(const ValueKey('open-equalizer'));
+    await tester.ensureVisible(page);
+    await finishTransitions(tester);
+    await tester.tap(page);
+    await finishTransitions(tester);
+    expect(rate.hitTestable(), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('library-destination')).hitTestable(),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<Switch>(find.byKey(const ValueKey('equalizer-enabled')))
+          .value,
+      isTrue,
+    );
+    await tester.tapAt(tester.getCenter(gain) + const Offset(0, 30));
+    await finishTransitions(tester);
+    expect(playback.audio.options.equalizer.gains[2], lessThan(0));
+    final value = playback.audio.options.equalizer.gains[2];
+    expect(value * 2, (value * 2).round());
+    final scroll = Scrollable.of(tester.element(gain)).position;
+    expect(scroll.extentAfter, greaterThan(0));
+    final bandPosition = tester.getCenter(gain);
+    for (final delta in [120.0, 120.0, -120.0]) {
+      await tester.sendEventToBinding(
+        PointerScrollEvent(
+          position: bandPosition,
+          scrollDelta: Offset(0, delta),
+        ),
+      );
+    }
+    await finishTransitions(tester);
+    expect(
+      playback.audio.options.equalizer.gains[2],
+      closeTo(value - .1, .001),
+    );
+    expect(tester.getCenter(gain), bandPosition);
+    final thumb = bandPosition + const Offset(0, 30);
+    await tester.tapAt(thumb);
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.tapAt(thumb);
+    await finishTransitions(tester);
+    expect(playback.audio.options.equalizer.gains[2], 0);
+    final compensation = find.byKey(const ValueKey('eq-auto-preamp'));
+    await tester.ensureVisible(compensation);
+    await finishTransitions(tester);
+    await tester.tap(compensation);
+    await finishTransitions(tester);
+    expect(playback.audio.options.equalizer.autoPreamp, isFalse);
+    final range = find.byKey(const ValueKey('eq-extended-range'));
+    await tester.ensureVisible(range);
+    await finishTransitions(tester);
+    await tester.tap(range);
+    await finishTransitions(tester);
+    expect(playback.audio.options.equalizer.bandRange, 12);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await finishTransitions(tester);
+    expect(page.hitTestable(), findsOneWidget);
+    expect(playback.audio.preservePitch, isFalse);
+    expect(backend.opened, isEmpty);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   testWidgets('volume popover adjusts, dismisses and retires across resizing', (
     tester,
   ) async {
@@ -1139,7 +1261,7 @@ void main() {
     await tester.tap(volumeButton);
     await finishTransitions(tester);
     expect(popover.hitTestable(), findsOneWidget);
-    tester.view.physicalSize = const Size(1000, 760);
+    tester.view.physicalSize = const Size(1280, 760);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);

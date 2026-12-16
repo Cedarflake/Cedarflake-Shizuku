@@ -98,10 +98,17 @@ void main() {
       final root = await Directory.systemTemp.createTemp('shizuku-tempo-test-');
       final scratch = await Directory('${root.path}/analysis').create();
       final source = File('${root.path}/pulse.wav');
-      final analyzer = MpvTempoAnalyzer(temporaryDirectory: scratch);
+      var allowed = false;
+      final analyzer = MpvTempoAnalyzer(
+        temporaryDirectory: scratch,
+        canAnalyze: () => allowed,
+      );
       try {
         await source.writeAsBytes(_wave(90, secondBpm: 140));
         final original = sha256.convert(await source.readAsBytes());
+        expect(await _analyze(analyzer, source.path), isNull);
+        expect(await scratch.list().toList(), isEmpty);
+        allowed = true;
         final first = await _analyze(analyzer, source.path);
         expect(first, closeTo(90, 2));
         expect(await _analyze(analyzer, source.path), first);
