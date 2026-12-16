@@ -177,6 +177,8 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                         IconButton(
                           key: const ValueKey('clear-queue'),
                           style: headerButton,
+                          // The lower cross shifts the symbol's visual center down.
+                          padding: const EdgeInsets.fromLTRB(8, 7, 8, 9),
                           tooltip: strings.clearQueue,
                           onPressed: queue.entries.isEmpty || session.isRetiring
                               ? null

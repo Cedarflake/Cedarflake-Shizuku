@@ -167,6 +167,7 @@ class SongSelectionState extends State<SongSelection> {
               message: s.selectAllSongs,
               child: Checkbox(
                 semanticLabel: s.selectAllSongs,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 tristate: true,
                 value: complete ? true : null,
                 onChanged: (_) => all(),
@@ -176,7 +177,7 @@ class SongSelectionState extends State<SongSelection> {
               InkWell(
                 onTap: all,
                 child: Padding(
-                  padding: const EdgeInsetsDirectional.only(end: 12),
+                  padding: const EdgeInsetsDirectional.only(end: 12, bottom: 2),
                   child: Text(s.selectAllSongs),
                 ),
               ),
@@ -206,14 +207,19 @@ class SongSelectionState extends State<SongSelection> {
         ),
       ),
     );
+    if (widget.inlineToolbar) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Material(
+          color: colors.secondaryContainer,
+          child: Center(child: controls),
+        ),
+      );
+    }
     return Material(
       color: colors.secondaryContainer,
-      borderRadius: widget.inlineToolbar
-          ? BorderRadius.zero
-          : const BorderRadius.vertical(top: Radius.circular(28)),
-      child: widget.inlineToolbar
-          ? SizedBox(height: PanelHeader.extent, child: controls)
-          : PanelHeader(child: controls),
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      child: PanelHeader(child: controls),
     );
   }
 
