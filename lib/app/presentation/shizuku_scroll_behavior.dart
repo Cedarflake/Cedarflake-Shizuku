@@ -16,6 +16,26 @@ class ShizukuScrollBehavior extends MaterialScrollBehavior {
   // Covers the Material desktop track at its widest, including both margins.
   static const _gutter = 16.0;
 
+  // The motion overlay can register before the control below it. Both see
+  // the same original signal, even when the control is rotated.
+  static final _controlWheel = Expando<VoidCallback>();
+
+  static void registerControlWheel(
+    PointerScrollEvent event,
+    VoidCallback adjust,
+  ) {
+    void handle() {
+      adjust();
+      event.respond(allowPlatformDefault: false);
+    }
+
+    _controlWheel[event.original ?? event] ??= handle;
+    GestureBinding.instance.pointerSignalResolver.register(
+      event,
+      (_) => handle(),
+    );
+  }
+
   /// Count the reserved scrollbar space toward a page's existing trailing inset.
   static EdgeInsetsDirectional contentPadding({
     required double horizontal,
@@ -122,6 +142,13 @@ class _WheelMotionState extends State<_WheelMotion> {
     }
     GestureBinding.instance.pointerSignalResolver.register(event, (_) {
       if (!mounted || !widget.controller.positions.contains(position)) return;
+      final adjust =
+          ShizukuScrollBehavior._controlWheel[event.original ?? event];
+      if (adjust != null) {
+        _stop();
+        adjust();
+        return;
+      }
       if (motion != null) {
         if (motion.target != target) {
           motion.path.retarget(

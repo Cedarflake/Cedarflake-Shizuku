@@ -1175,13 +1175,17 @@ void main() {
     expect(playback.audio.options.equalizer.gains[2], lessThan(0));
     final value = playback.audio.options.equalizer.gains[2];
     expect(value * 2, (value * 2).round());
+    final scroll = Scrollable.of(tester.element(gain)).position;
+    expect(scroll.extentAfter, greaterThan(0));
     final bandPosition = tester.getCenter(gain);
-    await tester.sendEventToBinding(
-      PointerScrollEvent(
-        position: bandPosition,
-        scrollDelta: const Offset(0, 120),
-      ),
-    );
+    for (final delta in [120.0, 120.0, -120.0]) {
+      await tester.sendEventToBinding(
+        PointerScrollEvent(
+          position: bandPosition,
+          scrollDelta: Offset(0, delta),
+        ),
+      );
+    }
     await finishTransitions(tester);
     expect(
       playback.audio.options.equalizer.gains[2],
@@ -1211,7 +1215,7 @@ void main() {
     expect(page.hitTestable(), findsOneWidget);
     expect(playback.audio.preservePitch, isFalse);
     expect(backend.opened, isEmpty);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('volume popover adjusts, dismisses and retires across resizing', (
     tester,

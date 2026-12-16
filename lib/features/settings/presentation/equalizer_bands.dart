@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/presentation/shizuku_scroll_behavior.dart';
 import '../../playback/domain/equalizer.dart';
 
 class EqualizerBands extends StatelessWidget {
@@ -101,17 +102,27 @@ class GainSlider extends StatefulWidget {
 
 class _GainSliderState extends State<GainSlider> {
   bool _pointerAdjustment = false;
+  // Several wheel ticks can arrive before the parent rebuilds the slider.
+  late double _latest = widget.value;
+
+  @override
+  void didUpdateWidget(GainSlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _latest = widget.value;
+  }
 
   void _set(double gain) {
     final value = gain.clamp(-widget.range, widget.range);
-    if (widget.value != value) widget.onChanged(value);
+    if (_latest == value) return;
+    _latest = value;
+    widget.onChanged(value);
   }
 
   void _wheel(PointerSignalEvent event) {
     if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) return;
-    GestureBinding.instance.pointerSignalResolver.register(event, (_) {
+    ShizukuScrollBehavior.registerControlWheel(event, () {
       if (!mounted) return;
-      _set(((widget.value * 10).round() - event.scrollDelta.dy.sign) / 10);
+      _set(((_latest * 10).round() - event.scrollDelta.dy.sign) / 10);
     });
   }
 
