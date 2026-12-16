@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/app_notifications.dart';
 import '../../../l10n/app_localizations.dart';
+import '../application/library_controller.dart';
 import '../application/library_gateway.dart';
 import '../domain/library_snapshot.dart';
 import '../domain/personal_library.dart';
@@ -12,16 +13,39 @@ import 'collection_artwork.dart';
 import 'playlist_editor.dart';
 import 'song_actions.dart';
 
-Future<void> choosePlaylist(
+Future<void> choosePlaylist(BuildContext context, List<TrackSummary> songs) =>
+    _choosePlaylist(context, SongActions.of(context).library, songs);
+
+Future<void> chooseQueuePlaylist(
   BuildContext context,
-  List<TrackSummary> songs,
-) async {
-  if (songs.isEmpty) return;
-  final actions = SongActions.of(context);
-  final library = actions.library;
+  LibraryController library,
+  List<PlaylistSong> queue,
+) {
+  // The chooser can preview catalog artwork without importing external files.
+  final known = <TrackSummary>[];
+  for (final song in queue) {
+    final id = song.id;
+    final track =
+        (id == null ? null : library.trackById(id)) ??
+        library.trackByPath(song.path);
+    if (track != null &&
+        !(track.identity?.replacedBy(song.expectedFileKey) ?? false)) {
+      known.add(track);
+    }
+  }
+  return _choosePlaylist(context, library, known, queue: queue);
+}
+
+Future<void> _choosePlaylist(
+  BuildContext context,
+  LibraryController library,
+  List<TrackSummary> songs, {
+  List<PlaylistSong>? queue,
+}) async {
+  final count = queue?.length ?? songs.length;
+  if (count == 0 || library.isRetiring) return;
   final lists = library.snapshot.personal.playlists;
   final s = AppLocalizations.of(context);
-  final ids = songs.map((song) => song.id).toList();
   final notices = AppNotifications.of(context);
   final choice = await showDialog<int>(
     context: context,
@@ -55,7 +79,9 @@ Future<void> choosePlaylist(
             }
             final list = lists[index - 1];
             final existing =
-                ids.length == 1 && list.trackIds.contains(ids.single);
+                count == 1 &&
+                songs.isNotEmpty &&
+                list.trackIds.contains(songs.single.id);
             return ListTile(
               leading: SizedBox.square(
                 dimension: 40,
@@ -86,16 +112,22 @@ Future<void> choosePlaylist(
   );
   if (choice == null || !context.mounted) return;
   if (choice == -1) {
-    await editPlaylist(context, library, initial: songs);
+    await editPlaylist(context, library, initial: songs, queue: queue);
     return;
   }
-  final added = await actions.change(context, AddToPlaylist(choice, ids));
+  final added = await SongActions.applyChange(
+    context,
+    library,
+    queue == null
+        ? AddToPlaylist(choice, [for (final song in songs) song.id])
+        : SaveQueueToPlaylist.append(queue, choice),
+  );
   if (added == null || !notices.mounted) return;
   final label = added == 0
       ? s.alreadyInPlaylist
-      : added == songs.length
+      : added == count
       ? s.playlistAdded(added)
-      : s.playlistDuplicates(added, songs.length - added);
+      : s.playlistDuplicates(added, count - added);
   notices.show(SnackBar(content: Text(label)));
 }
 

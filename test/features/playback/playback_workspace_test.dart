@@ -5,10 +5,12 @@ import 'package:cedarflake_shizuku/app/presentation/shizuku_app.dart';
 import 'package:cedarflake_shizuku/app/presentation/action_menu_button.dart';
 import 'package:cedarflake_shizuku/app/window/window_controller.dart';
 import 'package:cedarflake_shizuku/app/window/player_window.dart';
+import 'package:cedarflake_shizuku/features/library/application/collection_store.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_controller.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_gateway.dart';
 import 'package:cedarflake_shizuku/features/library/application/song_file_reader.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
+import 'package:cedarflake_shizuku/features/library/domain/personal_library.dart';
 import 'package:cedarflake_shizuku/features/playback/application/listening_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_backend.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
@@ -34,6 +36,51 @@ import '../../support/fake_window_backend.dart';
 import '../../support/window_hit_testing.dart';
 
 void main() {
+  testWidgets('saving the reordered queue or one entry preserves playback', (
+    tester,
+  ) async {
+    final gateway = _PlaylistGateway();
+    final playback = await pumpPlayer(
+      tester,
+      FakePlaybackBackend(),
+      gateway: gateway,
+    );
+    final session = tester.widget<ShizukuApp>(find.byType(ShizukuApp)).session!;
+    Finder key(String id) => find.byKey(ValueKey(id));
+    Future<void> tap(Finder target) async {
+      await tester.tap(target);
+      await finishPlayback(tester, playback);
+      await finishTransitions(tester);
+    }
+
+    final saveQueue = key('queue-add-to-playlist');
+    await tap(key('open-queue'));
+    expect(tester.widget<IconButton>(saveQueue).onPressed, isNull);
+    await tap(key('close-queue'));
+    await tap(key('track-1'));
+    session.reorder(1, 0);
+    await tap(key('open-queue'));
+    await tap(saveQueue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await finishTransitions(tester);
+    expect(gateway.saved, isEmpty);
+    await tap(saveQueue);
+    await tap(find.text('Mix').hitTestable());
+    expect(gateway.saved.single.playlistId, 7);
+    expect(gateway.saved.single.songs.map((song) => song.id), [2, 1]);
+    await tap(key('close-queue'));
+    await tap(key('now-playing-entry'));
+    await tap(key('open-queue'));
+    final s = AppLocalizations.of(tester.element(saveQueue));
+    await tap(key('queue-menu-${session.snapshot.entries.first.id}'));
+    await tap(find.text(s.addToPlaylist).hitTestable());
+    await tap(find.text('Mix').hitTestable());
+    expect(gateway.saved.last.songs.single.id, 2);
+    expect(session.snapshot.entries.map((entry) => entry.track.id), [2, 1]);
+    expect(session.currentIndex, 1);
+    expect(playback.snapshot.track!.id, 1);
+  });
+
   testWidgets(
     'fullscreen keeps seek active and dismisses the queue before leaving',
     (tester) async {
@@ -512,6 +559,21 @@ void main() {
       await tap(byKey('track-3'));
       expect(ids(), [1, 3]);
       expect(playback.snapshot.track!.id, 3);
+      final s = AppLocalizations.of(tester.element(byKey('track-3')));
+      final append = find.byTooltip(s.addToQueue).hitTestable();
+      await tap(append);
+      expect(ids(), [1, 3, 1, 2, 3]);
+      expect(session.currentIndex, 1);
+      final position = tester.getTopLeft(byKey('track-3'));
+      await tap(byKey('track-choice-3'));
+      expect(byKey('library-folders-tab').hitTestable(), findsOneWidget);
+      expect(tester.getTopLeft(byKey('track-3')), position);
+      await tap(append);
+      expect(ids(), [1, 3, 1, 2, 3, 3]);
+      expect(session.currentIndex, 1);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await finishTransitions(tester);
+      expect(tester.getTopLeft(byKey('track-3')), position);
       await tap(byKey('collection-play'));
       expect(ids(), [1, 2, 3]);
       await tap(byKey('collection-shuffle'));
@@ -530,6 +592,8 @@ void main() {
       await tap(find.text('North').first);
       await tap(byKey('collection-play'));
       expect(ids(), [3, 1]);
+      await tap(append);
+      expect(ids(), [3, 1, 3, 1]);
       await tester.showKeyboard(field);
       tester.testTextInput.updateEditingValue(
         const TextEditingValue(
@@ -2009,8 +2073,11 @@ Future<PlaybackController> pumpPlayer(
   ReadSongFile? readSongFile,
   int trackCount = 20,
   LibrarySnapshot? catalog,
+  LibraryGateway? gateway,
 }) async {
-  final library = LibraryController(() async => _Gateway(trackCount, catalog));
+  final library = LibraryController(
+    () async => gateway ?? _Gateway(trackCount, catalog),
+  );
   final playback = PlaybackController(factory ?? () async => backend!);
   final window = WindowController(FakeWindowBackend());
   final listening = detailsReader == null
@@ -2061,6 +2128,44 @@ class _FormHost implements PlayerWindowHost {
 
   @override
   void pinMini(bool pinned) => this.pinned = pinned;
+}
+
+class _PlaylistGateway extends _Gateway implements CollectionStore {
+  _PlaylistGateway()
+    : super(
+        0,
+        const LibrarySnapshot(
+          tracks: [
+            TrackSummary(id: 1, sourceId: 1, path: 'a.flac', title: 'Air'),
+            TrackSummary(id: 2, sourceId: 1, path: 'b.flac', title: 'Bird'),
+          ],
+          personal: PersonalLibrary(
+            playlists: [
+              Playlist(
+                id: 7,
+                name: 'Mix',
+                description: '',
+                revision: 1,
+                customCover: false,
+                trackIds: [],
+              ),
+            ],
+          ),
+        ),
+      );
+  final saved = <SaveQueueToPlaylist>[];
+
+  @override
+  Future<int> changeCollection(CollectionChange change) async {
+    saved.add(change as SaveQueueToPlaylist);
+    return change.songs.length;
+  }
+
+  @override
+  Future<Uint8List?> playlistCover(int id, int revision) async => null;
+  @override
+  Future<PlaylistImport> importPlaylist(String path) =>
+      throw UnimplementedError();
 }
 
 class _Gateway implements LibraryGateway {

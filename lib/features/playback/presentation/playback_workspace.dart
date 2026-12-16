@@ -26,6 +26,7 @@ class PlaybackWorkspace extends StatefulWidget {
   const PlaybackWorkspace({
     required this.session,
     required this.favoriteButton,
+    required this.addToPlaylist,
     this.listening,
     this.tempo,
     required this.browserBuilder,
@@ -34,6 +35,7 @@ class PlaybackWorkspace extends StatefulWidget {
   });
   final PlaybackSession session;
   final Widget favoriteButton;
+  final QueuePlaylistAction addToPlaylist;
   final ListeningController? listening;
   final PlaybackTempo? tempo;
   final bool nativeRegions;
@@ -291,6 +293,7 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
           bucket: _queueStorage,
           child: PlaybackQueuePanel(
             session: widget.session,
+            addToPlaylist: widget.addToPlaylist,
             listening: widget.listening,
             onClose: () => _showQueue(false),
             closeFocus: _queueCloseFocus,

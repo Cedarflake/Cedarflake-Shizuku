@@ -40,8 +40,10 @@ The playing indicator replaces the number. Align the favorite action before the 
 truncate long text without shifting the second line or the trailing actions.
 
 Clicking the artwork flips it to the selection checkmark. Hover adds no extra circle.
-Keep normal row playback. Support Ctrl toggling, Shift ranges, Ctrl+A and Escape. Replace
-the header in selection mode. Offer favorite, add to playlist, play next, append and edit.
+Keep normal row playback. Support Ctrl toggling, Shift ranges, Ctrl+A and Escape. In
+Library details, keep the tabs and replace only the path and playback actions with the
+selection toolbar. Keep the list in place. In single-row headers, replace the header.
+Offer favorite, add to playlist, play next, append and edit.
 Preserve visible ordering across multi-song actions regardless of selection order.
 
 [Multi-selection and playback indicator](layouts/selection.png)
@@ -60,6 +62,9 @@ Preserve visible ordering across multi-song actions regardless of selection orde
   from 128 to 64 dp while keeping playback actions available.
 - Playlists has a cover grid. Drag to reorder tracks in a playlist. Reject duplicate references to
   the same file within a playlist. Equal titles alone do not establish a duplicate.
+- Add the entire queue in displayed order from its header or one song from its menu.
+  Keep the first occurrence of each file. On confirmation, include external songs in
+  the library without importing their parent folders. Cancelling leaves the library intact.
 - Import M3U and M3U8 into independent playlists, including local songs outside registered
   folders. Keep unavailable local paths in their original slots. Skip nonlocal entries,
   report duplicates and skipped entries, and allow cancellation during import.

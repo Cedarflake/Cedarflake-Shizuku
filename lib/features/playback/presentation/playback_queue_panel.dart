@@ -18,9 +18,15 @@ import 'playback_activity_indicator.dart';
 import 'playback_failure_text.dart';
 import 'track_artwork.dart';
 
+typedef QueuePlaylistAction = Future<void> Function(
+  BuildContext context,
+  Iterable<PlaybackTrack> tracks,
+);
+
 class PlaybackQueuePanel extends StatefulWidget {
   const PlaybackQueuePanel({
     required this.session,
+    required this.addToPlaylist,
     this.listening,
     required this.onClose,
     required this.closeFocus,
@@ -28,6 +34,7 @@ class PlaybackQueuePanel extends StatefulWidget {
     super.key,
   });
   final PlaybackSession session;
+  final QueuePlaylistAction addToPlaylist;
   final ListeningController? listening;
   final VoidCallback onClose;
   final FocusNode closeFocus;
@@ -96,6 +103,10 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
       final colors = Theme.of(context).colorScheme;
       final index = session.currentIndex;
       final count = queue.entries.length;
+      final headerButton = IconButton.styleFrom(
+        minimumSize: const Size.square(40),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      );
       widget.locator.update(
         index == null || count == 0
             ? null
@@ -151,11 +162,21 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
 
                         widget.locator.button(const ValueKey('queue-locate')),
                         IconButton(
+                          key: const ValueKey('queue-add-to-playlist'),
+                          style: headerButton,
+                          tooltip: strings.addToPlaylist,
+                          onPressed:
+                              count == 0 || session.isRetiring || queue.loading
+                              ? null
+                              : () => widget.addToPlaylist(
+                                  context,
+                                  queue.entries.map((entry) => entry.track),
+                                ),
+                          icon: const Icon(Symbols.playlist_add_rounded),
+                        ),
+                        IconButton(
                           key: const ValueKey('clear-queue'),
-                          style: IconButton.styleFrom(
-                            minimumSize: const Size.square(40),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
+                          style: headerButton,
                           tooltip: strings.clearQueue,
                           onPressed: queue.entries.isEmpty || session.isRetiring
                               ? null
@@ -165,10 +186,7 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
 
                         IconButton(
                           key: const ValueKey('close-queue'),
-                          style: IconButton.styleFrom(
-                            minimumSize: const Size.square(40),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
+                          style: headerButton,
                           focusNode: widget.closeFocus,
                           tooltip: strings.closeQueue,
                           onPressed: widget.onClose,
@@ -312,6 +330,18 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                                         key: ValueKey('queue-menu-${entry.id}'),
                                         tooltip: strings.trackActions,
                                         children: [
+                                          MenuItemButton(
+                                            leadingIcon: const Icon(
+                                              Symbols.playlist_add_rounded,
+                                            ),
+                                            onPressed: session.isRetiring
+                                                ? null
+                                                : () => widget.addToPlaylist(
+                                                    context,
+                                                    [entry.track],
+                                                  ),
+                                            child: Text(strings.addToPlaylist),
+                                          ),
                                           SongInformation.item(
                                             context,
                                             entry.track,

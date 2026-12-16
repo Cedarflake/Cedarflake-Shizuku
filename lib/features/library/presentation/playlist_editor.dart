@@ -16,10 +16,15 @@ Future<int?> editPlaylist(
   LibraryController library, {
   Playlist? playlist,
   List<TrackSummary> initial = const [],
+  List<PlaylistSong>? queue,
 }) => showDialog<int>(
   context: context,
-  builder: (context) =>
-      _PlaylistEditor(library: library, playlist: playlist, initial: initial),
+  builder: (context) => _PlaylistEditor(
+    library: library,
+    playlist: playlist,
+    initial: initial,
+    queue: queue,
+  ),
 );
 
 class _PlaylistEditor extends StatefulWidget {
@@ -27,10 +32,12 @@ class _PlaylistEditor extends StatefulWidget {
     required this.library,
     required this.playlist,
     required this.initial,
-  });
+    required this.queue,
+  }) : assert(playlist == null || queue == null);
   final LibraryController library;
   final Playlist? playlist;
   final List<TrackSummary> initial;
+  final List<PlaylistSong>? queue;
   @override
   State<_PlaylistEditor> createState() => _PlaylistEditorState();
 }
@@ -82,17 +89,21 @@ class _PlaylistEditorState extends State<_PlaylistEditor> {
       _error = null;
     });
     try {
+      final draft = PlaylistDraft(
+        name: _name.text,
+        description: _description.text,
+        cover: _cover,
+        resetCover: _reset,
+      );
+      final queue = widget.queue;
       final id = await widget.library.collections.changeCollection(
-        SavePlaylist(
-          PlaylistDraft(
-            name: _name.text,
-            description: _description.text,
-            cover: _cover,
-            resetCover: _reset,
-          ),
-          original: widget.playlist,
-          initial: widget.initial.map((song) => song.id).toList(),
-        ),
+        queue == null
+            ? SavePlaylist(
+                draft,
+                original: widget.playlist,
+                initial: [for (final song in widget.initial) song.id],
+              )
+            : SaveQueueToPlaylist.create(queue, draft),
       );
       if (mounted) Navigator.of(context).pop(id);
     } catch (error) {

@@ -2,6 +2,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../app/presentation/panel_header.dart';
 import '../../../app/presentation/scroll_tooltip_dismissal.dart';
 import '../../../app/presentation/shizuku_loading.dart';
 import '../../../app/presentation/shizuku_scroll_behavior.dart';
@@ -114,6 +115,7 @@ class _LibraryPageState extends State<LibraryPage> {
             browser.results.songs.isEmpty &&
             (kind == LibrarySection.albums || kind == LibrarySection.folders);
         final page = SongSelection(
+          inlineToolbar: detail != null,
           scope: (
             browser.destination,
             browser.section,
@@ -128,26 +130,33 @@ class _LibraryPageState extends State<LibraryPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 BrowseSwap(
-                  identity: toolbar != null,
-                  child:
-                      toolbar ??
-                      LibraryHeader(
-                        browser: browser,
-                        locateButton: _locateButton(s),
-                        enabled: loaded && !empty,
-                      ),
+                  identity: toolbar != null && detail == null,
+                  child: toolbar != null && detail == null
+                      ? toolbar
+                      : LibraryHeader(
+                          browser: browser,
+                          locateButton: _locateButton(s),
+                          enabled: loaded && !empty,
+                        ),
                 ),
-                if (toolbar == null && detail != null)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      start: 12,
-                      end: 16,
-                      top: 8,
-                      bottom: 8,
-                    ),
-                    child: CollectionHeader(
-                      browser: browser,
-                      onPlay: widget.playCollection,
+                if (detail != null)
+                  SizedBox(
+                    height: PanelHeader.extent,
+                    child: BrowseSwap(
+                      identity: toolbar != null,
+                      alignment: Alignment.center,
+                      child:
+                          toolbar ??
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(
+                              start: 12,
+                              end: 16,
+                            ),
+                            child: CollectionHeader(
+                              browser: browser,
+                              onPlay: widget.playCollection,
+                            ),
+                          ),
                     ),
                   )
                 else

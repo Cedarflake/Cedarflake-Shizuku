@@ -92,19 +92,23 @@ class PersonalCatalog {
     }
   }
 
+  // Decode and bound custom artwork before acquiring the database lock.
+  static Uint8List? preparePlaylistCover(PlaylistDraft draft) {
+    if (draft.name.trim().isEmpty) throw LibraryFailure.operation;
+    final bytes = draft.cover;
+    if (bytes == null) return null;
+    final cover = createLibraryArtworkPreview(
+      bytes,
+      bytes.firstOrNull == 0x89 ? 'image/png' : 'image/jpeg',
+    );
+    if (cover == null) throw LibraryFailure.inspection;
+    return cover;
+  }
+
   ({int result, bool removed}) apply(CatalogChange change) {
-    // Decode and bound custom artwork before acquiring the database lock.
-    Uint8List? cover;
-    if (change case SavePlaylist(:final draft)) {
-      if (draft.name.trim().isEmpty) throw LibraryFailure.operation;
-      if (draft.cover case final bytes?) {
-        cover = createLibraryArtworkPreview(
-          bytes,
-          bytes.firstOrNull == 0x89 ? 'image/png' : 'image/jpeg',
-        );
-        if (cover == null) throw LibraryFailure.inspection;
-      }
-    }
+    final cover = change is SavePlaylist
+        ? preparePlaylistCover(change.draft)
+        : null;
     var result = 0;
     var removed = false;
     catalogTransaction(db, () {
@@ -144,12 +148,7 @@ class PersonalCatalog {
           ]);
           _checkRevision();
         case AddToPlaylist(:final playlistId, :final tracks):
-          result = _append(playlistId, tracks);
-          if (result > 0) {
-            db.execute('UPDATE playlists SET revision=revision+1 WHERE id=?', [
-              playlistId,
-            ]);
-          }
+          result = appendToPlaylist(playlistId, tracks);
         case ArrangePlaylist(:final playlist, :final tracks):
           db.execute(
             'UPDATE playlists SET revision=revision+1 WHERE id=? AND revision=?',
@@ -216,6 +215,16 @@ class PersonalCatalog {
     ))
       row['track_id'] as int,
   ];
+
+  int appendToPlaylist(int playlistId, List<int> tracks) {
+    final result = _append(playlistId, tracks);
+    if (result > 0) {
+      db.execute('UPDATE playlists SET revision=revision+1 WHERE id=?', [
+        playlistId,
+      ]);
+    }
+    return result;
+  }
 
   int _append(int list, List<int> tracks) {
     if (db.select('SELECT 1 FROM playlists WHERE id=?', [list]).isEmpty) {

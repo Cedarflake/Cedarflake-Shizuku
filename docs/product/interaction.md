@@ -357,6 +357,10 @@ Selecting a song in Library creates a queue from all playable songs in the displ
 order and starts at the selected song. A failed collection read preserves the
 existing queue and audio and provides retry. A newer selection supersedes an unfinished read.
 
+The action next to Shuffle appends the same playable songs as Play all in collection order,
+including subfolders for a folder. In selection mode it appends only the selected playable
+songs in list order. Appending preserves the current entry and playback position.
+
 The queue supports play-next, append, reorder, remove and clear. Duplicate songs remain separate
 entries. The displayed order is the actual playback order; play-next remains immediately upcoming
 when shuffle is enabled or changed. Shuffle retains the current entry and rearranges upcoming songs.

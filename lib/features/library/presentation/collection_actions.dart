@@ -35,8 +35,8 @@ class CollectionActions extends StatelessWidget {
         actions.library.snapshot.personal.savedAlbumTracks.contains(
           tracks.first.id,
         );
-    VoidCallback? play(bool shuffle) {
-      final selection = select(shuffle: shuffle);
+    final ordered = select(shuffle: false);
+    VoidCallback? play(LibrarySelection? selection) {
       return onPlay == null || selection == null
           ? null
           : () => onPlay!(selection);
@@ -50,15 +50,17 @@ class CollectionActions extends StatelessWidget {
           expanded: wide,
           icon: Symbols.play_arrow_rounded,
           label: s.playAll,
-          onPressed: play(false),
+          onPressed: play(ordered),
         ),
         const SizedBox(width: 6),
         IconButton.filledTonal(
           key: const ValueKey('collection-shuffle'),
           tooltip: s.shufflePlayback,
-          onPressed: play(true),
+          onPressed: play(select(shuffle: true)),
           icon: const Icon(Symbols.shuffle_rounded),
         ),
+        if (actions.enqueue != null)
+          AddToQueueButton(tracks: ordered?.tracks ?? const []),
         if (album && tracks.isNotEmpty)
           IconButton(
             tooltip: saved ? s.unsaveAlbum : s.saveAlbum,

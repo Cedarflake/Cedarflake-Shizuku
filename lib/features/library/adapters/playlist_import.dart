@@ -51,6 +51,86 @@ extension PlaylistImportJob on CatalogJob {
     }
   }
 
+  Future<int> saveQueueToPlaylist(SaveQueueToPlaylist change) async {
+    if (change.songs.isEmpty) throw LibraryFailure.selection;
+    final draft = change.draft;
+    final cover = draft == null
+        ? null
+        : PersonalCatalog.preparePlaylistCover(draft);
+    final db = catalog.db;
+    final lookup = db.prepare('SELECT id,file_key FROM tracks WHERE id=?');
+    final moves = _Moves();
+    final staged = <String, String?>{};
+    final tracks = <int>[];
+    try {
+      for (final (index, song) in change.songs.indexed) {
+        if (index % 32 == 0) await Future<void>.delayed(Duration.zero);
+        if (stopped()) throw LibraryFailure.stopped;
+        // Catalog IDs survive relocation. An offline song keeps its playlist slot.
+        final expected = song.expectedFileKey;
+        Row? row = song.id == null
+            ? null
+            : lookup.select([song.id]).firstOrNull;
+        if (row == null) {
+          // A retired ID alone cannot prove that the file at its old path is unchanged.
+          if (song.id != null && expected == null) throw LibraryFailure.changed;
+          final path = localAudioEntry(song.path);
+          if (path == null) throw LibraryFailure.selection;
+          row = _lookup(path);
+          if (row == null) {
+            if (!isLocalReadablePath(path)) throw LibraryFailure.unavailable;
+            final key = localFileKey(path);
+            if (expected != null && key != expected) {
+              throw LibraryFailure.changed;
+            }
+            staged[path] = key;
+            row = await _stage(path, moves, requirePlayable: true);
+            if (row == null || row['file_key'] != key) {
+              throw LibraryFailure.changed;
+            }
+          }
+        }
+        if (expected != null && expected != row['file_key']) {
+          throw LibraryFailure.changed;
+        }
+        tracks.add(row['id'] as int);
+      }
+
+      // Another file may have replaced an early import while later files decoded.
+      for (final (i, file) in staged.entries.indexed) {
+        if (i % 32 == 0) await Future<void>.delayed(Duration.zero);
+        if (stopped()) throw LibraryFailure.stopped;
+        if (!isLocalReadablePath(file.key) ||
+            localFileKey(file.key) != file.value) {
+          throw LibraryFailure.changed;
+        }
+      }
+      if (stopped()) throw LibraryFailure.stopped;
+      final saved = await _commit(moves, (personal) {
+        final result = draft == null
+            ? personal.appendToPlaylist(change.playlistId!, tracks)
+            : personal.insertPlaylist(
+                draft.name.trim(),
+                draft.description.trim(),
+                cover,
+                tracks,
+              );
+        // A duplicate hard link may have been staged but gained no membership.
+        if (staged.isNotEmpty) pruneUnreferenced(db);
+        return result;
+      });
+      staged.clear();
+      return saved;
+    } on AudioInspectionException {
+      throw LibraryFailure.inspection;
+    } on FileSystemException {
+      throw LibraryFailure.unavailable;
+    } finally {
+      lookup.close();
+      if (staged.isNotEmpty) pruneUnreferenced(db);
+    }
+  }
+
   Future<PlaylistImport> importPlaylist(String file) async {
     final db = catalog.db;
     try {
@@ -225,18 +305,31 @@ extension PlaylistImportJob on CatalogJob {
     return old;
   }
 
+  Future<Row?> _stage(
+    String path,
+    _Moves moves, {
+    bool requirePlayable = false,
+  }) async {
+    final old = _findMove(path, moves);
+    if (old != null) return old;
+    final commit = await inspector.prepare(
+      null,
+      path,
+      force: true,
+      requirePlayable: requirePlayable,
+    );
+    if (stopped()) throw LibraryFailure.stopped;
+    if (commit != null) catalogTransaction(catalog.db, commit);
+    return _lookup(path);
+  }
+
   Future<Row?> _resolve(String path, _Moves moves) async {
     final db = catalog.db;
     final existing = _lookup(path);
     if (existing != null) return existing;
     try {
       if (isLocalReadablePath(path) && await File(path).exists()) {
-        final old = _findMove(path, moves);
-        if (old != null) return old;
-        final commit = await inspector.prepare(null, path, force: true);
-        if (stopped()) throw LibraryFailure.stopped;
-        if (commit != null) catalogTransaction(db, commit);
-        return _lookup(path);
+        return await _stage(path, moves);
       }
     } on FileSystemException {
       // Keep the playlist slot so a detached drive can be reconnected.

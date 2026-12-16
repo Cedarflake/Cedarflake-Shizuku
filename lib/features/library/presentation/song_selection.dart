@@ -19,12 +19,14 @@ class SongSelection extends StatefulWidget {
     required this.tracks,
     required this.builder,
     this.remove,
+    this.inlineToolbar = false,
     this.scope,
     super.key,
   });
 
   final List<TrackSummary> tracks;
   final SelectionBuilder builder;
+  final bool inlineToolbar;
   // Reset the selection without replacing the header and its tab controller.
   final Object? scope;
   final ValueChanged<List<TrackSummary>>? remove;
@@ -142,73 +144,76 @@ class SongSelectionState extends State<SongSelection> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     void all() => complete ? clear() : _all();
-    return Material(
-      color: colors.secondaryContainer,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-      child: PanelHeader(
-        child: Padding(
-          padding: const EdgeInsetsDirectional.only(start: 12, end: 12),
-          child: LayoutBuilder(
-            builder: (context, bounds) => Row(
-              children: [
-                IconButton(
-                  onPressed: clear,
-                  tooltip: s.closeSelection,
-                  icon: const Icon(Symbols.close_rounded),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    s.songsSelected(songs.length),
-                    style: theme.textTheme.titleSmall,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                Tooltip(
-                  message: s.selectAllSongs,
-                  child: Checkbox(
-                    semanticLabel: s.selectAllSongs,
-                    tristate: true,
-                    value: complete ? true : null,
-                    onChanged: (_) => all(),
-                  ),
-                ),
-                if (bounds.maxWidth >
-                    MediaQuery.textScalerOf(context).scale(430))
-                  InkWell(
-                    onTap: all,
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 12),
-                      child: Text(s.selectAllSongs),
-                    ),
-                  ),
-                IconButton(
-                  onPressed: () => actions.favorite(context, songs),
-                  tooltip: liked ? s.unlikeSong : s.likeSong,
-                  icon: Icon(Symbols.favorite_rounded, fill: liked ? 1 : 0),
-                ),
-                if (actions.addToPlaylist != null)
-                  IconButton(
-                    onPressed: () => actions.addToPlaylist!(context, songs)
-                        .whenComplete(restoreFocus),
-                    tooltip: s.addToPlaylist,
-                    icon: const Icon(Symbols.playlist_add_rounded),
-                  ),
-                ActionMenuButton(
-                  tooltip: s.trackActions,
-                  children: actions.menu(
-                    context,
-                    songs,
-                    remove: widget.remove,
-                    onReturn: restoreFocus,
-                  ),
-                ),
-              ],
+    final controls = Padding(
+      padding: const EdgeInsetsDirectional.only(start: 12, end: 12),
+      child: LayoutBuilder(
+        builder: (context, bounds) => Row(
+          children: [
+            IconButton(
+              onPressed: clear,
+              tooltip: s.closeSelection,
+              icon: const Icon(Symbols.close_rounded),
             ),
-          ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                s.songsSelected(songs.length),
+                style: theme.textTheme.titleSmall,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            Tooltip(
+              message: s.selectAllSongs,
+              child: Checkbox(
+                semanticLabel: s.selectAllSongs,
+                tristate: true,
+                value: complete ? true : null,
+                onChanged: (_) => all(),
+              ),
+            ),
+            if (bounds.maxWidth > MediaQuery.textScalerOf(context).scale(430))
+              InkWell(
+                onTap: all,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 12),
+                  child: Text(s.selectAllSongs),
+                ),
+              ),
+            IconButton(
+              onPressed: () => actions.favorite(context, songs),
+              tooltip: liked ? s.unlikeSong : s.likeSong,
+              icon: Icon(Symbols.favorite_rounded, fill: liked ? 1 : 0),
+            ),
+            if (actions.enqueue != null) AddToQueueButton(tracks: songs),
+            if (actions.addToPlaylist != null)
+              IconButton(
+                onPressed: () => actions.addToPlaylist!(context, songs)
+                    .whenComplete(restoreFocus),
+                tooltip: s.addToPlaylist,
+                icon: const Icon(Symbols.playlist_add_rounded),
+              ),
+            ActionMenuButton(
+              tooltip: s.trackActions,
+              children: actions.menu(
+                context,
+                songs,
+                remove: widget.remove,
+                onReturn: restoreFocus,
+              ),
+            ),
+          ],
         ),
       ),
+    );
+    return Material(
+      color: colors.secondaryContainer,
+      borderRadius: widget.inlineToolbar
+          ? BorderRadius.zero
+          : const BorderRadius.vertical(top: Radius.circular(28)),
+      child: widget.inlineToolbar
+          ? SizedBox(height: PanelHeader.extent, child: controls)
+          : PanelHeader(child: controls),
     );
   }
 

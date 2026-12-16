@@ -217,6 +217,8 @@ class _LibraryWorker {
         );
       case ChangeCollection(change: final FavoriteFile file):
         return _run((job) => job.favoriteFile(file));
+      case ChangeCollection(change: final SaveQueueToPlaylist queue):
+        return _run((job) => job.saveQueueToPlaylist(queue));
       case ChangeCollection(change: final CatalogChange change):
         final updated = PersonalCatalog(catalog.db).apply(change);
         reader.invalidateCollections();

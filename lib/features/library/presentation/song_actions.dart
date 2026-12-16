@@ -25,6 +25,24 @@ typedef EditSongs = Future<void> Function(
   required bool playlistOrder,
 });
 
+class AddToQueueButton extends StatelessWidget {
+  const AddToQueueButton({required this.tracks, super.key});
+
+  final List<TrackSummary> tracks;
+
+  @override
+  Widget build(BuildContext context) {
+    final enqueue = SongActions.of(context).enqueue;
+    return IconButton(
+      tooltip: AppLocalizations.of(context).addToQueue,
+      onPressed: enqueue != null && tracks.any((track) => track.playable)
+          ? () => enqueue(tracks, next: false)
+          : null,
+      icon: const Icon(Symbols.queue_music_rounded),
+    );
+  }
+}
+
 class SongActions extends InheritedWidget {
   SongActions({
     required this.library,
@@ -127,7 +145,7 @@ class SongActions extends InheritedWidget {
         ),
         MenuItemButton(
           onPressed: () => enqueue!(tracks, next: false),
-          leadingIcon: const Icon(Symbols.playlist_add_rounded),
+          leadingIcon: const Icon(Symbols.queue_music_rounded),
           child: Text(s.addToQueue),
         ),
       ],

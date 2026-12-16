@@ -101,6 +101,99 @@ void main() {
     },
   );
 
+  PlaylistSong external(File song) =>
+      (id: null, path: song.path, expectedFileKey: null);
+
+  test('a mixed queue keeps its order, offline songs and custom cover without importing sibling files', () async {
+    final file = await File(p.join(folder.path, 'same.wav'))
+        .writeAsBytes(silentWav());
+    final track = (await scan()).tracks.single;
+    final indexed = (
+      id: track.id,
+      path: track.path,
+      expectedFileKey: track.identity!.fileKey,
+    );
+    final other = await file.copy(p.join(data.path, 'same.wav'));
+    final extra = await file.copy(p.join(data.path, 'extra.wav'));
+    await file.copy(p.join(data.path, 'unrelated.wav'));
+    await file.delete();
+    expect((await scan()).tracks.single.missing, isTrue);
+    final cover = await File(
+      p.join('test', 'fixtures', 'audio_metadata', 'cover.png'),
+    ).readAsBytes();
+    final id = await library.changeCollection(
+      SaveQueueToPlaylist.create([
+        external(other),
+        indexed,
+        external(other),
+        indexed,
+      ], PlaylistDraft(name: 'Queue', cover: cover)),
+    );
+    final initial = await library.snapshot();
+    expect(initial.tracks, hasLength(2));
+    final outside = initial.tracks.singleWhere((t) => t.sourceId == null);
+    final first = initial.personal.playlist(id)!;
+    expect(first.trackIds, [outside.id, track.id]);
+    expect(await library.playlistCover(id, first.revision), isNotEmpty);
+    final moved = await other.rename(p.join(data.path, 'renamed.wav'));
+    final append = SaveQueueToPlaylist.append([
+      external(moved),
+      indexed,
+      external(extra),
+      external(extra),
+    ], id);
+    expect(await library.changeCollection(append), 1);
+    expect(await library.changeCollection(append), 0);
+    final saved = await library.snapshot();
+    final list = saved.personal.playlist(id)!;
+    expect(list.revision, first.revision + 1);
+    expect(saved.sources.single.path, folder.path);
+    expect(saved.personal.liked, isEmpty);
+    expect(saved.tracks, hasLength(3));
+    expect(
+      saved.tracks.singleWhere((t) => t.id == outside.id).path,
+      moved.path,
+    );
+    expect(list.trackIds, [
+      outside.id,
+      track.id,
+      saved.tracks.singleWhere((t) => t.path == extra.path).id,
+    ]);
+  });
+
+  test('a replacement at a retired queue path rolls back the entire playlist append', () async {
+    final file = await File(p.join(folder.path, 'old.wav'))
+        .writeAsBytes(silentWav());
+    final original = (await scan()).tracks.single;
+    final other = await file.copy(p.join(data.path, 'valid.wav'));
+    await library.removeSource(original.sourceId!);
+    await file.rename(p.join(data.path, 'moved.wav'));
+    await other.copy(file.path);
+    final id = await library.changeCollection(
+      const SavePlaylist(PlaylistDraft(name: 'List')),
+    );
+    final stale = (
+      id: original.id,
+      path: file.path,
+      expectedFileKey: original.identity!.fileKey,
+    );
+    await expectLater(
+      library.changeCollection(
+        SaveQueueToPlaylist.append([external(other), stale], id),
+      ),
+      throwsA(LibraryFailure.changed),
+    );
+    final saved = await library.snapshot();
+    expect(saved.personal.playlist(id)!.trackIds, isEmpty);
+    final db = sqlite3.open(dbPath);
+    try {
+      expect(db.select('SELECT id FROM tracks'), isEmpty);
+      expect(db.select('PRAGMA foreign_key_check'), isEmpty);
+    } finally {
+      db.close();
+    }
+  });
+
   test('a v5 folder can be removed and reattached without losing personal membership', () async {
     final path = p.join(folder.path, 'a.wav');
     await File(path).writeAsBytes(silentWav());

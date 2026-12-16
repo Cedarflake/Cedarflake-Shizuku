@@ -5,6 +5,7 @@ import '../../l10n/app_localizations.dart';
 import '../../features/library/application/library_controller.dart';
 import '../../features/library/application/song_file_reader.dart';
 import '../../features/library/application/library_browser.dart';
+import '../../features/library/presentation/playlist_actions.dart';
 import '../../features/library/presentation/song_favorite_button.dart';
 import '../../features/playback/application/playback_session.dart';
 import '../../features/playback/application/listening_controller.dart';
@@ -216,6 +217,15 @@ class _ApplicationShell extends StatelessWidget {
         ? page(null, null, null)
         : PlaybackWorkspace(
             session: session!,
+            addToPlaylist: (context, tracks) =>
+                chooseQueuePlaylist(context, library!, [
+                  for (final track in tracks)
+                    (
+                      id: track.id,
+                      path: track.path,
+                      expectedFileKey: track.identity?.fileKey,
+                    ),
+                ]),
             favoriteButton: PlayingSongFavorite(
               library: library!,
               playback: session!.playback,

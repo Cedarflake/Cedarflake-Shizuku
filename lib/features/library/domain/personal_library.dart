@@ -58,6 +58,19 @@ final class FavoriteFile extends CollectionChange {
   final String? expectedFileKey;
 }
 
+typedef PlaylistSong = ({int? id, String path, String? expectedFileKey});
+
+final class SaveQueueToPlaylist extends CollectionChange {
+  const SaveQueueToPlaylist.create(this.songs, PlaylistDraft this.draft)
+    : playlistId = null;
+  const SaveQueueToPlaylist.append(this.songs, int this.playlistId)
+    : draft = null;
+
+  final List<PlaylistSong> songs;
+  final PlaylistDraft? draft;
+  final int? playlistId;
+}
+
 /// These changes only reference catalog entries and require no file inspection.
 sealed class CatalogChange extends CollectionChange {
   const CatalogChange();
