@@ -166,9 +166,9 @@ class _HomePageState extends State<HomePage> {
     late final compactWide = overview(true, compact: true);
     return LayoutBuilder(
       builder: (context, box) {
-        // Reserve room for selection, section headers and one complete song.
+        // Leave room for the section headers and a full row of album covers and titles.
         final paired = box.maxWidth >= breakpoint;
-        if (canResume && box.maxHeight < 170 + scale.scale(120)) {
+        if (canResume && box.maxHeight < 300 + scale.scale(120)) {
           return paired ? compactWide : compactNarrow;
         }
         return paired ? wide : narrow;
