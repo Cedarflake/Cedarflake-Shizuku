@@ -10,6 +10,7 @@ import 'equalizer_bands.dart';
 import 'equalizer_presets.dart';
 import 'settings_choice_button.dart';
 import 'settings_section.dart';
+import 'settings_subpage.dart';
 
 Future<void> showEqualizerDialog(
   BuildContext context, {
@@ -63,57 +64,25 @@ class EqualizerPage extends StatelessWidget {
   final ValueListenable<String?> outputId;
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 16, 8),
-          child: Row(
-            children: [
-              IconButton(
-                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                onPressed: onBack,
-                icon: const Icon(Symbols.arrow_back_rounded),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                AppLocalizations.of(context).r8Equalizer,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-            ],
-          ),
-        ),
-        Expanded(child: LayoutBuilder(builder: _buildContent)),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => LayoutBuilder(builder: _buildContent);
 
   Widget _buildContent(BuildContext context, BoxConstraints viewport) {
     // On short windows let the footer scroll below the fold, while keeping
     // the entire gain range and frequency labels visible together.
-    final minimum = (viewport.maxHeight - 120).clamp(160.0, 232.0);
-    final bandHeight = (viewport.maxHeight - 192).clamp(minimum, 500.0);
-    return ListView(
+    final editorHeight = viewport.maxHeight - kToolbarHeight;
+    final minimum = (editorHeight - 120).clamp(160.0, 232.0);
+    final bandHeight = (editorHeight - 192).clamp(minimum, 500.0);
+    return SettingsSubpage(
       key: const PageStorageKey('equalizer-settings'),
-      padding: ShizukuScrollBehavior.contentPadding(
-        horizontal: 32,
-        top: 4,
-        bottom: 36,
+      title: AppLocalizations.of(context).r8Equalizer,
+      onBack: onBack,
+      child: _Editor(
+        bandHeight: bandHeight,
+        settings: settings,
+        outputId: outputId,
+        onChanged: onChanged,
+        sampleRate: sampleRate,
       ),
-      children: [
-        Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 800),
-            child: _Editor(
-              bandHeight: bandHeight,
-              settings: settings,
-              outputId: outputId,
-              onChanged: onChanged,
-              sampleRate: sampleRate,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

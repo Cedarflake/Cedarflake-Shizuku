@@ -4,11 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart' show DragToMoveArea;
 
 import '../../features/settings/presentation/settings_section.dart';
+import '../../features/settings/presentation/settings_subpage.dart';
 import '../../l10n/app_localizations.dart';
 import '../desktop/desktop_settings.dart';
 import '../window/window_frame.dart';
 import 'shizuku_layout.dart';
-import 'shizuku_scroll_behavior.dart';
 
 class ShortcutPage extends StatefulWidget {
   const ShortcutPage({super.key, required this.settings});
@@ -165,35 +165,22 @@ class _ShortcutPageState extends State<ShortcutPage> {
       onKeyEvent: _onKey,
       child: Scaffold(
         backgroundColor: Theme.of(context).colorScheme.surface,
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          leading: BackButton(
-            onPressed: () {
-              _cancel();
-              Navigator.of(context).pop();
-            },
-          ),
-          title: Text(s.globalShortcuts),
-          flexibleSpace: native
-              ? Padding(
-                  padding: const EdgeInsets.only(
-                    left: kToolbarHeight,
-                    right: windowControlsWidth,
-                  ),
-                  child: DragToMoveArea(child: const SizedBox.expand()),
-                )
-              : null,
-        ),
-        body: ListView(
-          padding: ShizukuScrollBehavior.contentPadding(
-            horizontal: 32,
-            top: 20,
-            bottom: 36,
-          ),
+        body: Column(
           children: [
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 800),
+            SizedBox(
+              height: windowAppBarHeight,
+              width: double.infinity,
+              child: native
+                  ? DragToMoveArea(child: const SizedBox.expand())
+                  : null,
+            ),
+            Expanded(
+              child: SettingsSubpage(
+                title: s.globalShortcuts,
+                onBack: () {
+                  _cancel();
+                  Navigator.of(context).pop();
+                },
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
