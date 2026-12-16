@@ -1438,7 +1438,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsSeekTo.
   ///
   /// In zh, this message translates to:
-  /// **'跳转至 {time}'**
+  /// **'从 {time} 播放'**
   String lyricsSeekTo(String time);
 
   /// No description provided for @lyricsOffset.
@@ -2268,6 +2268,360 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'最后一首的编号不能超过 999999'**
   String get tagNumberLimit;
+
+  /// No description provided for @contentLoading.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在加载'**
+  String get contentLoading;
+
+  /// No description provided for @windowBehavior.
+  ///
+  /// In zh, this message translates to:
+  /// **'行为'**
+  String get windowBehavior;
+
+  /// No description provided for @onWindowClose.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭窗口时'**
+  String get onWindowClose;
+
+  /// No description provided for @closeHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'点击关闭按钮或按 Alt + F4'**
+  String get closeHelp;
+
+  /// No description provided for @closeAlwaysAsk.
+  ///
+  /// In zh, this message translates to:
+  /// **'每次询问'**
+  String get closeAlwaysAsk;
+
+  /// No description provided for @closeToTray.
+  ///
+  /// In zh, this message translates to:
+  /// **'最小化到托盘'**
+  String get closeToTray;
+
+  /// No description provided for @exitApplication.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出应用'**
+  String get exitApplication;
+
+  /// No description provided for @closePromptTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭 Shizuku'**
+  String get closePromptTitle;
+
+  /// No description provided for @rememberClose.
+  ///
+  /// In zh, this message translates to:
+  /// **'记住我的选择'**
+  String get rememberClose;
+
+  /// No description provided for @noSystemTray.
+  ///
+  /// In zh, this message translates to:
+  /// **'托盘暂不可用'**
+  String get noSystemTray;
+
+  /// No description provided for @trayOpen.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开 Shizuku'**
+  String get trayOpen;
+
+  /// No description provided for @trayExit.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出'**
+  String get trayExit;
+
+  /// No description provided for @trayPaused.
+  ///
+  /// In zh, this message translates to:
+  /// **'已暂停'**
+  String get trayPaused;
+
+  /// No description provided for @trayCompleted.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放结束'**
+  String get trayCompleted;
+
+  /// No description provided for @behaviorSaveError.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法保存设置'**
+  String get behaviorSaveError;
+
+  /// No description provided for @globalShortcuts.
+  ///
+  /// In zh, this message translates to:
+  /// **'全局快捷键'**
+  String get globalShortcuts;
+
+  /// No description provided for @keyOccupied.
+  ///
+  /// In zh, this message translates to:
+  /// **'快捷键不可用，请换一个组合'**
+  String get keyOccupied;
+
+  /// No description provided for @keyDuplicate.
+  ///
+  /// In zh, this message translates to:
+  /// **'已用于其他操作'**
+  String get keyDuplicate;
+
+  /// No description provided for @keyInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'请使用 Ctrl 或 Alt 搭配字母、数字、方向键或功能键'**
+  String get keyInvalid;
+
+  /// No description provided for @keyUnset.
+  ///
+  /// In zh, this message translates to:
+  /// **'未设置'**
+  String get keyUnset;
+
+  /// No description provided for @globalShortcutHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'点击右侧按钮设置快捷键，切换到其他应用后也能使用'**
+  String get globalShortcutHelp;
+
+  /// No description provided for @keyRecordHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'按组合键设置，按退格键清除，按 Esc 取消'**
+  String get keyRecordHelp;
+
+  /// No description provided for @globalShortcutActions.
+  ///
+  /// In zh, this message translates to:
+  /// **'快捷操作'**
+  String get globalShortcutActions;
+
+  /// No description provided for @togglePlayback.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放 / 暂停'**
+  String get togglePlayback;
+
+  /// No description provided for @volumeLouder.
+  ///
+  /// In zh, this message translates to:
+  /// **'增大音量'**
+  String get volumeLouder;
+
+  /// No description provided for @volumeQuieter.
+  ///
+  /// In zh, this message translates to:
+  /// **'减小音量'**
+  String get volumeQuieter;
+
+  /// No description provided for @toggleWindow.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示 / 隐藏窗口'**
+  String get toggleWindow;
+
+  /// No description provided for @recordShortcut.
+  ///
+  /// In zh, this message translates to:
+  /// **'请按组合键'**
+  String get recordShortcut;
+
+  /// No description provided for @clearShortcuts.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部清除'**
+  String get clearShortcuts;
+
+  /// No description provided for @r7CoverColor.
+  ///
+  /// In zh, this message translates to:
+  /// **'封面取色'**
+  String get r7CoverColor;
+
+  /// No description provided for @r7CoverColorHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'用于播放页、迷你和全屏播放器'**
+  String get r7CoverColorHelp;
+
+  /// No description provided for @r7InterfaceFont.
+  ///
+  /// In zh, this message translates to:
+  /// **'界面字体'**
+  String get r7InterfaceFont;
+
+  /// No description provided for @r7FontDefault.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统默认'**
+  String get r7FontDefault;
+
+  /// No description provided for @r7FontFollow.
+  ///
+  /// In zh, this message translates to:
+  /// **'跟随界面'**
+  String get r7FontFollow;
+
+  /// No description provided for @r7FontYahei.
+  ///
+  /// In zh, this message translates to:
+  /// **'微软雅黑'**
+  String get r7FontYahei;
+
+  /// No description provided for @r7FontDengxian.
+  ///
+  /// In zh, this message translates to:
+  /// **'等线'**
+  String get r7FontDengxian;
+
+  /// No description provided for @r7FontSimsun.
+  ///
+  /// In zh, this message translates to:
+  /// **'宋体'**
+  String get r7FontSimsun;
+
+  /// No description provided for @r7FontKaiti.
+  ///
+  /// In zh, this message translates to:
+  /// **'楷体'**
+  String get r7FontKaiti;
+
+  /// No description provided for @r7LyricStyle.
+  ///
+  /// In zh, this message translates to:
+  /// **'歌词样式'**
+  String get r7LyricStyle;
+
+  /// No description provided for @r7Font.
+  ///
+  /// In zh, this message translates to:
+  /// **'字体'**
+  String get r7Font;
+
+  /// No description provided for @r7FontSize.
+  ///
+  /// In zh, this message translates to:
+  /// **'字号'**
+  String get r7FontSize;
+
+  /// No description provided for @r7FontWeight.
+  ///
+  /// In zh, this message translates to:
+  /// **'字重'**
+  String get r7FontWeight;
+
+  /// No description provided for @r7LineSpacing.
+  ///
+  /// In zh, this message translates to:
+  /// **'行距'**
+  String get r7LineSpacing;
+
+  /// No description provided for @r7Alignment.
+  ///
+  /// In zh, this message translates to:
+  /// **'对齐方式'**
+  String get r7Alignment;
+
+  /// No description provided for @r7AlignLeft.
+  ///
+  /// In zh, this message translates to:
+  /// **'左对齐'**
+  String get r7AlignLeft;
+
+  /// No description provided for @r7AlignCenter.
+  ///
+  /// In zh, this message translates to:
+  /// **'居中'**
+  String get r7AlignCenter;
+
+  /// No description provided for @r7AlignRight.
+  ///
+  /// In zh, this message translates to:
+  /// **'右对齐'**
+  String get r7AlignRight;
+
+  /// No description provided for @r7PreviewBefore.
+  ///
+  /// In zh, this message translates to:
+  /// **'我又翻到那一页'**
+  String get r7PreviewBefore;
+
+  /// No description provided for @r7PreviewActive.
+  ///
+  /// In zh, this message translates to:
+  /// **'你在明信片背面画的那片海，直到今天还没有退潮'**
+  String get r7PreviewActive;
+
+  /// No description provided for @r7PreviewAfter.
+  ///
+  /// In zh, this message translates to:
+  /// **'我试着沿虚线对折'**
+  String get r7PreviewAfter;
+
+  /// No description provided for @r7ResetLyricStyle.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复默认'**
+  String get r7ResetLyricStyle;
+
+  /// No description provided for @r7AppearanceSaveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法保存外观设置'**
+  String get r7AppearanceSaveFailed;
+
+  /// No description provided for @r7MiniPlayer.
+  ///
+  /// In zh, this message translates to:
+  /// **'迷你播放器'**
+  String get r7MiniPlayer;
+
+  /// No description provided for @r7Fullscreen.
+  ///
+  /// In zh, this message translates to:
+  /// **'全屏播放'**
+  String get r7Fullscreen;
+
+  /// No description provided for @r7ExitFullscreen.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出全屏'**
+  String get r7ExitFullscreen;
+
+  /// No description provided for @r7ShowVolume.
+  ///
+  /// In zh, this message translates to:
+  /// **'调节音量'**
+  String get r7ShowVolume;
+
+  /// No description provided for @r7ShowTransport.
+  ///
+  /// In zh, this message translates to:
+  /// **'返回播放控制'**
+  String get r7ShowTransport;
+
+  /// No description provided for @r7PinMini.
+  ///
+  /// In zh, this message translates to:
+  /// **'窗口置顶'**
+  String get r7PinMini;
+
+  /// No description provided for @r7UnpinMini.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消置顶'**
+  String get r7UnpinMini;
 }
 
 class _AppLocalizationsDelegate

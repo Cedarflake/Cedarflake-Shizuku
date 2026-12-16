@@ -13,7 +13,44 @@ import 'library_schema.dart';
 import 'local_playlist.dart';
 import 'personal_catalog.dart';
 
+typedef _Moves = Map<int, ({Row song, String path})>;
+
 extension PlaylistImportJob on CatalogJob {
+  Future<int> favoriteFile(FavoriteFile file) async {
+    final path = localAudioEntry(file.path);
+    if (path == null) throw LibraryFailure.selection;
+    try {
+      if (!isLocalReadablePath(path)) throw LibraryFailure.unavailable;
+      final moves = _Moves();
+      if (_lookup(path) == null) _findMove(path, moves);
+      // Unlike a playlist slot, a new like must have a readable, playable file.
+      final commit = await inspector.prepare(
+        null,
+        path,
+        force: true,
+        requirePlayable: true,
+      );
+      if (stopped() || commit == null) throw LibraryFailure.stopped;
+      return await _commit(moves, (personal) {
+        commit();
+        final row = _lookup(path);
+        if (row == null ||
+            row['absent'] == 1 ||
+            (file.expectedFileKey != null &&
+                file.expectedFileKey != row['file_key'])) {
+          throw LibraryFailure.changed;
+        }
+        return personal.setFavorites(
+          SetFavorites([row['id'] as int], save: true),
+        );
+      });
+    } on AudioInspectionException {
+      throw LibraryFailure.inspection;
+    } on FileSystemException {
+      throw LibraryFailure.unavailable;
+    }
+  }
+
   Future<PlaylistImport> importPlaylist(String file) async {
     final db = catalog.db;
     try {
@@ -21,7 +58,7 @@ extension PlaylistImportJob on CatalogJob {
       var skipped = input.skipped, missing = 0, duplicates = input.duplicates;
       final files = <String>{};
       final tracks = <int>[];
-      final moves = <int, ({Row song, String path})>{};
+      final moves = _Moves();
       for (final (index, path) in input.paths.indexed) {
         if (index % 32 == 0) await Future<void>.delayed(Duration.zero);
         if (stopped()) throw LibraryFailure.stopped;
@@ -41,49 +78,15 @@ extension PlaylistImportJob on CatalogJob {
       if (stopped()) throw LibraryFailure.stopped;
       if (tracks.isEmpty && skipped > 0) throw LibraryFailure.inspection;
       final name = p.basenameWithoutExtension(file).trim();
-      final sources = moves.isEmpty
-          ? const <Row>[]
-          : db.select('SELECT id,path FROM sources');
-      final owners = <String, int?>{};
-      for (final (i, move) in moves.values.indexed) {
-        if (i % 32 == 0) await Future<void>.delayed(Duration.zero);
-        if (stopped()) throw LibraryFailure.stopped;
-        owners.putIfAbsent(
-          p.windows.dirname(move.path),
-          () =>
-              sources
-                      .where(
-                        (row) => p.windows.isWithin(
-                          row['path'] as String,
-                          move.path,
-                        ),
-                      )
-                      .firstOrNull?['id']
-                  as int?,
-        );
-        if (!isLocalPathAbsent(move.song['path'] as String) ||
-            !isLocalReadablePath(move.path) ||
-            localFileKey(move.path) != move.song['file_key']) {
-          throw LibraryFailure.changed;
-        }
-      }
-      late final int playlist;
-      catalogTransaction(db, () {
-        for (final move in moves.values) {
-          catalog.adoptMove(
-            owners[p.windows.dirname(move.path)],
-            move.path,
-            move.song,
-          );
-        }
-        playlist = PersonalCatalog(db).insertPlaylist(
+      final playlist = await _commit(
+        moves,
+        (personal) => personal.insertPlaylist(
           name.isEmpty ? p.basename(file) : name,
           '',
           null,
           tracks,
-        );
-      });
-      publish(tracksChanged: true);
+        ),
+      );
       return (
         playlistId: playlist,
         added: tracks.length,
@@ -100,6 +103,47 @@ extension PlaylistImportJob on CatalogJob {
       // Startup also prunes staging rows left by an unexpected exit.
       pruneUnreferenced(db);
     }
+  }
+
+  Future<int> _commit(_Moves moves, int Function(PersonalCatalog) save) async {
+    final db = catalog.db;
+    final sources = moves.isEmpty
+        ? const <Row>[]
+        : db.select('SELECT id,path FROM sources');
+    final owners = <String, int?>{};
+    for (final (i, move) in moves.values.indexed) {
+      if (i % 32 == 0) await Future<void>.delayed(Duration.zero);
+      if (stopped()) throw LibraryFailure.stopped;
+      owners.putIfAbsent(
+        p.windows.dirname(move.path),
+        () =>
+            sources
+                    .where(
+                      (row) =>
+                          p.windows.isWithin(row['path'] as String, move.path),
+                    )
+                    .firstOrNull?['id']
+                as int?,
+      );
+      if (!isLocalPathAbsent(move.song['path'] as String) ||
+          !isLocalReadablePath(move.path) ||
+          localFileKey(move.path) != move.song['file_key']) {
+        throw LibraryFailure.changed;
+      }
+    }
+    late final int result;
+    catalogTransaction(db, () {
+      for (final move in moves.values) {
+        catalog.adoptMove(
+          owners[p.windows.dirname(move.path)],
+          move.path,
+          move.song,
+        );
+      }
+      result = save(PersonalCatalog(db));
+    });
+    publish(tracksChanged: true);
+    return result;
   }
 
   // Files retained only by personal collections have no directory watcher.
@@ -159,38 +203,40 @@ extension PlaylistImportJob on CatalogJob {
     }
   }
 
-  Future<Row?> _resolve(
-    String path,
-    Map<int, ({Row song, String path})> moves,
-  ) async {
-    final db = catalog.db;
-    final key = catalog.key(path);
-    Row? lookup() => db
-        .select(
-          """
+  Row? _lookup(String path) => catalog.db
+      .select(
+        """
       SELECT id,file_key,(missing OR detached_unplayable OR source_id IN
         (SELECT id FROM sources WHERE state='unavailable') OR EXISTS(
           SELECT 1 FROM issues WHERE source_id=tracks.source_id AND path_key=tracks.path_key AND code='unplayable'
         )) AS absent
       FROM tracks WHERE path_key=?""",
-          [key],
-        )
-        .firstOrNull;
-    final existing = lookup();
+        [catalog.key(path)],
+      )
+      .firstOrNull;
+
+  Row? _findMove(String path, _Moves moves) {
+    // Personal collections can beat the folder watcher to a rename. Rebind
+    // the old token only when the new membership commits.
+    final old = catalog.movedSong(localFileKey(path));
+    if (old != null) {
+      moves.putIfAbsent(old['id'] as int, () => (song: old, path: path));
+    }
+    return old;
+  }
+
+  Future<Row?> _resolve(String path, _Moves moves) async {
+    final db = catalog.db;
+    final existing = _lookup(path);
     if (existing != null) return existing;
     try {
       if (isLocalReadablePath(path) && await File(path).exists()) {
-        // A playlist can beat the folder watcher to a renamed file. Keep
-        // the original token and defer rebinding until membership commits.
-        final old = catalog.movedSong(localFileKey(path));
-        if (old != null) {
-          moves.putIfAbsent(old['id'] as int, () => (song: old, path: path));
-          return old;
-        }
+        final old = _findMove(path, moves);
+        if (old != null) return old;
         final commit = await inspector.prepare(null, path, force: true);
         if (stopped()) throw LibraryFailure.stopped;
         if (commit != null) catalogTransaction(db, commit);
-        return lookup();
+        return _lookup(path);
       }
     } on FileSystemException {
       // Keep the playlist slot so a detached drive can be reconnected.
@@ -204,8 +250,8 @@ extension PlaylistImportJob on CatalogJob {
       '''
       INSERT INTO tracks(path,path_key,title,size,modified,missing) VALUES(?,?,?,0,0,1)
     ''',
-      [path, key, p.basename(path)],
+      [path, catalog.key(path), p.basename(path)],
     );
-    return lookup();
+    return _lookup(path);
   }
 }

@@ -140,6 +140,13 @@ export 'src/generated/audio_effects_settings.dart'
         VirtualbassEffect;
 export 'src/internals/libmpv_license_registry.dart' show registerLibmpvLicenses;
 export 'src/internals/mpv_audio_kit.dart' show MpvAudioKit;
+// An external queue can outlive individual Player instances. Use this
+// transport instead of Player.setMediaSession when it owns all commands.
+export 'src/media_session/media_session_channel.dart'
+    show
+        MediaSessionChannel,
+        MediaSessionMetadataSnapshot,
+        MediaSessionPlaybackSnapshot;
 export 'src/models/audio_params.dart' show AudioParams;
 export 'src/models/chapter.dart' show Chapter;
 export 'src/models/cover_art.dart' show CoverArt;

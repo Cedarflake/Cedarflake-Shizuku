@@ -14,7 +14,8 @@ R4 regular listening and its final desktop qualification are complete;
 [R4 acceptance](acceptance/r4-regular-listening.md) owns the qualification boundary.
 R5 browsing, synchronization, scan issue recovery and read-only song information are complete.
 R6 [personal collections, tag editing and session recovery](product/personal-library.md)
-are complete. Windows controls and alternate player forms are next in R7.
+are complete. [R7 Windows controls and player forms](plans/r7-windows-player.md) is implemented.
+Physical media-key and headset operation remain in the Windows integration review.
 R8 and R9 remain planned.
 The [tempo-driven wave follow-up](plans/playback-tempo.md) extends the delivered per-track
 estimate to local tempo and current-audio strength/activity without reopening R4.
@@ -61,7 +62,7 @@ Qualify new dependencies only when their stage starts.
 | R4 | Regular listening experience | The accepted immersive layout combines artwork, track information, MD3 artwork-derived colors and real local/embedded lyrics. Reuse Material components/color generation, metadata extraction and a suitable lyric component. Manual lyric browsing, automatic return, offsets, seek and narrow-window behavior work together. |
 | R5 | Library browsing and synchronization | Tracks, albums, artists, genres and folders support sorting, search and automatic source updates. Extend the existing SQLite catalog and scanner, reuse filesystem notifications and adapt Ame's reconciliation behavior. Updates preserve identities and user choices; unavailable sources and interrupted scans recover. Support targeted retries and read-only song information. |
 | R6 | Personal library, tag editing and restoration | Save explicitly edited tags to supported source files and refresh their library entries. Favorites, playlists, M3U/M3U8 exchange, history and play counts use the existing persistence boundary. Home provides continue listening, recently played and recently added music. Restore the queue, position, volume, window and settings after restart or interruption, including unavailable sources. |
-| R7 | Windows and player forms | Integrate the backend's system media support, media keys, a tray plugin and the existing window adapter. Mini/fullscreen views and theme, typography and lyric-style options share the same session. Window close, exit and restoration remain consistent across entrypoints. |
+| R7 | Windows and player forms | Integrate system media controls, media keys, configurable global shortcuts and a resident tray with the existing window adapter. Mini/fullscreen views and theme, typography and lyric-style options share the same session. Window close, exit and restoration remain consistent across entrypoints. |
 | R8 | Advanced audio | Integrate pitch-preserving playback speed, backend gapless playback, output selection/recovery and audio filters, then qualify a supported crossfade path. Continuous albums, rapid switching, device changes, loudness handling, EQ, preamp and clipping protection work together. Settings persist and native resources retire correctly. |
 | R9 | Reliability and release | Qualify large libraries, long playback, supported devices/displays and clean Windows systems. Reuse established packaging tools for installation, upgrade and uninstall. Migrations, diagnostics and notices accompany the versioned distributable; publication requires its own authorization. |
 

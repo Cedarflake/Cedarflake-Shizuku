@@ -139,6 +139,11 @@ class PlaybackSession extends ChangeNotifier {
     return true;
   }
 
+  Future<void> toggleOrRetry() {
+    if (isRetiring || snapshot.loading) return Future<void>.value();
+    return playback.snapshot.failure == null ? togglePlaying() : retry();
+  }
+
   Future<void> togglePlaying() {
     if (isRetiring) return Future<void>.value();
     if (_resuming &&
@@ -147,6 +152,20 @@ class PlaybackSession extends ChangeNotifier {
       return _select(_active!, resume: true);
     }
     return playback.togglePlaying();
+  }
+
+  Future<void> playFrom(Duration position) {
+    final state = playback.snapshot;
+    if (isRetiring || !state.canSeek) return Future<void>.value();
+    final seek = playback.seek(position);
+    // Submit both intents before yielding. A later pause or track change wins.
+    final current = playback.snapshot;
+    if (!identical(current.track, state.track) ||
+        !current.canControl ||
+        current.playWhenReady) {
+      return seek;
+    }
+    return togglePlaying();
   }
 
   int get _upcomingStart {

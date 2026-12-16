@@ -57,8 +57,9 @@ components and verify the actual window against the reference at each affected d
   through Ame-style compact text-and-arrow menu buttons, with a marked current choice. Selection
   applies immediately and is retained across restarts; System follows Windows appearance. A rejected save keeps the current appearance and offers Retry in a snackbar.
   Theme changes preserve the current browser page and playback session.
-  Group theme, playback calibration and application information under Personalization,
-  Playback and About. About displays the version and opens the full-window Material license page.
+  Group window behavior and shortcuts under Behavior, theme and typography under
+  Personalization, and calibration under Playback. The application information group
+  displays the version and opens the full-window Material license page.
   Keep window controls available and restore the focused row and scroll position on return.
 - Wave sync in Settings shows the current audio output and its saved correction.
   At startup or when the active output changes to a Bluetooth headset without a saved
@@ -102,6 +103,9 @@ components and verify the actual window against the reference at each affected d
   Previous/play/next, shuffle and repeat share that central group and the application session.
   The track entry, including its hover and hit area, fits the artwork
   and text up to its available width; long text truncates without displacing transport controls.
+  When a track is present, place an independent Like button immediately after the title and
+  artist block, vertically centered across both lines. Keep it visible as the text truncates.
+  The button shares the song list's liked state and does not open or close Now playing.
   The second row places the seek slider across the available width,
   with elapsed time and duration at its ends. The seek handle's bottom inset matches the first-row
   controls' top inset. The played segment uses a thin wave that moves only during playback,
@@ -126,7 +130,8 @@ components and verify the actual window against the reference at each affected d
   responding promptly on accents and easing back between them. This does not synchronize
   wave crests to individual beats.
   Pausing freezes its current shape and phase, and resuming continues from that phase.
-  Reduced motion also freezes the wave. The remaining segment and volume use thin straight tracks.
+  Reduced motion also freezes the wave. The remaining segment and the volume control in the
+  regular playback bar use thin straight tracks.
   On track replacement, retain the existing cover and theme while new artwork loads, then
   transition directly to the new image and colors. Track text cross-fades; transport keeps its
   button surface during loading. Confirmed missing artwork uses the generic cover and application
@@ -150,10 +155,56 @@ last accepted audio file. Launching without an audio file preserves playback.
 
 The external queue lasts for this run. [Session recovery](personal-library.md#session-recovery)
 retains the listening position from before the first external request.
-Opening an external file does not import its directory or modify the source. A file outside the
+Opening an external file does not import its directory or modify the source. Liking an external
+song adds only that file to the library and leaves the temporary queue intact. A file outside the
 catalog uses its original filename when catalog metadata is unavailable. Missing or invalid files
 use the existing playback error and retry flow. File associations are registered by installation;
 development startup does not change Windows defaults.
+
+## Windows controls
+
+The tray icon remains present while the process runs. A click restores the active window.
+Hovering shows playback status, title and artist. The menu opens Shizuku, controls transport
+and exits directly. Closing the window or pressing Alt+F4 asks by default. The choice can be
+remembered or changed under Settings → Behavior. Escape and outside clicks dismiss the prompt.
+In mini the confirmation fills the window. Cancel sits beside the tray and exit actions.
+Cancel and Escape return to the same frame without saving a new preference.
+Hiding preserves playback. If the tray is unavailable, keep a visible choice to cancel or exit.
+
+Windows owns selection among system media sessions. A paused restore publishes the current
+track without starting playback. Media keys and the Windows panel share the player queue.
+Settings → Behavior → Global shortcuts opens a separate page. Play/pause, previous, next,
+volume up/down and window visibility start unassigned. Escape cancels recording. Backspace
+or Delete clears one binding. A conflict leaves the previous shortcut active.
+
+## Listening forms and appearance
+
+Now playing opens mini or fullscreen in the same window. Artwork, information and transport
+move into place within the destination frame, respecting reduced motion. Mini keeps the
+wave visible across the available width. Hovering over the track or dragging the thumb
+shows elapsed or preview time and duration above the thumb. Hover or keyboard focus in
+the information area replaces centered track information with controls.
+Favorite, shuffle and repeat sit to the left of volume and share their state with the main player.
+The mini volume button expands the play button into an equally tall volume slider.
+It toggles the controls without changing the volume. Dragging to zero mutes playback.
+A second click or Escape returns to playback controls. Leaving the controls restores
+track information after any drag ends. The next hover starts with playback controls.
+Mini first opens near the upper-right corner of the current display's work area. Subsequent
+visits restore its own position and size. Drag the free space across the top to move it.
+Hovering over the cover shows track details. Only the toolbar heart toggles favorites.
+The cover, pin, restore and playback controls do not drag the window. Pinning applies
+only to mini. Returning restores the normal frame and the existing page.
+Fullscreen hides toolbars after three idle seconds,
+keeps progress available and places the queue at the right edge. Escape closes the queue
+before leaving fullscreen. With no lyrics, center the cover and metadata.
+
+Interface font and artwork-derived color are independent of the light/dark preference.
+Regular and fullscreen listening share lyric font, size, weight, spacing and alignment.
+The style dialog places the live preview beside the controls on wide windows and above them
+on narrow windows. It mirrors the current lyrics from the player and shows a sample from
+Settings. Both use the playback typography. Resetting lyric styles preserves other preferences.
+Empty content regions show an indeterminate indicator after 250 ms. Keep existing content
+during refresh and use measured progress when a task has a known total.
 
 ## Browsing and import
 
@@ -361,13 +412,16 @@ Reduced motion keeps the same navigation and focus result without the transition
 ## Lyrics
 
 - Keep the lyric viewport free of scrollbars while retaining wheel, drag and keyboard browsing.
-- Manual line selection shows a compact play-icon/time action at the line's right edge. Its click,
-  a line click and keyboard seek share the same offset-corrected target and restore visible focus.
+- Manual line selection shows a compact play-icon/time action at the line's right edge.
+  Activating it starts playback from the selected time, even when paused. Clicking the lyric
+  text or seeking with the keyboard preserves playback state. All three use the same
+  offset-corrected target and restore visible focus.
 - Follow the active timestamp during playback, seeking and track changes, applying the saved
   per-track offset. Highlight the current line while adjacent lines remain readable.
-- The offset action opens a compact Material dialog with the current value, 0.1-second earlier/later
-  actions, Reset and Done. Changes apply immediately. Show save errors and Retry inside the
-  open dialog. Track replacement closes the dialog, and
+- The lyric pane has a Style button and, for timed lyrics only, an Offset button.
+  Each opens its own dialog and resets independently. Offset applies to one track in 0.1-second steps.
+  Changes apply immediately. Show save errors and Retry inside the
+  open dialog. Track replacement closes the track-bound dialog, and
   stale actions cannot change the new track. Keep the lyric toolbar aligned with the artwork top;
   the artwork and track-information area stays fixed and has no scroll container. Its cover fits
   the available height, including short windows.

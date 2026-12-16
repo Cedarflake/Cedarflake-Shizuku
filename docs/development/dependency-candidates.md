@@ -51,7 +51,7 @@ and [plugin builder](https://github.com/material-foundation/flutter-packages/blo
 | --- | --- | --- | --- |
 | R4 | Layout, color and motion | Material components, theme parameters and existing supporting-panel/Slider extensions; official `material_color_utilities` 0.13.0 supplies image quantization/score and `ColorScheme.fromSeed` generates the scheme; Flutter routes, clipping, Hero and animation primitives compose the container transition | Compose the accepted layout; connect artwork changes, bounded caching and fallback; reject stale results. Reuse the official algorithms with bounded decode/disposal; keep content at its own layout size while the container and shared cover transition; no separate motion engine. |
 | R4 | Lyrics | Existing metadata readers expose lyrics; `flutter_lyric` 4.1.0 supplies parsing and scrolling presentation | Connect bounded source reads and playback time; configure manual browsing/return and persist offsets. Supply Material styling, keyboard/semantics and reduced motion through public APIs; see the [listening boundary](../architecture/0005-listening-presentation.md). |
-| R7 | Windows controls and player forms | Backend media-session API/Windows SMTC, admitted window operations and shared Material presentation; `tray_manager` is the tray candidate | Route media actions through one session owner, retire subscriptions and share state across views. Inspect backend automatic command handling before wiring callbacks to avoid duplicate execution. |
+| R7 | Windows controls and player forms | Backend media-session channel, nativeapi 0.6.3 tray/menu and global shortcuts, window_manager 0.7.0 and Material UI 1.14.0 | Route media actions through one session owner. Retire window listeners, registrations and media controls on exit. |
 | R8 | Playback speed | Existing backend `setRate` and `setPitchCorrection` | Use the media clock for seek, lyrics, waveform motion and Windows media position. Check rate changes, pause/resume and track transitions. |
 | R8 | Continuous playback | Backend `setGapless`, prefetch and native playlist capabilities | Adapt native lifetime and upcoming-track handoff while preserving application queue policy. The current one-player-per-source lifecycle must change before gapless can be qualified. |
 | R8 | Audio devices | Backend device enumeration, `setAudioDevice`, `reloadAudio` and sample-rate controls | Map device state, reconnect and fallback policy to the application. Qualify actual built-in, USB and Bluetooth outputs; no custom device driver or resampler is planned. |
@@ -77,8 +77,9 @@ and [plugin builder](https://github.com/material-foundation/flutter-packages/blo
   [typed filters](../../third_party/mpv_audio_kit/lib/src/generated/audio_effects_settings.dart) and
   [Windows SMTC](../../third_party/mpv_audio_kit/windows/media_session_smtc.cpp) establish available
   integration surfaces. Current basic-playback acceptance does not qualify these later workflows.
-- [tray_manager](https://pub.dev/packages/tray_manager) and [msix](https://pub.dev/packages/msix)
-  remain candidates; check the selected versions against the pinned Windows/native dependency graph.
+- [nativeapi](https://pub.dev/packages/nativeapi/versions/0.6.3) provides the tray and
+  [global hotkeys](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-registerhotkey).
+  [msix](https://pub.dev/packages/msix) remains a packaging candidate.
 - [m3u 1.0.3](https://pub.dev/packages/m3u) and [m3u_nullsafe 1.0.4](https://pub.dev/packages/m3u_nullsafe)
   document whole-string parsing. The application still needs local file admission, Windows path
   resolution, text encoding and export. Reuse Dart's line splitter, codecs and the existing path

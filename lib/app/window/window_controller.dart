@@ -14,7 +14,7 @@ abstract interface class WindowBackend {
 }
 
 class WindowController extends ChangeNotifier {
-  WindowController(this._backend, {this.beforeClose})
+  WindowController(this._backend, {this.beforeClose, this.shouldExit})
     : _isMaximized = _backend.isMaximized {
     _maximizedSubscription = _backend.maximizedChanges.listen((value) {
       if (_disposed) return;
@@ -28,6 +28,7 @@ class WindowController extends ChangeNotifier {
 
   final WindowBackend _backend;
   final Future<void> Function()? beforeClose;
+  final Future<bool> Function()? shouldExit;
   late final StreamSubscription<bool> _maximizedSubscription;
   late final StreamSubscription<void> _closeSubscription;
   Future<void>? _closing;
@@ -55,19 +56,25 @@ class WindowController extends ChangeNotifier {
     }
   }
 
-  Future<void> requestClose() {
+  Future<void> requestClose() => _requestExit(ask: true);
+
+  Future<void> exit() => _requestExit(ask: false);
+
+  Future<void> _requestExit({required bool ask}) {
     if (_closing case final operation?) return operation;
     if (_inactive) return Future<void>.value();
     final completion = Completer<void>();
     _closing = completion.future;
     _closeFailed = false;
     notifyListeners();
-    unawaited(_close(completion));
+    unawaited(_close(completion, ask: ask));
     return completion.future;
   }
 
-  Future<void> _close(Completer<void> completion) async {
+  Future<void> _close(Completer<void> completion, {required bool ask}) async {
     try {
+      if (ask && shouldExit != null && !await shouldExit!()) return;
+      if (_inactive) return;
       await beforeClose?.call();
       if (_inactive) return;
       _backend.close();

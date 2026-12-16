@@ -1,0 +1,226 @@
+import 'dart:io';
+
+import 'package:cedarflake_shizuku/app/desktop/desktop_settings.dart';
+import 'package:cedarflake_shizuku/app/desktop/native_desktop_settings.dart';
+import 'package:cedarflake_shizuku/app/desktop/windows_tray.dart';
+import 'package:cedarflake_shizuku/app/presentation/close_prompt.dart';
+import 'package:cedarflake_shizuku/app/presentation/desktop_settings_section.dart';
+import 'package:cedarflake_shizuku/app/presentation/shizuku_app.dart';
+import 'package:cedarflake_shizuku/app/window/native_window_backend.dart';
+import 'package:cedarflake_shizuku/app/window/player_window.dart';
+import 'package:cedarflake_shizuku/app/window/window_controller.dart';
+import 'package:cedarflake_shizuku/features/library/adapters/sqlite_library_gateway.dart';
+import 'package:cedarflake_shizuku/features/library/application/library_controller.dart';
+import 'package:cedarflake_shizuku/features/playback/adapters/local_listening_details_reader.dart';
+import 'package:cedarflake_shizuku/features/playback/adapters/native_lyric_offset_store.dart';
+import 'package:cedarflake_shizuku/features/playback/adapters/windows_system_media.dart';
+import 'package:cedarflake_shizuku/features/playback/application/listening_controller.dart';
+import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
+import 'package:cedarflake_shizuku/features/playback/application/playback_session.dart';
+import 'package:cedarflake_shizuku/features/playback/application/system_media_binding.dart';
+import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
+import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:nativeapi/nativeapi.dart' as native;
+import 'package:window_manager/window_manager.dart' as desktop;
+
+import 'window_shell_test.dart' show pumpUntil;
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('paused desktop session survives tray and window form changes', (
+    tester,
+  ) async {
+    final scratch = await Directory.systemTemp.createTemp('shizuku-desktop-');
+    final library = LibraryController(
+      () => SqliteLibraryGateway.open(scratch.path),
+    );
+    final backend = NativeWindowBackend.create();
+    final form = PlayerWindow(backend);
+    final prompt = ClosePrompt();
+    final invoked = <DesktopCommand>[];
+    final settings = DesktopSettings(null, NativeShortcuts(), invoked.add);
+    final player = PlaybackController(
+      () async => throw StateError('Unexpected playback'),
+    );
+    final session = PlaybackSession(player);
+    final listening = ListeningController(
+      player,
+      const LocalListeningDetailsReader(),
+      const NativeLyricOffsetStore(),
+    );
+    final media = SystemMediaBinding(session, listening, WindowsSystemMedia());
+    final strings = lookupAppLocalizations(const Locale('zh'));
+    final tray = WindowsTray(
+      session,
+      listening,
+      strings,
+      show: () => backend.show(restoreMinimized: true),
+      exit: () {},
+    );
+    final controller = WindowController(
+      backend,
+      shouldExit: () => prompt.shouldExit(
+        settings,
+        trayAvailable: tray.available,
+        hide: backend.hide,
+      ),
+    );
+    addTearDown(() async {
+      backend.show(restoreMinimized: true);
+      form.restore();
+      tray.dispose();
+      settings.dispose();
+      await media.retire();
+      await listening.retire();
+      listening.dispose();
+      await session.retire();
+      session.dispose();
+      player.dispose();
+      await library.retire();
+      library.dispose();
+      form.dispose();
+      await controller.retire();
+      controller.dispose();
+      await scratch.delete(recursive: true);
+    });
+
+    await library.initialize();
+    await tester.pumpWidget(
+      PlayerWindowScope(
+        notifier: form,
+        child: DesktopSettingsScope(
+          notifier: settings,
+          child: ShizukuApp(
+            navigatorKey: prompt.navigator,
+            window: controller,
+            library: library,
+            selectFolder: () async => null,
+            explorer: (_, {required select}) async => false,
+            readSongFile: (_) async => null,
+            session: session,
+            listening: listening,
+          ),
+        ),
+      ),
+    );
+    backend.show();
+    await tester.pumpAndSettle();
+    final window = desktop.WindowManager.instance.getCurrent()!;
+    expect(tray.available, isTrue);
+    const chord = 'Ctrl+Alt+Shift+F9';
+    expect(settings.assign(DesktopCommand.toggleWindow, chord), isNull);
+    final manager = native.ShortcutManager.instance;
+    final handle = manager.getWithAccelerator(chord)!;
+    manager.emitShortcutActivated(handle.id, chord);
+    handle.dispose();
+    await pumpUntil(tester, () => invoked.isNotEmpty);
+    expect(invoked, [DesktopCommand.toggleWindow]);
+    expect(settings.clear(), isTrue);
+    expect(manager.getWithAccelerator(chord), isNull);
+
+    player.restorePaused(
+      PlaybackTrack(
+        path: '${scratch.path}/absent.wav',
+        title: 'Restored',
+        artist: 'Desktop',
+        album: 'Collection',
+      ),
+      const Duration(seconds: 12),
+      const Duration(minutes: 3),
+    );
+    await tester.pumpAndSettle();
+    const channel = MethodChannel('mpv_audio_kit/media_session');
+    Future<Map<String, Object?>> system() async => (await channel
+        .invokeMapMethod<String, Object?>('debugMediaSessionState'))!;
+    final state = await system();
+    expect(state['smtcEnabled'], isTrue);
+    expect(state['smtcStatus'], 'paused');
+    expect(state['smtcTitle'], 'Restored');
+    expect(state['smtcArtist'], 'Desktop');
+    await tester.tap(find.byKey(const ValueKey('window-close')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(strings.closeToTray));
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(window.isVisible, isFalse);
+    backend.show(restoreMinimized: true);
+    await tester.pumpAndSettle();
+    expect(window.isVisible, isTrue);
+    final normal = window.size.toSize();
+    await tester.tap(find.byKey(const ValueKey('settings')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('open-shortcuts')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('bind-previous')), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await pumpUntil(
+      tester,
+      () => find.byKey(const ValueKey('open-shortcuts')).evaluate().isNotEmpty,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('open-shortcuts')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('now-playing-entry')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('mini-player')));
+    await pumpUntil(tester, () => window.size.toSize().width < 630);
+    await tester.pumpAndSettle();
+    window.setSize(const Size(320, 162).toNative(), false);
+    await pumpUntil(tester, () => window.size.toSize().width < 330);
+    final mini = window.size.toSize();
+    final request = controller.requestClose();
+    await tester.pumpAndSettle();
+    expect(find.text(strings.closeToTray).hitTestable(), findsOneWidget);
+    expect(find.text(strings.trayExit).hitTestable(), findsOneWidget);
+    await tester.tap(find.text(strings.rememberClose));
+    await tester.tap(find.text(strings.libraryCancel));
+    await pumpUntil(tester, () => !controller.isClosing);
+    await tester.pumpAndSettle();
+    await request;
+    expect(settings.close, CloseAction.ask);
+    final second = controller.requestClose();
+    await tester.pumpAndSettle();
+    expect(find.text(strings.libraryCancel).hitTestable(), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await pumpUntil(tester, () => !controller.isClosing);
+    await tester.pumpAndSettle();
+    await second;
+    expect(form.mini, isTrue);
+    expect(window.size.toSize(), mini);
+    expect(window.isVisible, isTrue);
+    form.togglePin();
+    expect(window.isAlwaysOnTop, isTrue);
+    form.restore();
+    await tester.pumpAndSettle();
+    expect(window.isAlwaysOnTop, isFalse);
+    expect(window.size.toSize().width, closeTo(normal.width, 2));
+    await tester.tap(find.byKey(const ValueKey('fullscreen-player')));
+    await pumpUntil(tester, () => window.isFullScreen);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await pumpUntil(tester, () => !window.isFullScreen);
+    await tester.pumpAndSettle();
+    controller.toggleMaximized();
+    await pumpUntil(tester, () => window.isMaximized);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('mini-player')));
+    await tester.pumpAndSettle();
+    expect(window.size.toSize().width, closeTo(mini.width, 2));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await pumpUntil(tester, () => !form.mini);
+    await pumpUntil(tester, () => window.isMaximized);
+    await tester.pumpAndSettle();
+    controller.toggleMaximized();
+    await pumpUntil(tester, () => !window.isMaximized);
+    expect(window.size.toSize().width, closeTo(normal.width, 2));
+    expect(player.snapshot.position, const Duration(seconds: 12));
+    expect(player.snapshot.phase, PlaybackPhase.paused);
+    expect(tester.takeException(), isNull);
+    await media.retire();
+    expect((await system())['smtcEnabled'], isNot(true));
+    tray.dispose();
+    expect(tray.available, isFalse);
+  });
+}

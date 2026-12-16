@@ -15,6 +15,7 @@ import '../../playback/presentation/playback_progress.dart' show playbackTime;
 import '../domain/library_snapshot.dart';
 import 'library_item_shape.dart';
 import 'song_actions.dart';
+import 'song_favorite_button.dart';
 import 'song_selection.dart';
 
 class SongTile extends StatefulWidget {
@@ -225,7 +226,7 @@ class _SongTileState extends State<SongTile> {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (heart) _heart(actions, colors, s),
+          if (heart) _heart(actions),
           if (status)
             SizedBox(
               width: cramped ? 52 : 60,
@@ -268,7 +269,7 @@ class _SongTileState extends State<SongTile> {
     );
   }
 
-  Widget _heart(SongActions actions, ColorScheme colors, AppLocalizations s) {
+  Widget _heart(SongActions actions) {
     final track = widget.track;
     final liked = actions.library.snapshot.personal.liked.contains(track.id);
     final visible = _hover || _focus || liked;
@@ -277,16 +278,9 @@ class _SongTileState extends State<SongTile> {
       child: Opacity(
         opacity: visible ? 1 : 0,
         alwaysIncludeSemantics: true,
-        child: IconButton(
-          key: ValueKey('track-favorite-${track.id}'),
-          tooltip: liked ? s.unlikeSong : s.likeSong,
-          isSelected: liked,
-          icon: Icon(
-            Symbols.favorite_rounded,
-            size: 19,
-            fill: liked ? 1 : 0,
-            color: liked ? colors.primary : colors.onSurfaceVariant,
-          ),
+        child: SongFavoriteButton(
+          buttonKey: ValueKey('track-favorite-${track.id}'),
+          liked: liked,
           onPressed: () => actions.favorite(context, [track]),
         ),
       ),

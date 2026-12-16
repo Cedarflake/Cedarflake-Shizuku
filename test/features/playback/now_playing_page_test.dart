@@ -49,6 +49,7 @@ void main() {
             valueListenable: queueOpen,
             builder: (context, open, _) => NowPlayingPage(
               controller: playback,
+              onPlayFrom: (_) {},
               onBack: () {},
               backFocus: backFocus,
               nativeRegions: false,

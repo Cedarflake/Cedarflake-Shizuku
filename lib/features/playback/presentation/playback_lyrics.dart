@@ -6,9 +6,15 @@ import 'package:flutter_lyric/flutter_lyric.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/presentation/shizuku_loading.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../settings/domain/appearance_preferences.dart';
+import '../../settings/presentation/appearance_scope.dart';
+import '../../settings/presentation/lyric_style_dialog.dart';
+import '../../settings/presentation/lyric_typography.dart';
 import 'lyrics_scroll_behavior.dart';
 import 'playback_progress.dart';
+import 'player_chrome.dart';
 
 class PlaybackLyrics extends StatefulWidget {
   const PlaybackLyrics({
@@ -20,6 +26,7 @@ class PlaybackLyrics extends StatefulWidget {
     required this.pendingSeek,
     required this.offset,
     required this.onSeek,
+    required this.onPlayFrom,
     required this.onOffsetChanged,
     required this.onRetry,
     this.loading = false,
@@ -41,6 +48,7 @@ class PlaybackLyrics extends StatefulWidget {
   final bool offsetSaveFailed;
   final double? lineAnchorY;
   final ValueChanged<Duration> onSeek;
+  final ValueChanged<Duration> onPlayFrom;
   final ValueChanged<Duration> onOffsetChanged;
   final VoidCallback onRetry;
 
@@ -52,6 +60,7 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
   static const _offsetLimit = Duration(seconds: 60);
   final _lyricsFocus = FocusNode();
   final _offsetFocus = FocusNode();
+  final _styleFocus = FocusNode();
   late final _LyricsProgressSource _progress;
   late final LyricController _controller;
   LyricDocument? _document;
@@ -59,7 +68,7 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
   bool _focusHighlight = false;
   bool _enabled = true;
   int? _selectedIndex;
-  DialogRoute<void>? _offsetDialog;
+  DialogRoute<void>? _lyricDialog;
   StateSetter? _rebuildOffset;
 
   bool get _reducedMotion =>
@@ -85,13 +94,16 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
   @override
   void didUpdateWidget(PlaybackLyrics oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.trackKey != widget.trackKey) _dismissOffsetDialog();
+    if (oldWidget.trackKey != widget.trackKey ||
+        oldWidget.text != widget.text) {
+      _dismissLyricDialog();
+    }
     if (oldWidget.offsetSaveFailed != widget.offsetSaveFailed &&
-        _offsetDialog != null) {
-      final current = _offsetDialog;
+        _lyricDialog != null) {
+      final current = _lyricDialog;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted &&
-            identical(current, _offsetDialog) &&
+            identical(current, _lyricDialog) &&
             current?.isActive == true) {
           _rebuildOffset?.call(() {});
         }
@@ -150,12 +162,13 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
     _seekTo(position < Duration.zero ? Duration.zero : position);
   }
 
-  void _seekTo(Duration position) {
+  void _seekTo(Duration position, {bool play = false}) {
     if (!widget.canSeek || !_enabled) return;
     _lyricsFocus.requestFocus();
     // Following must see the requested position before the host rebuilds.
     _progress.update(position, false);
-    widget.onSeek(position);
+    final action = play ? widget.onPlayFrom : widget.onSeek;
+    action(position);
     _resume();
   }
 
@@ -205,7 +218,7 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
   Widget _buildContent(BuildContext context, double height) {
     final strings = AppLocalizations.of(context);
     if (widget.loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const ShizukuLoading();
     }
     if (widget.unavailable) {
       return Center(
@@ -223,18 +236,38 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
     if (text == null || text.trim().isEmpty) {
       return Center(child: Text(strings.lyricsUnavailable));
     }
+    final theme = Theme.of(context);
+    final appearance = AppearanceScope.of(context);
+    final style = appearance?.lyrics ?? defaultAppearance.lyrics;
     if (_document == null) {
-      return SingleChildScrollView(
-        key: ValueKey(('plain-lyrics', widget.trackKey)),
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-        child: Focus(
-          focusNode: _lyricsFocus,
-          canRequestFocus: _enabled,
-          child: Text(text, style: Theme.of(context).textTheme.titleLarge),
-        ),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (appearance != null)
+            PlayerChrome(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: _styleButton(strings),
+              ),
+            ),
+          Expanded(
+            child: SingleChildScrollView(
+              key: ValueKey(('plain-lyrics', widget.trackKey)),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+              child: Focus(
+                focusNode: _lyricsFocus,
+                canRequestFocus: _enabled,
+                child: Text(
+                  text,
+                  textAlign: style.textAlign,
+                  style: style.plainStyle(context),
+                ),
+              ),
+            ),
+          ),
+        ],
       );
     }
-    final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final trackKey = widget.trackKey;
     final selected = _selectedIndex;
@@ -243,20 +276,29 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          alignment: WrapAlignment.start,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          children: [
-            _offsetButton(strings),
-            if (!_following)
+        PlayerChrome(
+          child: Wrap(
+            alignment: WrapAlignment.start,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            children: [
+              if (appearance != null) _styleButton(strings),
               TextButton.icon(
-                key: const ValueKey('lyrics-return'),
-                onPressed: _resume,
-                icon: const Icon(Symbols.my_location_rounded),
-                label: Text(strings.lyricsReturnToCurrent),
+                key: const ValueKey('lyrics-offset'),
+                focusNode: _offsetFocus,
+                label: Text(strings.lyricsOffset),
+                icon: const Icon(Symbols.timer_rounded),
+                onPressed: _showOffsetDialog,
               ),
-          ],
+              if (!_following)
+                TextButton.icon(
+                  key: const ValueKey('lyrics-return'),
+                  onPressed: _resume,
+                  icon: const Icon(Symbols.my_location_rounded),
+                  label: Text(strings.lyricsReturnToCurrent),
+                ),
+            ],
+          ),
         ),
         Expanded(
           child: Focus(
@@ -311,38 +353,25 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
                           return LyricView(
                             key: ObjectKey(_document),
                             controller: _controller,
-                            preset: LyricPreset(
-                              activeAnchor: anchor,
-                              selectionAnchor: anchor,
-                              textAlign: TextAlign.start,
-                              contentAlignment: LyricContentAlignment.start,
-                              padding: EdgeInsetsDirectional.fromSTEB(
-                                16,
-                                0,
-                                seekButton.size.width + 24,
-                                0,
-                              ),
-                              lineSpacing: 28,
-                              textStyle: theme.textTheme.titleMedium!.copyWith(
-                                fontSize: 18,
-                                height: 1.55,
-                                fontWeight: FontWeight.w400,
-                                color: colors.onSurfaceVariant,
-                              ),
-                              activeTextStyle: theme.textTheme.headlineSmall!
-                                  .copyWith(
-                                    color: colors.onSurface,
-                                    fontSize: 25,
-                                    height: 1.48,
-                                    fontWeight: FontWeight.w500,
+                            preset: style
+                                .timedPreset(context)
+                                .copyWith(
+                                  activeAnchor: anchor,
+                                  selectionAnchor: anchor,
+                                  padding: EdgeInsetsDirectional.fromSTEB(
+                                    16,
+                                    0,
+                                    seekButton.size.width + 24,
+                                    0,
                                   ),
-                              selectedTextColor: colors.primary,
-                              countdown: const LyricCountdown.none(),
-                              selectionSnapMode: LyricSelectionSnapMode.none,
-                              resumeDelay: const Duration(seconds: 5),
-                              resumeOnTap: false,
-                              selectionForegroundBuilder: _selectionForeground,
-                            ),
+                                  selectedTextColor: colors.primary,
+                                  selectionSnapMode:
+                                      LyricSelectionSnapMode.none,
+                                  resumeDelay: const Duration(seconds: 5),
+                                  resumeOnTap: false,
+                                  selectionForegroundBuilder:
+                                      _selectionForeground,
+                                ),
                             onLineTap: widget.canSeek
                                 ? (line) => _seekTo(line.seekPosition)
                                 : null,
@@ -404,6 +433,7 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
       return const SizedBox.shrink();
     }
     final metrics = _seekButtonMetrics(context);
+    final document = _document;
     final time = playbackTime(details.line.seekPosition);
     final colors = Theme.of(context).colorScheme;
     return Stack(
@@ -420,7 +450,14 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
             message: AppLocalizations.of(context).lyricsSeekTo(time),
             child: TextButton.icon(
               key: const ValueKey('lyrics-seek'),
-              onPressed: details.onTap,
+              onPressed: () {
+                if (mounted &&
+                    identical(document, _document) &&
+                    !_following &&
+                    _selectedIndex == details.line.index) {
+                  _seekTo(details.line.seekPosition, play: true);
+                }
+              },
               style: TextButton.styleFrom(
                 foregroundColor: colors.onSurfaceVariant,
                 backgroundColor: colors.surfaceContainerHigh,
@@ -452,31 +489,37 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
   String _offsetLabel(AppLocalizations strings, Duration offset) =>
       strings.lyricsOffsetValue(_offsetSeconds(offset));
 
-  Widget _offsetButton(AppLocalizations strings) => IconButton(
-    key: const ValueKey('lyrics-offset'),
-    focusNode: _offsetFocus,
-    tooltip: '${strings.lyricsOffset}: ${_offsetLabel(strings, widget.offset)}',
+  Widget _styleButton(AppLocalizations strings) => TextButton.icon(
+    key: const ValueKey('lyrics-style'),
+    label: Text(strings.r7LyricStyle),
     icon: const Icon(Symbols.tune_rounded),
-    onPressed: _showOffsetDialog,
+    focusNode: _styleFocus,
+    onPressed: () {
+      final appearance = AppearanceScope.of(context);
+      if (appearance == null) return;
+      _openDialog(
+        _styleFocus,
+        (_, _) => LyricStyleDialog(
+          controller: appearance,
+          playback: _document == null ? null : _controller,
+          plainText: _document == null ? widget.text : null,
+        ),
+      );
+    },
   );
 
   void _showOffsetDialog() {
-    if (_offsetDialog != null) return;
-    final navigator = Navigator.of(context);
     final trackKey = widget.trackKey;
     var offset = widget.offset;
-    late final DialogRoute<void> route;
-    route = DialogRoute<void>(
-      context: context,
-      themes: InheritedTheme.capture(from: context, to: navigator.context),
-      animationStyle: _reducedMotion ? AnimationStyle.noAnimation : null,
-      builder: (context) => StatefulBuilder(
+    _openDialog(
+      _offsetFocus,
+      (context, route) => StatefulBuilder(
         builder: (context, setDialogState) {
           _rebuildOffset = setDialogState;
           final strings = AppLocalizations.of(context);
           void updateOffset(Duration value) {
             if (!mounted ||
-                !identical(_offsetDialog, route) ||
+                !identical(_lyricDialog, route) ||
                 !route.isCurrent ||
                 widget.trackKey != trackKey) {
               return;
@@ -492,15 +535,21 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
             widget.onOffsetChanged(offset);
           }
 
-          return AlertDialog(
-            constraints: const BoxConstraints(minWidth: 360, maxWidth: 560),
-            title: Text(strings.lyricsOffset),
-            content: Column(
+          return LyricSettingsDialog(
+            title: strings.lyricsOffset,
+            width: 360,
+            resetLabel: strings.lyricsResetOffset,
+            onReset: offset == Duration.zero
+                ? null
+                : () => updateOffset(Duration.zero),
+            child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  padding: const EdgeInsets.symmetric(vertical: 16),
                   child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       IconButton.filledTonal(
                         tooltip: strings.lyricsLater,
@@ -511,22 +560,15 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
                               ),
                         icon: const Icon(Symbols.remove_rounded),
                       ),
-                      Expanded(
+                      SizedBox(
+                        width: MediaQuery.textScalerOf(context).scale(132),
                         child: Semantics(
                           label: _offsetLabel(strings, offset),
                           excludeSemantics: true,
-                          child: Text.rich(
-                            TextSpan(
-                              text: _offsetSeconds(offset),
-                              children: [
-                                TextSpan(
-                                  text: ' ${strings.secondsUnit}',
-                                  style: Theme.of(context).textTheme.bodyLarge,
-                                ),
-                              ],
-                            ),
+                          child: Text(
+                            '${_offsetSeconds(offset)} ${strings.secondsUnit}',
                             textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.headlineLarge
+                            style: Theme.of(context).textTheme.headlineSmall
                                 ?.copyWith(
                                   fontFeatures: const [
                                     FontFeature.tabularFigures(),
@@ -554,10 +596,7 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
                       Expanded(
                         child: Semantics(
                           liveRegion: true,
-                          child: Text(
-                            strings.lyricsOffsetSaveFailed,
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          ),
+                          child: Text(strings.lyricsOffsetSaveFailed),
                         ),
                       ),
                       TextButton(
@@ -568,40 +607,44 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
                   ),
               ],
             ),
-            actions: [
-              TextButton(
-                onPressed: offset == Duration.zero
-                    ? null
-                    : () => updateOffset(Duration.zero),
-                child: Text(strings.lyricsResetOffset),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(strings.done),
-              ),
-            ],
           );
         },
       ),
     );
-    _offsetDialog = route;
+  }
+
+  void _openDialog(
+    FocusNode trigger,
+    Widget Function(BuildContext, DialogRoute<void>) builder,
+  ) {
+    if (_lyricDialog != null) return;
+    final navigator = Navigator.of(context);
+    final trackKey = widget.trackKey;
+    late final DialogRoute<void> route;
+    route = DialogRoute<void>(
+      context: context,
+      themes: InheritedTheme.capture(from: context, to: navigator.context),
+      animationStyle: _reducedMotion ? AnimationStyle.noAnimation : null,
+      builder: (context) => builder(context, route),
+    );
+    _lyricDialog = route;
     unawaited(navigator.push<void>(route));
     unawaited(
       route.completed.then((_) {
-        if (identical(_offsetDialog, route)) {
-          _offsetDialog = null;
+        if (identical(_lyricDialog, route)) {
+          _lyricDialog = null;
           _rebuildOffset = null;
         }
-        if (mounted && widget.trackKey == trackKey && _offsetDialog == null) {
-          _offsetFocus.requestFocus();
+        if (mounted && widget.trackKey == trackKey && _lyricDialog == null) {
+          trigger.requestFocus();
         }
       }),
     );
   }
 
-  void _dismissOffsetDialog() {
-    final route = _offsetDialog;
-    _offsetDialog = null;
+  void _dismissLyricDialog() {
+    final route = _lyricDialog;
+    _lyricDialog = null;
     _rebuildOffset = null;
     if (route == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -614,10 +657,11 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
 
   @override
   void dispose() {
-    _dismissOffsetDialog();
+    _dismissLyricDialog();
     _controller.dispose();
     _progress.dispose();
     _lyricsFocus.dispose();
+    _styleFocus.dispose();
     _offsetFocus.dispose();
     super.dispose();
   }

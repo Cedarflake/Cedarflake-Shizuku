@@ -721,7 +721,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String lyricsSeekTo(String time) {
-    return '跳转至 $time';
+    return '从 $time 播放';
   }
 
   @override
@@ -1193,4 +1193,181 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tagNumberLimit => '最后一首的编号不能超过 999999';
+
+  @override
+  String get contentLoading => '正在加载';
+
+  @override
+  String get windowBehavior => '行为';
+
+  @override
+  String get onWindowClose => '关闭窗口时';
+
+  @override
+  String get closeHelp => '点击关闭按钮或按 Alt + F4';
+
+  @override
+  String get closeAlwaysAsk => '每次询问';
+
+  @override
+  String get closeToTray => '最小化到托盘';
+
+  @override
+  String get exitApplication => '退出应用';
+
+  @override
+  String get closePromptTitle => '关闭 Shizuku';
+
+  @override
+  String get rememberClose => '记住我的选择';
+
+  @override
+  String get noSystemTray => '托盘暂不可用';
+
+  @override
+  String get trayOpen => '打开 Shizuku';
+
+  @override
+  String get trayExit => '退出';
+
+  @override
+  String get trayPaused => '已暂停';
+
+  @override
+  String get trayCompleted => '播放结束';
+
+  @override
+  String get behaviorSaveError => '无法保存设置';
+
+  @override
+  String get globalShortcuts => '全局快捷键';
+
+  @override
+  String get keyOccupied => '快捷键不可用，请换一个组合';
+
+  @override
+  String get keyDuplicate => '已用于其他操作';
+
+  @override
+  String get keyInvalid => '请使用 Ctrl 或 Alt 搭配字母、数字、方向键或功能键';
+
+  @override
+  String get keyUnset => '未设置';
+
+  @override
+  String get globalShortcutHelp => '点击右侧按钮设置快捷键，切换到其他应用后也能使用';
+
+  @override
+  String get keyRecordHelp => '按组合键设置，按退格键清除，按 Esc 取消';
+
+  @override
+  String get globalShortcutActions => '快捷操作';
+
+  @override
+  String get togglePlayback => '播放 / 暂停';
+
+  @override
+  String get volumeLouder => '增大音量';
+
+  @override
+  String get volumeQuieter => '减小音量';
+
+  @override
+  String get toggleWindow => '显示 / 隐藏窗口';
+
+  @override
+  String get recordShortcut => '请按组合键';
+
+  @override
+  String get clearShortcuts => '全部清除';
+
+  @override
+  String get r7CoverColor => '封面取色';
+
+  @override
+  String get r7CoverColorHelp => '用于播放页、迷你和全屏播放器';
+
+  @override
+  String get r7InterfaceFont => '界面字体';
+
+  @override
+  String get r7FontDefault => '系统默认';
+
+  @override
+  String get r7FontFollow => '跟随界面';
+
+  @override
+  String get r7FontYahei => '微软雅黑';
+
+  @override
+  String get r7FontDengxian => '等线';
+
+  @override
+  String get r7FontSimsun => '宋体';
+
+  @override
+  String get r7FontKaiti => '楷体';
+
+  @override
+  String get r7LyricStyle => '歌词样式';
+
+  @override
+  String get r7Font => '字体';
+
+  @override
+  String get r7FontSize => '字号';
+
+  @override
+  String get r7FontWeight => '字重';
+
+  @override
+  String get r7LineSpacing => '行距';
+
+  @override
+  String get r7Alignment => '对齐方式';
+
+  @override
+  String get r7AlignLeft => '左对齐';
+
+  @override
+  String get r7AlignCenter => '居中';
+
+  @override
+  String get r7AlignRight => '右对齐';
+
+  @override
+  String get r7PreviewBefore => '我又翻到那一页';
+
+  @override
+  String get r7PreviewActive => '你在明信片背面画的那片海，直到今天还没有退潮';
+
+  @override
+  String get r7PreviewAfter => '我试着沿虚线对折';
+
+  @override
+  String get r7ResetLyricStyle => '恢复默认';
+
+  @override
+  String get r7AppearanceSaveFailed => '无法保存外观设置';
+
+  @override
+  String get r7MiniPlayer => '迷你播放器';
+
+  @override
+  String get r7Fullscreen => '全屏播放';
+
+  @override
+  String get r7ExitFullscreen => '退出全屏';
+
+  @override
+  String get r7ShowVolume => '调节音量';
+
+  @override
+  String get r7ShowTransport => '返回播放控制';
+
+  @override
+  String get r7PinMini => '窗口置顶';
+
+  @override
+  String get r7UnpinMini => '取消置顶';
 }

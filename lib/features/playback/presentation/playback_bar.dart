@@ -2,12 +2,14 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../../app/window/player_window.dart';
 import '../application/playback_session.dart';
 import '../application/listening_controller.dart';
 import '../application/playback_tempo.dart';
 import '../domain/playback_state.dart';
 import 'playback_transport.dart';
 import 'playback_progress.dart';
+import 'player_chrome.dart';
 import 'playback_volume_control.dart';
 import 'track_artwork.dart';
 import 'track_change_transition.dart';
@@ -16,6 +18,7 @@ import 'now_playing_route.dart';
 class PlaybackBar extends StatefulWidget {
   const PlaybackBar({
     required this.session,
+    required this.favoriteButton,
     this.listening,
     this.tempo,
     required this.toggleQueue,
@@ -28,6 +31,7 @@ class PlaybackBar extends StatefulWidget {
     super.key,
   });
   final PlaybackSession session;
+  final Widget favoriteButton;
   final ListeningController? listening;
   final PlaybackTempo? tempo;
   final VoidCallback toggleQueue;
@@ -62,6 +66,9 @@ class _PlaybackBarState extends State<PlaybackBar> {
       final dimColor = dimmed ? Theme.of(context).disabledColor : null;
       final strings = AppLocalizations.of(context);
       final colors = Theme.of(context).colorScheme;
+      final fullscreen =
+          widget.nowPlaying &&
+          (PlayerWindowScope.maybeOf(context)?.fullscreen ?? false);
       final title = track == null
           ? strings.nothingPlaying
           : details?.title ?? track.title;
@@ -89,17 +96,21 @@ class _PlaybackBarState extends State<PlaybackBar> {
               padding: const EdgeInsets.all(entryInset),
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final showDetails = track == null
-                      ? constraints.maxWidth >=
-                            60 +
-                                MediaQuery.textScalerOf(context).scale(14) *
-                                    title.runes.length
-                      : constraints.maxWidth > 60;
+                  final coverSize = track == null
+                      ? 48.0
+                      : (constraints.maxWidth * .4).clamp(36.0, 48.0);
+                  final gap = coverSize / 4;
+                  final scaler = MediaQuery.textScalerOf(context);
+                  final minimumText = track == null
+                      ? scaler.scale(14) * title.runes.length
+                      : scaler.scale(18);
+                  final showDetails =
+                      constraints.maxWidth >= coverSize + gap + minimumText;
                   final artwork = TrackArtwork(
                     path: track?.artworkPath,
                     bytes: details?.artwork,
                     loading: widget.listening?.loading ?? false,
-                    size: constraints.maxWidth.clamp(0.0, 48.0),
+                    size: constraints.maxWidth.clamp(0.0, coverSize),
                     decodeSize: 48,
                   );
                   return Semantics(
@@ -122,7 +133,7 @@ class _PlaybackBarState extends State<PlaybackBar> {
                         else
                           artwork,
                         if (showDetails) ...[
-                          const SizedBox(width: 12),
+                          SizedBox(width: gap),
                           Flexible(
                             child: TrackChangeTransition(
                               identity: (title, artist, track == null),
@@ -168,7 +179,7 @@ class _PlaybackBarState extends State<PlaybackBar> {
         ),
       );
       return Material(
-        color: colors.surfaceContainer,
+        color: fullscreen ? Colors.transparent : colors.surfaceContainer,
         borderRadius: BorderRadius.circular(28),
         clipBehavior: Clip.antiAlias,
         child: Padding(
@@ -181,69 +192,69 @@ class _PlaybackBarState extends State<PlaybackBar> {
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: entry,
-                        ),
-                      ),
-                      SizedBox(width: wide ? 20 : 12),
-                      PlaybackTransport(session: widget.session),
-                      SizedBox(width: wide ? 20 : 12),
-                      Expanded(
-                        child: Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: Wrap(
-                            alignment: WrapAlignment.end,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              if (wide)
-                                SizedBox(
-                                  width: 180,
-                                  child: PlaybackVolumeControl(
-                                    controller: widget.session.playback,
+                  PlayerChrome(
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: fullscreen
+                                ? const SizedBox.shrink()
+                                : Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Flexible(child: entry),
+                                      if (track != null) widget.favoriteButton,
+                                    ],
                                   ),
-                                )
-                              else
-                                PlaybackVolumeControl(
-                                  controller: widget.session.playback,
-                                  compact: true,
-                                ),
-                              IconButton(
-                                key: const ValueKey('open-queue'),
-                                focusNode: widget.queueFocus,
-                                tooltip: widget.queueOpen
-                                    ? strings.closeQueue
-                                    : strings.openQueue,
-                                isSelected: widget.queueOpen,
-                                onPressed: widget.toggleQueue,
-                                icon: const Icon(Symbols.queue_music_rounded),
-                              ),
-                            ],
                           ),
                         ),
-                      ),
-                    ],
+                        SizedBox(width: wide ? 20 : 12),
+                        PlaybackTransport(session: widget.session),
+                        SizedBox(width: wide ? 20 : 12),
+                        Expanded(
+                          child: Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: Wrap(
+                              alignment: WrapAlignment.end,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                if (wide)
+                                  SizedBox(
+                                    width: 180,
+                                    child: PlaybackVolumeControl(
+                                      controller: widget.session.playback,
+                                    ),
+                                  )
+                                else
+                                  PlaybackVolumeControl(
+                                    controller: widget.session.playback,
+                                    compact: true,
+                                  ),
+                                IconButton(
+                                  key: const ValueKey('open-queue'),
+                                  focusNode: widget.queueFocus,
+                                  tooltip: widget.queueOpen
+                                      ? strings.closeQueue
+                                      : strings.openQueue,
+                                  isSelected: widget.queueOpen,
+                                  onPressed: widget.toggleQueue,
+                                  icon: const Icon(Symbols.queue_music_rounded),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   Padding(
                     padding: const EdgeInsetsDirectional.only(
                       start: entryInset,
                     ),
-                    child: ListenableBuilder(
-                      listenable: Listenable.merge([
-                        widget.session.playback,
-                        widget.tempo,
-                      ]),
-                      builder: (context, _) => PlaybackProgress(
-                        state: widget.session.playback.snapshot,
-                        bpm: widget.tempo?.bpm,
-                        kicks: widget.tempo?.kicks ?? const [],
-                        phrasing: widget.tempo?.phrasing,
-                        dynamics: widget.session.playback.dynamics,
-                        onSeek: widget.session.playback.seek,
-                      ),
+                    child: SessionProgress(
+                      session: widget.session,
+                      tempo: widget.tempo,
                     ),
                   ),
                   if (state.buffering && state.canControl)
@@ -257,5 +268,32 @@ class _PlaybackBarState extends State<PlaybackBar> {
         ),
       );
     },
+  );
+}
+
+class SessionProgress extends StatelessWidget {
+  const SessionProgress({
+    required this.session,
+    this.tempo,
+    this.compact = false,
+    super.key,
+  });
+
+  final PlaybackSession session;
+  final PlaybackTempo? tempo;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([session.playback, tempo]),
+    builder: (context, _) => PlaybackProgress(
+      state: session.playback.snapshot,
+      compact: compact,
+      bpm: tempo?.bpm,
+      kicks: tempo?.kicks ?? const [],
+      phrasing: tempo?.phrasing,
+      dynamics: session.playback.dynamics,
+      onSeek: session.playback.seek,
+    ),
   );
 }

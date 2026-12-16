@@ -6,13 +6,16 @@ import 'package:nativeapi/nativeapi.dart' show Preferences;
 import 'window_placement.dart';
 
 final class NativeWindowPlacementStore {
-  const NativeWindowPlacementStore({this.scope = 'Cedarflake.Shizuku'});
+  const NativeWindowPlacementStore({
+    this.scope = 'Cedarflake.Shizuku',
+    this.key = 'windowPlacement',
+  });
 
   final String scope;
-  static const _key = 'windowPlacement';
+  final String key;
 
   WindowPlacement? load() => _withPreferences((preferences) {
-    final raw = preferences.get(_key, '');
+    final raw = preferences.get(key, '');
     if (raw == null || raw.isEmpty) return null;
     if (jsonDecode(raw) case {
       'x': num x,
@@ -38,7 +41,7 @@ final class NativeWindowPlacementStore {
     final frame = value.normalBounds;
     return _withPreferences(
           (preferences) => preferences.set(
-            _key,
+            key,
             jsonEncode({
               'x': frame.left,
               'y': frame.top,

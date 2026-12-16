@@ -54,6 +54,45 @@ Future<void> _until(bool Function() condition) async {
 }
 
 void main() {
+  test('play from a lyric starts only at the latest target and respects a later pause', () async {
+    final h = _Harness();
+    final song = _track(1);
+    await h.session.playTrack(song);
+    await h.session.togglePlaying();
+    final backend = h.active;
+    final gate = Completer<void>();
+    backend.onSeek = () => gate.future;
+    final starts = <Duration>[];
+    backend.onPlaying = () async {
+      if (backend.playing.last) starts.add(backend.seeks.last);
+    };
+    final first = h.session.playFrom(const Duration(seconds: 10));
+    const target = Duration(seconds: 35);
+    final second = h.session.playFrom(target);
+    gate.complete();
+    await Future.wait([first, second]);
+    expect(starts, [target]);
+    expect(h.playing(song), isTrue);
+
+    await h.session.playFrom(const Duration(seconds: 45));
+    expect(h.playback.snapshot.position, const Duration(seconds: 45));
+    expect(backend.playing, [true, false, true]);
+    await h.session.togglePlaying();
+    final jumping = h.session.playFrom(target);
+    final pause = h.session.togglePlaying();
+    await Future.wait([jumping, pause]);
+    expect(h.playback.snapshot.phase, PlaybackPhase.paused);
+    expect(starts, [target]);
+
+    final restored = _Harness();
+    expect(restored.session.restore(h.session.checkpoint()!), isTrue);
+    expect(restored.backends, isEmpty);
+    const selected = Duration(seconds: 50);
+    await restored.session.playFrom(selected);
+    expect(restored.active.seeks, [selected]);
+    expect(restored.playing(song), isTrue);
+  });
+
   test(
     'previous prefers visits then steps back from a mid-list selection',
     () async {

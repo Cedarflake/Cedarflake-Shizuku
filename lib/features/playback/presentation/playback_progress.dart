@@ -18,6 +18,7 @@ class PlaybackProgress extends StatefulWidget {
   const PlaybackProgress({
     required this.state,
     required this.onSeek,
+    this.compact = false,
     this.bpm,
     this.kicks = const [],
     this.phrasing,
@@ -27,6 +28,7 @@ class PlaybackProgress extends StatefulWidget {
 
   final PlaybackSnapshot state;
   final ValueChanged<Duration> onSeek;
+  final bool compact;
   final double? bpm;
   final List<PlaybackKick> kicks;
   final PlaybackPhrasing? phrasing;
@@ -50,6 +52,8 @@ class _PlaybackProgressState extends State<PlaybackProgress>
   PlaybackTrack? _dragTrack;
   bool _visible = true;
   bool _motionEnabled = false;
+  bool _hovered = false;
+  bool _keyFocus = false;
 
   @override
   void initState() {
@@ -150,7 +154,7 @@ class _PlaybackProgressState extends State<PlaybackProgress>
   }
 
   void _startPreview(double value) {
-    _dragTrack = widget.state.track;
+    setState(() => _dragTrack = widget.state.track);
     _preview(value);
   }
 
@@ -170,69 +174,108 @@ class _PlaybackProgressState extends State<PlaybackProgress>
     );
     final style = Theme.of(context).textTheme.labelSmall;
     const inset = EdgeInsets.only(top: PlaybackSeekTrack.verticalOffset * 2);
+    final total = playbackTime(state.duration);
+    String timeLabel(double value) {
+      final time = playbackTime(Duration(milliseconds: value.round()));
+      return widget.compact ? '$time / $total' : time;
+    }
+
     String describe(double value) =>
-        '${strings.playbackPosition} ${playbackTime(Duration(milliseconds: value.round()))}';
+        '${strings.playbackPosition} ${timeLabel(value)}';
 
     return RepaintBoundary(
       child: Row(
         children: [
-          Padding(
-            padding: inset,
-            child: ValueListenableBuilder<int>(
-              valueListenable: _elapsedSeconds,
-              builder: (context, seconds, _) =>
-                  Text(playbackTime(Duration(seconds: seconds)), style: style),
+          if (!widget.compact)
+            Padding(
+              padding: inset,
+              child: ValueListenableBuilder<int>(
+                valueListenable: _elapsedSeconds,
+                builder: (context, seconds, _) => Text(
+                  playbackTime(Duration(seconds: seconds)),
+                  style: style,
+                ),
+              ),
             ),
-          ),
           Expanded(
-            child: PlaybackSeekTrack(
-              delay: Duration(
-                milliseconds: WaveSyncScope.of(context)?.delayMs ?? 0,
-              ),
-              bpm: widget.bpm,
-              position: state.position,
-              kicks: widget.kicks,
-              phrasing: widget.phrasing,
-              dynamics: widget.dynamics,
-              playing:
-                  state.phase == PlaybackPhase.playing &&
-                  !state.buffering &&
-                  state.pendingSeek == null,
-              child: AnimatedBuilder(
-                animation: _position,
-                builder: (context, _) {
-                  final value = _position.value.clamp(0.0, maximum);
-                  return Slider(
-                    key: const ValueKey('playback-seek'),
-                    value: value,
-                    max: maximum,
-                    label: playbackTime(Duration(milliseconds: value.round())),
-                    semanticFormatterCallback: describe,
-                    onChangeStart: state.canSeek ? _startPreview : null,
-                    onChanged: state.canSeek ? _preview : null,
-                    onChangeEnd: state.canSeek
-                        ? (value) {
-                            if (_dragTrack == null ||
-                                _dragTrack != state.track) {
-                              return;
-                            }
-                            _dragTrack = null;
-                            _drag = null;
-                            _position.value = value;
-                            widget.onSeek(
-                              Duration(milliseconds: value.round()),
-                            );
-                          }
-                        : null,
-                  );
-                },
+            child: Focus(
+              canRequestFocus: false,
+              onFocusChange: widget.compact
+                  ? (focused) {
+                      setState(
+                        () => _keyFocus =
+                            focused &&
+                            FocusManager.instance.highlightMode ==
+                                FocusHighlightMode.traditional,
+                      );
+                    }
+                  : null,
+              child: MouseRegion(
+                onEnter: widget.compact
+                    ? (_) => setState(() => _hovered = true)
+                    : null,
+                onExit: widget.compact
+                    ? (_) => setState(() => _hovered = false)
+                    : null,
+                child: PlaybackSeekTrack(
+                  delay: Duration(
+                    milliseconds: WaveSyncScope.of(context)?.delayMs ?? 0,
+                  ),
+                  bpm: widget.bpm,
+                  position: state.position,
+                  kicks: widget.kicks,
+                  phrasing: widget.phrasing,
+                  dynamics: widget.dynamics,
+                  playing:
+                      state.phase == PlaybackPhase.playing &&
+                      !state.buffering &&
+                      state.pendingSeek == null,
+                  child: AnimatedBuilder(
+                    animation: _position,
+                    builder: (context, _) {
+                      final value = _position.value.clamp(0.0, maximum);
+                      return Slider(
+                        key: const ValueKey('playback-seek'),
+                        value: value,
+                        max: maximum,
+                        label: timeLabel(value),
+                        padding: widget.compact ? EdgeInsets.zero : null,
+                        showValueIndicator: !widget.compact
+                            ? null
+                            : _hovered || _drag != null || _keyFocus
+                            ? ShowValueIndicator.alwaysVisible
+                            : ShowValueIndicator.never,
+                        semanticFormatterCallback: describe,
+                        onChangeStart: state.canSeek ? _startPreview : null,
+                        onChanged: state.canSeek ? _preview : null,
+                        onChangeEnd: state.canSeek
+                            ? (value) {
+                                if (_dragTrack == null ||
+                                    _dragTrack != state.track) {
+                                  return;
+                                }
+                                setState(() {
+                                  _dragTrack = null;
+                                  _drag = null;
+                                });
+                                _position.value = value;
+                                widget.onSeek(
+                                  Duration(milliseconds: value.round()),
+                                );
+                              }
+                            : null,
+                      );
+                    },
+                  ),
+                ),
               ),
             ),
           ),
-          Padding(
-            padding: inset,
-            child: Text(playbackTime(state.duration), style: style),
-          ),
+          if (!widget.compact)
+            Padding(
+              padding: inset,
+              child: Text(total, style: style),
+            ),
         ],
       ),
     );

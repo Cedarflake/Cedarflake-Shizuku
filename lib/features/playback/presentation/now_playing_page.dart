@@ -4,12 +4,16 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../../app/presentation/shizuku_layout.dart';
 import '../../../app/presentation/supporting_layout.dart';
+import '../../../app/window/player_window.dart';
 import '../../../app/window/window_app_bar.dart';
 import '../application/listening_controller.dart';
 import '../application/playback_controller.dart';
 import '../domain/playback_state.dart';
 import 'playback_lyrics.dart';
+import 'player_chrome.dart';
+import 'player_form_motion.dart';
 import 'song_info_menu.dart';
 import 'track_artwork.dart';
 import 'track_change_transition.dart';
@@ -18,6 +22,7 @@ import 'now_playing_route.dart';
 class NowPlayingPage extends StatefulWidget {
   const NowPlayingPage({
     required this.controller,
+    required this.onPlayFrom,
     required this.onBack,
     required this.backFocus,
     this.listening,
@@ -28,6 +33,7 @@ class NowPlayingPage extends StatefulWidget {
     super.key,
   });
   final PlaybackController controller;
+  final ValueChanged<Duration> onPlayFrom;
   final ListeningController? listening;
   final VoidCallback onBack;
   final FocusNode backFocus;
@@ -82,6 +88,13 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
       final listening = widget.listening;
       final track = _track;
       final details = listening?.details;
+      final window = PlayerWindowScope.maybeOf(context);
+      final fullscreen = window?.fullscreen ?? false;
+      final solo =
+          fullscreen &&
+          !(listening?.loading ?? false) &&
+          !(details?.lyricsUnavailable ?? false) &&
+          (details?.lyrics?.trim().isEmpty ?? true);
       final strings = AppLocalizations.of(context);
       final colors = Theme.of(context).colorScheme;
       final text = Theme.of(context).textTheme;
@@ -93,15 +106,18 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           size: size,
           decodeSize: _maximumArtworkSize,
         );
-        return widget.artworkHeroTag == null
-            ? cover
-            : Hero(
-                tag: widget.artworkHeroTag!,
-                curve: nowPlayingMotionCurve,
-                reverseCurve: nowPlayingMotionCurve,
-                flightShuttleBuilder: TrackArtwork.buildHeroFlight,
-                child: cover,
-              );
+        return PlayerPartTransition(
+          PlayerPart.artwork,
+          child: widget.artworkHeroTag == null
+              ? cover
+              : Hero(
+                  tag: widget.artworkHeroTag!,
+                  curve: nowPlayingMotionCurve,
+                  reverseCurve: nowPlayingMotionCurve,
+                  flightShuttleBuilder: TrackArtwork.buildHeroFlight,
+                  child: cover,
+                ),
+        );
       }
 
       final title = details?.title ?? track?.title ?? strings.nothingPlaying;
@@ -134,31 +150,36 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           ),
         ),
       );
+      Widget creditLine(String value, TextStyle style) => Tooltip(
+        message: value,
+        excludeFromSemantics: true,
+        child: Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: style,
+        ),
+      );
       final information = TrackChangeTransition(
         identity: (title, artist, album),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            songTitle(titleStyle),
-            const SizedBox(height: 8),
-            Text(
-              artist,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: artistStyle,
-            ),
-            if (album != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  album,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: albumStyle,
+        child: SizedBox(
+          width: double.infinity,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: solo
+                ? CrossAxisAlignment.center
+                : CrossAxisAlignment.start,
+            children: [
+              songTitle(titleStyle),
+              const SizedBox(height: 8),
+              creditLine(artist, artistStyle),
+              if (album != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: creditLine(album, albumStyle),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       );
       double textHeight(String value, TextStyle style, double width) {
@@ -207,19 +228,24 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                 width: width,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: solo
+                      ? CrossAxisAlignment.center
+                      : CrossAxisAlignment.start,
                   children: [
                     artwork(coverSize),
                     SizedBox(height: gap),
-                    SizedBox(
-                      width: width,
-                      height: detailsHeight,
-                      child: ClipRect(
-                        child: OverflowBox(
-                          alignment: AlignmentDirectional.topStart,
-                          minHeight: 0,
-                          maxHeight: double.infinity,
-                          child: information,
+                    PlayerPartTransition(
+                      PlayerPart.information,
+                      child: SizedBox(
+                        width: width,
+                        height: detailsHeight,
+                        child: ClipRect(
+                          child: OverflowBox(
+                            alignment: AlignmentDirectional.topStart,
+                            minHeight: 0,
+                            maxHeight: double.infinity,
+                            child: information,
+                          ),
                         ),
                       ),
                     ),
@@ -249,6 +275,11 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
             offsetSaveFailed: listening?.offsetSaveFailed ?? false,
             lineAnchorY: lineAnchorY,
             onSeek: controller.seek,
+            onPlayFrom: (position) {
+              if (identical(controller.snapshot.track, track)) {
+                widget.onPlayFrom(position);
+              }
+            },
             onOffsetChanged: (offset) {
               if (controller.snapshot.track?.path == track?.path) {
                 listening?.setOffset(offset);
@@ -269,23 +300,24 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                   artwork(size),
                   const SizedBox(width: 16),
                   Expanded(
-                    child: TrackChangeTransition(
-                      identity: (title, artist, album),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Flexible(child: songTitle(text.titleLarge)),
-                          const SizedBox(height: 4),
-                          Flexible(
-                            child: Text(
-                              [artist, ?album].join(' · '),
-                              style: albumStyle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                    child: PlayerPartTransition(
+                      PlayerPart.information,
+                      child: TrackChangeTransition(
+                        identity: (title, artist, album),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Flexible(child: songTitle(text.titleLarge)),
+                            const SizedBox(height: 4),
+                            Flexible(
+                              child: creditLine(
+                                [artist, ?album].join(' · '),
+                                albumStyle,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -303,7 +335,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
         child: DecoratedBox(
           decoration: BoxDecoration(
             gradient: RadialGradient(
-              center: const Alignment(-.65, -.25),
+              center: solo ? Alignment.center : const Alignment(-.65, -.25),
               radius: 1.1,
               colors: [
                 colors.secondaryContainer.withValues(alpha: .35),
@@ -313,28 +345,92 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
           ),
           child: Column(
             children: [
-              WindowAppBar(
-                nativeRegions: widget.nativeRegions,
-                backgroundColor: Colors.transparent,
-                title: Text(strings.nowPlaying),
-                leading: IconButton(
-                  key: const ValueKey('now-playing-back'),
-                  focusNode: widget.backFocus,
-                  tooltip: strings.backToLibrary,
-                  onPressed: widget.onBack,
-                  icon: const Icon(Symbols.arrow_back_rounded),
+              PlayerChrome(
+                child: SizedBox(
+                  height: windowAppBarHeight,
+                  child: Stack(
+                    alignment: AlignmentDirectional.centerEnd,
+                    children: [
+                      if (!fullscreen)
+                        WindowAppBar(
+                          nativeRegions: widget.nativeRegions,
+                          backgroundColor: Colors.transparent,
+                          title: Padding(
+                            padding: EdgeInsetsDirectional.only(
+                              end: window == null ? 0 : windowControlSize * 2,
+                            ),
+                            child: Text(
+                              strings.nowPlaying,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          leading: IconButton(
+                            key: const ValueKey('now-playing-back'),
+                            focusNode: widget.backFocus,
+                            tooltip: strings.backToLibrary,
+                            onPressed: widget.onBack,
+                            icon: const Icon(Symbols.arrow_back_rounded),
+                          ),
+                        ),
+                      if (window != null)
+                        Padding(
+                          padding: EdgeInsetsDirectional.only(
+                            start: 24,
+                            end: fullscreen ? 24 : windowControlsWidth,
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              IconButton(
+                                key: const ValueKey('mini-player'),
+                                style: IconButton.styleFrom(
+                                  fixedSize: const Size.square(
+                                    windowControlSize,
+                                  ),
+                                ),
+                                tooltip: strings.r7MiniPlayer,
+                                icon: const Icon(
+                                  Symbols.picture_in_picture_alt_rounded,
+                                ),
+                                onPressed: window.enterMini,
+                              ),
+                              IconButton(
+                                key: const ValueKey('fullscreen-player'),
+                                style: IconButton.styleFrom(
+                                  fixedSize: const Size.square(
+                                    windowControlSize,
+                                  ),
+                                ),
+                                tooltip: fullscreen
+                                    ? strings.r7ExitFullscreen
+                                    : strings.r7Fullscreen,
+                                icon: Icon(
+                                  fullscreen
+                                      ? Symbols.fullscreen_exit_rounded
+                                      : Symbols.fullscreen_rounded,
+                                ),
+                                onPressed: fullscreen
+                                    ? window.restore
+                                    : window.enterFullscreen,
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1600),
-                      child: SupportingLayout(
-                        panel: widget.supportingPanel,
-                        minimumContentWidth: 800,
-                        onDismissOverlay: widget.onCloseQueue,
+                  child: SupportingLayout(
+                    panel: widget.supportingPanel,
+                    minimumContentWidth: 800,
+                    onDismissOverlay: widget.onCloseQueue,
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1600),
                         child: LayoutBuilder(
                           builder: (context, constraints) {
                             final textScale = MediaQuery.textScalerOf(context)
@@ -354,17 +450,18 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                                   final gap = wide
                                       ? (body.maxWidth * .045).clamp(24.0, 56.0)
                                       : 16.0;
-                                  final recordHeight = wide
+                                  final recordHeight = wide || solo
                                       ? body.maxHeight
-                                      : (body.maxHeight - gap) * .42;
-                                  final maximumCoverSize = wide
+                                      : math.max(0.0, body.maxHeight - gap) *
+                                            .42;
+                                  final maximumCoverSize = wide || solo
                                       ? math.min(
                                           _maximumArtworkSize,
                                           body.maxHeight * .6,
                                         )
                                       : 240.0;
                                   final recordConstraints = BoxConstraints(
-                                    maxWidth: wide
+                                    maxWidth: wide && !solo
                                         ? (body.maxWidth - gap) / 2
                                         : body.maxWidth,
                                     maxHeight: recordHeight,
@@ -394,6 +491,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                                                   informationWidth,
                                                 ));
                                   if (!wide &&
+                                      !solo &&
                                       recordHeight < detailsHeight + 120) {
                                     return compactLayout(recordHeight, gap);
                                   }
@@ -414,6 +512,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                                         reduceMotion ? detailsHeight : height,
                                         child!,
                                       );
+                                      if (solo) return cover.child;
                                       return Flex(
                                         direction: wide
                                             ? Axis.horizontal

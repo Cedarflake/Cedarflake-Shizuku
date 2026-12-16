@@ -6,21 +6,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:window_manager/window_manager.dart';
 
 import '../support/fake_window_backend.dart';
-
-bool _hitsDragRegion(WidgetTester tester, Offset position) {
-  final targets = tester
-      .hitTestOnBinding(position)
-      .path
-      .map((entry) => entry.target)
-      .toSet();
-  return find
-      .byType(DragToMoveArea)
-      .evaluate()
-      .any((element) => targets.contains(element.findRenderObject()));
-}
+import '../support/window_hit_testing.dart';
 
 void main() {
   testWidgets('caption gaps and titles drag while controls stay separate', (
@@ -61,22 +49,19 @@ void main() {
     await tester.pumpAndSettle();
 
     final back = tester.getRect(find.byKey(const ValueKey('caption-back')));
+    expect(hitsDragRegion(tester, back.topCenter - const Offset(0, 1)), isTrue);
+    expect(hitsDragRegion(tester, back.topCenter), isFalse);
+    expect(hitsDragRegion(tester, const Offset(400, 12)), isTrue);
+    expect(hitsDragRegion(tester, const Offset(400, 40)), isTrue);
     expect(
-      _hitsDragRegion(tester, back.topCenter - const Offset(0, 1)),
-      isTrue,
-    );
-    expect(_hitsDragRegion(tester, back.topCenter), isFalse);
-    expect(_hitsDragRegion(tester, const Offset(400, 12)), isTrue);
-    expect(_hitsDragRegion(tester, const Offset(400, 40)), isTrue);
-    expect(
-      _hitsDragRegion(
+      hitsDragRegion(
         tester,
         tester.getCenter(find.byKey(const ValueKey('caption-title'))),
       ),
       isTrue,
     );
-    expect(_hitsDragRegion(tester, const Offset(400, 4)), isTrue);
-    expect(_hitsDragRegion(tester, const Offset(400, 100)), isFalse);
+    expect(hitsDragRegion(tester, const Offset(400, 4)), isTrue);
+    expect(hitsDragRegion(tester, const Offset(400, 100)), isFalse);
     for (final key in [
       'caption-back',
       'window-minimize',
@@ -84,10 +69,10 @@ void main() {
       'window-close',
     ]) {
       final button = find.byKey(ValueKey(key));
-      expect(_hitsDragRegion(tester, tester.getCenter(button)), isFalse);
+      expect(hitsDragRegion(tester, tester.getCenter(button)), isFalse);
       if (key != 'caption-back') {
         expect(
-          _hitsDragRegion(
+          hitsDragRegion(
             tester,
             tester.getTopLeft(button) + const Offset(24, 4),
           ),
@@ -103,10 +88,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('window-maximize')));
     await tester.pumpAndSettle();
     expect(controller.isMaximized, isTrue);
-    expect(_hitsDragRegion(tester, const Offset(400, 4)), isTrue);
+    expect(hitsDragRegion(tester, const Offset(400, 4)), isTrue);
     await tester.tap(find.byKey(const ValueKey('window-maximize')));
     await tester.pumpAndSettle();
-    expect(_hitsDragRegion(tester, const Offset(400, 4)), isTrue);
+    expect(hitsDragRegion(tester, const Offset(400, 4)), isTrue);
     expect(tester.takeException(), isNull);
   });
 }

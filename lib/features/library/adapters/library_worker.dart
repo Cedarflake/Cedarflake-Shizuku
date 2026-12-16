@@ -9,6 +9,7 @@ import '../../tags/domain/tag_update.dart';
 import '../application/library_gateway.dart';
 import '../application/library_synchronization.dart';
 import '../domain/library_snapshot.dart';
+import '../domain/personal_library.dart';
 import 'catalog_cleanup.dart';
 import 'catalog_command.dart';
 import 'catalog_job.dart';
@@ -214,8 +215,10 @@ class _LibraryWorker {
             _tagReplacements..clear(),
           ),
         );
-      case ChangeCollection():
-        final updated = PersonalCatalog(catalog.db).apply(command.change);
+      case ChangeCollection(change: final FavoriteFile file):
+        return _run((job) => job.favoriteFile(file));
+      case ChangeCollection(change: final CatalogChange change):
+        final updated = PersonalCatalog(catalog.db).apply(change);
         reader.invalidateCollections();
         _publish(tracksChanged: updated.removed);
         return updated.result;

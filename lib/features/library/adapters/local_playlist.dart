@@ -27,7 +27,7 @@ LocalPlaylist readPlaylist(String file) {
     if (paths.length + skipped + duplicates >= _maxEntries) {
       throw LibraryFailure.operation;
     }
-    final path = _localEntry(entry, p.dirname(file));
+    final path = localAudioEntry(entry, root: p.dirname(file));
     if (path == null) {
       skipped++;
     } else if (!seen.add(path.toLowerCase())) {
@@ -39,7 +39,7 @@ LocalPlaylist readPlaylist(String file) {
   return (paths: paths, skipped: skipped, duplicates: duplicates);
 }
 
-String? _localEntry(String entry, String root) {
+String? localAudioEntry(String entry, {String? root}) {
   if (entry.length > 32767 || entry.contains('\u0000')) return null;
   if (entry.toLowerCase().startsWith('file:')) {
     try {
@@ -63,7 +63,9 @@ String? _localEntry(String entry, String root) {
       !RegExp(r'^[a-zA-Z]:[\\/][^:]*$').hasMatch(entry)) {
     return null;
   }
-  final path = p.windows.normalize(p.windows.join(root, entry));
+  final path = p.windows.normalize(
+    root == null ? entry : p.windows.join(root, entry),
+  );
   if (!RegExp(r'^[A-Za-z]:\\').hasMatch(path) ||
       path.contains(RegExp(r'[\x00-\x1f<>"|?*]'))) {
     return null;

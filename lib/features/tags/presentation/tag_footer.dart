@@ -126,7 +126,7 @@ class TagFooter extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (editor.loading || saving)
+        if (saving || (editor.loading && editor.total > 1))
           LinearProgressIndicator(
             value: editor.total > 1
                 ? (editor.current - 1) / editor.total

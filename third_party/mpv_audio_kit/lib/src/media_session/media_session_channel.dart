@@ -16,7 +16,6 @@ import '../types/sealed/media_session_command.dart';
 /// Effective metadata snapshot pushed to native, already resolved
 /// (override > mpv-derived). The controller computes this and hands it
 /// to the channel; the channel just serialises and ships.
-@internal
 class MediaSessionMetadataSnapshot {
   final String? title;
   final String? artist;
@@ -99,7 +98,6 @@ class MediaSessionMetadataSnapshot {
 /// on state changes (play, pause, seek), not on every `time-pos` tick.
 /// [seekable] mirrors mpv's `seekable`: the native side gates the OS
 /// scrubber on it and treats a non-seekable source as a live stream.
-@internal
 class MediaSessionPlaybackSnapshot {
   final bool playing;
   final Duration position;
@@ -216,7 +214,7 @@ class MediaSessionPlaybackSnapshot {
 /// Two platform channels: a method channel (`mpv_audio_kit/media_session`, Dart
 /// → native: `enable`, `update*` and `disable`) and an event channel
 /// (`.../commands`, native → Dart: the OS remote commands). Method calls
-/// swallow [MissingPluginException] and [PlatformException] so an unwired
+/// by default swallow [MissingPluginException] and [PlatformException] so an unwired
 /// platform is a no-op, not a crash; Dart-side state stays correct. The one
 /// exception is an `enable` refused because another Flutter engine of the
 /// process owns the session: it throws a [MediaSessionException]. Only `enable`
@@ -227,8 +225,13 @@ class MediaSessionPlaybackSnapshot {
 /// whether a native side answered, and the controller listens to
 /// [commandStream] only when one did (Tizen and webOS have none; OHOS has
 /// the AVSession of ohos/, under Flutter-OH).
-@internal
 class MediaSessionChannel {
+  /// External session owners can handle failed publishes without caching
+  /// them as successful. The built-in Player keeps best-effort delivery.
+  MediaSessionChannel({this.propagateErrors = false});
+
+  final bool propagateErrors;
+
   static const String _methodName = 'mpv_audio_kit/media_session';
   static const String _eventName = 'mpv_audio_kit/media_session/commands';
 
@@ -264,7 +267,7 @@ class MediaSessionChannel {
   ///
   /// Completes with whether the platform has a native side at all: `false`
   /// where no plugin answers the channel (Tizen, webOS), `true` anywhere
-  /// else, a native side that reported a failure included.
+  /// else. A native failure throws when [propagateErrors] is set.
   Future<bool> enable({
     required MediaSession session,
     required MediaSessionMetadataSnapshot metadata,
@@ -326,6 +329,7 @@ class MediaSessionChannel {
           'Player or is destroyed.',
         );
       }
+      if (propagateErrors) rethrow;
       // Native side reported a failure: swallow so a misbehaving
       // platform implementation can't take down the Dart isolate. The
       // next state-change push re-syncs: pushes are event-driven, so a

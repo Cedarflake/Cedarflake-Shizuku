@@ -87,12 +87,12 @@ class PersonalCatalog {
     if (additions.isNotEmpty) {
       catalogTransaction(
         db,
-        () => _favorite(SetFavorites(additions, save: true, album: true)),
+        () => setFavorites(SetFavorites(additions, save: true, album: true)),
       );
     }
   }
 
-  ({int result, bool removed}) apply(CollectionChange change) {
+  ({int result, bool removed}) apply(CatalogChange change) {
     // Decode and bound custom artwork before acquiring the database lock.
     Uint8List? cover;
     if (change case SavePlaylist(:final draft)) {
@@ -110,7 +110,7 @@ class PersonalCatalog {
     catalogTransaction(db, () {
       switch (change) {
         case SetFavorites():
-          result = _favorite(change);
+          result = setFavorites(change);
         case SavePlaylist(:final draft, :final original, :final initial):
           if (original == null) {
             result = insertPlaylist(
@@ -175,7 +175,7 @@ class PersonalCatalog {
     if (db.updatedRows != 1) throw LibraryFailure.changed;
   }
 
-  int _favorite(SetFavorites change) {
+  int setFavorites(SetFavorites change) {
     final query = db.prepare(
       change.save
           ? 'INSERT OR IGNORE INTO favorites(track_id,album) VALUES(?,?)'
