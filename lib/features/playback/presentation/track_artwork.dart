@@ -25,7 +25,10 @@ class TrackArtwork extends StatefulWidget {
   /// Logical decode size, independent of an animated display size.
   final double? decodeSize;
 
-  double get _cornerRadius => cornerRadius ?? (size > 100 ? 24 : 10);
+  static const thumbnailRadius = 10.0;
+
+  double get _cornerRadius =>
+      cornerRadius ?? (size > 100 ? 24 : thumbnailRadius);
 
   static Widget buildHeroFlight(
     BuildContext flightContext,

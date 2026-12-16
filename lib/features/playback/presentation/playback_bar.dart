@@ -92,7 +92,9 @@ class _PlaybackBarState extends State<PlaybackBar> {
             key: const ValueKey('now-playing-entry'),
             focusNode: widget.entryFocus,
             onTap: canToggle ? widget.toggleNowPlaying : null,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(
+              TrackArtwork.thumbnailRadius + entryInset,
+            ),
             child: Padding(
               padding: const EdgeInsets.all(entryInset),
               child: LayoutBuilder(
