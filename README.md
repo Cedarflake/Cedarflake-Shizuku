@@ -12,13 +12,12 @@ ownership and native dependencies.
 
 ## Development
 
-Use Flutter **3.51.0-1.0.pre-357**, revision `06f1c24345a29b26fc388ca8072f2b03a36a4d82`, and its bundled
-Dart SDK. `.fvmrc` records the version; it does not change the SDK selected by a direct `flutter`
-command or an absolute executable path. When using FVM, run `fvm flutter` and `fvm dart` instead.
-Otherwise, select the pinned SDK's `bin` directory in the terminal and editor. Confirm that
-`flutter --version` reports the selected revision before running the commands below. This SDK includes
-the Windows ANGLE/D3D11 concurrency fix; Flutter 3.50.0 is not supported. Windows builds require Visual Studio
-with Desktop development with C++. See the [verification workflow](docs/development/verification.md).
+Use Flutter **3.50.3 stable** and its bundled Dart **3.14.3**. CI reads the Flutter version
+from [`.fvmrc`](.fvmrc). With FVM, use `fvm flutter` and `fvm dart`. Otherwise, select this
+SDK's `bin` directory in your terminal and editor. Check `flutter --version` before running
+the commands below. The [Windows SDK decision](docs/architecture/0002-windows-foundation.md)
+records the ANGLE/D3D11 fix. Windows builds require Visual Studio with Desktop development
+with C++. See the [verification workflow](docs/development/verification.md).
 
 Run commands serially from the repository root:
 

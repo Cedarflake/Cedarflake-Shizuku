@@ -56,6 +56,13 @@ One ImageStream subscription observes readiness and is detached on replacement o
 stale frames cannot replace the current selection. The existing bounded Image providers own
 decoding and rendering. Confirmed absence or decode errors transition to the generic artwork.
 
+Flutter 3.50.3 supports exact and fit resizing. For square crops, the
+[image provider](https://api.flutter.dev/flutter/painting/ImageProvider-class.html) delegates
+loading to the file or memory provider and sets the decoder's short edge to the requested
+physical size. It preserves aspect ratio and leaves small sources at native resolution.
+The cache key combines the source key and target edge. The mini player and playback bar
+request twice the displayed maximum edge to preserve fine detail.
+
 Flutter AnimatedSwitcher composes cover and metadata changes over 300 ms. New artwork fades
 over the still-visible old cover, including cache hits. Outgoing content has no pointer, focus
 or semantic actions; the current content owns layout. Reduced motion applies the final content
@@ -138,7 +145,7 @@ The queue is mounted once in the portal and retires with its page semantics.
 Both artwork endpoints share a Hero flightShuttleBuilder that interpolates their displayed
 corner radii using the existing flight animation and keeps one fixed decode size during flight.
 The large artwork uses the same bounded decode size across responsive layouts and queue motion;
-layout dimensions do not create a new ResizeImage cache key on each animation frame.
+layout dimensions do not create a new artwork cache key on each animation frame.
 On return, SnapshotWidget freezes the outgoing queue before its live presentation transfers back
 to browsing. The reverse route transition reveals that live destination throughout the animation;
 no empty queue slot remains until the final frame. The two snapshot controllers retain at most one

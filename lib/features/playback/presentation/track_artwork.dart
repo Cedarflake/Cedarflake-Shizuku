@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,15 +32,8 @@ class TrackArtwork extends StatefulWidget {
   // Leave room for downsampling fine detail in the two small current-track views.
   static const thumbnailScale = 2.0;
 
-  // Match BoxFit.cover at decode time so cropping a wide image never stretches
-  // a width-only thumbnail to fill the square.
-  static ResizeImage coverProvider(ImageProvider source, int pixels) =>
-      ResizeImage(
-        source,
-        width: pixels,
-        height: pixels,
-        policy: ResizeImagePolicy.cover,
-      );
+  static ImageProvider coverProvider(ImageProvider source, int pixels) =>
+      _CoverImage(source, pixels);
 
   double get _cornerRadius =>
       cornerRadius ?? (size > 100 ? 24 : thumbnailRadius);
@@ -242,6 +237,49 @@ class _TrackArtworkState extends State<TrackArtwork> {
       ),
     );
   }
+}
+
+typedef _CoverKey = ({Object source, int coverPixels});
+
+// Flutter 3.50 has no ResizeImagePolicy.cover. Let the original provider load
+// the bytes, and size the short edge for the square crop before decoding.
+class _CoverImage extends ImageProvider<_CoverKey> {
+  const _CoverImage(this.source, this.pixels);
+
+  final ImageProvider source;
+  final int pixels;
+
+  @override
+  Future<_CoverKey> obtainKey(ImageConfiguration configuration) => source
+      .obtainKey(configuration)
+      .then((key) => (source: key, coverPixels: pixels));
+
+  @override
+  ImageStreamCompleter loadImage(_CoverKey key, ImageDecoderCallback decode) {
+    final stream = source.loadImage(key.source, (buffer, {getTargetSize}) {
+      assert(getTargetSize == null);
+      return decode(buffer, getTargetSize: _targetSize);
+    });
+    // A failure must evict the resized key as well as the underlying source.
+    stream.addEphemeralErrorListener((_, _) {
+      scheduleMicrotask(() => PaintingBinding.instance.imageCache.evict(key));
+    });
+    return stream;
+  }
+
+  ui.TargetImageSize _targetSize(int width, int height) {
+    if (width <= pixels || height <= pixels) return const ui.TargetImageSize();
+    final short = width < height ? width : height;
+    int scaled(int side) => (side * pixels + short - 1) ~/ short;
+    return ui.TargetImageSize(width: scaled(width), height: scaled(height));
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is _CoverImage && other.source == source && other.pixels == pixels;
+
+  @override
+  int get hashCode => Object.hash(source, pixels);
 }
 
 ImageProvider? trackArtworkProvider({String? path, Uint8List? bytes}) =>

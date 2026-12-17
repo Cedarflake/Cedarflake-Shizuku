@@ -9,23 +9,30 @@ import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets(
-    'a wide cover fills a square without enlarging a decoded thumbnail',
+    'square crops preserve detail and aspect ratio without upscaling small covers',
     (tester) async {
-      final bytes = image.encodePng(image.Image(width: 512, height: 288));
       tester.view.devicePixelRatio = 1.25;
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(const MaterialApp(home: SizedBox()));
-      await tester.runAsync(
-        () => precacheImage(
-          TrackArtwork.coverProvider(MemoryImage(bytes), 160),
-          tester.element(find.byType(MaterialApp)),
-        ),
-      );
-      await tester.pumpWidget(_view(bytes: bytes));
-      await tester.pumpAndSettle();
-      final raster = tester.widget<RawImage>(find.byType(RawImage)).image!;
-      expect(raster.height, 160);
-      expect(raster.width / raster.height, closeTo(16 / 9, .01));
+      for (final (width, height, expected) in [
+        (512, 288, (285, 160)),
+        (288, 512, (160, 285)),
+        (96, 54, (96, 54)),
+      ]) {
+        final bytes = image.encodePng(
+          image.Image(width: width, height: height),
+        );
+        await tester.runAsync(
+          () => precacheImage(
+            TrackArtwork.coverProvider(MemoryImage(bytes), 160),
+            tester.element(find.byType(MaterialApp)),
+          ),
+        );
+        await tester.pumpWidget(_view(bytes: bytes));
+        await tester.pumpAndSettle();
+        final raster = tester.widget<RawImage>(find.byType(RawImage)).image!;
+        expect((raster.width, raster.height), expected);
+      }
     },
   );
 

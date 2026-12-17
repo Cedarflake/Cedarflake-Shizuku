@@ -32,8 +32,7 @@ Use the Windows source snapshot of `mpv_audio_kit` 0.8.1 at
 `PlaybackBackend` for R2. The application owns
 track selection, command ordering, failure recovery and presentation state.
 Engine types, decoder events, local-file URIs and native lifetime stay in the
-adapter. The existing `material_ui` presentation and patched Flutter revision
-remain unchanged.
+adapter. The application uses the [shared Windows toolchain](0002-windows-foundation.md).
 
 Each explicit selection starts a backend lifetime. Replacement first joins the old
 backend's retirement, then creates the next one. Requests arriving during that

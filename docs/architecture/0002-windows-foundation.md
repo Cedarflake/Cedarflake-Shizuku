@@ -11,19 +11,17 @@ metadata, persistence and audio are evaluated in their own stages.
 
 ## Decision
 
-Target Windows 10/11 x64 initially. Pin the complete official Flutter SDK at
-`06f1c24345a29b26fc388ca8072f2b03a36a4d82` (`3.51.0-1.0.pre-357`), with Dart
-`3.15.0-177.0.dev` and engine content hash `8704787395874d2ec76656b8703cc5ddb1ec3527`.
+Target Windows 10/11 x64 initially. Pin Flutter 3.50.3 stable at
+`493b58a7f990b9f69491a0116208c713946ece77`, with Dart
+`3.14.3` and engine content hash `c2f14115add05f48beb96e5b5fbd13086b6e8dd7`.
 Use the SDK's generated Windows runner and commit the application dependency lockfile.
 
-This revision contains the Windows ANGLE/D3D11 multithread protection from
-[Flutter PR 196897](https://github.com/flutter/flutter/pull/196897). Flutter 3.50.0 has a known
-native crash when raster presentation and IO texture uploads run concurrently; its
-[stable backport](https://github.com/flutter/flutter/pull/196991) describes the defect and mitigation.
-The patch is present in the selected source and engine revision, which Ame has also qualified.
-Shizuku validates its own window and library workflows on the complete SDK. Keep `.fvmrc`, CI,
-generated files and the lockfile aligned; never mix engine binaries and Dart payloads.
-Prefer a fixed stable release containing the repair after its Shizuku checks pass.
+[Flutter 3.50.2](https://github.com/flutter/flutter/blob/3.50.3/CHANGELOG.md#3502) brought
+the Windows ANGLE/D3D11 concurrency fix to stable. The
+[3.50.3 engine](https://github.com/flutter/flutter/blob/3.50.3/engine/src/flutter/shell/platform/windows/egl/manager.cc#L389-L396)
+protects the shared D3D11 context during concurrent raster presentation and texture uploads.
+This removes the need to pin a prerelease framework. CI reads the same `.fvmrc` as FVM.
+Use the matching engine, Dart SDK, generated files and dependency lockfile together.
 
 | Dependency | Version | Responsibility | License |
 | --- | --- | --- | --- |
