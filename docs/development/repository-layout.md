@@ -32,6 +32,34 @@ Flutter platform directories appear only for supported targets. If a Rust core i
 `rust/src/{domain,application,ports,adapters,api}` and keep generated Dart bindings under
 `lib/src/rust`. Generated output follows its generator's conventions and is not edited by hand.
 
+## Test ownership and naming
+
+Place an executable Dart suite under the source area that owns the behavior. Use
+`<subject>_test.dart` for one cohesive owner or `<subject>_<scenario>_test.dart` when the
+scenario has a separate failure or setup boundary. Use lower snake case. Name each case for
+the action or condition and its observable outcome.
+
+- Mirror the relevant layer under `test/features/<feature>/{domain,application,adapters,presentation}`.
+  For example, queue navigation belongs to `playback/application`, while dragging the visible
+  queue belongs to `playback/presentation`. Select the layer by the behavior under test, even
+  when a controller test uses a widget clock or a real temporary database.
+- Mirror shared audio work under `test/audio` and host responsibilities under `test/app`.
+  Use `test/app/bootstrap` for wiring, restoration and shutdown across features. A scenario
+  spanning features follows the workflow owner, such as the library-to-playback binding.
+- Keep device-backed workflows in `integration_test`. Preserve their public entrypoints
+  when extracting setup or private steps into `integration_test/support`.
+- Keep a single suite's helpers private. When another suite needs the same fixture, move it to
+  the nearest shared `support` directory. Use `test/support` for cross-feature or shared device
+  fixtures and `test/fixtures` for small redistributable inputs. Name reusable files by purpose,
+  such as `player_fixture.dart` or `fake_playback_backend.dart`. Only executable suites use
+  `_test.dart`. Never import another suite to reuse helpers.
+- Keep tests of patched packages with their package. The root verification commands include
+  the relevant package test directories.
+
+One source file can have several scenario suites. A coherent workflow can exercise several
+classes together. Split unrelated behavior before adding to an existing suite. Avoid one
+file per assertion, arbitrary line limits and empty layer directories.
+
 ## Tools and local material
 
 Use descriptive ownership prefixes for recurring scripts and CI workflows: `quality_`,

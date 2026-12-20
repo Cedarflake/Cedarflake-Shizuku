@@ -19,27 +19,36 @@ the commands below. The [Windows SDK decision](docs/architecture/0002-windows-fo
 records the ANGLE/D3D11 fix. Windows builds require Visual Studio with Desktop development
 with C++. See the [verification workflow](docs/development/verification.md).
 
-Run commands serially from the repository root:
+Run the following commands serially from the repository root in an interactive Windows
+desktop session. The integration suite opens temporary windows and exercises the tray, global
+shortcuts and system media controls.
 
 ```powershell
 flutter pub get --enforce-lockfile
 flutter gen-l10n
 dart format --output=none --set-exit-if-changed lib test integration_test
 flutter analyze
-flutter test test third_party/mpv_audio_kit/test/player_disposal_test.dart
-flutter test integration_test/window_shell_test.dart -d windows
-flutter test integration_test/library_flow_test.dart -d windows
-flutter test integration_test/personal_library_flow_test.dart -d windows
-flutter test integration_test/playback_flow_test.dart -d windows
+flutter test test third_party/mpv_audio_kit/test
+$previousDataDirectory = $env:SHIZUKU_DATA_DIRECTORY
+try {
+  $env:SHIZUKU_DATA_DIRECTORY = Join-Path $env:TEMP ("shizuku-tests-" + [guid]::NewGuid())
+  flutter test integration_test -d windows --no-pub
+} finally {
+  $env:SHIZUKU_DATA_DIRECTORY = $previousDataDirectory
+}
 flutter build windows --release
 flutter run -d windows
 ```
 
-The unit/widget command includes the patched player's disposal regressions. The personal
-library check writes tags only to disposable copies of the repository fixtures. The Windows playback
-integration check uses redistributable fixtures at zero application volume; it does not change the
-system volume or output device. The playback build hook downloads a pinned libmpv binary and checks
-its SHA-256, so the first build requires access to the upstream GitHub release.
+The first test command includes the patched player's spectrum and disposal checks. The second
+discovers all Windows workflows, including desktop and playback recovery. For a focused check,
+pass one suite path in place of its directory. See [test ownership](docs/development/repository-layout.md#test-ownership-and-naming)
+and the [verification workflow](docs/development/verification.md).
+
+The personal library check writes tags only to disposable fixture copies. Windows playback tests
+use redistributable fixtures at zero application volume and leave system volume and output settings
+untouched. The playback build hook downloads a pinned libmpv binary and checks its SHA-256, so the
+first build requires access to the upstream GitHub release.
 
 Application text is generated from `lib/l10n/app_zh.arb`. Generated localization files are not
 edited manually. UI/package choices are recorded in

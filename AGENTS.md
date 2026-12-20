@@ -193,7 +193,9 @@ conversations. Do not introduce empty abstractions or source files solely to sat
 
 ## 8. Verification and completion
 
-Follow the [verification owner](docs/development/verification.md) before selecting or changing tests.
+Before adding, moving or removing tests, follow [test ownership and naming](docs/development/repository-layout.md#test-ownership-and-naming)
+and the [verification workflow](docs/development/verification.md#select-useful-evidence).
+Keep discovery, shared fixtures and production composition aligned with those owners.
 Protect observable behavior, durable data and lifecycle boundaries. Pure wording, icon, spacing and
 color checks are temporary delivery checks, not permanent source-string or screenshot assertions.
 

@@ -12,6 +12,7 @@ Match checks to the changed responsibility and an actual failure they can detect
 | Persistence or source adapter | Small real fixtures for transactions, identity, permissions and recovery |
 | Async resource lifetime | Cancellation, supersession, cleanup and rejected stale publication |
 | User interaction | Real entry, action, result, keyboard access and return path |
+| Production composition | Start with the production bindings, exercise the workflow, retire it and reopen the isolated state |
 | Documentation | Relative links, routing, encoding and whitespace |
 
 Reuse existing coverage before creating another fixture or harness. Expected outcomes come from
@@ -25,6 +26,24 @@ must not fail an unrelated behavior test.
 
 Use explicit synchronization rather than arbitrary sleeps. Keep fixture data, execution time and
 cleanup bounded. Diagnose a failing check before weakening or deleting it.
+
+### Test changes
+
+Follow [test ownership and naming](repository-layout.md#test-ownership-and-naming). Identify the
+specific regression a new case detects. Extend an existing case or input table when the same
+operation, failure boundary and recovery apply. Keep distinct checks for storage rollback,
+source preservation, races and shutdown. Before retiring a case, identify the surviving
+coverage or the requirement that changed. Remove helpers with their last consumer.
+
+For composition checks, use the production assembly with an isolated catalog. Replace only the
+external capabilities the test needs to control. Register cleanup as each resource is acquired
+and await retirement before deleting scratch data. A focused widget fixture may provide a
+smaller set of collaborators when the check concerns only the interaction.
+
+For a suite move or split, compare discovered scenarios before and after, including generated
+cases. Check affected imports and run the moved suites and callers of changed fixtures. Update
+the [development commands](../../README.md#development) and [Windows workflow](../../.github/workflows/quality.yml)
+together when discovery changes. Keep temporary inventories outside the repository.
 
 ## Local execution
 
@@ -46,6 +65,12 @@ automated checks. An explicitly requested real-device workflow retains its autho
 Use the pinned SDK for formatting, static analysis and affected behavioral tests. The usual Flutter
 entrypoints are `dart format`, `flutter analyze` and `flutter test`; select existing paths and
 required device options rather than copying a command for an absent directory.
+
+Run the root and patched audio package suites together. Run Windows integration tests separately
+on a Windows desktop. Select the directory for a full pass so a new entrypoint is discovered.
+Use a process-local scratch data directory for instance isolation. A muted playback check can
+verify decoding, timing and state transitions. Physical output and headset behavior require
+their own device checks.
 
 UI changes follow the [UI integration checks](#ui-integration-checks). Use Profile/Release evidence
 for performance claims; Debug timing alone is not a performance baseline.
