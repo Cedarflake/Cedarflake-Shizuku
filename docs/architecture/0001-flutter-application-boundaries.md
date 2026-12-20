@@ -43,6 +43,12 @@ Application constructors receive external capabilities through contracts. Concre
 in composition. Every player, worker, subscription and storage connection has one close/dispose
 owner; stale requests cannot regain publication authority after replacement or disposal.
 
+[LibrarySession](../../lib/app/bootstrap/library_session.dart) owns the library controller, player,
+queue and the history and resume writers that share the catalog. The host supplies the playback
+controller and optional data directory. Each catalog open reconnects both writers. Shutdown
+flushes their pending writes before retiring playback and releasing the catalog. The host retains
+window, activation and platform media lifetimes.
+
 Place abstractions at credible external or replaceable boundaries such as playback, persistence,
 filesystem access and Windows integration. Ordinary internal functions can be called directly.
 Widgets use application operations and state; they do not scan folders, issue SQL or own the

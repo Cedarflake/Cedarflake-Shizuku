@@ -1,0 +1,61 @@
+import 'dart:async';
+
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+import '../../features/library/adapters/local_personal_files.dart';
+import '../../features/library/adapters/sqlite_library_gateway.dart';
+import '../../features/library/application/library_controller.dart';
+import '../../features/playback/application/listening_history.dart';
+import '../../features/playback/application/playback_controller.dart';
+import '../../features/playback/application/playback_recovery.dart';
+import '../../features/playback/application/playback_session.dart';
+import '../../features/tags/adapters/local_tag_editor.dart';
+import '../library_playback.dart';
+
+/// Owns the player and the catalog that stores its queue and listening history.
+class LibrarySession {
+  LibrarySession({required this.playback, required String? dataDirectory}) {
+    library = LibraryController(() async {
+      final directory = dataDirectory != null && dataDirectory.isNotEmpty
+          ? p.absolute(dataDirectory)
+          : p.join((await getApplicationSupportDirectory()).path, 'Shizuku');
+      final gateway = await SqliteLibraryGateway.open(
+        directory,
+        editor: const LocalTagEditor(),
+      );
+      _history.connect(gateway);
+      await recovery.connect(gateway);
+      return gateway;
+    }, files: const LocalPersonalFiles());
+    session = PlaybackSession(
+      playback,
+      resolveTrack: (track) => resolveLibraryTrack(library, track),
+      catalogChanges: library,
+      onListened: _history.record,
+    );
+    recovery = PlaybackRecovery(session);
+  }
+
+  final PlaybackController playback;
+  late final LibraryController library;
+  late final PlaybackSession session;
+  late final PlaybackRecovery recovery;
+  final _history = ListeningHistory();
+
+  Future<void> retire() async {
+    // Both writers need the live catalog until their final writes finish.
+    await recovery.close();
+    await _history.close();
+    await session.retire();
+    await library.retire();
+  }
+
+  void dispose() {
+    unawaited(recovery.close());
+    unawaited(_history.close());
+    session.dispose();
+    playback.dispose();
+    library.dispose();
+  }
+}

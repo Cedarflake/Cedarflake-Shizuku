@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:cedarflake_shizuku/app/bootstrap/library_session.dart';
 import 'package:cedarflake_shizuku/app/library_playback.dart';
 import 'package:cedarflake_shizuku/app/presentation/shizuku_app.dart';
 import 'package:cedarflake_shizuku/app/window/file_explorer.dart';
@@ -148,20 +149,15 @@ void main() {
         initialVolume: 0,
         devices: const WindowsWaveOutput(),
       );
-      final session = PlaybackSession(playback);
-      final recovery = PlaybackRecovery(session);
-      final library = LibraryController(() async {
-        final store = await SqliteLibraryGateway.open(catalog);
-        await recovery.connect(store);
-        return store;
-      });
+      final restored = LibrarySession(
+        playback: playback,
+        dataDirectory: catalog,
+      );
+      final library = restored.library;
+      final session = restored.session;
       addTearDown(() async {
-        await recovery.close();
-        await session.retire();
-        session.dispose();
-        playback.dispose();
-        await library.retire();
-        library.dispose();
+        await restored.retire();
+        restored.dispose();
         await window.retire();
         window.dispose();
       });
