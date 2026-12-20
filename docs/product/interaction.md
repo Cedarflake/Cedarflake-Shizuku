@@ -58,14 +58,18 @@ components and verify the actual window against the reference at each affected d
   through Ame-style compact text-and-arrow menu buttons, with a marked current choice. Selection
   applies immediately and is retained across restarts; System follows Windows appearance. A rejected save keeps the current appearance and offers Retry in a snackbar.
   Theme changes preserve the current browser page and playback session.
-  Group window behavior and shortcuts under Behavior, theme and typography under
-  Personalization, and calibration under Playback. The application information group
-  displays the version and opens the full-window Material license page.
+  Keep one scrolling page with five groups in this order. Playback and effects
+  contains crossfade, pitch at different speeds, loudness normalization and the equalizer.
+  Output and sync pairs the output device with its wave calibration. Appearance
+  contains the app theme, artwork color, interface font and lyric style. Window and
+  shortcuts groups the close action and global shortcuts. About displays the version
+  and opens the full-window Material license page. Omit groups with no available controls.
   Equalizer and Global shortcuts open inside the Settings content area. Their
   back buttons and titles start at the leading edge of the content area and scroll
   with the centered settings controls.
   Keep window controls available and restore the focused row and scroll position on return.
-- Wave sync in Settings shows the current audio output and its saved correction.
+- Output and sync shows the active device once alongside its saved wave correction.
+  If the preferred device disconnects, distinguish it from the active system fallback.
   At startup or when the active output changes to a Bluetooth headset without a saved
   correction, show a brief reminder above the playback bar with a direct action to
   open the same manual calibration dialog. Offer it once per activation of that
@@ -156,7 +160,7 @@ components and verify the actual window against the reference at each affected d
 The speed button shows the multiplier, including x1 at normal speed. Its anchored
 panel contains a speed icon, a slider from 0.5× to 2× in 0.1× steps and the current
 value, all on one line. Select the value to return to x1. A change applies to all tracks and persists until changed.
-The pitch menu in playback preferences offers preserving the original pitch
+The pitch menu in Playback and effects offers preserving the original pitch
 (default) or letting it change with speed. Use media
 time for seeks, progress, lyrics, wave timing and the Windows timeline.
 
@@ -164,12 +168,19 @@ Back and forward move 15 seconds from the current or pending seek position. Stop
 at zero on rewind. Advancing to the end during playback follows the current queue
 mode. While paused, stay at the end of this track. Play then restarts it from zero.
 
-Use gapless playback by default. Crossfade is opt-in in playback preferences,
+Use gapless playback by default. Crossfade is opt-in under Playback and effects,
 with a 1–12 second range and a 5 second default. Use equal-power fades, keep
 consecutive album tracks and single-track repeats gapless, and use a short
 transition of about 300 ms for manual switches while playing. Never fade a
-paused switch. Transition artwork and colors together, change metadata and
-lyrics at the crossover, and follow the mixed audio for the wave.
+paused switch. Durations are elapsed listening time, including at non-default
+rates. Limit each overlap to a quarter of the shorter track's playing time.
+
+Change the displayed track, queue cursor, lyrics and Windows metadata at the
+equal-gain point. Transition artwork and colors together and use the mixed audio
+for the wave. Before that point, Next finishes the handoff without restarting
+the incoming track. After it, Next selects the following entry. Pause freezes
+both inputs. A seek or restart uses the displayed track and its own position.
+A failed preparation leaves the outgoing track intact for normal queue recovery.
 
 Follow the system output by default. If the chosen output disappears, continue
 through the system default and return when the chosen device reconnects. Keep
@@ -216,14 +227,14 @@ development startup does not change Windows defaults.
 The tray icon remains present while the process runs. A click restores the active window.
 Hovering shows playback status, title and artist. The menu opens Shizuku, controls transport
 and exits directly. Closing the window or pressing Alt+F4 asks by default. The choice can be
-remembered or changed under Settings → Behavior. Escape and outside clicks dismiss the prompt.
+remembered or changed under Settings → Window and shortcuts. Escape and outside clicks dismiss the prompt.
 In mini the confirmation fills the window. Cancel sits beside the tray and exit actions.
 Cancel and Escape return to the same frame without saving a new preference.
 Hiding preserves playback. If the tray is unavailable, keep a visible choice to cancel or exit.
 
 Windows owns selection among system media sessions. A paused restore publishes the current
 track without starting playback. Media keys and the Windows panel share the player queue.
-Settings → Behavior → Global shortcuts keeps the rail and transport visible. Play/pause,
+Settings → Window and shortcuts → Global shortcuts keeps the rail and transport visible. Play/pause,
 previous, next, volume up/down and window visibility start unassigned. Escape cancels
 recording or returns to Settings when idle. Backspace
 or Delete clears one binding. A conflict leaves the previous shortcut active.

@@ -28,10 +28,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get openSourceLicensesHelp => '查看 Shizuku 使用的开源软件与许可';
 
   @override
-  String get personalization => '个性化';
+  String get settingsPlaybackAndEffects => '播放与音效';
 
   @override
-  String get playbackSettings => '播放偏好';
+  String get settingsOutputAndSync => '输出与同步';
+
+  @override
+  String get settingsAppearance => '外观';
+
+  @override
+  String get settingsWindowAndShortcuts => '窗口与快捷键';
 
   @override
   String get playbackRate => '播放倍速';
@@ -40,7 +46,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get resetPlaybackRate => '恢复原速';
 
   @override
-  String get playbackPitch => '音调';
+  String get playbackPitch => '倍速时的音调';
 
   @override
   String get preservePitch => '保持原调';
@@ -70,7 +76,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get outputAutomatic => '跟随系统';
 
   @override
-  String get outputFallback => '所选设备已断开，暂时跟随系统';
+  String get outputDisconnected => '已断开';
+
+  @override
+  String outputFallback(String name) {
+    return '暂时跟随系统 · $name';
+  }
+
+  @override
+  String get outputReconnect => '断开时跟随系统，重连后自动切回';
+
+  @override
+  String get crossfadeTitle => '交叉淡化';
+
+  @override
+  String get crossfadeHelp => '上一首淡出时，下一首逐渐响起';
+
+  @override
+  String get crossfadeDuration => '淡化时长';
 
   @override
   String get loudnessMode => '响度均衡';
@@ -245,6 +268,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get waveSync => '波浪同步';
+
+  @override
+  String get waveSyncByDevice => '按设备保存校准结果';
 
   @override
   String get waveBluetoothHint => '蓝牙耳机可能有延迟，校准后波浪与音乐更同步';
@@ -1358,9 +1384,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get contentLoading => '正在加载';
-
-  @override
-  String get windowBehavior => '行为';
 
   @override
   String get onWindowClose => '关闭窗口时';

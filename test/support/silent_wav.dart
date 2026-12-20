@@ -1,13 +1,17 @@
 import 'dart:typed_data';
 
-Uint8List silentWav({int seconds = 12, int sampleRate = 48000}) =>
-    _pcmSilence(sampleRate, sampleRate * seconds);
+Uint8List silentWav({
+  int seconds = 12,
+  int sampleRate = 48000,
+  int channels = 1,
+}) => _pcmSilence(sampleRate, sampleRate * seconds, channels: channels);
 
 /// Ten milliseconds for catalog tests that only need a decodable file.
 Uint8List shortWav() => _pcmSilence(8000, 80);
 
-Uint8List _pcmSilence(int sampleRate, int samples) {
-  final size = samples * 2;
+Uint8List _pcmSilence(int sampleRate, int samples, {int channels = 1}) {
+  final frameSize = channels * 2;
+  final size = samples * frameSize;
   final bytes = Uint8List(44 + size);
   final header = ByteData.sublistView(bytes);
   void text(int offset, String value) =>
@@ -18,10 +22,10 @@ Uint8List _pcmSilence(int sampleRate, int samples) {
   text(12, 'fmt ');
   header.setUint32(16, 16, Endian.little);
   header.setUint16(20, 1, Endian.little);
-  header.setUint16(22, 1, Endian.little);
+  header.setUint16(22, channels, Endian.little);
   header.setUint32(24, sampleRate, Endian.little);
-  header.setUint32(28, sampleRate * 2, Endian.little);
-  header.setUint16(32, 2, Endian.little);
+  header.setUint32(28, sampleRate * frameSize, Endian.little);
+  header.setUint16(32, frameSize, Endian.little);
   header.setUint16(34, 16, Endian.little);
   text(36, 'data');
   header.setUint32(40, size, Endian.little);

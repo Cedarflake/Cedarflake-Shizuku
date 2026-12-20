@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:nativeapi/nativeapi.dart' show Preferences;
 
 import '../application/playback_audio.dart';
+import '../domain/crossfade.dart';
 import '../domain/equalizer.dart';
 
 class NativeAudioPreferenceStore implements AudioPreferenceStore {
@@ -34,6 +35,7 @@ class NativeAudioPreferenceStore implements AudioPreferenceStore {
                   .where((mode) => mode.name == data['loudness'])
                   .firstOrNull ??
               LoudnessMode.off,
+          crossfade: Crossfade.fromJson(data['crossfade']),
           equalizer: EqualizerSettings.fromJson(data['equalizer']),
           preferredId: data['output'] is String
               ? data['output'] as String
@@ -58,6 +60,7 @@ class NativeAudioPreferenceStore implements AudioPreferenceStore {
           'rate': value.rate,
           'preservePitch': value.preservePitch,
           'loudness': value.loudness.name,
+          'crossfade': value.crossfade.toJson(),
           'equalizer': value.equalizer.toJson(),
           'output': value.preferredId,
         }),

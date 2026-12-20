@@ -48,7 +48,7 @@ accepted navigation, regular-player layout, now-playing entry/return and lyric-f
 - Favorites groups liked songs and saved albums.
 - Playlists: user-created collections.
 - Now playing: artwork, lyrics and the playback queue.
-- Settings covers audio output, appearance and behavior.
+- Settings covers playback, audio effects, output and sync, appearance, window controls, shortcuts and application information.
 
 The regular window includes a persistent bottom playback control bar. Component and motion
 baselines follow the architecture decision, with established Material icons. Presentation contracts

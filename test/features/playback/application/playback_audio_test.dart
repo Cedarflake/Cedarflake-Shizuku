@@ -27,6 +27,7 @@ void main() {
     expect(player.audio.rate, 1.3);
     player.audio.setRate(1.5);
     player.audio.setPreservePitch(false);
+    player.audio.setCrossfade(enabled: true, seconds: 8);
     final switched = player.playTrack(b);
     gate.complete();
     await switched;
@@ -41,6 +42,9 @@ void main() {
     addTearDown(restored.dispose);
     expect(restored.snapshot.rate, 1.5);
     expect(restored.audio.preservePitch, isFalse);
+    expect(restored.audio.crossfade, second.configurations.single.crossfade);
+    expect(restored.audio.crossfade.enabled, isTrue);
+    expect(restored.audio.crossfade.seconds, 8);
   });
 }
 

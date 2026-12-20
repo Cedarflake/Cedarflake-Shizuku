@@ -56,16 +56,101 @@ void main() {
       expect(player.snapshot.track, b);
     },
   );
+
+  group('mixed handoff', () {
+    const c = PlaybackTrack(path: 'other.wav', title: 'C');
+    late _Mixed output;
+    late PlaybackController player;
+    late PlaybackSession session;
+
+    setUp(() {
+      output = _Mixed();
+      player = PlaybackController(() async => output);
+      player.audio.setCrossfade(enabled: true);
+      session = PlaybackSession(player);
+    });
+
+    tearDown(() async {
+      await session.retire();
+      session.dispose();
+      player.dispose();
+    });
+
+    test('an interrupted Previous keeps the actual visit history', () async {
+      await session.playCollection(() async => [a, b, c], selected: a);
+      expect(output.pending?.continuous, isTrue);
+      await session.playEntry(session.snapshot.entries.last.id);
+      expect(output.pending?.manual, isTrue);
+      expect(player.snapshot.track, a);
+      output.advance();
+      await session.previous();
+      expect(output.pending?.track, a);
+      final stale = output.pending;
+      await player.seek(const Duration(seconds: 2));
+      output.events.add(PlaybackUpdate(advanced: stale));
+      expect(player.snapshot.track, c);
+      await session.previous();
+      expect(output.pending?.track, a);
+      output.advance();
+      expect(player.snapshot.track, a);
+      expect(session.canPrevious, isFalse);
+    });
+
+    test('only the audible queue position is eligible for recovery', () async {
+      await session.playTrack(c, temporary: true);
+      session.toggleShuffle();
+      await session.playCollection(() async => [a, b, c, a, c], selected: b);
+      expect(session.snapshot.entries[1].track, b);
+      expect(session.checkpoint(), isNull);
+      await session.togglePlaying();
+      expect(session.checkpoint(), isNull);
+      await session.togglePlaying();
+      output.advance(position: const Duration(milliseconds: 175));
+      final saved = session.checkpoint()!;
+      expect(saved.cursor.active?.track, b);
+      expect(saved.cursor.position, const Duration(milliseconds: 175));
+      expect(session.currentIndex, 1);
+      expect(saved.cursor.history, isEmpty);
+    });
+
+    test('Next targets the incoming occurrence before the pivot and the following one after it', () async {
+      await session.playCollection(() async => [a, c, c, b], selected: a);
+      final first = output.pending!;
+      await session.next();
+      expect(output.pending?.entryId, first.entryId);
+      expect(output.pending?.manual, isTrue);
+      output.advance(position: const Duration(seconds: 2));
+      expect(session.currentIndex, 1);
+      expect(player.snapshot.position, const Duration(seconds: 2));
+      await session.next();
+      expect(output.pending?.entryId, session.snapshot.entries[2].id);
+      await session.next();
+      expect(output.pending?.track, b);
+      output.advance();
+      expect(session.currentIndex, 3);
+      await session.previous();
+      expect(output.pending?.entryId, first.entryId);
+    });
+  });
+}
+
+class _Mixed extends _Prepared implements MixedPlaybackBackend {
+  @override
+  bool get mixing => true;
+  @override
+  bool get canTransition => true;
 }
 
 class _Prepared extends FakePlaybackBackend implements PreparedPlaybackBackend {
   PlaybackSuccessor? pending;
-  void advance() {
+  void advance({Duration position = Duration.zero}) {
     final next = pending!;
     pending = null;
     events.add(
       PlaybackUpdate(
         advanced: next,
+        position: position,
+        seekable: true,
         playing: true,
         duration: const Duration(minutes: 3),
       ),
@@ -73,7 +158,10 @@ class _Prepared extends FakePlaybackBackend implements PreparedPlaybackBackend {
   }
 
   @override
-  Future<void> prepare(PlaybackSuccessor? successor) async {
+  Future<void> prepare(
+    PlaybackSuccessor? successor, {
+    SuccessorLookup? following,
+  }) async {
     pending = successor;
   }
 }

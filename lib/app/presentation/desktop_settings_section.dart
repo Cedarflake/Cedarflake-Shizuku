@@ -49,7 +49,7 @@ class _BehaviorSectionState extends State<_BehaviorSection> {
       CloseAction.exit: s.exitApplication,
     };
     return SettingsSection(
-      title: s.windowBehavior,
+      title: s.settingsWindowAndShortcuts,
       children: [
         SettingsRow(
           icon: Symbols.desktop_windows_rounded,

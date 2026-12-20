@@ -15,6 +15,7 @@ import '../domain/appearance_preferences.dart';
 import 'appearance_scope.dart';
 import 'equalizer.dart';
 import 'lyric_style_dialog.dart';
+import 'output_device_setting.dart';
 import 'playback_preferences.dart';
 import 'settings_choice_button.dart';
 import 'settings_section.dart';
@@ -99,10 +100,69 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
+  Widget _sections(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final appearance = AppearanceScope.of(context);
+    final audio = widget.audio;
+    final outputRows = <Widget>[
+      if (audio != null)
+        if (audio.output case final output?)
+          OutputDeviceSetting(output: output, onChanged: audio.selectOutput),
+      if (WaveSyncScope.of(context) case final sync?)
+        WaveSyncSetting(sync: sync, showDeviceName: audio?.output == null),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 28,
+      children: [
+        if (audio != null)
+          PlaybackPreferences(
+            audio: audio,
+            openEqualizer: () => _selectPage(_SettingsView.equalizer),
+          ),
+        if (outputRows.isNotEmpty)
+          SettingsSection(
+            title: strings.settingsOutputAndSync,
+            children: outputRows,
+          ),
+        if (widget.theme != null || appearance != null)
+          SettingsSection(
+            title: strings.settingsAppearance,
+            children: [
+              if (widget.theme case final controller?)
+                _ThemeSetting(controller: controller),
+              if (appearance != null)
+                ..._appearanceSettings(context, appearance),
+            ],
+          ),
+        if (widget.behavior case final behavior?)
+          behavior.section(() => _selectPage(_SettingsView.shortcuts)),
+        SettingsSection(
+          title: strings.settingsAbout,
+          children: [
+            SettingsRow(
+              icon: Symbols.info_rounded,
+              title: strings.settingsVersion,
+              subtitle: Text('${strings.appName} $shizukuVersion'),
+            ),
+            SettingsRow(
+              key: const ValueKey('open-source-licenses'),
+              icon: Symbols.code_rounded,
+              title: strings.openSourceLicenses,
+              subtitle: Text(strings.openSourceLicensesHelp),
+              trailing: const Icon(Symbols.chevron_right_rounded),
+              onTap: () => showShizukuLicenses(context),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   Widget _settings(BuildContext context) {
     final strings = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final appearance = AppearanceScope.of(context);
     return CustomScrollView(
       key: const PageStorageKey('settings'),
       slivers: [
@@ -132,57 +192,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       ],
                     ),
                     const SizedBox(height: 36),
-                    if (widget.behavior case final behavior?) ...[
-                      behavior.section(
-                        () => _selectPage(_SettingsView.shortcuts),
-                      ),
-                      const SizedBox(height: 28),
-                    ],
-                    if (widget.theme != null || appearance != null) ...[
-                      SettingsSection(
-                        title: strings.personalization,
-                        children: [
-                          if (widget.theme case final controller?)
-                            _ThemeSetting(controller: controller),
-                          if (appearance != null)
-                            ..._appearanceSettings(context, appearance),
-                        ],
-                      ),
-                      const SizedBox(height: 28),
-                    ],
-                    if (widget.audio case final preferences?) ...[
-                      PlaybackPreferences(
-                        audio: preferences,
-                        openEqualizer: () =>
-                            _selectPage(_SettingsView.equalizer),
-                        sync: WaveSyncScope.of(context),
-                      ),
-                      const SizedBox(height: 28),
-                    ] else if (WaveSyncScope.of(context) case final sync?) ...[
-                      SettingsSection(
-                        title: strings.playbackSettings,
-                        children: [WaveSyncSetting(sync: sync)],
-                      ),
-                      const SizedBox(height: 28),
-                    ],
-                    SettingsSection(
-                      title: strings.settingsAbout,
-                      children: [
-                        SettingsRow(
-                          icon: Symbols.info_rounded,
-                          title: strings.settingsVersion,
-                          subtitle: Text('${strings.appName} $shizukuVersion'),
-                        ),
-                        SettingsRow(
-                          key: const ValueKey('open-source-licenses'),
-                          icon: Symbols.code_rounded,
-                          title: strings.openSourceLicenses,
-                          subtitle: Text(strings.openSourceLicensesHelp),
-                          trailing: const Icon(Symbols.chevron_right_rounded),
-                          onTap: () => showShizukuLicenses(context),
-                        ),
-                      ],
-                    ),
+                    _sections(context),
                   ],
                 ),
               ),

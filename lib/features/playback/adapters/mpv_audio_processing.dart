@@ -11,10 +11,17 @@ mpv.Device playbackDevice(String? id) => id == null
     ? mpv.Device.auto
     : mpv.Device(name: WindowsWaveOutput.audioDeviceName(id), description: '');
 
+mpv.ReplayGain replayGainMode(LoudnessMode mode) => switch (mode) {
+  LoudnessMode.track => mpv.ReplayGain.track,
+  LoudnessMode.album => mpv.ReplayGain.album,
+  _ => mpv.ReplayGain.no,
+};
+
 /// The first stage anchors the pre-processing wave tap across EQ edits.
 List<mpv.AudioEffect> playbackEffects(
   EqualizerProfile eq, {
   required int sampleRate,
+  bool mixing = false,
 }) {
   final scale = eq.enabled && eq.clippingProtection
       ? math.pow(10, eq.effectivePreamp(sampleRate) / 20).toDouble()
@@ -32,15 +39,17 @@ List<mpv.AudioEffect> playbackEffects(
             precision: mpv.EqualizerPrecision.f32,
             widthType: mpv.EqualizerWidthType.o,
           ),
-      if (eq.clippingProtection)
-        mpv.AlimiterEffect(
-          levelIn: levelIn,
-          levelOut: scale / levelIn,
-          level: false,
-          latency: true,
-          limit: .98,
-        ),
     ],
+    // Loud sources can add constructively even along an equal-power curve.
+    // Protect the shared output once, after the mix and any EQ boosts.
+    if (mixing || eq.enabled && eq.clippingProtection)
+      mpv.AlimiterEffect(
+        levelIn: levelIn,
+        levelOut: scale / levelIn,
+        level: false,
+        latency: true,
+        limit: .98,
+      ),
   ];
 }
 
@@ -60,15 +69,11 @@ class MpvAudioProcessing {
     if ((old?.rate ?? 1) != next.rate) {
       await player.setRate(next.rate);
     }
-    if ((old?.loudness ?? LoudnessMode.off) != next.loudness) {
+    // Live PCM carries no file tags. Each decoder applies its own ReplayGain.
+    if (!next.crossfade.enabled &&
+        (old?.loudness ?? LoudnessMode.off) != next.loudness) {
       await player.setReplayGain(
-        mpv.ReplayGainSettings(
-          mode: switch (next.loudness) {
-            LoudnessMode.track => mpv.ReplayGain.track,
-            LoudnessMode.album => mpv.ReplayGain.album,
-            _ => mpv.ReplayGain.no,
-          },
-        ),
+        mpv.ReplayGainSettings(mode: replayGainMode(next.loudness)),
       );
     }
     final eq = next.equalizer;
@@ -91,7 +96,11 @@ class MpvAudioProcessing {
       final to = gain(next);
       if (to < from) await player.setVolumeGain(to);
       await player.setAudioEffects(
-        playbackEffects(eq, sampleRate: next.sampleRate),
+        playbackEffects(
+          eq,
+          sampleRate: next.sampleRate,
+          mixing: next.crossfade.enabled,
+        ),
       );
       if (to > from) await player.setVolumeGain(to);
     }

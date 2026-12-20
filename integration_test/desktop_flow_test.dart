@@ -153,16 +153,18 @@ void main() {
     final normal = window.size.toSize();
     await tester.tap(find.byKey(const ValueKey('settings')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('open-shortcuts')));
+    final shortcuts = find.byKey(const ValueKey('open-shortcuts'));
+    await tester.ensureVisible(shortcuts);
+    await tester.pumpAndSettle();
+    final shortcutRow = tester.getRect(shortcuts);
+    await tester.tap(shortcuts);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('bind-previous')), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await waitForWindow(
-      tester,
-      () => find.byKey(const ValueKey('open-shortcuts')).evaluate().isNotEmpty,
-    );
+    await waitForWindow(tester, () => shortcuts.evaluate().isNotEmpty);
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('open-shortcuts')), findsOneWidget);
+    expect(shortcuts.hitTestable(), findsOneWidget);
+    expect(tester.getRect(shortcuts), shortcutRow);
     await tester.tap(find.byKey(const ValueKey('now-playing-entry')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('mini-player')));

@@ -10,6 +10,57 @@ import '../../../support/fake_playback_backend.dart';
 import '../../../support/player_fixture.dart';
 
 void main() {
+  testWidgets(
+    'the crossfade switch retains the last keyboard duration while disabled',
+    (tester) async {
+      final playback = await pumpPlayer(tester, FakePlaybackBackend());
+      await tester.tap(find.byKey(const ValueKey('settings')).hitTestable());
+      await finishTransitions(tester);
+      final toggle = find.byKey(const ValueKey('crossfade-enabled'));
+      final slider = find.byKey(const ValueKey('crossfade-duration'));
+      expect(slider, findsNothing);
+      await tester.ensureVisible(toggle);
+      await finishTransitions(tester);
+      await tester.tap(toggle);
+      await finishTransitions(tester);
+      await tester.ensureVisible(slider);
+      await finishTransitions(tester);
+      await tester.tap(slider);
+      await finishTransitions(tester);
+      final focus = find.descendant(
+        of: slider,
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Focus && widget.focusNode != null,
+        ),
+      );
+      tester.widget<Focus>(focus.first).focusNode!.requestFocus();
+      await tester.pump();
+      final initial = playback.audio.crossfade.seconds;
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await finishTransitions(tester);
+      expect(playback.audio.crossfade.seconds, initial + 1);
+      await tester.ensureVisible(toggle);
+      await finishTransitions(tester);
+      await tester.tap(toggle);
+      await finishTransitions(tester);
+      expect(slider, findsNothing);
+      expect(playback.audio.crossfade.enabled, isFalse);
+      expect(playback.audio.crossfade.seconds, initial + 1);
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(reduceMotion: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await tester.pump();
+      await tester.ensureVisible(toggle);
+      await tester.tap(toggle);
+      await tester.pump();
+      expect(tester.widget<Slider>(slider).value, initial + 1);
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
   testWidgets('buffering preserves a pause action while output is idle', (
     tester,
   ) async {

@@ -34,8 +34,9 @@ track selection, command ordering, failure recovery and presentation state.
 Engine types, decoder events, local-file URIs and native lifetime stay in the
 adapter. The application uses the [shared Windows toolchain](0002-windows-foundation.md).
 
-Each explicit selection starts a backend lifetime. Replacement first joins the old
-backend's retirement, then creates the next one. Requests arriving during that
+A selection opens a new backend unless the current output can mix the requested
+occurrence. Replacement first joins the old backend's retirement, then creates
+the next one. Requests arriving during that
 work replace the pending selection; they do not create an unbounded queue of
 players. Generation checks prevent an obsolete operation or event from
 publishing track information. Seek and transport commands converge to the most
@@ -53,6 +54,35 @@ open an output must produce a recoverable playback error. Application shutdown
 joins playback before closing the library and native window. Failed retirement
 retains ownership for the existing shutdown retry action.
 
+### Overlap output
+
+The [pinned build](../../third_party/mpv_audio_kit/SHIZUKU_PATCH.md#pcm-input-for-transitions)
+has no two-input mix filter. Separate timed players would have separate clocks and
+would not yield one reliable waveform tap. Keep native file playback for the default
+path. With crossfade enabled, use one mpv live PCM entry for the whole session,
+including sequential album tracks. This path converts both inputs to stereo float
+at 48 kHz. It shares the player's output device, rate, pitch correction, wave tap,
+EQ and volume. Limit the sum once after EQ, even when EQ is disabled.
+
+The domain caps the overlap in media frames using the selected rate and both
+durations. The adapter owns a single pull worker with at most two untimed local
+decoders. Apply ReplayGain to each input before mixing. Read ahead only near the
+seam, bound the tail by the maximum overlap and preparation margin, and allow
+one outstanding output block. Verify four times the proposed overlap against
+actual decoded frames, capped at 96 seconds of the next file at 2×. Keep at
+most 32 occurrence markers for clips shorter than an output buffer and validate
+them against the session when the queue changes. Pausing stops the clock and
+further production once the bounded buffer fills.
+
+Only the output timestamp commits the next queue occurrence. Split the mixed
+stream at equal gain and map that frame to the incoming file's elapsed position.
+Keep the wave analysis continuous while remapping its timestamp. A seek discards
+pending samples and reopens the displayed source at its own position. An edit
+invalidates an obsolete incoming source, including already queued samples.
+Close the decoder pipes and join the worker before releasing the output player.
+A replacement must preserve sample continuity, clock alignment, cancellation and
+resource bounds under changes of rate, queue, audio processing and endpoint.
+
 ## Volume preferences
 
 PlaybackController owns a PlaybackVolume instance for the current and last nonzero levels.
@@ -69,11 +99,12 @@ or retirement. Playback continues during a preference write failure.
 `PlaybackSession` owns queue policy. For automatic transitions it may prepare one successor
 on the current backend. The native playlist mirrors only that decision. Edits invalidate the
 occurrence token, including when two entries point to the same file. The adapter confirms
-the incoming token after playback restarts before the session advances its cursor and
-listening history. A missing, failed or stale preparation returns control to normal queue
-selection. Explicit selections still join the previous backend before opening a new one.
+the incoming token at the native playback restart or the mixed output's crossover.
+Only then does the session advance its cursor and listening history. A missing,
+failed or stale preparation returns control to normal queue selection. A pending
+order change cannot persist the old playing source with the new queue.
 
-`PlaybackAudio` owns the global rate, pitch, loudness, preferred output and equalizer
+`PlaybackAudio` owns the global rate, pitch, crossfade, loudness, preferred output and equalizer
 preferences. The effective output determines the calibration and optional per-device EQ.
 The controller serializes their application with seek, pause and replacement. Media time
 remains authoritative. Only interpolation between samples and conversion of output latency

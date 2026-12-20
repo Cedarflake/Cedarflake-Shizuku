@@ -109,6 +109,92 @@ void main() {
     },
   );
   testWidgets(
+    'crossfade advances on audible overlap and reuses the output for IMA and PCM',
+    (tester) async {
+      final dir = await Directory.systemTemp.createTemp('shizuku-overlap-');
+      addTearDown(() => dir.delete(recursive: true));
+      final recording = await File(p.join(dir.path, '录音.wav'))
+          .writeAsBytes(silentImaWave());
+      final pcm = await File(p.join(dir.path, 'second.wav'))
+          .writeAsBytes(silentWav(seconds: 4, sampleRate: 44100));
+      final clip = await File(p.join(dir.path, 'clip.wav'))
+          .writeAsBytes(shortWav());
+      final short = PlaybackTrack(path: clip.path, title: 'Clip');
+      // STREAMINFO claims one second, but all three seconds are decodable.
+      final bytes = await File('test/fixtures/audio_metadata/tagged.flac')
+          .readAsBytes();
+      ByteData.sublistView(bytes).setUint32(22, 48000);
+      final copy = await File(p.join(dir.path, 'short-tag.flac'))
+          .writeAsBytes(bytes);
+      final corrected = PlaybackTrack(
+        path: copy.path,
+        title: 'Measured',
+        measuredDuration: const Duration(seconds: 3),
+      );
+      final a = PlaybackTrack(path: recording.path, title: 'A');
+      final b = PlaybackTrack(path: pcm.path, title: 'B');
+      var opened = 0;
+      final player = PlaybackController(() {
+        opened++;
+        return _createBackend();
+      }, initialVolume: 0);
+      final session = PlaybackSession(player);
+      Duration? atHandoff;
+      final visits = <int>[];
+      player.addListener(() {
+        final index = session.currentIndex;
+        if (index != null && visits.lastOrNull != index) visits.add(index);
+        if (index == 1) {
+          atHandoff ??= player.snapshot.position;
+        }
+      });
+      try {
+        player.audio.setCrossfade(enabled: true);
+        await session.playCollection(
+          () async => [a, b, a, short, short, corrected],
+          selected: a,
+        );
+        await until(() => player.snapshot.phase == PlaybackPhase.playing);
+        expect(player.snapshot.track, a);
+        await player.seek(const Duration(milliseconds: 2500));
+        await until(() => session.currentIndex == 1);
+        // The shorter recording lasts four seconds. Its one-second fade
+        // changes the visible occurrence halfway through the overlap.
+        expect(
+          atHandoff,
+          greaterThanOrEqualTo(const Duration(milliseconds: 490)),
+        );
+        expect(atHandoff, lessThan(const Duration(seconds: 1)));
+        await session.next();
+        await until(() => session.currentIndex == 2);
+        expect(player.snapshot.track, a);
+        // Both short occurrences fit inside one output buffer. Neither can
+        // close the stream before the next decoder has been requested.
+        await player.seek(const Duration(milliseconds: 3100));
+        await until(() => session.currentIndex == 5);
+        expect(visits, [0, 1, 2, 3, 4, 5]);
+        expect(opened, 1);
+        expect(session.snapshot.failedIds, isEmpty);
+        await player.seek(const Duration(seconds: 2));
+        await until(
+          () =>
+              player.snapshot.phase == PlaybackPhase.playing &&
+              player.snapshot.position > const Duration(milliseconds: 2150),
+        );
+        await player.seekBy(const Duration(seconds: 15));
+        await until(() => player.snapshot.phase == PlaybackPhase.completed);
+        expect(player.snapshot.failure, isNull);
+        await session.togglePlaying();
+        await until(() => player.snapshot.phase == PlaybackPhase.playing);
+        expect(player.snapshot.position, lessThan(const Duration(seconds: 1)));
+      } finally {
+        await session.retire();
+        session.dispose();
+        player.dispose();
+      }
+    },
+  );
+  testWidgets(
     'paused session resumes at the saved time through the transport',
     (tester) async {
       final scratch = await Directory.systemTemp.createTemp('shizuku-resume-');
@@ -182,6 +268,17 @@ void main() {
         (playback.snapshot.position - position).abs(),
         lessThan(const Duration(milliseconds: 350)),
       );
+      final pausedAt = playback.snapshot.position;
+      await tester.tap(find.byKey(const ValueKey('settings')).hitTestable());
+      await tester.pumpAndSettle();
+      final fade = find.byKey(const ValueKey('crossfade-enabled'));
+      await tester.ensureVisible(fade);
+      await tester.pumpAndSettle();
+      await tester.tap(fade);
+      await tester.pumpAndSettle();
+      expect(playback.audio.crossfade.enabled, isTrue);
+      expect(playback.snapshot.phase, PlaybackPhase.paused);
+      expect(playback.snapshot.position, pausedAt);
       final heart = find
           .byKey(const ValueKey('playback-favorite'))
           .hitTestable();
@@ -284,7 +381,9 @@ void main() {
         });
         try {
           await backend.setVolume(0);
-          await backend.open(file.path);
+          await backend.open(
+            PlaybackTrack(path: file.path, title: p.basename(file.path)),
+          );
           await until(() => duration > Duration.zero);
           await backend.setPlaying(true);
           await until(() => playing);
@@ -330,7 +429,7 @@ void main() {
       try {
         await broken.setVolume(0);
         await expectLater(
-          broken.open(invalid.path),
+          broken.open(PlaybackTrack(path: invalid.path, title: 'Invalid')),
           throwsA(isA<PlaybackBackendException>()),
         );
       } finally {

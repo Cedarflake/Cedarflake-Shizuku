@@ -29,21 +29,46 @@ class PlaybackController extends ChangeNotifier {
   bool _parkedAtEnd = false;
   PlaybackSuccessor? _successor;
   ValueChanged<PlaybackSnapshot>? _advance;
+  VoidCallback? _decline;
+  SuccessorLookup? _following;
+
+  bool get canTransition =>
+      !_inactive &&
+      _loadedGeneration == _generation &&
+      _wantPlaying &&
+      _phase == PlaybackPhase.playing &&
+      _seek == null &&
+      audio.crossfade.enabled &&
+      _backend is MixedPlaybackBackend &&
+      (_backend as MixedPlaybackBackend).canTransition;
 
   void prepare(
     PlaybackSuccessor? next,
-    ValueChanged<PlaybackSnapshot> onAdvance,
-  ) {
-    if (_inactive || _successor == next) return;
+    ValueChanged<PlaybackSnapshot> onAdvance, {
+    VoidCallback? onDeclined,
+    SuccessorLookup? following,
+  }) {
+    if (_inactive) return;
+    if (_successor == next && !audio.crossfade.enabled) return;
+    _following = following;
     _successor = next;
     _advance = next == null ? null : onAdvance;
+    _decline = onDeclined;
     if (_loadedGeneration == _generation) _prepare();
   }
 
   void _prepare() {
     if (_backend case final PreparedPlaybackBackend prepared) {
+      final next = _successor;
       unawaited(
-        prepared.prepare(_successor).catchError((Object error) {
+        prepared.prepare(next, following: _following).catchError((
+          Object error,
+        ) {
+          if (!_inactive &&
+              identical(_backend, prepared) &&
+              _successor == next) {
+            _decline?.call();
+          }
           debugPrint('Unable to prepare the next track: $error');
         }),
       );
@@ -159,6 +184,8 @@ class PlaybackController extends ChangeNotifier {
     _generation++;
     _successor = null;
     _advance = null;
+    _decline = null;
+    _following = null;
     _track = track;
     _phase = PlaybackPhase.loading;
     _failure = null;
@@ -305,9 +332,16 @@ class PlaybackController extends ChangeNotifier {
             if (_inactive || generation != _generation) continue;
             if (_failure != null) break;
             _appliedOptions = options;
-            await backend.open(track.path);
+            final revision = _seekRevision;
+            final start = _seek ?? Duration.zero;
+            _completed = false;
+            await backend.open(track, start: start);
             if (_inactive || generation != _generation) continue;
             if (_failure != null) break;
+            if (revision == _seekRevision && _seek != null) {
+              _position = _clampPosition(start);
+              _seek = null;
+            }
             _loadedGeneration = generation;
             _updateReadyPhase();
             if (_successor != null) _prepare();
@@ -315,6 +349,19 @@ class PlaybackController extends ChangeNotifier {
           final backend = _backend!;
           if (_failure != null) break;
           final options = audio.options;
+          if (backend case MixedPlaybackBackend output
+              when output.mixing != options.crossfade.enabled) {
+            if ((_completed || _parkedAtEnd) && _seek == null) {
+              // Delay switching the output until replay or a seek. Configuring
+              // a fresh mixer on a parked file would leave it without a source.
+              _appliedOptions = options;
+            } else {
+              _seek ??= _position;
+              _seekRevision++;
+              _generation++;
+              continue;
+            }
+          }
           if (_appliedOptions != options) {
             await backend.configure(options);
             if (_inactive || generation != _generation) continue;
@@ -332,9 +379,7 @@ class PlaybackController extends ChangeNotifier {
           if (_seek case final target?) {
             final revision = _seekRevision;
             _completed = false;
-            final destination = _duration > Duration.zero && target > _duration
-                ? _duration
-                : target;
+            final destination = _clampPosition(target);
             await backend.seek(destination);
             if (_inactive || generation != _generation) continue;
             if (_failure != null) break;
@@ -396,11 +441,18 @@ class PlaybackController extends ChangeNotifier {
     }
   }
 
+  Duration _clampPosition(Duration target) =>
+      _duration > Duration.zero && target > _duration ? _duration : target;
+
   void _receive(PlaybackUpdate update, int generation) {
     if (_inactive || generation != _generation || _failure != null) return;
     if (update.failure case final failure?) {
       _fail(failure);
       unawaited(_schedule());
+      return;
+    }
+    if (update.rejected case final rejected?) {
+      if (_successor == rejected) _decline?.call();
       return;
     }
     if (update.advanced case final next?) {
@@ -409,6 +461,7 @@ class PlaybackController extends ChangeNotifier {
       final handoff = _advance!;
       _successor = null;
       _advance = null;
+      _decline = null;
       _track = next.track;
       _completed = false;
       _parkedAtEnd = false;
@@ -420,7 +473,7 @@ class PlaybackController extends ChangeNotifier {
       _seekable = update.seekable ?? false;
       _playing = update.playing ?? _wantPlaying;
       _buffering = update.buffering ?? false;
-      _dynamics.value = null;
+      if (!audio.crossfade.enabled) _dynamics.value = null;
       _updateReadyPhase();
       handoff(previous);
       if (generation != _generation || _inactive) return;

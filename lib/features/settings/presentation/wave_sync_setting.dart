@@ -7,9 +7,14 @@ import 'settings_section.dart';
 import 'wave_sync_dialog.dart';
 
 class WaveSyncSetting extends StatelessWidget {
-  const WaveSyncSetting({required this.sync, super.key});
+  const WaveSyncSetting({
+    required this.sync,
+    required this.showDeviceName,
+    super.key,
+  });
 
   final WaveSyncController sync;
+  final bool showDeviceName;
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +25,9 @@ class WaveSyncSetting extends StatelessWidget {
       icon: Symbols.graphic_eq_rounded,
       title: strings.waveSync,
       subtitle: Text(
-        device?.name ?? strings.waveNoOutput,
+        showDeviceName
+            ? device?.name ?? strings.waveNoOutput
+            : strings.waveSyncByDevice,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
