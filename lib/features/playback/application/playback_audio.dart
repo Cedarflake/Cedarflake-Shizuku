@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../domain/crossfade.dart';
 import '../domain/equalizer.dart';
 import 'playback_output.dart';
 import 'wave_output.dart';
@@ -12,17 +13,21 @@ typedef AudioPreferences = ({
   double rate,
   bool preservePitch,
   LoudnessMode loudness,
+  Crossfade crossfade,
   EqualizerSettings equalizer,
   String? preferredId,
 });
 
 typedef PlaybackOptions = ({
   int sampleRate,
+  bool automaticGain,
   double rate,
   bool preservePitch,
   LoudnessMode loudness,
+  Crossfade crossfade,
   EqualizerProfile equalizer,
   String? selectedId,
+  String? effectiveId,
 });
 
 abstract interface class AudioPreferenceStore {
@@ -39,6 +44,7 @@ class PlaybackAudio extends ChangeNotifier {
     _rate = _snapRate(saved?.rate ?? 1);
     _preservePitch = saved?.preservePitch ?? true;
     _loudness = saved?.loudness ?? LoudnessMode.off;
+    _crossfade = saved?.crossfade ?? const Crossfade();
     _equalizer.value = saved?.equalizer ?? const EqualizerSettings();
     output = devices == null
         ? null
@@ -58,6 +64,8 @@ class PlaybackAudio extends ChangeNotifier {
   late double _rate;
   late bool _preservePitch;
   late LoudnessMode _loudness;
+  late Crossfade _crossfade;
+  Crossfade get crossfade => _crossfade;
   double get rate => _rate;
   bool get preservePitch => _preservePitch;
   LoudnessMode get loudness => _loudness;
@@ -68,6 +76,8 @@ class PlaybackAudio extends ChangeNotifier {
 
   PlaybackOptions get options => (
     sampleRate: _sampleRate.value,
+    automaticGain: _loudness == LoudnessMode.automatic,
+    crossfade: _crossfade,
     rate: rate,
     preservePitch: preservePitch,
     loudness: loudness == LoudnessMode.automatic
@@ -75,6 +85,7 @@ class PlaybackAudio extends ChangeNotifier {
         : loudness,
     equalizer: _equalizer.value.profileFor(_outputId.value),
     selectedId: output?.selectedId,
+    effectiveId: _outputId.value,
   );
 
   static const _minTenths = 5;
@@ -109,6 +120,20 @@ class PlaybackAudio extends ChangeNotifier {
   void setLoudness(LoudnessMode value) {
     if (_retired || value == _loudness) return;
     _loudness = value;
+    _changed();
+  }
+
+  void setCrossfade({bool? enabled, int? seconds}) {
+    if (_retired) return;
+    final next = Crossfade(
+      enabled: enabled ?? crossfade.enabled,
+      seconds: (seconds ?? crossfade.seconds).clamp(
+        Crossfade.minSeconds,
+        Crossfade.maxSeconds,
+      ),
+    );
+    if (next == _crossfade) return;
+    _crossfade = next;
     _changed();
   }
 
@@ -156,6 +181,7 @@ class PlaybackAudio extends ChangeNotifier {
         rate: _rate,
         preservePitch: _preservePitch,
         loudness: _loudness,
+        crossfade: _crossfade,
         equalizer: _equalizer.value,
         preferredId: output?.preferredId,
       ));

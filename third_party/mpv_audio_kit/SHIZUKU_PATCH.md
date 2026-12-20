@@ -55,6 +55,24 @@ and a PCM representation that fits a 32-bit RIFF length. The callback owns its
 read-only file, ACM stream and block buffers until libmpv closes the stream.
 No temporary audio, second audio device or additional redistributable is used.
 
+## PCM input for transitions
+
+[The worker reader](lib/pcm_reader.dart) uses the bundled libmpv bindings and
+the [same IMA callback](lib/src/internals/ima_wave_stream.dart) as normal playback.
+It reads one absolute local source, with secondary files and external references
+disabled. Route the [untimed PCM writer](https://github.com/mpv-player/mpv/blob/v0.42.0/audio/out/ao_pcm.c)
+to a per-decoder, single-instance [inbound pipe](lib/src/pcm/windows_pcm_pipe.dart)
+with a random name and remote clients rejected. The worker reads available whole
+stereo frames, drains buffered data at EOF, and disconnects the pipe before
+joining the decoder so a blocked writer can retire. No temporary file or extra
+audio endpoint is created.
+
+The package supplies frames to the [playback adapter](../../lib/features/playback/adapters/mix/playback_mixer.dart).
+The application owns scheduling and mixing. It feeds the result to the upstream
+[PCM source](lib/src/pcm/pcm_source.dart) on a single output player. Retire the
+reader patch if the admitted backend provides equivalent local, cancellable
+two-input playback with one mixed analysis tap and a shared clock.
+
 ## Library inspection
 
 The library worker uses `lib/library_probe.dart` to inspect absolute local paths with the same

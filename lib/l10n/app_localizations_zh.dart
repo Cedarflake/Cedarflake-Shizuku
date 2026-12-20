@@ -73,6 +73,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get outputFallback => '所选设备已断开，暂时跟随系统';
 
   @override
+  String get crossfadeTitle => '交叉淡化';
+
+  @override
+  String get crossfadeHelp => '上一首淡出时，下一首逐渐响起';
+
+  @override
+  String get crossfadeDuration => '淡化时长';
+
+  @override
   String get loudnessMode => '响度均衡';
 
   @override

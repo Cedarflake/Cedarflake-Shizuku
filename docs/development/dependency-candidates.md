@@ -56,7 +56,7 @@ and [plugin builder](https://github.com/material-foundation/flutter-packages/blo
 | R8 | Continuous playback | Backend `setGapless`, prefetch and native playlist capabilities | Reuse one native player across automatic transitions. Mirror only the session's next occurrence and qualify the audio seam separately. |
 | R8 | Audio devices | Backend device enumeration, `setAudioDevice`, `reloadAudio` and sample-rate controls | Map device state, reconnect and fallback policy to the application. Qualify actual built-in, USB and Bluetooth outputs; no custom device driver or resampler is planned. |
 | R8 | Audio processing | Backend `setReplayGain`, gain controls and typed `setAudioEffects` filters | Select processing order and parameters, persist presets and verify packaged filter support. EQ, loudness and limiting use backend DSP capabilities. |
-| R8 | Crossfade | Qualify a maintained two-input mixer or a compatible native build | The pinned Windows library includes `afade` and `alimiter` but lacks `acrossfade`, `amix` and `amerge`. Multiple players share the same filter tap. Require a mixed signal for the waveform, a shared clock, limiting and joined cancellation before exposing the option. |
+| R8 | Crossfade | Existing libmpv PCM writer and `mpv_audio_kit` live input | [ADR 0004](../architecture/0004-basic-playback.md#overlap-output) owns the bounded two-input mix and one timed output. |
 | R9 | Packaging and qualification | Flutter/Windows build tooling, established packaging such as the `msix` candidate, and applicable Ame release procedures | Configure product identity, notices, migrations and package checks; select the distribution format in this stage. No custom installer or updater is planned. |
 
 ## Evidence and remaining choices
@@ -84,7 +84,7 @@ and [plugin builder](https://github.com/material-foundation/flutter-packages/blo
   document whole-string parsing. The application still needs local file admission, Windows path
   resolution, text encoding and export. Reuse Dart's line splitter, codecs and the existing path
   library for this limited format.
-- The crossfade path remains open for R8. Qualify lifecycle and mixing together.
+- The [R8 plan](../plans/r8-advanced-audio.md#transition-work) covers the pinned filter gap, alternatives and output qualification.
 
 ## Selection boundary
 

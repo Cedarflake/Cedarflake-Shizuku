@@ -14,6 +14,7 @@ import 'build_mode.dart';
 import 'core_events.dart';
 import 'event_decoder.dart';
 import 'event_logic.dart';
+import 'ima_wave_stream.dart';
 import 'libmpv_requirements.dart';
 import 'native_memory.dart';
 import 'native_reader.dart';

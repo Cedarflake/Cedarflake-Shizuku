@@ -168,8 +168,15 @@ Use gapless playback by default. Crossfade is opt-in in playback preferences,
 with a 1–12 second range and a 5 second default. Use equal-power fades, keep
 consecutive album tracks and single-track repeats gapless, and use a short
 transition of about 300 ms for manual switches while playing. Never fade a
-paused switch. Transition artwork and colors together, change metadata and
-lyrics at the crossover, and follow the mixed audio for the wave.
+paused switch. Durations are elapsed listening time, including at non-default
+rates. Limit each overlap to a quarter of the shorter track's playing time.
+
+Change the displayed track, queue cursor, lyrics and Windows metadata at the
+equal-gain point. Transition artwork and colors together and use the mixed audio
+for the wave. Before that point, Next finishes the handoff without restarting
+the incoming track. After it, Next selects the following entry. Pause freezes
+both inputs. A seek or restart uses the displayed track and its own position.
+A failed preparation leaves the outgoing track intact for normal queue recovery.
 
 Follow the system output by default. If the chosen output disappears, continue
 through the system default and return when the chosen device reconnects. Keep

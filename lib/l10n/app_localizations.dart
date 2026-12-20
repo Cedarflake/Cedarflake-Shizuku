@@ -217,6 +217,24 @@ abstract class AppLocalizations {
   /// **'所选设备已断开，暂时跟随系统'**
   String get outputFallback;
 
+  /// No description provided for @crossfadeTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'交叉淡化'**
+  String get crossfadeTitle;
+
+  /// No description provided for @crossfadeHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一首淡出时，下一首逐渐响起'**
+  String get crossfadeHelp;
+
+  /// No description provided for @crossfadeDuration.
+  ///
+  /// In zh, this message translates to:
+  /// **'淡化时长'**
+  String get crossfadeDuration;
+
   /// No description provided for @loudnessMode.
   ///
   /// In zh, this message translates to:

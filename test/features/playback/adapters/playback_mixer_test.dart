@@ -1,0 +1,101 @@
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:cedarflake_shizuku/features/playback/adapters/mix/mix_worker.dart';
+import 'package:cedarflake_shizuku/features/playback/domain/crossfade.dart';
+import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mpv_audio_kit/mpv_audio_kit.dart' show ReplayGain;
+import 'package:path/path.dart' as p;
+
+import '../../../support/silent_wav.dart';
+
+// Offline channel markers only. An output device must never receive these.
+Future<PlaybackTrack> _marker(Directory root, {required bool left}) async {
+  final rate = left ? 48000 : 44100;
+  final length = left ? 4 : 2;
+  final bytes = silentWav(seconds: length, sampleRate: rate, channels: 2);
+  final data = ByteData.sublistView(bytes);
+  for (var offset = left ? 44 : 46; offset < bytes.length; offset += 4) {
+    data.setInt16(offset, 8192, Endian.little);
+  }
+  final name = left ? 'a.wav' : 'b.wav';
+  final file = await File(p.join(root.path, name)).writeAsBytes(bytes);
+  return PlaybackTrack(path: file.path, title: name);
+}
+
+void main() {
+  for (final (reason, continuous, slowDown) in [
+    ('continuous entries preserve every decoded frame', true, false),
+    (
+      'different sample rates share an equal-power overlap and one pivot',
+      false,
+      false,
+    ),
+    (
+      'slowing down during the overlap preserves the remaining listening time',
+      false,
+      true,
+    ),
+  ]) {
+    test(reason, () async {
+      final root = await Directory.systemTemp.createTemp('shizuku-markers-');
+      addTearDown(() => root.delete(recursive: true));
+      final a = await _marker(root, left: true);
+      final b = await _marker(root, left: false);
+      final worker = await MixWorker.open(a, Duration.zero, (
+        fade: const Crossfade(enabled: true),
+        rate: 1.0,
+        gain: ReplayGain.no,
+      ), (id) => fail('Unexpected rejection of occurrence $id'));
+      addTearDown(worker.close);
+      worker.prepare(0, (
+        token: 1,
+        track: b,
+        continuous: continuous,
+        manual: false,
+        gain: ReplayGain.no,
+      ));
+      var total = 0;
+      var mixed = 0;
+      int? changedAt;
+      var worst = 0.0;
+      (int, int)? handoff;
+      while (true) {
+        final block = await worker.read();
+        if (block == null) break;
+        if (block.token == 1) handoff ??= (total, block.cursor);
+        final samples = block.samples;
+        for (var i = 0; i < samples.length; i += 2) {
+          final l = samples[i];
+          final r = samples[i + 1];
+          if (l > 0 && r > 0) mixed++;
+          worst = math.max(worst, (l * l + r * r - .0625).abs());
+        }
+        if (slowDown && mixed >= 4800 && changedAt == null) {
+          changedAt = mixed;
+          worker.configure((
+            fade: const Crossfade(enabled: true),
+            rate: .5,
+            gain: ReplayGain.no,
+          ));
+        }
+        total += samples.length ~/ 2;
+        if (total > 6 * 48000) fail('Unbounded read');
+      }
+      // Two seconds cap the overlap at 0.5 s. The audible cursor
+      // changes 0.25 s into B. Resampling must not add a gap or a click.
+      if (slowDown) {
+        final normal = changedAt!;
+        expect(normal + (mixed - normal) * 2, closeTo(24000, 1));
+        expect(total, 264000);
+      } else {
+        expect(total, continuous ? 288000 : 264000);
+        expect(mixed, continuous ? 0 : 24000);
+        expect(handoff, continuous ? (192000, 0) : (180000, 12000));
+      }
+      expect(worst, lessThan(.0001));
+    }, skip: !Platform.isWindows);
+  }
+}

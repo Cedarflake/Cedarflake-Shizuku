@@ -45,6 +45,8 @@ class PlaybackSession extends ChangeNotifier {
   Set<int> _failedView = const {};
   QueueSnapshot _snapshot = const QueueSnapshot();
   QueueEntry? _active;
+  ({QueueEntry entry, int? historyLimit})? _manualNext;
+  bool _replacingOrder = false;
   int? _lastVisitedId;
   int? _retryId;
   int _detachedNextIndex = 0;
@@ -82,7 +84,9 @@ class PlaybackSession extends ChangeNotifier {
 
   PlaybackCheckpoint? checkpoint() {
     // Mode changes or a pending collection read cannot replace an unread queue.
-    if (_temporary || isRetiring || !_hasQueueState) return null;
+    if (_temporary || _replacingOrder || isRetiring || !_hasQueueState) {
+      return null;
+    }
     final state = playback.snapshot;
     if (!identical(_active?.track, state.track)) return null;
     return (
@@ -253,7 +257,10 @@ class PlaybackSession extends ChangeNotifier {
 
   Future<void> next() {
     if (isRetiring) return Future<void>.value();
-    final entry = _nextEntry();
+    final pending = _manualNext?.entry;
+    final entry = _nextEntry(
+      after: pending == null ? null : _indices[pending.id],
+    );
     if (entry == null) return Future<void>.value();
     _cancelLoad();
     return _select(entry);
@@ -262,13 +269,16 @@ class PlaybackSession extends ChangeNotifier {
   Future<void> previous() {
     final target = _previous;
     if (isRetiring || target == null) return Future<void>.value();
-    while (_history.length > target.keep) {
+    _cancelLoad();
+    return _select(target.entry, historyLimit: target.keep);
+  }
+
+  void _commitPrevious(int? limit) {
+    if (limit == null) return;
+    while (_history.length > limit) {
       _history.removeLast();
     }
-    // Count the new selection only once the backend reports playback.
     _lastVisitedId = null;
-    _cancelLoad();
-    return _select(target.entry);
   }
 
   Future<void> retry() {
@@ -442,7 +452,11 @@ class PlaybackSession extends ChangeNotifier {
     _baseOrder
       ..clear()
       ..addAll(_entries.map((entry) => entry.id));
-    _active = null;
+    if (!playback.canTransition) _active = null;
+    // Until the new selection is audible the cursor still belongs to the old
+    // order, possibly to a temporary file opened outside the library.
+    _replacingOrder = _active != null;
+    _manualNext = null;
     _history.clear();
     _priority.clear();
     _failed.clear();
@@ -458,6 +472,8 @@ class PlaybackSession extends ChangeNotifier {
     bool automatic = false,
     bool rearrange = false,
     bool resume = false,
+    bool allowMix = true,
+    int? historyLimit,
   }) {
     _resuming = resume;
     final revision = ++_selectionRevision;
@@ -478,6 +494,28 @@ class PlaybackSession extends ChangeNotifier {
         _order = PlaybackOrder(List.unmodifiable(_entries), _order.baseOrder);
       }
     }
+    _manualNext = null;
+    if (allowMix &&
+        !automatic &&
+        !resume &&
+        !entry.track.unavailable &&
+        _active != null &&
+        _active!.id != entry.id &&
+        playback.canTransition) {
+      _manualNext = (entry: entry, historyLimit: historyLimit);
+      _failure = null;
+      _skippedCount = 0;
+      _lastSkipped = null;
+      if (_failed.remove(entry.id)) _failedView = Set.unmodifiable(_failed);
+      if (rearrange && _shuffle) {
+        _rearrangeUpcoming(after: _indices[entry.id]);
+        _reindex();
+      }
+      _publish();
+      return Future.value();
+    }
+    _commitPrevious(historyLimit);
+    _replacingOrder = false;
     _active = entry;
     _visited = false;
     _terminalHandled = false;
@@ -509,6 +547,11 @@ class PlaybackSession extends ChangeNotifier {
     if (isRetiring || _active == null) return;
     final state = playback.snapshot;
     if (!identical(state.track, _active!.track)) return;
+    if (_manualNext != null &&
+        (state.pendingSeek != null || !playback.audio.crossfade.enabled)) {
+      _manualNext = null;
+      _prepareSuccessor();
+    }
     if (_meter.observe(state) case final event?) onListened?.call(event);
     if (state.phase == PlaybackPhase.playing && !_visited) {
       _resuming = false;
@@ -578,8 +621,8 @@ class PlaybackSession extends ChangeNotifier {
     unawaited(_select(entry, automatic: true));
   }
 
-  QueueEntry? _nextEntry() {
-    final start = _upcomingStart;
+  QueueEntry? _nextEntry({int? after}) {
+    final start = after == null ? _upcomingStart : after + 1;
     for (var i = start; i < _entries.length; i++) {
       if (!_failed.contains(_entries[i].id)) return _entries[i];
     }
@@ -609,8 +652,8 @@ class PlaybackSession extends ChangeNotifier {
     return null;
   }
 
-  void _rearrangeUpcoming() {
-    final start = _upcomingStart;
+  void _rearrangeUpcoming({int? after}) {
+    final start = after == null ? _upcomingStart : after + 1;
     final upcoming = _entries.sublist(start);
     final pinned = upcoming
         .where((entry) => _priority.contains(entry.id))
@@ -658,40 +701,88 @@ class PlaybackSession extends ChangeNotifier {
     _observePlayback();
   }
 
+  bool _inAlbum(int index, PlaybackTrack track) =>
+      (index > 0 && track.continuesAlbum(_entries[index - 1].track)) ||
+      (index + 1 < _entries.length &&
+          _entries[index + 1].track.continuesAlbum(track));
+
+  PlaybackSuccessor? _candidate(
+    QueueEntry active,
+    QueueEntry? next, {
+    bool manual = false,
+  }) {
+    if (isRetiring || _loading || next == null) return null;
+    final track = resolveTrack?.call(next.track) ?? next.track;
+    if (track.unavailable && !manual) return null;
+    final index = _indices[next.id];
+    return (
+      entryId: next.id,
+      track: track,
+      continuous: next.id == active.id || track.continuesAlbum(active.track),
+      manual: manual,
+      album: !_shuffle && index != null && _inAlbum(index, track),
+    );
+  }
+
+  PlaybackSuccessor? _following(PlaybackSuccessor after) {
+    final index = _indices[after.entryId];
+    if (index == null) return null;
+    final active = QueueEntry(id: after.entryId, track: after.track);
+    return _candidate(
+      active,
+      _repeat == PlaybackRepeatMode.one ? active : _nextEntry(after: index),
+    );
+  }
+
   void _prepareSuccessor() {
     if (isRetiring || _active == null) return;
     final index = currentIndex;
     final active = _active!;
-    final next = _repeat == PlaybackRepeatMode.one && index != null
-        ? active
-        : _nextEntry();
-    final album =
-        !_shuffle &&
-        index != null &&
-        ((index > 0 &&
-                active.track.continuesAlbum(_entries[index - 1].track)) ||
-            (index + 1 < _entries.length &&
-                _entries[index + 1].track.continuesAlbum(active.track)));
-    playback.audio.setAlbumPlayback(album);
-    PlaybackSuccessor? prepared;
-    if (!_loading && next != null) {
-      final track = resolveTrack?.call(next.track) ?? next.track;
-      if (!track.unavailable) prepared = (entryId: next.id, track: track);
+    if (_manualNext != null && !_indices.containsKey(_manualNext!.entry.id)) {
+      _manualNext = null;
     }
-    playback.prepare(prepared, (previous) {
-      if (prepared != null) _acceptSuccessor(prepared, previous);
-    });
+    final manual = _manualNext?.entry;
+    final next =
+        manual ??
+        (_repeat == PlaybackRepeatMode.one && index != null
+            ? active
+            : _nextEntry());
+    final album = !_shuffle && index != null && _inAlbum(index, active.track);
+    playback.audio.setAlbumPlayback(album);
+    final prepared = _candidate(active, next, manual: manual != null);
+    playback.prepare(
+      prepared,
+      (previous) {
+        if (prepared != null) _acceptSuccessor(prepared, previous);
+      },
+      following: _following,
+      onDeclined: manual == null
+          ? null
+          : () {
+              if (isRetiring || _manualNext?.entry != manual) return;
+              unawaited(
+                _select(
+                  manual,
+                  allowMix: false,
+                  historyLimit: _manualNext?.historyLimit,
+                ),
+              );
+            },
+    );
   }
 
   void _acceptSuccessor(PlaybackSuccessor next, PlaybackSnapshot previous) {
     if (isRetiring) return;
     final index = _indices[next.entryId];
     if (index == null) return;
+    _commitPrevious(_manualNext?.historyLimit);
+    _manualNext = null;
+    _replacingOrder = false;
     final completed = PlaybackSnapshot(
       track: previous.track,
       duration: previous.duration,
-      position: previous.duration,
-      phase: PlaybackPhase.completed,
+      position: next.manual ? previous.position : previous.duration,
+      phase: next.manual ? PlaybackPhase.paused : PlaybackPhase.completed,
     );
     if (_meter.observe(completed) case final event?) onListened?.call(event);
     _meter.start();

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cedarflake_shizuku/features/playback/application/playback_backend.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_audio.dart';
+import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
 
 class FakePlaybackBackend implements PlaybackBackend {
   final events = StreamController<PlaybackUpdate>.broadcast(sync: true);
@@ -30,8 +31,11 @@ class FakePlaybackBackend implements PlaybackBackend {
   @override
   Stream<PlaybackUpdate> get updates => events.stream;
   @override
-  Future<void> open(String path) async {
-    opened.add(path);
+  Future<void> open(
+    PlaybackTrack track, {
+    Duration start = Duration.zero,
+  }) async {
+    opened.add(track.path);
     await onOpen?.call();
     events.add(
       const PlaybackUpdate(
@@ -40,6 +44,7 @@ class FakePlaybackBackend implements PlaybackBackend {
         playing: false,
       ),
     );
+    if (start > Duration.zero) await seek(start);
   }
 
   @override

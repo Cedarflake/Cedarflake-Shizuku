@@ -9,6 +9,7 @@ import '../application/playback_backend.dart';
 import '../domain/playback_dynamics.dart';
 import '../domain/playback_state.dart';
 import 'local_audio_resources.dart';
+import 'mix/mpv_mix_stream.dart';
 import 'mpv_audio_processing.dart';
 import 'mpv_playback_dynamics.dart';
 import 'mpv_prepared_queue.dart';
@@ -17,6 +18,7 @@ class MpvPlaybackBackend
     implements
         PlaybackBackend,
         PlaybackDynamicsSource,
+        MixedPlaybackBackend,
         PreparedPlaybackBackend {
   MpvPlaybackBackend._()
     : _player = mpv.Player(
@@ -38,29 +40,39 @@ class MpvPlaybackBackend
           _failOpen(PlaybackFailure.output);
         }
       }),
-      _player.stream.position.listen(
-        (value) => _emit(PlaybackUpdate(position: value)),
-      ),
+      _player.stream.position.listen((value) {
+        if (_mix case final mix?) {
+          mix.onPosition(value);
+        } else {
+          _emit(PlaybackUpdate(position: value));
+        }
+      }),
       _player.stream.duration.listen((value) {
+        if (mixing) return;
         _emit(PlaybackUpdate(duration: value));
         _checkReady();
       }),
-      _player.stream.seekable.listen(
-        (value) => _emit(PlaybackUpdate(seekable: value)),
-      ),
+      _player.stream.seekable.listen((value) {
+        if (!mixing) _emit(PlaybackUpdate(seekable: value));
+      }),
       _player.stream.buffering.listen(
         (value) => _emit(PlaybackUpdate(buffering: value)),
       ),
       _player.stream.completed.listen((value) {
+        if (_mix case final mix?) {
+          if (value) mix.completed();
+          return;
+        }
         // A very short final entry can park before its first restart.
         if (value) _queue.restarted();
         _emit(PlaybackUpdate(completed: value));
       }),
       _player.stream.playbackState.listen((_) => _checkReady()),
-      _player.stream.playing.listen(
-        (value) => _emit(PlaybackUpdate(playing: value)),
-      ),
+      _player.stream.playing.listen((value) {
+        if (_mix?.ready ?? true) _emit(PlaybackUpdate(playing: value));
+      }),
       _player.stream.endFile.listen((event) {
+        if (mixing && event.reachedNaturalEnd) return;
         if (event.reachedNaturalEnd) {
           _queue.ended();
         } else if (event.error < 0) {
@@ -110,20 +122,39 @@ class MpvPlaybackBackend
   final mpv.Player _player;
   late final _processing = MpvAudioProcessing(_player);
   late final _queue = MpvPreparedQueue(_player, _handoff, _failOpen);
-  late String _activePath;
+  late PlaybackTrack _activeTrack;
+
+  MpvMixStream? _mix;
+  @override
+  bool get mixing => _mix != null;
+  @override
+  bool get canTransition => _mix?.canTransition ?? false;
 
   @override
-  Future<void> configure(PlaybackOptions options) =>
-      _command(() => _processing.apply(options));
+  Future<void> configure(PlaybackOptions options) => _command(() async {
+    await _processing.apply(options);
+    if (options.crossfade.enabled && _mix == null) {
+      await _player.setRawProperty('cache', 'no');
+      await _player.setRawProperty('demuxer-readahead-secs', '0');
+      _mix = MpvMixStream(_player, options, _emit, () => _dynamics?.reset());
+    } else {
+      _mix?.configure(options);
+    }
+  });
 
   @override
-  Future<void> prepare(PlaybackSuccessor? successor) =>
+  Future<void> prepare(
+    PlaybackSuccessor? successor, {
+    SuccessorLookup? following,
+  }) =>
+      _mix?.prepare(successor, following: following) ??
       _queue.prepare(successor);
 
   MpvPlaybackDynamics? _dynamics;
   @override
   Stream<PlaybackDynamics> get dynamics =>
-      _dynamics?.stream ?? const Stream.empty();
+      _dynamics?.stream.map((value) => _mix?.remap(value) ?? value) ??
+      const Stream.empty();
   final _updates = StreamController<PlaybackUpdate>.broadcast();
   final List<StreamSubscription<Object?>> _subscriptions = [];
   Completer<void>? _opened;
@@ -149,7 +180,7 @@ class MpvPlaybackBackend
       );
       return;
     }
-    _activePath = next.track.path;
+    _activeTrack = next.track;
     final state = _player.state.playback;
     _emit(
       PlaybackUpdate(
@@ -183,11 +214,22 @@ class MpvPlaybackBackend
   }
 
   @override
-  Future<void> open(String path) async {
+  Future<void> open(
+    PlaybackTrack track, {
+    Duration start = Duration.zero,
+  }) async {
+    final path = track.path;
     if (!await File(path).exists()) {
       throw const PlaybackBackendException(PlaybackFailure.missingFile);
     }
-    _activePath = path;
+    _activeTrack = track;
+    if (_mix case final mix?) {
+      await _command(() async {
+        await _player.setRawProperty('audio-fallback-to-null', 'no');
+        await mix.open(track, start: start);
+      });
+      return;
+    }
     _opened = Completer<void>();
     _opened!.future.ignore();
     await _command(() async {
@@ -200,6 +242,11 @@ class MpvPlaybackBackend
       await _player.open(mpv.Media(uri), play: false);
       _checkReady();
       await _opened!.future;
+      if (start > Duration.zero) {
+        final length =
+            track.measuredDuration ?? _player.state.playback.duration;
+        await _seek(start > length ? length : start);
+      }
       _emit(
         PlaybackUpdate(
           duration: _player.state.playback.duration,
@@ -223,8 +270,11 @@ class MpvPlaybackBackend
   }
 
   @override
-  Future<void> setPlaying(bool playing) =>
-      _command(playing ? _player.play : _player.pause);
+  Future<void> setPlaying(bool playing) => _command(
+    () =>
+        _mix?.setPlaying(playing) ??
+        (playing ? _player.play() : _player.pause()),
+  );
 
   @override
   Future<void> setVolume(double volume) =>
@@ -232,6 +282,10 @@ class MpvPlaybackBackend
 
   @override
   Future<void> seek(Duration position) => _command(() async {
+    if (_mix case final mix?) {
+      await mix.seek(position);
+      return;
+    }
     final state = _player.state.playback;
     if (!_queue.crossing &&
         (state.position - position).abs() < const Duration(milliseconds: 10)) {
@@ -239,7 +293,7 @@ class MpvPlaybackBackend
     }
     try {
       final reopen = await _queue.beginSeek();
-      if (reopen) await open(_activePath);
+      if (reopen) await open(_activeTrack);
       if (!reopen || position != Duration.zero) await _seek(position);
       if (reopen && state.playWhenReady) await _player.play();
     } finally {
@@ -282,6 +336,7 @@ class MpvPlaybackBackend
           const PlaybackBackendException(PlaybackFailure.unavailable),
         );
       }
+      await _mix?.close();
       await _player.dispose();
       await pending;
       await _updates.close();
