@@ -1,0 +1,129 @@
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:bass_bpm/bass_bpm.dart';
+import 'package:cedarflake_shizuku/features/playback/adapters/mpv_tempo_analyzer.dart';
+import 'package:crypto/crypto.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'native decoding detects tempo and invalidates replaced-file estimates',
+    () async {
+      final root = await Directory.systemTemp.createTemp('shizuku-tempo-test-');
+      final scratch = await Directory('${root.path}/analysis').create();
+      final source = File('${root.path}/pulse.wav');
+      var allowed = false;
+      final analyzer = MpvTempoAnalyzer(
+        temporaryDirectory: scratch,
+        canAnalyze: () => allowed,
+      );
+      try {
+        await source.writeAsBytes(_wave(90, secondBpm: 140));
+        final original = sha256.convert(await source.readAsBytes());
+        expect(await _analyze(analyzer, source.path), isNull);
+        expect(await scratch.list().toList(), isEmpty);
+        allowed = true;
+        final first = await _analyze(analyzer, source.path);
+        expect(first, closeTo(90, 2));
+        expect(await _analyze(analyzer, source.path), first);
+        expect(
+          await _analyze(
+            analyzer,
+            source.path,
+            start: const Duration(seconds: 24),
+          ),
+          closeTo(140, 3),
+        );
+        expect(await _analyze(analyzer, source.path), first);
+        expect(sha256.convert(await source.readAsBytes()), original);
+        await source.writeAsBytes(_wave(120));
+        await source.setLastModified(
+          DateTime.now().add(const Duration(seconds: 1)),
+        );
+        expect(await _analyze(analyzer, source.path), closeTo(120, 3));
+        expect(await scratch.list().toList(), isEmpty);
+      } finally {
+        await root.delete(recursive: true);
+      }
+    },
+  );
+
+  test('silence, unreadable input and cancellation recover without artifacts', () async {
+    final root = await Directory.systemTemp.createTemp('shizuku-tempo-test-');
+    final scratch = await Directory('${root.path}/analysis').create();
+    final source = File('${root.path}/silent.wav');
+    final analyzer = MpvTempoAnalyzer(temporaryDirectory: scratch);
+    try {
+      await source.writeAsBytes(_wave(null));
+      final cancelled = analyzer.analyze(
+        source.path,
+        start: Duration.zero,
+        length: const Duration(seconds: 12),
+      );
+      cancelled.cancel();
+      expect(await cancelled.result, isNull);
+      expect(await _analyze(analyzer, source.path), isNull);
+      expect(await _analyze(analyzer, '${root.path}/missing.wav'), isNull);
+      final invalid = await File('${root.path}/invalid.flac')
+          .writeAsString('invalid');
+      expect(await _analyze(analyzer, invalid.path), isNull);
+      expect(await scratch.list().toList(), isEmpty);
+
+      expect(
+        () => analyzeMono(Float32List(22050 * 10)..[0] = double.nan),
+        throwsArgumentError,
+      );
+      // A rejected input must not retain the no-sound device or native stream.
+      expect(analyzeMono(Float32List(22050 * 10)), isNull);
+    } finally {
+      await root.delete(recursive: true);
+    }
+  });
+}
+
+Future<double?> _analyze(
+  MpvTempoAnalyzer analyzer,
+  String path, {
+  Duration start = Duration.zero,
+}) => analyzer
+    .analyze(path, start: start, length: const Duration(seconds: 12))
+    .result
+    .then((estimate) => estimate?.bpm);
+
+Uint8List _wave(double? bpm, {double? secondBpm}) {
+  const rate = 22050;
+  final frames = rate * (secondBpm == null ? 20 : 40);
+  final bytes = ByteData(44 + frames * 2);
+  void text(int offset, String value) {
+    for (var i = 0; i < value.length; i++) {
+      bytes.setUint8(offset + i, value.codeUnitAt(i));
+    }
+  }
+
+  text(0, 'RIFF');
+  bytes.setUint32(4, bytes.lengthInBytes - 8, Endian.little);
+  text(8, 'WAVEfmt ');
+  bytes.setUint32(16, 16, Endian.little);
+  bytes.setUint16(20, 1, Endian.little);
+  bytes.setUint16(22, 1, Endian.little);
+  bytes.setUint32(24, rate, Endian.little);
+  bytes.setUint32(28, rate * 2, Endian.little);
+  bytes.setUint16(32, 2, Endian.little);
+  bytes.setUint16(34, 16, Endian.little);
+  text(36, 'data');
+  bytes.setUint32(40, frames * 2, Endian.little);
+  if (bpm != null) {
+    for (var i = 0; i < frames; i++) {
+      final seconds = i / rate;
+      final tempo = seconds >= 20 ? secondBpm ?? bpm : bpm;
+      final beat = (seconds % 20) % (60 / tempo);
+      final sample = math.sin(2 * math.pi * 160 * beat) * math.exp(-beat * 45);
+      bytes.setInt16(44 + i * 2, (sample * 24000).round(), Endian.little);
+    }
+  }
+  return bytes.buffer.asUint8List();
+}

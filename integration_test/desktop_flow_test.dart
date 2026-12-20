@@ -27,7 +27,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nativeapi/nativeapi.dart' as native;
 import 'package:window_manager/window_manager.dart' as desktop;
 
-import 'window_shell_test.dart' show pumpUntil;
+import 'support/window_waits.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -118,7 +118,7 @@ void main() {
     final handle = manager.getWithAccelerator(chord)!;
     manager.emitShortcutActivated(handle.id, chord);
     handle.dispose();
-    await pumpUntil(tester, () => invoked.isNotEmpty);
+    await waitForWindow(tester, () => invoked.isNotEmpty);
     expect(invoked, [DesktopCommand.toggleWindow]);
     expect(settings.clear(), isTrue);
     expect(manager.getWithAccelerator(chord), isNull);
@@ -157,7 +157,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('bind-previous')), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await pumpUntil(
+    await waitForWindow(
       tester,
       () => find.byKey(const ValueKey('open-shortcuts')).evaluate().isNotEmpty,
     );
@@ -166,10 +166,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('now-playing-entry')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('mini-player')));
-    await pumpUntil(tester, () => window.size.toSize().width < 630);
+    await waitForWindow(tester, () => window.size.toSize().width < 630);
     await tester.pumpAndSettle();
     window.setSize(const Size(320, 162).toNative(), false);
-    await pumpUntil(tester, () => window.size.toSize().width < 330);
+    await waitForWindow(tester, () => window.size.toSize().width < 330);
     final mini = window.size.toSize();
     final request = controller.requestClose();
     await tester.pumpAndSettle();
@@ -177,7 +177,7 @@ void main() {
     expect(find.text(strings.trayExit).hitTestable(), findsOneWidget);
     await tester.tap(find.text(strings.rememberClose));
     await tester.tap(find.text(strings.libraryCancel));
-    await pumpUntil(tester, () => !controller.isClosing);
+    await waitForWindow(tester, () => !controller.isClosing);
     await tester.pumpAndSettle();
     await request;
     expect(settings.close, CloseAction.ask);
@@ -185,7 +185,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(strings.libraryCancel).hitTestable(), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await pumpUntil(tester, () => !controller.isClosing);
+    await waitForWindow(tester, () => !controller.isClosing);
     await tester.pumpAndSettle();
     await second;
     expect(form.mini, isTrue);
@@ -198,22 +198,22 @@ void main() {
     expect(window.isAlwaysOnTop, isFalse);
     expect(window.size.toSize().width, closeTo(normal.width, 2));
     await tester.tap(find.byKey(const ValueKey('fullscreen-player')));
-    await pumpUntil(tester, () => window.isFullScreen);
+    await waitForWindow(tester, () => window.isFullScreen);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await pumpUntil(tester, () => !window.isFullScreen);
+    await waitForWindow(tester, () => !window.isFullScreen);
     await tester.pumpAndSettle();
     controller.toggleMaximized();
-    await pumpUntil(tester, () => window.isMaximized);
+    await waitForWindow(tester, () => window.isMaximized);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('mini-player')));
     await tester.pumpAndSettle();
     expect(window.size.toSize().width, closeTo(mini.width, 2));
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await pumpUntil(tester, () => !form.mini);
-    await pumpUntil(tester, () => window.isMaximized);
+    await waitForWindow(tester, () => !form.mini);
+    await waitForWindow(tester, () => window.isMaximized);
     await tester.pumpAndSettle();
     controller.toggleMaximized();
-    await pumpUntil(tester, () => !window.isMaximized);
+    await waitForWindow(tester, () => !window.isMaximized);
     expect(window.size.toSize().width, closeTo(normal.width, 2));
     expect(player.snapshot.position, const Duration(seconds: 12));
     expect(player.snapshot.phase, PlaybackPhase.paused);

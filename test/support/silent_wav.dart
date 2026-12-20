@@ -1,7 +1,13 @@
 import 'dart:typed_data';
 
-Uint8List silentWav({int seconds = 12, int sampleRate = 48000}) {
-  final size = sampleRate * seconds * 2;
+Uint8List silentWav({int seconds = 12, int sampleRate = 48000}) =>
+    _pcmSilence(sampleRate, sampleRate * seconds);
+
+/// Ten milliseconds for catalog tests that only need a decodable file.
+Uint8List shortWav() => _pcmSilence(8000, 80);
+
+Uint8List _pcmSilence(int sampleRate, int samples) {
+  final size = samples * 2;
   final bytes = Uint8List(44 + size);
   final header = ByteData.sublistView(bytes);
   void text(int offset, String value) =>

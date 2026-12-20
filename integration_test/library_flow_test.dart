@@ -13,6 +13,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:window_manager/window_manager.dart' as desktop;
 
+import 'support/window_waits.dart';
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets('scaled native library import, issues, rescan and persistence', (
@@ -79,7 +81,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(importFolder.hitTestable(), findsOneWidget);
     await tester.tap(importFolder);
-    await settledScan(tester, library);
+    await _settledScan(tester, library);
     expect(library.snapshot.total, 6);
     expect(find.text('星の航路'), findsWidgets);
     expect(tester.takeException(), isNull);
@@ -117,7 +119,7 @@ void main() {
     await tester.pumpAndSettle();
     final rescan = find.byKey(ValueKey('source-rescan-${source.id}'));
     await tester.tap(rescan);
-    await settledScan(tester, library);
+    await _settledScan(tester, library);
     expect(library.snapshot.tracks.map((t) => t.id).toSet(), ids);
     final songs = find.byKey(const ValueKey('library-songs-tab'));
     await tester.ensureVisible(songs);
@@ -137,29 +139,10 @@ void main() {
   });
 }
 
-Future<void> waitForWindowSize(
+Future<void> _settledScan(
   WidgetTester tester,
-  desktop.Window window,
-  Size target,
+  LibraryController library,
 ) async {
-  bool matches() {
-    final actual = window.size.toSize();
-    return (actual.width - target.width).abs() <= 1 &&
-        (actual.height - target.height).abs() <= 1;
-  }
-
-  final deadline = DateTime.now().add(const Duration(seconds: 5));
-  while (!matches() && DateTime.now().isBefore(deadline)) {
-    await tester.pump(const Duration(milliseconds: 20));
-  }
-  expect(
-    matches(),
-    isTrue,
-    reason: 'The native window did not resize to $target.',
-  );
-}
-
-Future<void> settledScan(WidgetTester tester, LibraryController library) async {
   final deadline = DateTime.now().add(const Duration(seconds: 20));
   while (library.importing || library.snapshot.scanning) {
     if (DateTime.now().isAfter(deadline)) {

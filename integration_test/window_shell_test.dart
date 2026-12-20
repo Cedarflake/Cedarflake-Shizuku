@@ -7,6 +7,8 @@ import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart' as desktop;
 
+import 'support/window_waits.dart';
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -29,13 +31,13 @@ void main() {
       backend.show();
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('window-maximize')));
-      await pumpUntil(tester, () => controller.isMaximized);
+      await waitForWindow(tester, () => controller.isMaximized);
       await tester.tap(find.byKey(const ValueKey('window-maximize')));
-      await pumpUntil(tester, () => !controller.isMaximized);
+      await waitForWindow(tester, () => !controller.isMaximized);
 
       final window = desktop.WindowManager.instance.getCurrent()!;
       window.setSize(const Size(800, 600).toNative(), false);
-      await pumpUntil(tester, () => window.size.toSize().width <= 810);
+      await waitForWindow(tester, () => window.size.toSize().width <= 810);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await tester.tap(find.byKey(const ValueKey('open-source-licenses')));
@@ -46,17 +48,5 @@ void main() {
       expect(find.byType(LicensePage), findsNothing);
       expect(tester.takeException(), isNull);
     },
-  );
-}
-
-Future<void> pumpUntil(WidgetTester tester, bool Function() condition) async {
-  final deadline = DateTime.now().add(const Duration(seconds: 5));
-  while (!condition() && DateTime.now().isBefore(deadline)) {
-    await tester.pump(const Duration(milliseconds: 20));
-  }
-  expect(
-    condition(),
-    isTrue,
-    reason: 'The native window state did not settle.',
   );
 }

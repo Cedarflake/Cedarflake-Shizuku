@@ -20,7 +20,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:window_manager/window_manager.dart' as desktop;
 
-import 'library_flow_test.dart' show waitForWindowSize;
+import 'support/window_waits.dart';
 
 class _Files extends LocalPersonalFiles {
   _Files(this.path);

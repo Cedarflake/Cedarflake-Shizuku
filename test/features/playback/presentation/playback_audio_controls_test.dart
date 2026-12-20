@@ -1,0 +1,232 @@
+import 'package:cedarflake_shizuku/features/playback/application/playback_backend.dart';
+import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
+import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
+import 'package:flutter/gestures.dart' show PointerScrollEvent;
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../support/fake_playback_backend.dart';
+import '../../../support/player_fixture.dart';
+
+void main() {
+  testWidgets('buffering preserves a pause action while output is idle', (
+    tester,
+  ) async {
+    final backend = FakePlaybackBackend();
+    final playback = await pumpPlayer(tester, backend);
+    await tester.tap(find.byKey(const ValueKey('track-0')));
+    await finishTransitions(tester);
+    backend.events.add(const PlaybackUpdate(playing: false, buffering: true));
+    await tester.pump();
+
+    final control = find.byKey(const ValueKey('play-pause'));
+    expect(playback.snapshot.phase, PlaybackPhase.paused);
+    expect(
+      tester.widget<IconButton>(control).tooltip,
+      AppLocalizations.of(tester.element(control)).pause,
+    );
+    await tester.tap(control);
+    await tester.pump();
+    expect(backend.playing, [true, false]);
+    expect(playback.snapshot.playWhenReady, isFalse);
+    expect(
+      tester.widget<IconButton>(control).tooltip,
+      AppLocalizations.of(tester.element(control)).play,
+    );
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('rate and EQ remain available across compact and full controls', (
+    tester,
+  ) async {
+    final backend = FakePlaybackBackend();
+    final playback = await pumpPlayer(tester, backend);
+    final rate = find.byKey(const ValueKey('playback-rate'));
+    await tester.tap(rate);
+    await finishTransitions(tester);
+    final slider = find.byKey(const ValueKey('rate-slider'));
+    await tester.tapAt(tester.getCenter(slider));
+    await finishTransitions(tester);
+    expect(playback.audio.rate, 1.3);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await finishTransitions(tester);
+    expect(playback.audio.rate, 1.2);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await finishTransitions(tester);
+    expect(slider, findsNothing);
+    await tester.tap(find.byKey(const ValueKey('playback-more')));
+    await finishTransitions(tester);
+    await tester.tap(find.byKey(const ValueKey('playback-eq')));
+    await finishTransitions(tester);
+    final gain = find.byKey(const ValueKey('eq-band-125'));
+    await tester.tapAt(tester.getCenter(gain) - const Offset(0, 28));
+    await finishTransitions(tester);
+    expect(playback.audio.options.equalizer.gains[2], greaterThan(0));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await finishTransitions(tester);
+    tester.view.physicalSize = const Size(1360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await finishTransitions(tester);
+    expect(find.byKey(const ValueKey('playback-more')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('playback-eq')).hitTestable(),
+      findsOneWidget,
+    );
+    expect(find.text('x1.2'), findsOneWidget);
+    await tester.tap(rate);
+    await finishTransitions(tester);
+    await tester.tap(find.byKey(const ValueKey('rate-reset')));
+    await finishTransitions(tester);
+    expect(playback.audio.rate, 1);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await finishTransitions(tester);
+    await tester.tap(find.byKey(const ValueKey('settings')).hitTestable());
+    await finishTransitions(tester);
+    final pitch = find.byKey(const ValueKey('playback-pitch'));
+    await tester.ensureVisible(pitch);
+    await finishTransitions(tester);
+    await tester.tap(pitch);
+    await finishTransitions(tester);
+    final strings = AppLocalizations.of(tester.element(pitch));
+    await tester.tap(find.text(strings.followRate).hitTestable());
+    await finishTransitions(tester);
+    expect(playback.audio.preservePitch, isFalse);
+    final page = find.byKey(const ValueKey('open-equalizer'));
+    await tester.ensureVisible(page);
+    await finishTransitions(tester);
+    await tester.tap(page);
+    await finishTransitions(tester);
+    expect(rate.hitTestable(), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('library-destination')).hitTestable(),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<Switch>(find.byKey(const ValueKey('equalizer-enabled')))
+          .value,
+      isTrue,
+    );
+    await tester.tapAt(tester.getCenter(gain) + const Offset(0, 30));
+    await finishTransitions(tester);
+    expect(playback.audio.options.equalizer.gains[2], lessThan(0));
+    final value = playback.audio.options.equalizer.gains[2];
+    expect(value * 2, (value * 2).round());
+    final scroll = Scrollable.of(tester.element(gain)).position;
+    expect(scroll.extentAfter, greaterThan(0));
+    final bandPosition = tester.getCenter(gain);
+    for (final delta in [120.0, 120.0, -120.0]) {
+      await tester.sendEventToBinding(
+        PointerScrollEvent(
+          position: bandPosition,
+          scrollDelta: Offset(0, delta),
+        ),
+      );
+    }
+    await finishTransitions(tester);
+    expect(
+      playback.audio.options.equalizer.gains[2],
+      closeTo(value - .1, .001),
+    );
+    expect(tester.getCenter(gain), bandPosition);
+    final thumb = bandPosition + const Offset(0, 30);
+    await tester.tapAt(thumb);
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.tapAt(thumb);
+    await finishTransitions(tester);
+    expect(playback.audio.options.equalizer.gains[2], 0);
+    final compensation = find.byKey(const ValueKey('eq-auto-preamp'));
+    await tester.ensureVisible(compensation);
+    await finishTransitions(tester);
+    await tester.tap(compensation);
+    await finishTransitions(tester);
+    expect(playback.audio.options.equalizer.autoPreamp, isFalse);
+    final range = find.byKey(const ValueKey('eq-extended-range'));
+    await tester.ensureVisible(range);
+    await finishTransitions(tester);
+    await tester.tap(range);
+    await finishTransitions(tester);
+    expect(playback.audio.options.equalizer.bandRange, 12);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await finishTransitions(tester);
+    expect(page.hitTestable(), findsOneWidget);
+    expect(playback.audio.preservePitch, isFalse);
+    expect(backend.opened, isEmpty);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('volume popover adjusts, dismisses and retires across resizing', (
+    tester,
+  ) async {
+    final backend = FakePlaybackBackend();
+    final playback = await pumpPlayer(tester, backend);
+    await tester.tap(find.byKey(const ValueKey('track-0')));
+    await finishTransitions(tester);
+    await tester.tap(find.byKey(const ValueKey('volume-settings')));
+    await finishTransitions(tester);
+    final popover = find.byKey(const ValueKey('volume-popover'));
+    expect(popover.hitTestable(), findsOneWidget);
+    expect(find.byKey(const ValueKey('track-0')).hitTestable(), findsOneWidget);
+    final volume = find.byKey(const ValueKey('playback-volume'));
+    await tester.tapAt(tester.getCenter(volume) - const Offset(30, 0));
+    await finishTransitions(tester);
+    expect(playback.snapshot.volume, lessThan(0.7));
+    final previousVolume = playback.snapshot.volume;
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await finishTransitions(tester);
+    expect(playback.snapshot.volume, greaterThan(previousVolume));
+    final audibleVolume = playback.snapshot.volume;
+    final mute = find.byKey(const ValueKey('mute-volume'));
+    await tester.tap(mute);
+    await finishTransitions(tester);
+    expect(playback.snapshot.volume, 0);
+    expect(popover.hitTestable(), findsOneWidget);
+    await tester.tap(mute);
+    await finishTransitions(tester);
+    expect(playback.snapshot.volume, audibleVolume);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await finishTransitions(tester);
+    expect(popover, findsNothing);
+    final volumeButton = find.byKey(const ValueKey('volume-settings'));
+    expect(tester.widget<IconButton>(volumeButton).focusNode?.hasFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await finishTransitions(tester);
+    expect(popover.hitTestable(), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('play-pause')));
+    await finishTransitions(tester);
+    expect(popover, findsNothing);
+    expect(playback.snapshot.phase, PlaybackPhase.paused);
+    await tester.tap(volumeButton);
+    await finishTransitions(tester);
+    expect(popover.hitTestable(), findsOneWidget);
+    tester.view.physicalSize = const Size(1280, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await finishTransitions(tester);
+    expect(popover, findsNothing);
+    expect(volumeButton, findsNothing);
+    expect(volume.hitTestable(), findsOneWidget);
+    final seek = find.byKey(const ValueKey('playback-seek'));
+    await tester.tap(seek);
+    await finishTransitions(tester);
+    final previous = backend.seeks.last;
+    final focusedSlider = find.descendant(
+      of: seek,
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Focus && (widget.focusNode?.hasPrimaryFocus ?? false),
+      ),
+    );
+    for (var step = 0; step < 100 && focusedSlider.evaluate().isEmpty; step++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    expect(focusedSlider, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await finishTransitions(tester);
+    expect(backend.seeks.last, greaterThan(previous));
+    expect(tester.takeException(), isNull);
+  });
+}
