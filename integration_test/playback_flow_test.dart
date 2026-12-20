@@ -27,6 +27,11 @@ import 'package:window_manager/window_manager.dart' as desktop;
 
 import '../test/support/silent_wav.dart';
 
+Future<PlaybackBackend> _createBackend() {
+  const useNullOutput = bool.fromEnvironment('SHIZUKU_TEST_NULL_AUDIO');
+  return MpvPlaybackBackend.create(audioDriver: useNullOutput ? 'null' : null);
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets(
@@ -43,7 +48,7 @@ void main() {
       var opened = 0;
       final playback = PlaybackController(() {
         opened++;
-        return MpvPlaybackBackend.create();
+        return _createBackend();
       }, initialVolume: 0);
       final session = PlaybackSession(playback);
       try {
@@ -115,10 +120,7 @@ void main() {
       const position = Duration(seconds: 5);
       await tester.runAsync(() async {
         final store = await SqliteLibraryGateway.open(catalog);
-        final audio = PlaybackController(
-          MpvPlaybackBackend.create,
-          initialVolume: 0,
-        );
+        final audio = PlaybackController(_createBackend, initialVolume: 0);
         final session = PlaybackSession(audio);
         final checkpoints = PlaybackRecovery(session);
         try {
@@ -145,7 +147,7 @@ void main() {
       final native = NativeWindowBackend.create();
       final window = WindowController(native);
       final playback = PlaybackController(
-        MpvPlaybackBackend.create,
+        _createBackend,
         initialVolume: 0,
         devices: const WindowsWaveOutput(),
       );
@@ -267,7 +269,7 @@ void main() {
               .where((entry) => entry is File)
               .cast<File>()
               .toList()) {
-        final backend = await MpvPlaybackBackend.create();
+        final backend = await _createBackend();
         var position = Duration.zero;
         var duration = Duration.zero;
         var completed = false;
@@ -324,7 +326,7 @@ void main() {
       }
       final invalid = await File(p.join(scratch.path, 'invalid.flac'))
           .writeAsString('not an audio stream');
-      final broken = await MpvPlaybackBackend.create();
+      final broken = await _createBackend();
       try {
         await broken.setVolume(0);
         await expectLater(
@@ -341,10 +343,7 @@ void main() {
     final library = LibraryController(
       () => SqliteLibraryGateway.open(p.join(scratch.path, 'catalog')),
     );
-    final playback = PlaybackController(
-      MpvPlaybackBackend.create,
-      initialVolume: 0,
-    );
+    final playback = PlaybackController(_createBackend, initialVolume: 0);
     final session = PlaybackSession(playback);
     final window = WindowController(
       native,

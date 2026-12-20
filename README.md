@@ -21,7 +21,7 @@ with C++. See the [verification workflow](docs/development/verification.md).
 
 Run the following commands serially from the repository root in an interactive Windows
 desktop session. The integration suite opens temporary windows and exercises the tray, global
-shortcuts and system media controls.
+shortcuts and system media controls. Playback needs an available audio output even at zero volume.
 
 ```powershell
 flutter pub get --enforce-lockfile
@@ -42,7 +42,9 @@ flutter run -d windows
 
 The first test command includes the patched player's spectrum and disposal checks. The second
 discovers all Windows workflows, including desktop and playback recovery. For a focused check,
-pass one suite path in place of its directory. See [test ownership](docs/development/repository-layout.md#test-ownership-and-naming)
+pass one suite path in place of its directory. Hosted CI runs the Windows suites with mpv's
+timed null output and leaves the tray workflow to the interactive desktop run.
+See [test ownership](docs/development/repository-layout.md#test-ownership-and-naming)
 and the [verification workflow](docs/development/verification.md).
 
 The personal library check writes tags only to disposable fixture copies. Windows playback tests

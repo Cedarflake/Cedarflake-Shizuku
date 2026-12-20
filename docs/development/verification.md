@@ -68,9 +68,16 @@ required device options rather than copying a command for an absent directory.
 
 Run the root and patched audio package suites together. Run Windows integration tests separately
 on a Windows desktop. Select the directory for a full pass so a new entrypoint is discovered.
-Use a process-local scratch data directory for instance isolation. A muted playback check can
-verify decoding, timing and state transitions. Physical output and headset behavior require
-their own device checks.
+Use a process-local scratch data directory for instance isolation. The full run requires
+an interactive shell with a tray and an available output device. Keep application volume at
+zero. Check audible output and headset behavior separately when required.
+
+Hosted Windows CI discovers tracked integration suites except `desktop_flow_test.dart`,
+which needs the Explorer tray, global shortcuts and system media controls. The playback
+suite accepts `--dart-define=SHIZUKU_TEST_NULL_AUDIO=true` to select mpv's timed null driver
+on a runner without an audio endpoint. It still exercises native decoding, queue transitions,
+timing and recovery. Keep the flag in the test entrypoint and the normal output failure path
+intact. Run affected tray and device checks on an interactive Windows desktop before delivery.
 
 UI changes follow the [UI integration checks](#ui-integration-checks). Use Profile/Release evidence
 for performance claims; Debug timing alone is not a performance baseline.

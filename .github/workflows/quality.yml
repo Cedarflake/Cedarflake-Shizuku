@@ -26,8 +26,13 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test integration_test
       - run: flutter analyze
       - run: flutter test test third_party/mpv_audio_kit/test
-      - name: Test Windows integration workflows
+      - name: Test hosted Windows workflows with timed null audio
         env:
           SHIZUKU_DATA_DIRECTORY: ${{ runner.temp }}\shizuku-integration
-        run: flutter test integration_test -d windows --no-pub
+        shell: pwsh
+        run: |
+          # The tray workflow needs an interactive Explorer session.
+          $suites = @(git ls-files -- 'integration_test/*_test.dart' ':(exclude)integration_test/desktop_flow_test.dart')
+          if ($LASTEXITCODE -ne 0 -or !$suites.Count) { throw 'No Windows integration suites found' }
+          flutter test @suites -d windows --no-pub --dart-define=SHIZUKU_TEST_NULL_AUDIO=true
       - run: flutter build windows --release

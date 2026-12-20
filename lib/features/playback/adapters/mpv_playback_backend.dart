@@ -81,7 +81,7 @@ class MpvPlaybackBackend
 
   static void registerLicenses() => mpv.registerLibmpvLicenses();
 
-  static Future<PlaybackBackend> create() async {
+  static Future<PlaybackBackend> create({String? audioDriver}) async {
     if (!canOpenAudio()) {
       throw const PlaybackBackendException(PlaybackFailure.unavailable);
     }
@@ -90,6 +90,9 @@ class MpvPlaybackBackend
       mpv.MpvAudioKit.ensureInitialized();
       backend = MpvPlaybackBackend._();
       await backend._player.initialized;
+      if (audioDriver != null) {
+        await backend._player.setAudioDriver(audioDriver);
+      }
       await useLocalAudio(backend._player);
       backend._dynamics = MpvPlaybackDynamics(
         backend._player.stream.tap(
