@@ -127,17 +127,29 @@ abstract class AppLocalizations {
   /// **'查看 Shizuku 使用的开源软件与许可'**
   String get openSourceLicensesHelp;
 
-  /// No description provided for @personalization.
+  /// No description provided for @settingsPlaybackAndEffects.
   ///
   /// In zh, this message translates to:
-  /// **'个性化'**
-  String get personalization;
+  /// **'播放与音效'**
+  String get settingsPlaybackAndEffects;
 
-  /// No description provided for @playbackSettings.
+  /// No description provided for @settingsOutputAndSync.
   ///
   /// In zh, this message translates to:
-  /// **'播放偏好'**
-  String get playbackSettings;
+  /// **'输出与同步'**
+  String get settingsOutputAndSync;
+
+  /// No description provided for @settingsAppearance.
+  ///
+  /// In zh, this message translates to:
+  /// **'外观'**
+  String get settingsAppearance;
+
+  /// No description provided for @settingsWindowAndShortcuts.
+  ///
+  /// In zh, this message translates to:
+  /// **'窗口与快捷键'**
+  String get settingsWindowAndShortcuts;
 
   /// No description provided for @playbackRate.
   ///
@@ -154,7 +166,7 @@ abstract class AppLocalizations {
   /// No description provided for @playbackPitch.
   ///
   /// In zh, this message translates to:
-  /// **'音调'**
+  /// **'倍速时的音调'**
   String get playbackPitch;
 
   /// No description provided for @preservePitch.
@@ -211,11 +223,23 @@ abstract class AppLocalizations {
   /// **'跟随系统'**
   String get outputAutomatic;
 
+  /// No description provided for @outputDisconnected.
+  ///
+  /// In zh, this message translates to:
+  /// **'已断开'**
+  String get outputDisconnected;
+
   /// No description provided for @outputFallback.
   ///
   /// In zh, this message translates to:
-  /// **'所选设备已断开，暂时跟随系统'**
-  String get outputFallback;
+  /// **'暂时跟随系统 · {name}'**
+  String outputFallback(String name);
+
+  /// No description provided for @outputReconnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'断开时跟随系统，重连后自动切回'**
+  String get outputReconnect;
 
   /// No description provided for @crossfadeTitle.
   ///
@@ -570,6 +594,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'波浪同步'**
   String get waveSync;
+
+  /// No description provided for @waveSyncByDevice.
+  ///
+  /// In zh, this message translates to:
+  /// **'按设备保存校准结果'**
+  String get waveSyncByDevice;
 
   /// No description provided for @waveBluetoothHint.
   ///
@@ -2604,12 +2634,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'正在加载'**
   String get contentLoading;
-
-  /// No description provided for @windowBehavior.
-  ///
-  /// In zh, this message translates to:
-  /// **'行为'**
-  String get windowBehavior;
 
   /// No description provided for @onWindowClose.
   ///
