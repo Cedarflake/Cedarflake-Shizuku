@@ -101,11 +101,14 @@ The nativeapi shortcut manager routes registered combinations through its event 
 Reserve a new binding before saving and retiring the previous one. Failed registrations remain
 editable after restart. The application owns only its own registrations and releases them on
 exit. The Windows media session owns hardware media commands.
-The Windows host uses the same window's `nativeapi` 0.6.3 `WindowTaskbar` for
-[thumbnail buttons](https://learn.microsoft.com/windows/win32/api/shobjidl_core/nf-shobjidl_core-itaskbarlist3-thumbbaraddbuttons)
-and the [cover thumbnail](https://learn.microsoft.com/windows/win32/api/dwmapi/nf-dwmapi-dwmseticonicthumbnail).
-It shares the queue and library commands, discards stale covers and detaches
-its button callbacks before closing the window.
+The Windows host uses `nativeapi` 0.6.3 for the
+[cover thumbnail](https://learn.microsoft.com/windows/win32/api/dwmapi/nf-dwmapi-dwmseticonicthumbnail).
+Its toolbar API publishes each addition separately and retries registration on every
+change. Explorer can retain just the first visible button. The window runner waits
+for [TaskbarButtonCreated](https://learn.microsoft.com/windows/win32/shell/taskbar-extensions)
+and [registers all four buttons together](https://learn.microsoft.com/windows/win32/api/shobjidl_core/nf-shobjidl_core-itaskbarlist3-thumbbaraddbuttons).
+It updates those same slots until Explorer recreates the taskbar item. Dart owns
+the queue and favorite actions, localized labels and glyphs.
 
 Flutter's `gen-l10n` generates messages and Material UI delegates from the ARB resources.
 The [appearance settings](../product/interaction.md) own the language choice. The controller
