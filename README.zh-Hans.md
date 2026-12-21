@@ -51,3 +51,11 @@ Shizuku 默认无缝播放。在「设置 → 播放与音效」里可以开启�
 [如果让进度条跟着音乐动起来呢？](docs/blog/shizuku-wave/README.md)
 
 <sub>截图使用示例曲库和模拟播放状态。月夜封面为本次展示制作，其余画作来自[大都会艺术博物馆开放馆藏](https://www.metmuseum.org/policies/frequently-asked-questions-image-and-data-resources)。下载包不含示例音乐。第三方软件致谢见「设置 → 关于 → 开源许可」。</sub>
+
+## 许可与安全
+
+版权所有 © 2026 Cedarflake Shizuku 贡献者。
+
+Shizuku 的原创代码和文档采用 [Apache 许可证 2.0](LICENSE)。品牌标志、应用图标和字标的权利由各自的权利人保留。第三方组件沿用各自的许可。安装包内含用于节拍分析的 BASS，将 BASS 用于商业产品需另行取得 [BASS 许可](https://www.un4seen.com/bass.html)。
+
+使用条款见[最终用户许可协议](EULA.md)（英文）。如发现安全漏洞，请按照[安全政策](SECURITY.md)（英文）私下报告。

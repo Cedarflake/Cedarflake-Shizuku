@@ -76,3 +76,16 @@ To switch speakers or headphones, go to **Settings → Output and sync → Outpu
 cover made for this preview and [Open Access paintings from The Met](https://www.metmuseum.org/policies/frequently-asked-questions-image-and-data-resources).
 The downloads contain no sample music. For credits, see
 Settings → About → Open source licenses.</sub>
+
+## License and security
+
+Copyright 2026 Cedarflake Shizuku contributors.
+
+Shizuku’s original code and documentation are available under the
+[Apache License 2.0](LICENSE). The logo, app icons and wordmark are reserved.
+Third-party components keep their own terms. The downloads include BASS for
+tempo analysis. Commercial products that include BASS require a separate
+[BASS license](https://www.un4seen.com/bass.html).
+
+See the [End User License Agreement](EULA.md) for details. Report vulnerabilities
+privately using the [security policy](SECURITY.md).
