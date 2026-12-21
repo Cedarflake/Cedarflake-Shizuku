@@ -4,7 +4,7 @@ Status: accepted functional scope and regular-player interaction baseline
 
 ## Scope and platform
 
-Shizuku is a local music catalog and playback application for Windows. Functional scope covers
+Shizuku is a local music catalog and playback application for Windows, Linux and macOS. Functional scope covers
 indexing, browsing, playback sessions, personal collections and operating-system integration.
 Supported Windows versions and processor architectures require technical admission.
 
@@ -71,8 +71,9 @@ Ame's measurements are reference evidence, not acceptance results for Shizuku.
 
 ## Scope boundaries
 
-Platform scope is Windows. Other operating systems and cross-device account or library
-synchronization are outside the committed delivery scope.
+Desktop targets are Windows, Linux and macOS. Initial Linux and macOS qualification
+covers Linux x64 and Apple silicon respectively. Other operating systems and cross-device
+account or library synchronization are outside the committed delivery scope.
 
 File associations, application-level backup/restore and automatic
 application updates remain candidates requiring a separate scope decision. Installation, upgrade

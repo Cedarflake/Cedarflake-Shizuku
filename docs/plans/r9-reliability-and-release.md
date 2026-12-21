@@ -35,6 +35,27 @@ need evaluation before selecting a distribution format.
    paused restoration. Check existing catalogs and settings survive upgrade and
    original media remains intact through uninstall.
 
+## Linux and macOS desktop work
+
+Use the [Flutter desktop templates](https://docs.flutter.dev/platform-integration/desktop)
+from the pinned SDK. The existing window manager, file picker, SQLite and mpv build hooks
+have desktop implementations. Restore the Linux and shared Darwin plugins from the
+same mpv snapshot for system media commands. The BPM hook, PCM input pipes, native
+window channels and file identity rules currently constrain those implementations.
+
+1. Add Linux x64 and macOS Apple silicon hosts and native build checks. Keep the
+   Windows runner and its existing catalog location. Use the same application
+   bootstrap, playback session, library, artwork, lyric and wave owners on all three.
+2. Validate native file paths, identity, playlists, local activation and safe tag
+   operations. Exercise distinct case-sensitive names, nested folders, links,
+   unavailable files, favorite persistence and reopen on an isolated catalog.
+3. Bind platform output routing and media commands. Check the native decoder,
+   BPM analysis and live waveform, automatic and mixed playback, pause, seek and
+   joined shutdown on each host. Exercise the actual runner and restored session.
+4. Build platform-specific candidates from clean outputs with the required notices.
+   Check each on its target OS before declaring support. Qualify desktop integration,
+   distribution formats and signing separately from compilation and silent tests.
+
 ## Exit
 
 Apply the [stage review](../development/verification.md#stage-exit-review) to the

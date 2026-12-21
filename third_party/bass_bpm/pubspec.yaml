@@ -1,5 +1,5 @@
 name: bass_bpm
-description: Bounded silent BPM analysis using the BASS FX Windows native assets.
+description: Bounded silent BPM analysis using bundled desktop BASS FX libraries.
 version: 0.1.0
 publish_to: none
 
@@ -7,6 +7,8 @@ environment:
   sdk: '>=3.10.0 <4.0.0'
 
 platforms:
+  linux:
+  macos:
   windows:
 
 dependencies:

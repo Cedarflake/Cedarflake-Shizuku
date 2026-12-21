@@ -7,49 +7,29 @@ import 'package:code_assets/code_assets.dart';
 import 'package:crypto/crypto.dart';
 import 'package:hooks/hooks.dart';
 
+import 'desktop_libraries.dart';
+
 const _maxDownloadBytes = 4 * 1024 * 1024;
 const _maxLibraryBytes = 2 * 1024 * 1024;
 const _maxArchiveEntries = 512;
 const _maxExpandedBytes = 32 * 1024 * 1024;
 const _timeout = Duration(seconds: 60);
 
-const _libraries = [
-  (
-    archive: 'bass24.zip',
-    sourcePath: '/files/bass24.zip',
-    archiveSha:
-        '3a03ec9a33d0f4f9d167660da51c8bb1432e8977496995455ab137277d69636e',
-    entry: 'x64/bass.dll',
-    name: 'bass.dll',
-    librarySha:
-        'febb2cf1882d554c3a958280777da0b69f07de6e262df271de11c56e4a54afd4',
-  ),
-  (
-    archive: 'bass_fx24.zip',
-    sourcePath: '/files/z/0/bass_fx24.zip',
-    archiveSha:
-        'a4baf602865941963127acb15ed12627d108189f99c2757970432ae7da0366cd',
-    entry: 'x64/bass_fx.dll',
-    name: 'bass_fx.dll',
-    librarySha:
-        'a6e1847eef52d882b4137af514d834c2e220daceb417c821d1e502fb7a34c84a',
-  ),
-];
-
 void main(List<String> arguments) async {
   await build(arguments, (input, output) async {
     if (!input.config.buildCodeAssets) return;
-    if (input.config.code.targetOS != OS.windows ||
-        input.config.code.targetArchitecture != Architecture.x64) {
-      throw UnsupportedError('bass_bpm supports Windows x64.');
-    }
+    final os = input.config.code.targetOS;
+    final arch = input.config.code.targetArchitecture;
+    final libraries = bassLibraries(os, arch);
+    final platform = os == OS.windows ? 'win' : os.name;
     final cache = Directory.fromUri(
-      input.outputDirectoryShared.resolve('win-x64-2041203-2040c06/'),
+      input.outputDirectoryShared.resolve('$platform-$arch-2041203-2040c06/'),
     );
     await cache.create(recursive: true);
-    for (final library in _libraries) {
+    for (final library in libraries) {
       final target = File.fromUri(cache.uri.resolve(library.name));
-      if (!await _hasDigest(target, library.librarySha, _maxLibraryBytes)) {
+      final digest = library.sliceSha ?? library.librarySha;
+      if (!await _hasDigest(target, digest, _maxLibraryBytes)) {
         final archiveFile = File.fromUri(cache.uri.resolve(library.archive));
         if (!await _hasDigest(
           archiveFile,
@@ -66,13 +46,21 @@ void main(List<String> arguments) async {
         _checkDigest(bytes, library.archiveSha, library.archive);
         final extracted = _extract(bytes, library.entry);
         _checkDigest(extracted, library.librarySha, library.name);
-        _checkWindowsX64(extracted, library.name);
-        await target.writeAsBytes(extracted, flush: true);
+        if (os == OS.macOS) {
+          await _extractSlice(extracted, target, arch, digest);
+        } else {
+          if (os == OS.windows) {
+            _checkWindowsX64(extracted, library.name);
+          } else {
+            _checkLinux(extracted, arch, library.name);
+          }
+          await target.writeAsBytes(extracted, flush: true);
+        }
       }
       output.assets.code.add(
         CodeAsset(
           package: input.packageName,
-          name: library.name,
+          name: library.asset,
           linkMode: DynamicLoadingBundled(),
           file: target.uri,
         ),
@@ -129,7 +117,7 @@ Future<Uint8List> _download(Uri uri) async {
 }
 
 Uint8List _extract(Uint8List bytes, String path) {
-  // The pinned digest is checked before parsing. Extract only the exact DLL;
+  // The pinned digest is checked before parsing. Extract only the exact library;
   // archive filenames never become filesystem paths.
   final archive = ZipDecoder().decodeBytes(bytes, throwOnError: true);
   try {
@@ -152,7 +140,7 @@ Uint8List _extract(Uint8List bytes, String path) {
         matches.single.isSymbolicLink ||
         matches.single.size <= 0 ||
         matches.single.size > _maxLibraryBytes) {
-      throw StateError('Expected one bounded Windows x64 library at $path.');
+      throw StateError('Expected one bounded library at $path.');
     }
     final content = matches.single.readBytes();
     if (content == null || content.length != matches.single.size) {
@@ -174,5 +162,44 @@ void _checkWindowsX64(Uint8List bytes, String name) {
       data.getUint32(pe, Endian.little) != 0x00004550 ||
       data.getUint16(pe + 4, Endian.little) != 0x8664) {
     throw StateError('Expected an AMD64 PE library: $name');
+  }
+}
+
+void _checkLinux(Uint8List bytes, Architecture arch, String name) {
+  final data = ByteData.sublistView(bytes);
+  final machine = arch == Architecture.arm64 ? 183 : 62;
+  if (bytes.length < 64 ||
+      data.getUint32(0) != 0x7f454c46 ||
+      bytes[4] != 2 ||
+      bytes[5] != 1 ||
+      data.getUint16(16, Endian.little) != 3 ||
+      data.getUint16(18, Endian.little) != machine) {
+    throw StateError('Expected a Linux $arch ELF library: $name');
+  }
+}
+
+// Flutter combines one file per requested architecture and rewrites both
+// install names. Supplying the upstream universal binary twice breaks lipo.
+Future<void> _extractSlice(
+  Uint8List bytes,
+  File target,
+  Architecture arch,
+  String digest,
+) async {
+  final universal = File('${target.path}.universal');
+  await universal.writeAsBytes(bytes, flush: true);
+  final result = await Process.run('xcrun', [
+    'lipo',
+    universal.path,
+    '-thin',
+    arch == Architecture.arm64 ? 'arm64' : 'x86_64',
+    '-output',
+    target.path,
+  ]);
+  if (result.exitCode != 0) {
+    throw StateError('Could not extract BASS $arch: ${result.stderr}');
+  }
+  if (!await _hasDigest(target, digest, _maxLibraryBytes)) {
+    throw StateError('Invalid BASS $arch library: ${target.path}');
   }
 }

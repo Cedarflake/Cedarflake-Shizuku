@@ -1,5 +1,5 @@
 name: cedarflake_shizuku
-description: A local music library and player for Windows.
+description: A local music library and player for Windows, Linux and macOS.
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -48,6 +48,12 @@ flutter:
   assets:
     - assets/branding/shizuku.png
     - assets/icons/LICENSE.txt
+    - path: third_party/bass_bpm/licenses/
+      platforms: [linux, macos]
+    - path: third_party/bass_bpm/README.md
+      platforms: [linux, macos]
+    - path: third_party/bass_bpm/UPSTREAM.md
+      platforms: [linux, macos]
   fonts:
     - family: ShizukuSeek
       fonts:

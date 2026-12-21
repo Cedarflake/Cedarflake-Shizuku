@@ -18,7 +18,9 @@ are complete. [R7 Windows controls and player forms](plans/r7-windows-player.md)
 Physical media-key and headset operation remain in the Windows integration review.
 [R8 advanced audio](plans/r8-advanced-audio.md) remains open for physical output changes
 and listening checks. Preparation for [R9 reliability and release](plans/r9-reliability-and-release.md)
-starts with hardware-independent playback, recovery and library checks.
+starts with hardware-independent playback, recovery and library checks. The
+[Linux and macOS work](plans/r9-reliability-and-release.md#linux-and-macos-desktop-work)
+shares the desktop application and keeps separate platform qualification.
 The [tempo-driven wave follow-up](plans/playback-tempo.md) extends the delivered per-track
 estimate to local tempo and current-audio strength/activity without reopening R4.
 These updates pass native continuous-playback and desktop interaction checks. The wider-range
@@ -66,7 +68,7 @@ Qualify new dependencies only when their stage starts.
 | R6 | Personal library, tag editing and restoration | Save explicitly edited tags to supported source files and refresh their library entries. Favorites, playlists, M3U/M3U8 exchange, history and play counts use the existing persistence boundary. Home provides continue listening, recently played and recently added music. Restore the queue, position, volume, window and settings after restart or interruption, including unavailable sources. |
 | R7 | Windows and player forms | Integrate system media controls, media keys, configurable global shortcuts and a resident tray with the existing window adapter. Mini/fullscreen views and theme, typography and lyric-style options share the same session. Window close, exit and restoration remain consistent across entrypoints. |
 | R8 | Advanced audio | Integrate pitch-preserving playback speed, backend gapless playback, output selection/recovery and audio filters, then qualify a supported crossfade path. Continuous albums, rapid switching, device changes, loudness handling, EQ, preamp and clipping protection work together. Settings persist and native resources retire correctly. |
-| R9 | Reliability and release | Qualify large libraries, long playback, supported devices/displays and clean Windows systems. Reuse established packaging tools for installation, upgrade and uninstall. Register a stable Windows app identity. After both a clean install and an upgrade, verify that the Windows media panel shows the Shizuku name and app icon during playback and after restoring a paused session. Migrations, diagnostics and notices accompany the versioned distributable; publication requires its own authorization. |
+| R9 | Reliability and release | Qualify large libraries, long playback, supported devices/displays and clean Windows systems. Build and verify Linux and macOS players with the same library, queue, playback and recovery behavior. Reuse established packaging tools for installation, upgrade and uninstall. Register a stable Windows app identity. After both a clean install and an upgrade, verify that the Windows media panel shows the Shizuku name and app icon during playback and after restoring a paused session. Migrations, diagnostics and notices accompany the versioned distributable; publication requires its own authorization. |
 
 ## Dependencies and stage gates
 
@@ -84,7 +86,7 @@ Qualify new dependencies only when their stage starts.
   output and processing integration in bounded steps, and qualifies their interactions. Any
   playback-lifetime change preserves R3 session policy and R7 media controls.
 - Performance, accessibility, source preservation and failure recovery apply in every stage.
-  R9 consolidates qualification across the admitted Windows/platform matrix and release package.
+  R9 consolidates qualification across the admitted desktop platforms and release package.
 - Before advancing, complete the [stage review](development/verification.md#stage-exit-review)
   and resolve major experience or interaction defects. A larger roadmap stage still has a scoped
   implementation plan and incremental checks; it is not one unreviewed batch of changes.

@@ -1,4 +1,4 @@
-# Shizuku Windows snapshot
+# Shizuku desktop snapshot
 
 Upstream: [mpv_audio_kit 0.8.1](https://pub.dev/packages/mpv_audio_kit/versions/0.8.1)
 from the published Pub archive, retrieved through Pub on 2026-12-03.
@@ -8,10 +8,10 @@ not a new upstream release.
 
 ## Scope and provenance
 
-The snapshot contains the original `lib`, `hook`, `windows` and `native_common`
+The snapshot contains the original `lib`, `hook`, `windows`, `linux`, `darwin` and `native_common`
 directories, `pubspec.yaml`, analyzer options, README, changelog, `LICENSE` and
 `LICENSES.md`. Examples, documentation images, other platform implementations and
-Web binaries are omitted. The manifest declares only Windows, removes the omitted
+Web binaries are omitted. The manifest declares Windows, Linux and macOS, removes the omitted
 Web asset and screenshot references, and sets `publish_to: none`. Original runtime
 dependency constraints are retained. Conditional Dart implementations for other
 targets remain in `lib` to keep upstream imports intact; those targets are not
@@ -33,7 +33,11 @@ the notices and source requirements. A distributable still needs the correspondi
 native release notices and source availability; the wrapper license does not
 replace those requirements.
 
-## Shared Windows media session
+## Shared desktop media session
+
+The Linux MPRIS and macOS MediaPlayer implementations come from the same
+published archive. The original hook pins the Linux shared library and the
+Darwin framework. Native distribution obligations apply to each build.
 
 Export the existing media-session channel and its metadata and playback snapshots.
 Allow callers to opt into platform errors so the application can recover a lost publication.
