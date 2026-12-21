@@ -25,6 +25,14 @@ function Get-ShizukuPackages([string]$Commit, [string]$Tag) {
     throw "Quality run $run did not pass."
   }
 
+  $available = @(gh api "repos/$repo/actions/runs/$run/artifacts" `
+    --jq '.artifacts[] | select(.expired == false) | .name')
+  foreach ($platform in 'windows', 'linux', 'macos') {
+    if ($available -cnotcontains "shizuku-$platform") {
+      throw "Quality run $run has no current $platform package. Run Quality manually on main at $Commit, then retry Release."
+    }
+  }
+
   $dir = Join-Path $PWD.Path "build/releases/$Tag-$run-$([guid]::NewGuid().ToString('N'))"
   $name = 'libmpv-r29-source.zip'
   $archive = Join-Path $PWD.Path "build/native-sources/$name"

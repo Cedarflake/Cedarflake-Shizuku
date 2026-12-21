@@ -120,6 +120,28 @@ Use a process-local scratch data directory for instance isolation. The full run 
 an interactive shell with a tray and an available output device. Keep application volume at
 zero. Check audible output and headset behavior separately when required.
 
+### Hosted Quality checks
+
+[Quality](../../.github/workflows/quality.yml) checks pushes to `main` and pull requests.
+Pull requests compare the base with the tested merge commit. A push compares the previous
+and current tips, including every commit in the push. Moves count as a deletion and an
+addition. Newer revisions cancel superseded checks on the same pull request.
+
+[Selection rules](../../tool/quality_scope.ps1) combine the checks for all changed paths.
+Every run checks the policy and the packaged legal documents. With a comparison base it
+also checks whitespace and changed Markdown, including the release notes size limit.
+
+| Change | Additional checks |
+| --- | --- |
+| Root guides, legal documents, Markdown and images under `docs/` | No Flutter or packaging jobs |
+| App or feature presentation, localization | Windows formatting, analysis, app tests and feature presentation suites |
+| Individual host tests | Windows formatting, analysis and the changed suites. Shared helpers, fixtures or deleted suites select both host test roots |
+| A desktop runner or the corresponding native mpv plugin | Full checks for that platform |
+| Shared code, dependencies, integration tests, workflows, unknown paths or no usable diff | All three desktop platforms |
+
+Use **Run workflow** on **Quality** to force a full run. From the repository root,
+run `pwsh -NoProfile -File tool/quality_scope_test.ps1` to check selection locally.
+
 Hosted Windows CI discovers tracked integration suites except `desktop_flow_test.dart`,
 which needs the Explorer tray, global shortcuts and system media controls. The playback
 suite accepts `--dart-define=SHIZUKU_TEST_NULL_AUDIO=true` to select mpv's timed null driver
@@ -185,8 +207,10 @@ artifacts expire. To correct the current version's notes, push the edited
 file and run **Release** again without changing the version.
 
 For a new tag, the publisher waits for **Quality** on that exact commit and
-uses its Windows ZIP, Ubuntu DEB and macOS DMG. Quality keeps packages for
-three days. If they expire, run **Quality** on the same commit first.
+uses its Windows ZIP, Ubuntu DEB and macOS DMG. A version bump in `pubspec.yaml`
+selects all three. If the latest commit received only scoped checks or the
+three-day artifacts expired, run **Quality** manually on that `main` commit
+before **Release**. A notes-only update to a published tag still needs no packages.
 The publisher checks the source archive, generates SHA-256 checksums and
 verifies the five uploaded assets before publishing the draft as a prerelease.
 A retry for the same commit fills missing draft assets. A digest mismatch

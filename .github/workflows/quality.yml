@@ -2,15 +2,57 @@ name: Quality
 
 on:
   push:
-    branches: ['**']
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: shizuku-quality-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  scope:
+    name: Select checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      windows: ${{ steps.select.outputs.windows }}
+      tests: ${{ steps.select.outputs.tests }}
+      desktop: ${{ steps.select.outputs.desktop }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check selection rules
+        shell: pwsh
+        run: ./tool/quality_scope_test.ps1
+      - name: Check documents and select affected platforms
+        id: select
+        shell: pwsh
+        env:
+          BASE_REVISION: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
+        run: |
+          . ./tool/quality_scope.ps1
+          $paths = @(Get-ShizukuChangedPaths $env:BASE_REVISION)
+          Test-ShizukuDocuments $paths
+          $scope = Get-ShizukuQualityScope $paths
+          $runners = @{ linux = 'ubuntu-24.04'; macos = 'macos-15' }
+          $desktop = @($scope.Desktop | ForEach-Object { @{ os = $runners[$_]; target = $_ } })
+          "windows=$($scope.Windows)" >> $env:GITHUB_OUTPUT
+          "tests=$(ConvertTo-Json -InputObject $scope.Tests -Compress)" >> $env:GITHUB_OUTPUT
+          "desktop=$(ConvertTo-Json -InputObject $desktop -Compress)" >> $env:GITHUB_OUTPUT
+          $checks = @('Documentation')
+          if ($scope.Windows -eq 'full') { $checks += 'Windows' }
+          if ($scope.Windows -eq 'tests') { $checks += 'Selected Windows tests' }
+          ($checks + $scope.Desktop) -join ' · ' >> $env:GITHUB_STEP_SUMMARY
+
   windows:
+    needs: scope
+    if: needs.scope.outputs.windows != 'skip'
     runs-on: windows-2022
     timeout-minutes: 30
     steps:
@@ -26,8 +68,16 @@ jobs:
       - run: flutter gen-l10n
       - run: dart format --output=none --set-exit-if-changed lib test integration_test
       - run: flutter analyze
-      - run: flutter test test third_party/mpv_audio_kit/test
+      - name: Run selected Flutter suites
+        shell: pwsh
+        env:
+          TEST_SUITES: ${{ needs.scope.outputs.tests }}
+        run: |
+          $suites = @($env:TEST_SUITES | ConvertFrom-Json)
+          if (!$suites.Count) { throw 'No Flutter suites selected' }
+          flutter test --no-pub @suites
       - name: Test hosted Windows workflows with timed null audio
+        if: needs.scope.outputs.windows == 'full'
         env:
           SHIZUKU_DATA_DIRECTORY: ${{ runner.temp }}\shizuku-integration
         shell: pwsh
@@ -37,11 +87,13 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or !$suites.Count) { throw 'No Windows integration suites found' }
           flutter test @suites -d windows --no-pub --dart-define=SHIZUKU_TEST_NULL_AUDIO=true
       - run: flutter build windows --release
+        if: needs.scope.outputs.windows == 'full'
       - name: Assemble and inspect the Windows ZIP
+        if: needs.scope.outputs.windows == 'full'
         shell: bash
         run: bash tool/desktop_candidate.sh
       - name: Save the Windows package
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && needs.scope.outputs.windows == 'full'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: shizuku-windows
@@ -51,14 +103,12 @@ jobs:
           retention-days: 3
 
   desktop:
+    needs: scope
+    if: needs.scope.outputs.desktop != '[]'
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-24.04
-            target: linux
-          - os: macos-15
-            target: macos
+        include: ${{ fromJSON(needs.scope.outputs.desktop) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
