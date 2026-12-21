@@ -127,17 +127,16 @@ class _LyricStyleDialogState extends State<LyricStyleDialog> {
   late LyricStyle _style = widget.controller.lyrics;
   bool _saveFailed = false;
   LyricController? _example;
+  String? _exampleLocale;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (widget.playback != null ||
-        widget.plainText != null ||
-        _example != null) {
-      return;
-    }
+    if (widget.playback != null || widget.plainText != null) return;
     final s = AppLocalizations.of(context);
-    _example = LyricController()
+    if (s.localeName == _exampleLocale) return;
+    _exampleLocale = s.localeName;
+    (_example ??= LyricController())
       ..load(
         '[00:00.00]${s.r7PreviewBefore}\n[00:04.00]${s.r7PreviewActive}\n[00:08.00]${s.r7PreviewAfter}',
       )

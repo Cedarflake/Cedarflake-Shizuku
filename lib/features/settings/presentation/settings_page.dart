@@ -208,17 +208,18 @@ void _saveSetting(
   BuildContext context,
   bool Function() change,
   bool Function() retry,
-  String error,
+  String Function(AppLocalizations) error,
 ) {
   if (change()) return;
   final notifications = AppNotifications.of(context);
-  final strings = AppLocalizations.of(context);
   void showError() {
+    if (!notifications.mounted) return;
+    final strings = AppLocalizations.of(notifications.context);
     notifications.show(
       SnackBar(
         behavior: SnackBarBehavior.floating,
         hitTestBehavior: HitTestBehavior.deferToChild,
-        content: Text(error),
+        content: Text(error(strings)),
         persist: false,
         action: SnackBarAction(
           label: strings.retry,
@@ -230,7 +231,9 @@ void _saveSetting(
     );
   }
 
-  showError();
+  // A rejected language save still changes the active locale on the next build.
+  WidgetsBinding.instance.addPostFrameCallback((_) => showError());
+  WidgetsBinding.instance.ensureVisualUpdate();
 }
 
 class _ThemeSetting extends StatelessWidget {
@@ -258,7 +261,7 @@ class _ThemeSetting extends StatelessWidget {
           context,
           () => controller.selectMode(mode),
           () => controller.selectMode(controller.mode),
-          strings.themeSaveFailed,
+          (s) => s.themeSaveFailed,
         ),
       ),
     );
@@ -281,7 +284,7 @@ List<Widget> _appearanceSettings(
     context,
     change,
     appearance.save,
-    strings.r7AppearanceSaveFailed,
+    (s) => s.r7AppearanceSaveFailed,
   );
 
   return [

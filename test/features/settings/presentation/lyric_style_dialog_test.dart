@@ -21,19 +21,20 @@ void main() {
         ..setFont(InterfaceFont.yahei)
         ..setCoverColor(false);
       addTearDown(appearance.dispose);
-      Widget host(Widget child) => AppearanceScope(
-        notifier: appearance,
-        child: MaterialApp(
-          locale: const Locale('zh'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            ...GlobalMaterialLocalizations.delegates,
-          ],
-          theme: shizukuTheme(Brightness.light),
-          home: Scaffold(body: child),
-        ),
-      );
+      Widget host(Widget child, {Locale locale = const Locale('zh')}) =>
+          AppearanceScope(
+            notifier: appearance,
+            child: MaterialApp(
+              locale: locale,
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: const [
+                AppLocalizations.delegate,
+                ...GlobalMaterialLocalizations.delegates,
+              ],
+              theme: shizukuTheme(Brightness.light),
+              home: Scaffold(body: child),
+            ),
+          );
       final seeks = <Duration>[];
       final offsets = <Duration>[];
       await tester.pumpWidget(
@@ -127,9 +128,19 @@ void main() {
       await tester.pumpAndSettle();
       final example = tester.widget<LyricView>(view);
       expect(example.controller.activeLine?.text, strings.r7PreviewActive);
-      await tester.tap(find.text(strings.r7ResetLyricStyle));
+      await tester.pumpWidget(
+        host(const SettingsPage(), locale: const Locale('ja')),
+      );
       await tester.pumpAndSettle();
-      await tester.tap(find.text(strings.done));
+      final japanese = AppLocalizations.of(tester.element(view));
+      expect(japanese.localeName, 'ja');
+      expect(
+        tester.widget<LyricView>(view).controller.activeLine?.text,
+        japanese.r7PreviewActive,
+      );
+      await tester.tap(find.text(japanese.r7ResetLyricStyle));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(japanese.done));
       await tester.pumpAndSettle();
       final reopened = AppearanceController(store);
       addTearDown(reopened.dispose);

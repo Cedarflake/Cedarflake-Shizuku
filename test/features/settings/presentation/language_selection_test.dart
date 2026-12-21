@@ -47,8 +47,15 @@ void main() {
         await finishTransitions(tester);
       }
 
+      store.acceptWrites = false;
       await choose(labels().languageEnglish);
       expect(labels().localeName, 'en');
+      expect(store.load().language, AppLanguage.system);
+      await finishTransitions(tester);
+      expect(find.text(labels().r7AppearanceSaveFailed), findsOneWidget);
+      store.acceptWrites = true;
+      await tester.tap(find.widgetWithText(SnackBarAction, labels().retry));
+      await finishTransitions(tester);
       expect(store.load().language, AppLanguage.en);
       platform.localesTestValue = const [Locale('zh', 'CN')];
       await finishTransitions(tester);
