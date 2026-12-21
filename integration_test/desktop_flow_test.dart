@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:cedarflake_shizuku/app/desktop/desktop_settings.dart';
 import 'package:cedarflake_shizuku/app/desktop/native_desktop_settings.dart';
 import 'package:cedarflake_shizuku/app/desktop/desktop_tray.dart';
+import 'package:cedarflake_shizuku/app/desktop/desktop_taskbar.dart';
 import 'package:cedarflake_shizuku/app/presentation/close_prompt.dart';
 import 'package:cedarflake_shizuku/app/presentation/desktop_settings_section.dart';
 import 'package:cedarflake_shizuku/app/presentation/interface_locale.dart';
@@ -31,6 +32,8 @@ import 'package:nativeapi/nativeapi.dart' as native;
 import 'package:window_manager/window_manager.dart' as desktop;
 
 import '../test/features/settings/support/appearance_store.dart';
+import '../test/support/fake_playback_backend.dart';
+import '../test/support/silent_wav.dart';
 import 'support/window_waits.dart';
 
 void main() {
@@ -48,9 +51,11 @@ void main() {
     final prompt = ClosePrompt();
     final invoked = <DesktopCommand>[];
     final settings = DesktopSettings(null, NativeShortcuts(), invoked.add);
-    final player = PlaybackController(
-      () async => throw StateError('Unexpected playback'),
-    );
+    var opened = 0;
+    final player = PlaybackController(() async {
+      opened++;
+      return FakePlaybackBackend();
+    });
     final session = PlaybackSession(player);
     final listening = ListeningController(
       player,
@@ -100,6 +105,7 @@ void main() {
     await tester.pumpWidget(
       PlayerWindowScope(
         notifier: form,
+        nativeWindow: backend.nativeWindow,
         child: AppearanceScope(
           notifier: appearance,
           child: DesktopSettingsScope(
@@ -127,6 +133,17 @@ void main() {
     var strings = labels();
     final window = desktop.WindowManager.instance.getCurrent()!;
     expect(tray.available, isTrue);
+    final preview = DesktopTaskbar(
+      backend.nativeWindow,
+      session,
+      listening,
+      library,
+      locale,
+    );
+    addTearDown(preview.dispose);
+    final taskbar = window.taskbar!;
+    addTearDown(taskbar.dispose);
+    expect(taskbar.thumbnailButtonCount, 0);
     const chord = 'Ctrl+Alt+Shift+F9';
     expect(settings.assign(DesktopCommand.toggleWindow, chord), isNull);
     final manager = native.ShortcutManager.instance;
@@ -156,6 +173,31 @@ void main() {
     expect(state['smtcEnabled'], isTrue);
     expect(state['smtcStatus'], 'paused');
     expect(state['smtcTitle'], 'Restored');
+    await waitForWindow(tester, () => taskbar.thumbnailButtonCount == 4);
+    final controls = taskbar.allThumbnailButtons;
+    addTearDown(() {
+      for (final control in controls) {
+        control.dispose();
+      }
+    });
+    expect(controls.map((button) => button.isEnabled), [
+      false,
+      true,
+      false,
+      true,
+    ]);
+    expect(window.title, contains('Restored'));
+    double? artworkWidth() {
+      final art = taskbar.thumbnail;
+      try {
+        return art?.size.width.toDouble();
+      } finally {
+        art?.dispose();
+      }
+    }
+
+    final placeholder = artworkWidth();
+    expect(placeholder, isNotNull);
     expect(state['smtcArtist'], 'Desktop');
     await tester.tap(find.byKey(const ValueKey('window-close')));
     await tester.pumpAndSettle();
@@ -180,6 +222,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(labels().localeName, isNot(strings.localeName));
     strings = labels();
+    expect(controls.map((button) => button.tooltip), [
+      strings.previousTrack,
+      strings.play,
+      strings.nextTrack,
+      strings.likeSong,
+    ]);
     final nativeText = tray.nativeText;
     expect(nativeText.tooltip, contains(strings.trayPaused));
     expect(nativeText.labels, [
@@ -255,9 +303,54 @@ void main() {
     expect(window.size.toSize().width, closeTo(normal.width, 2));
     expect(player.snapshot.position, const Duration(seconds: 12));
     expect(player.snapshot.phase, PlaybackPhase.paused);
+    expect(opened, 0);
+
+    // Route events using the IDs that the native toolbar returned.
+    Future<void> click(int index) => preview.handleEvent(
+      native.TaskbarThumbnailButtonClickedEvent(buttonId: controls[index].id),
+    );
+    final cover = await rootBundle.load('assets/branding/shizuku.png');
+    final artwork = await File('${scratch.path}/cover.png').writeAsBytes(
+      cover.buffer.asUint8List(cover.offsetInBytes, cover.lengthInBytes),
+    );
+    final first = PlaybackTrack(path: '${scratch.path}/one.wav', title: 'One');
+    final next = PlaybackTrack(
+      path: '${scratch.path}/two.wav',
+      title: 'Two',
+      artworkPath: artwork.path,
+    );
+    await File(first.path).writeAsBytes(shortWav());
+    await File(next.path).writeAsBytes(shortWav());
+    await session.playCollection(() async => [first, next], selected: first);
+    await click(2);
+    expect(session.currentIndex, 1);
+    await waitForWindow(tester, () {
+      final width = artworkWidth();
+      return width != null && width > 0 && width != placeholder;
+    });
+    expect(controls[1].tooltip, strings.pause);
+    await click(1);
+    expect(player.snapshot.phase, PlaybackPhase.paused);
+    expect(controls[1].tooltip, strings.play);
+    await click(1);
+    expect(player.snapshot.phase, PlaybackPhase.playing);
+    await click(3);
+    await waitForWindow(
+      tester,
+      () => controls[3].tooltip == strings.unlikeSong,
+    );
+    expect(library.snapshot.personal.liked, hasLength(1));
+    await click(3);
+    await waitForWindow(tester, () => library.snapshot.personal.liked.isEmpty);
+    await click(0);
+    expect(session.currentIndex, 0);
+    expect(artworkWidth(), placeholder);
+    expect(controls[3].tooltip, strings.likeSong);
     expect(tester.takeException(), isNull);
     await media.retire();
     expect((await system())['smtcEnabled'], isNot(true));
+    preview.dispose();
+    expect(taskbar.thumbnailButtonCount, 0);
     tray.dispose();
     expect(tray.available, isFalse);
   });

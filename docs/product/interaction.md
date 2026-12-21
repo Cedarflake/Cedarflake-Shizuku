@@ -240,6 +240,10 @@ Hiding preserves playback. If the tray is unavailable, keep a visible choice to 
 
 Windows owns selection among system media sessions. A paused restore publishes the current
 track without starting playback. Media keys and the Windows panel share the player queue.
+When a song is loaded, hovering over the Windows taskbar button shows its title,
+artwork and controls for previous, play or pause, next and like or unlike. The heart
+uses the same file identity and single-file import behavior as the playback bar.
+Unavailable actions are disabled. Without a song, show the normal window preview.
 Settings → Window and shortcuts → Global shortcuts keeps the rail and transport visible. Play/pause,
 previous, next, volume up/down and window visibility start unassigned. Escape cancels
 recording or returns to Settings when idle. Backspace

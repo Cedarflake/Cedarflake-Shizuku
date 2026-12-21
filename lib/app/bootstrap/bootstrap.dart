@@ -35,6 +35,7 @@ import '../appearance/native_accent_color_source.dart';
 import '../desktop/desktop_settings.dart';
 import '../desktop/native_desktop_settings.dart';
 import '../desktop/desktop_tray.dart';
+import '../desktop/desktop_taskbar.dart';
 import '../presentation/close_prompt.dart';
 import '../presentation/interface_locale.dart';
 import '../presentation/desktop_settings_section.dart';
@@ -91,6 +92,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
   final _prompt = ClosePrompt();
   late final PlayerWindow _forms;
   late final DesktopTray _tray;
+  DesktopTaskbar? _taskbar;
   late final DesktopSettings _desktop;
   late final AppearanceController _appearance;
   late final InterfaceLocale _locale;
@@ -167,6 +169,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
       ),
       beforeClose: () async {
         await _activationSource.beginClose();
+        _taskbar?.dispose();
         await _systemMedia.retire();
         await _waveSync.retire();
         await _tempo.retire();
@@ -210,7 +213,17 @@ class _ApplicationHostState extends State<_ApplicationHost> {
       }),
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) backend.show();
+      if (!mounted || _window.isClosing) return;
+      backend.show();
+      if (Platform.isWindows) {
+        _taskbar = DesktopTaskbar(
+          backend.nativeWindow,
+          _music.session,
+          _listening,
+          _music.library,
+          _locale,
+        );
+      }
     });
   }
 
@@ -285,6 +298,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
   void dispose() {
     _activationSource.dispose();
     _activation.dispose();
+    _taskbar?.dispose();
     _tray.dispose();
     _desktop.dispose();
     _locale.dispose();
