@@ -694,10 +694,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get releaseYear => 'Release year';
 
   @override
-  String get discNumber => 'Disc number';
+  String get discNumber => 'Disc no.';
 
   @override
-  String get trackNumber => 'Track number';
+  String get trackNumber => 'Track no.';
 
   @override
   String get albumArtist => 'Album artist';
@@ -1157,10 +1157,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playlistName => 'Playlist name';
 
   @override
-  String get playlistDescription => 'Description';
-
-  @override
-  String get optionalText => 'Optional';
+  String get playlistDescription => 'Description (optional)';
 
   @override
   String get playlistCreate => 'Create';
@@ -1332,7 +1329,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playlistOrder => 'Playlist order';
 
   @override
-  String get coverPick => 'Choose from albums';
+  String get coverPick => 'Pick from albums';
 
   @override
   String get coverChoose => 'Choose artwork';

@@ -53,7 +53,7 @@ class TagCover extends StatelessWidget {
         const SizedBox(height: 10),
         TextButton(
           onPressed: canPick ? onPick : null,
-          child: Text(s.coverPick),
+          child: Text(s.coverPick, textAlign: TextAlign.center),
         ),
         Wrap(
           alignment: WrapAlignment.center,

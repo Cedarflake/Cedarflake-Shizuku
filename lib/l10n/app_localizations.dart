@@ -2080,14 +2080,8 @@ abstract class AppLocalizations {
   /// No description provided for @playlistDescription.
   ///
   /// In zh, this message translates to:
-  /// **'简介'**
+  /// **'简介（选填）'**
   String get playlistDescription;
-
-  /// No description provided for @optionalText.
-  ///
-  /// In zh, this message translates to:
-  /// **'选填'**
-  String get optionalText;
 
   /// No description provided for @playlistCreate.
   ///

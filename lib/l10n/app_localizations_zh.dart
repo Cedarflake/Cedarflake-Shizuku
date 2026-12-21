@@ -1058,10 +1058,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get playlistName => '歌单名称';
 
   @override
-  String get playlistDescription => '简介';
-
-  @override
-  String get optionalText => '选填';
+  String get playlistDescription => '简介（选填）';
 
   @override
   String get playlistCreate => '创建';

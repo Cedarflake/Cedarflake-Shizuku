@@ -1059,10 +1059,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get playlistName => 'プレイリスト名';
 
   @override
-  String get playlistDescription => '説明';
-
-  @override
-  String get optionalText => '任意';
+  String get playlistDescription => '説明（任意）';
 
   @override
   String get playlistCreate => '作成';
