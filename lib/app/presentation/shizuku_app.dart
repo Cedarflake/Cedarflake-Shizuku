@@ -43,6 +43,7 @@ class ShizukuApp extends StatelessWidget {
     this.tempo,
     this.waveSync,
     this.theme,
+    this.locale,
     this.accentColor,
     this.navigatorKey,
     super.key,
@@ -62,10 +63,11 @@ class ShizukuApp extends StatelessWidget {
   final ThemeController? theme;
   final WaveSyncController? waveSync;
   final ValueListenable<Color>? accentColor;
+  final ValueListenable<Locale>? locale;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([theme, accentColor]),
+    listenable: Listenable.merge([theme, locale, accentColor]),
     builder: (context, _) =>
         _buildApp(context, switch (theme?.mode ?? AppThemeMode.system) {
           AppThemeMode.system => ThemeMode.system,
@@ -79,20 +81,19 @@ class ShizukuApp extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     scrollBehavior: const ShizukuScrollBehavior(),
     onGenerateTitle: (context) => AppLocalizations.of(context).appName,
-    locale: const Locale('zh'),
+    locale: locale?.value,
     supportedLocales: AppLocalizations.supportedLocales,
-    localizationsDelegates: const [
-      AppLocalizations.delegate,
-      ...GlobalMaterialLocalizations.delegates,
-    ],
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
     theme: shizukuTheme(
       Brightness.light,
       seedColor: accentColor?.value,
+      locale: locale?.value,
       fontFamily: AppearanceScope.of(context)?.fontFamily,
     ),
     darkTheme: shizukuTheme(
       Brightness.dark,
       seedColor: accentColor?.value,
+      locale: locale?.value,
       fontFamily: AppearanceScope.of(context)?.fontFamily,
     ),
     themeMode: mode,

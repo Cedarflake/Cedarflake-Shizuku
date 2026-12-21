@@ -109,6 +109,9 @@ class _SettingsChoiceButtonState<T> extends State<SettingsChoiceButton<T>> {
         label: widget.label,
         child: TextButton.icon(
           key: widget.buttonKey,
+          style: TextButton.styleFrom(
+            maximumSize: const Size(_maxWidth, double.infinity),
+          ),
           focusNode: _buttonFocus,
           onPressed: () => menu.isOpen ? menu.close() : menu.open(),
           iconAlignment: IconAlignment.end,

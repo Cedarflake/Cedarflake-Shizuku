@@ -29,7 +29,6 @@ import '../../features/settings/application/appearance_controller.dart';
 import '../../features/settings/presentation/appearance_scope.dart';
 import '../../features/playback/application/system_media_binding.dart';
 import '../../features/playback/adapters/desktop_system_media.dart';
-import '../../l10n/app_localizations.dart';
 import '../../features/settings/application/theme_controller.dart';
 
 import '../appearance/native_accent_color_source.dart';
@@ -37,6 +36,7 @@ import '../desktop/desktop_settings.dart';
 import '../desktop/native_desktop_settings.dart';
 import '../desktop/desktop_tray.dart';
 import '../presentation/close_prompt.dart';
+import '../presentation/interface_locale.dart';
 import '../presentation/desktop_settings_section.dart';
 import '../window/player_window.dart';
 import '../library_playback.dart';
@@ -93,6 +93,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
   late final DesktopTray _tray;
   late final DesktopSettings _desktop;
   late final AppearanceController _appearance;
+  late final InterfaceLocale _locale;
   late final SystemMediaBinding _systemMedia;
   late final LibrarySession _music;
   late final ListeningController _listening;
@@ -112,6 +113,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     final backend = widget.backend;
     _forms = PlayerWindow(backend);
     _appearance = AppearanceController(const NativeAppearancePreferenceStore());
+    _locale = InterfaceLocale(_appearance);
     _music = LibrarySession(
       dataDirectory: widget.dataDirectory,
       playback: PlaybackController(
@@ -185,7 +187,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     _tray = DesktopTray(
       _music.session,
       _listening,
-      lookupAppLocalizations(const Locale('zh')),
+      _locale,
       show: () => backend.show(restoreMinimized: true),
       exit: () {
         if (!_prompt.exitFromTray()) unawaited(_window.exit());
@@ -257,6 +259,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
           notifier: _desktop,
           child: ShizukuApp(
             navigatorKey: _prompt.navigator,
+            locale: _locale,
             window: _window,
             readSongFile: readLocalSongFile,
             explorer: openInExplorer,
@@ -283,6 +286,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     _activation.dispose();
     _tray.dispose();
     _desktop.dispose();
+    _locale.dispose();
     _appearance.dispose();
     _forms.dispose();
     unawaited(_systemMedia.retire());

@@ -13,6 +13,7 @@ class AppearanceController extends ChangeNotifier {
   final AppearancePreferenceStore _store;
   AppearancePreferences _preferences;
 
+  AppLanguage get language => _preferences.language;
   InterfaceFont get font => _preferences.font;
   String get fontFamily => switch (font) {
     InterfaceFont.system => 'Segoe UI Variable',
@@ -22,18 +23,25 @@ class AppearanceController extends ChangeNotifier {
   bool get coverColor => _preferences.coverColor;
   LyricStyle get lyrics => _preferences.lyrics;
 
-  bool setFont(InterfaceFont value) =>
-      _update((font: value, coverColor: coverColor, lyrics: lyrics));
-
-  bool setCoverColor(bool value) =>
-      _update((font: font, coverColor: value, lyrics: lyrics));
-
-  bool setLyrics(LyricStyle value) =>
-      _update((font: font, coverColor: coverColor, lyrics: value));
+  bool setLanguage(AppLanguage value) => _update(language: value);
+  bool setFont(InterfaceFont value) => _update(font: value);
+  bool setCoverColor(bool value) => _update(coverColor: value);
+  bool setLyrics(LyricStyle value) => _update(lyrics: value);
 
   bool save() => _store.save(_preferences);
 
-  bool _update(AppearancePreferences next) {
+  bool _update({
+    AppLanguage? language,
+    InterfaceFont? font,
+    bool? coverColor,
+    LyricStyle? lyrics,
+  }) {
+    final next = (
+      language: language ?? this.language,
+      font: font ?? this.font,
+      coverColor: coverColor ?? this.coverColor,
+      lyrics: lyrics ?? this.lyrics,
+    );
     final changed = next != _preferences;
     _preferences = next;
     final saved = save();

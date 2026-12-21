@@ -285,6 +285,23 @@ List<Widget> _appearanceSettings(
   );
 
   return [
+    SettingsRow(
+      icon: Symbols.language_rounded,
+      title: strings.settingsLanguage,
+      subtitle: Text(strings.settingsLanguageHelp),
+      trailing: SettingsChoiceButton<AppLanguage>(
+        buttonKey: const ValueKey('app-language'),
+        label: strings.settingsLanguage,
+        value: appearance.language,
+        labels: {
+          AppLanguage.system: strings.languageSystem,
+          AppLanguage.zh: strings.languageChinese,
+          AppLanguage.en: strings.languageEnglish,
+          AppLanguage.ja: strings.languageJapanese,
+        },
+        onSelected: (value) => save(() => appearance.setLanguage(value)),
+      ),
+    ),
     SwitchListTile(
       contentPadding: padding,
       minLeadingWidth: 24,

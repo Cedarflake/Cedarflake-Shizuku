@@ -14,7 +14,7 @@ Shizuku 是一款适用于 Windows、Linux 和 macOS 的本地音乐播放器。
 
 **[前往 GitHub Releases 下载 Shizuku](https://github.com/Cedarflake/Cedarflake-Shizuku/releases)**
 
-在发布页的「Assets」里选择适合自己电脑的安装包。播放器界面为简体中文。
+在发布页的「Assets」里选择适合自己电脑的安装包。Shizuku 默认跟随系统语言，也可以在「设置 → 外观 → 界面语言」选择简体中文、English 或日本語。
 
 | 系统 | 安装包 | 安装与启动 |
 | --- | --- | --- |

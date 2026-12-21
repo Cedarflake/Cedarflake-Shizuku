@@ -102,10 +102,11 @@ Reserve a new binding before saving and retiring the previous one. Failed regist
 editable after restart. The application owns only its own registrations and releases them on
 exit. The Windows media session owns hardware media commands.
 
-The first supported UI language is Simplified Chinese. ARB resources and Flutter's `gen-l10n`
-generate application messages. The application explicitly supplies the official Material UI
-localization delegates. The selected generator uses the Material UI delegates directly; the old
-generator's deprecation-suppression header is removed.
+Flutter's `gen-l10n` generates messages and Material UI delegates from the ARB resources.
+The [appearance settings](../product/interaction.md) own the language choice. The controller
+stores it alongside the font and lyric style. The tray uses Flutter's locale resolution with
+the same generated locales as `MaterialApp` and updates its native menu in place, including
+while the main window is hidden.
 
 ## Alternatives and consequences
 

@@ -42,6 +42,7 @@ class NativeAppearancePreferenceStore implements AppearancePreferenceStore {
   }
 
   static String encode(AppearancePreferences value) => jsonEncode({
+    'language': value.language.name,
     'font': value.font.name,
     'coverColor': value.coverColor,
     'lyricFont': value.lyrics.font.name,
@@ -67,6 +68,11 @@ class NativeAppearancePreferenceStore implements AppearancePreferenceStore {
         );
     final style = defaultAppearance.lyrics;
     return (
+      language: choice(
+        data['language'],
+        AppLanguage.values,
+        defaultAppearance.language,
+      ),
       font: choice(data['font'], InterfaceFont.values, defaultAppearance.font),
       coverColor: switch (data['coverColor']) {
         final bool enabled => enabled,

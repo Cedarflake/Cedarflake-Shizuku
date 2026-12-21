@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cedarflake_shizuku/app/presentation/interface_locale.dart';
 import 'package:cedarflake_shizuku/app/presentation/shizuku_app.dart';
 import 'package:cedarflake_shizuku/app/window/window_controller.dart';
 import 'package:cedarflake_shizuku/app/window/player_window.dart';
@@ -13,6 +14,9 @@ import 'package:cedarflake_shizuku/features/playback/application/playback_contro
 import 'package:cedarflake_shizuku/features/playback/application/playback_session.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/listening_details.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
+import 'package:cedarflake_shizuku/features/settings/application/appearance_controller.dart';
+import 'package:cedarflake_shizuku/features/settings/presentation/appearance_scope.dart';
+import 'package:flutter/widgets.dart' show Widget;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_playback_backend.dart';
@@ -22,6 +26,7 @@ Future<PlaybackController> pumpPlayer(
   WidgetTester tester,
   FakePlaybackBackend? backend, {
   PlayerWindow? playerWindow,
+  AppearanceController? appearance,
   bool nativeRegions = false,
   Future<PlaybackBackend> Function()? factory,
   PendingDetailsReader? detailsReader,
@@ -52,8 +57,11 @@ Future<PlaybackController> pumpPlayer(
     window.dispose();
   });
   await library.initialize();
-  final app = ShizukuApp(
+  final locale = appearance == null ? null : InterfaceLocale(appearance);
+  if (locale != null) addTearDown(locale.dispose);
+  Widget app = ShizukuApp(
     window: window,
+    locale: locale,
     library: library,
     session: session,
     listening: listening,
@@ -62,6 +70,9 @@ Future<PlaybackController> pumpPlayer(
     nativeRegions: nativeRegions,
     selectFolder: () async => null,
   );
+  if (appearance != null) {
+    app = AppearanceScope(notifier: appearance, child: app);
+  }
   await tester.pumpWidget(
     playerWindow == null
         ? app

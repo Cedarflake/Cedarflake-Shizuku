@@ -16,8 +16,8 @@ then tighten and pick up speed as the drums come in.
 
 **[Download Shizuku from GitHub Releases](https://github.com/Cedarflake/Cedarflake-Shizuku/releases)**
 
-Choose the package for your computer under **Assets**. The interface is in
-Simplified Chinese.
+Choose the package for your computer under **Assets**. Shizuku follows your system
+language by default. To choose English, 简体中文 or 日本語, go to **Settings → Appearance → App language**.
 
 | Platform | Package | Getting started |
 | --- | --- | --- |

@@ -93,8 +93,11 @@ flutter run -d windows
 Run a single suite by passing its path in place of the directory. The test
 commands cover both the application and the patched player's spectrum and
 disposal, then exercise the desktop and playback recovery workflows.
-Edit interface strings in `lib/l10n/app_zh.arb` and regenerate them with
-`flutter gen-l10n`. See the [Windows foundation](../architecture/0002-windows-foundation.md)
+Add messages and placeholder types to [the Simplified Chinese template](../../lib/l10n/app_zh.arb).
+Update the [English](../../lib/l10n/app_en.arb) and [Japanese](../../lib/l10n/app_ja.arb)
+translations in the same change, preserving placeholder names. Run `flutter gen-l10n`
+and commit the generated files. Check all three languages at narrow widths.
+See the [Windows foundation](../architecture/0002-windows-foundation.md)
 for the SDK and UI decisions.
 
 For Ubuntu 24.04 x64 or Apple silicon Macs, use the same Flutter version and

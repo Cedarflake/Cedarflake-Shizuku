@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show Locale;
 
 import 'package:flutter/foundation.dart';
 import 'package:nativeapi/nativeapi.dart' as native;
@@ -13,7 +14,7 @@ final class DesktopTray {
   DesktopTray(
     this._session,
     this._listening,
-    this._strings, {
+    this._locale, {
     required VoidCallback show,
     required VoidCallback exit,
   }) {
@@ -38,13 +39,13 @@ final class DesktopTray {
       final menu = _menu = native.Menu.create();
       final tray = _tray = native.TrayIcon.create();
       if (image == null || tray == null || menu == null) return;
-      _add(_strings.trayOpen, show);
+      _open = _add(_strings.trayOpen, show);
       menu.addSeparator();
       _previous = _add(_strings.previousTrack, _session.previous);
       _toggle = _add(_strings.play, _session.toggleOrRetry);
       _next = _add(_strings.nextTrack, _session.next);
       menu.addSeparator();
-      _add(_strings.trayExit, exit);
+      _exit = _add(_strings.trayExit, exit);
       tray.icon = image;
       tray.setContextMenu(menu);
       tray.setContextMenuTrigger(native.ContextMenuTrigger.rightClicked);
@@ -53,6 +54,7 @@ final class DesktopTray {
       });
       _refresh();
       if (!tray.setVisible(true)) return;
+      _locale.addListener(_updateLanguage);
       _session.addListener(_refresh);
       _listening.addListener(_refresh);
       _session.playback.controls.addListener(_refresh);
@@ -66,12 +68,13 @@ final class DesktopTray {
 
   final PlaybackSession _session;
   final ListeningController _listening;
-  final AppLocalizations _strings;
+  final ValueListenable<Locale> _locale;
+  late AppLocalizations _strings = lookupAppLocalizations(_locale.value);
   native.Menu? _menu;
   native.TrayIcon? _tray;
   native.Image? _image;
   int? _click;
-  late final native.MenuItem _previous, _toggle, _next;
+  late final native.MenuItem _open, _previous, _toggle, _next, _exit;
   final _items = <native.MenuItem, int>{};
   bool _ready = false;
   bool _disposed = false;
@@ -90,6 +93,21 @@ final class DesktopTray {
     });
     _menu!.addItem(item);
     return item;
+  }
+
+  @visibleForTesting
+  ({String? tooltip, List<String?> labels}) get nativeText => (
+    tooltip: _tray?.getTooltip(),
+    labels: [for (final item in _items.keys) item.label],
+  );
+
+  void _updateLanguage() {
+    _strings = lookupAppLocalizations(_locale.value);
+    _open.label = _strings.trayOpen;
+    _previous.label = _strings.previousTrack;
+    _next.label = _strings.nextTrack;
+    _exit.label = _strings.trayExit;
+    _refresh();
   }
 
   void _refresh() {
@@ -141,6 +159,7 @@ final class DesktopTray {
     _disposed = true;
     if (_ready) {
       _ready = false;
+      _locale.removeListener(_updateLanguage);
       _session.removeListener(_refresh);
       _listening.removeListener(_refresh);
       _session.playback.controls.removeListener(_refresh);

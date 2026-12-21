@@ -12,6 +12,7 @@ void main() {
           '"size":0,"weight":450,"spacingTenths":99,"alignment":"right"}';
     final appearance = AppearanceController(store);
     addTearDown(appearance.dispose);
+    expect(appearance.language, AppLanguage.system);
     final restored = appearance.lyrics;
     expect(restored.size, defaultAppearance.lyrics.size);
     expect(restored.weight, defaultAppearance.lyrics.weight);
@@ -19,6 +20,7 @@ void main() {
     expect(restored.font, LyricFont.kaiti);
     expect(restored.alignment, LyricAlignment.right);
 
+    expect(appearance.setLanguage(AppLanguage.en), isTrue);
     store.acceptWrites = false;
     expect(appearance.setLyrics(restored.copyWith(size: 38)), isFalse);
     expect(appearance.lyrics.size, 38);
@@ -26,6 +28,7 @@ void main() {
     expect(appearance.save(), isTrue);
     final reopened = AppearanceController(store);
     addTearDown(reopened.dispose);
+    expect(reopened.language, AppLanguage.en);
     expect(reopened.coverColor, isFalse);
     expect(reopened.font, InterfaceFont.dengxian);
     expect(reopened.lyrics.size, 38);

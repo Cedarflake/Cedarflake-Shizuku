@@ -56,14 +56,29 @@ class LibraryHeader extends StatelessWidget {
           );
 
     final heading = _heading(context, s);
-    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final scaler = MediaQuery.textScalerOf(context);
+    final scale = scaler.scale(14) / 14;
+    // Reserve the tab labels and their padding before showing the optional count.
+    final labelsWidth = browser.searching || count == null
+        ? 0.0
+        : TextPainter.computeWidth(
+            text: TextSpan(
+              text: tabs.map((tab) => sectionName(s, tab)).join(),
+              style: theme.tabBarTheme.labelStyle ?? theme.textTheme.titleSmall,
+            ),
+            textScaler: scaler,
+            textDirection: Directionality.of(context),
+            locale: Localizations.localeOf(context),
+          );
+    final tabsWidth =
+        labelsWidth + _tabInset(context) * (tabs.length * 2 - 1) + 32;
     return PanelHeader(
       child: LayoutBuilder(
         builder: (context, box) => Row(
           children: [
             Expanded(child: heading),
             if (enabled) ...[
-              if (browser.searching || box.maxWidth >= 320 + 180 * scale)
+              if (browser.searching || box.maxWidth >= tabsWidth + 180 * scale)
                 ?count,
               locateButton,
               LibrarySortMenu(browser: browser),
@@ -81,6 +96,9 @@ class LibraryHeader extends StatelessWidget {
     return scope == null ? label : s.scopedResults(label, groupName(s, scope));
   }
 
+  double _tabInset(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(14) > 18 ? 10 : 16;
+
   Widget _heading(BuildContext context, AppLocalizations s) {
     if (browser.searching) {
       return Padding(
@@ -96,9 +114,8 @@ class LibraryHeader extends StatelessWidget {
         ),
       );
     }
-    final large = MediaQuery.textScalerOf(context).scale(14) > 18;
     // Keep the labels in place when the count or folder locator changes.
-    final inset = large ? 10.0 : 16.0;
+    final inset = _tabInset(context);
     return TabBar(
       isScrollable: true,
       tabAlignment: TabAlignment.start,

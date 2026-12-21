@@ -1,3 +1,4 @@
+import 'package:cedarflake_shizuku/app/presentation/explorer_actions.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_gateway.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
@@ -171,10 +172,13 @@ void main() {
       tester.widget<SelectableText>(find.byType(SelectableText)).data,
       issuePath,
     );
-    await tester.tap(find.byTooltip('在资源管理器中打开'));
+    final labels = AppLocalizations.of(
+      tester.element(find.byType(AlertDialog)),
+    );
+    await tester.tap(find.byTooltip(labels.openInFileManager));
     await tester.pumpAndSettle();
     expect(opened, [(issuePath, true)]);
-    await tester.tap(find.byTooltip('重试'));
+    await tester.tap(find.byTooltip(labels.retry));
     await tester.pumpAndSettle();
     expect(gateway.retried, [(1, issuePath)]);
     expect(gateway.issues.single.sourceId, 2);

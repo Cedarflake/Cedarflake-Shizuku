@@ -57,11 +57,17 @@ components and verify the actual window against the reference at each affected d
   remain component-owned. Only implemented settings are shown. Theme offers System, Light and Dark
   through Ame-style compact text-and-arrow menu buttons, with a marked current choice. Selection
   applies immediately and is retained across restarts; System follows Windows appearance. A rejected save keeps the current appearance and offers Retry in a snackbar.
-  Theme changes preserve the current browser page and playback session.
+  Language follows the system by default. Use Simplified Chinese, English or Japanese for
+  matching system languages and English if none match. The menu lists each language by
+  its own name. A manual choice takes effect immediately, persists across restarts and
+  overrides later system language changes until Follow system is selected again.
+  The player and tray use the same language. Song tags, lyrics, paths and user-created
+  names keep their original text. Theme and language changes preserve the current
+  browser page and playback session.
   Keep one scrolling page with five groups in this order. Playback and effects
   contains crossfade, pitch at different speeds, loudness normalization and the equalizer.
   Output and sync pairs the output device with its wave calibration. Appearance
-  contains the app theme, artwork color, interface font and lyric style. Window and
+  contains the app theme, language, artwork color, interface font and lyric style. Window and
   shortcuts groups the close action and global shortcuts. About displays the version
   and opens the full-window Material license page. Omit groups with no available controls.
   Equalizer and Global shortcuts open inside the Settings content area. Their
