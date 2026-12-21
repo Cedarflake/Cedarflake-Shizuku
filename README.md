@@ -8,7 +8,7 @@ then tighten and pick up speed as the drums come in.
 
 ![Shizuku’s progress bar moving as the drums come in](docs/images/shizuku-wave.gif)
 
-*Ophidian — The Stars, 4:03–4:15. Recorded at normal speed. The GIF is silent.*
+*Ophidian — The Stars. This silent loop holds the playhead still so you can see how the wave responds to the drums.*
 
 ![Shizuku showing Home, Now Playing with synced lyrics, the album library, the play queue, a playlist and the equalizer](docs/images/shizuku-showcase.webp)
 

@@ -14,6 +14,7 @@ mkdir "$stage"
 
 case "$(uname -s)" in
   MINGW*|MSYS*)
+    PATH="$PATH:/c/Program Files/7-Zip"
     bundle=build/windows/x64/runner/Release
     app="$stage/Cedarflake-Shizuku"
     mkdir -p "$app"
@@ -88,14 +89,18 @@ grep -Fq "libmpvRelease = 'r29'" third_party/mpv_audio_kit/lib/src/internals/lib
 digest=ed0573fb2032a3823379e9e76767a12293d6bf4bd3d7b4de0237472c8001659e
 curl -fsSL --retry 3 -o "$archive" https://github.com/ales-drnz/mpv_audio_kit/releases/download/libmpv-r29/licenses.zip
 [[ $(openssl dgst -sha256 "$archive" | awk '{print $NF}') == "$digest" ]]
-unzip -q "$archive" "$platform/*" -d "$notices/libmpv"
+if [[ $platform == windows-x86_64 ]]; then
+  mkdir -p "$notices/libmpv"
+  (cd "$notices/libmpv" && 7z x "$archive" "$platform")
+else
+  unzip -q "$archive" "$platform/*" -d "$notices/libmpv"
+fi
 test -s "$notices/libmpv/$platform/THIRD_PARTY_LICENSES.txt"
 cp third_party/mpv_audio_kit/LICENSE "$notices/mpv_audio_kit.txt"
 
 case "$platform" in
   windows-x86_64)
     artifact="$out/$name-windows-x64.zip"
-    PATH="$PATH:/c/Program Files/7-Zip"
     (cd "$stage" && 7z a -tzip "../$name-windows-x64.zip" Cedarflake-Shizuku)
     7z t "$artifact"
     ;;

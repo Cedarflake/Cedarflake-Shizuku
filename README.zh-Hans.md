@@ -6,7 +6,7 @@ Shizuku 是一款适用于 Windows、Linux 和 macOS 的本地音乐播放器。
 
 ![鼓点响起时，Shizuku 播放条上的波浪随节奏变化](docs/images/shizuku-wave.gif)
 
-*Ophidian《The Stars》4:03–4:15，原速录制，动图无声。*
+*Ophidian《The Stars》片段。动图固定了进度点，方便看清波浪如何跟着鼓点变化。*
 
 ![Shizuku 的首页、正在播放、专辑、播放队列、歌单和均衡器](docs/images/shizuku-showcase.webp)
 
