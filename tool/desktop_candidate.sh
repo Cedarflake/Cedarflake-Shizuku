@@ -37,7 +37,7 @@ EOF
     app="$stage/Shizuku.app"
     ditto "$bundle" "$app"
     plutil -lint "$app/Contents/Info.plist"
-    lipo -verify_arch arm64 "$app/Contents/MacOS/Shizuku"
+    lipo "$app/Contents/MacOS/Shizuku" -verify_arch arm64
     ln -s /Applications "$stage/Applications"
     assets="$app/Contents/Frameworks/App.framework/Resources/flutter_assets"
     ;;
