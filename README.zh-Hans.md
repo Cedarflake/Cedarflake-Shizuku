@@ -18,7 +18,7 @@ Shizuku 是一款适用于 Windows、Linux 和 macOS 的本地音乐播放器。
 
 | 系统 | 安装包 | 安装与启动 |
 | --- | --- | --- |
-| Windows x64 | 便携版 ZIP | 完整解压后，双击文件夹里的 `cedarflake_shizuku.exe`。 |
+| Windows x64 | MSI 或便携版 ZIP | 提供 MSI 时可直接运行安装包。使用 ZIP 时，完整解压到新目录，打开 `Cedarflake Shizuku.exe`，旧版入口为 `cedarflake_shizuku.exe`。 |
 | Ubuntu x64 | DEB 软件包 | 用软件安装器打开，安装后从应用列表启动 Shizuku。 |
 | Mac（Apple 芯片） | DMG 磁盘映像 | 打开磁盘映像，把 Shizuku 拖进「应用程序」。 |
 

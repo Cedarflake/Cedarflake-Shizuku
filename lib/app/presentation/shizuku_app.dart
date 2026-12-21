@@ -16,6 +16,7 @@ import '../../features/playback/presentation/playback_workspace.dart';
 import '../../features/settings/application/theme_controller.dart';
 import '../../features/settings/domain/app_theme_mode.dart';
 import '../../features/settings/presentation/appearance_scope.dart';
+import '../../features/settings/presentation/update_settings.dart';
 import '../../features/settings/presentation/wave_sync_reminder.dart';
 import '../library_playback.dart';
 import '../window/window_controller.dart';
@@ -164,7 +165,9 @@ class _ApplicationShell extends StatelessWidget {
     Widget home(BuildContext context) => hasLibrary
         ? _CloseFeedback(
             window: window,
-            child: WaveSyncReminder(child: _libraryContent()),
+            child: UpdateReminder(
+              child: WaveSyncReminder(child: _libraryContent()),
+            ),
           )
         : _foundationContent(context);
 

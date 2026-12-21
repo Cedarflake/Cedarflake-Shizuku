@@ -75,9 +75,11 @@ Desktop targets are Windows, Linux and macOS. Initial Linux and macOS qualificat
 covers Linux x64 and Apple silicon respectively. Other operating systems and cross-device
 account or library synchronization are outside the committed delivery scope.
 
-File associations, application-level backup/restore and automatic
-application updates remain candidates requiring a separate scope decision. Installation, upgrade
-compatibility and data migrations are part of release qualification.
+Windows MSI and portable builds check GitHub for updates after startup by default.
+Users can turn off automatic checks and check manually. Download and restart are
+separate user actions. The unsigned MSIX uses Windows package management and
+does not offer a direct replacement. Application-level backup and file associations
+remain separate decisions.
 
 Cataloging, retrying inspections, viewing song information and playback preserve source files.
 Saving an explicit tag edit is the only media write in scope. Revalidate the selected file before

@@ -1,6 +1,57 @@
 {
   "@@locale": "en",
   "appName": "Shizuku",
+  "updatesTitle": "App updates",
+  "updateInstalled": "Installed",
+  "updatePortable": "Portable",
+  "updateSystem": "Updates are managed by Windows",
+  "updateCheck": "Check for updates",
+  "updateAutomatic": "Check automatically",
+  "updateAutomaticHelp": "Check GitHub once a day. Notify me before downloading a new version.",
+  "updateChecking": "Checking for updates…",
+  "updateCurrent": "You’re up to date",
+  "updateAvailable": "Shizuku {version} is available",
+  "@updateAvailable": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateDownloading": "Downloading update · {percent}%",
+  "@updateDownloading": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "updateReady": "{version} verified. Restart to update.",
+  "@updateReady": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateRestarting": "Preparing to restart…",
+  "updateDownload": "Download",
+  "updateRestart": "Restart and update",
+  "updateCancel": "Cancel",
+  "updateFailed": "The last update didn’t finish. Check again.",
+  "updateDone": "Updated to {version}",
+  "@updateDone": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateNetworkError": "Can’t get the update. Check your connection and retry.",
+  "updateInvalid": "Update verification failed. Check for updates again.",
+  "updatePreferencesError": "Couldn’t save update preferences. Try again.",
+  "updateBusy": "Wait for the library to finish, then retry.",
+  "updateHandoffError": "Couldn’t start the update. Check for updates again.",
   "appDescription": "Local music player",
   "settingsAbout": "About",
   "settingsVersion": "Version",

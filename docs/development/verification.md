@@ -243,12 +243,16 @@ artifacts expire. To correct the current version's notes, push the edited
 file and run **Release** again without changing the version.
 
 For a new tag, the publisher waits for **Quality** on that exact commit and
-uses its Windows ZIP, Ubuntu DEB and macOS DMG. A version bump in `pubspec.yaml`
+uses its Windows MSI, portable ZIP, full update package and update index,
+Ubuntu DEB and macOS DMG. A version bump in `pubspec.yaml`
 selects all three. If the latest commit received only scoped checks or the
 three-day artifacts expired, run **Quality** manually on that `main` commit
 before **Release**. A notes-only update to a published tag still needs no packages.
 The publisher checks the source archive, generates SHA-256 checksums and
-verifies the five uploaded assets before publishing the draft as a prerelease.
+checks the eight uploaded assets before publishing the draft as a prerelease.
+The unsigned MSIX and its test manifest stay in a separate Quality artifact.
+Run `./tool/publish_alpha.ps1` without `-Publish` for a read-only release
+preflight. This downloads the existing CI artifacts into a fresh directory.
 A retry for the same commit fills missing draft assets. A digest mismatch
 stops publication and leaves existing attachments intact.
 
@@ -257,6 +261,38 @@ native revision the script can reuse the archive from Alpha 1. When changing
 the native release, collect and verify the sources and build scripts specified
 by its per-platform license inventory, update the pins and check the replacement
 library before distribution. Keep private media and test catalogs out of packages.
+
+### Windows upgrade checks
+
+[Windows update ownership](../architecture/0007-windows-updates.md) describes
+routing and build identity. Build a Release, then run `bash tool/desktop_candidate.sh`
+in Git Bash with x64 PowerShell 7.3+, Windows SDK 10.0.26100.0, .NET 8, 7-Zip
+and network access for the pinned tools. The Windows entrypoint invokes WiX
+7.0.0 with the project's [binary license acceptance](https://github.com/wixtoolset/wix/blob/v7.0.0/OSMFEULA.txt).
+Use that entrypoint only when authorized to accept those terms.
+
+- Use the original Alpha 1 ZIP to create a disposable library. Close it normally,
+  extract the new ZIP to a different writable directory and launch the top-level
+  executable. Check the same tracks, favorite, playlist, queue and paused position.
+  Alpha 1 cannot initiate an in-app update.
+- For two portable builds, serve fixtures through the test transport. Keep the
+  release host fixed in production. Check notice, explicit download, cancellation,
+  integrity rejection, explicit restart and the running application's stamp.
+  An invalid package must leave the previous build runnable with the same data.
+- Run [the installer check](../../tool/windows/integration_installers.ps1) in an elevated
+  disposable Windows 11 Sandbox with the [x64 VC++ runtime](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist)
+  installed in the guest. Adding the CRT directory to the test process's
+  `PATH` alone does not cover [packaged DLL resolution](https://learn.microsoft.com/windows/win32/dlls/dynamic-link-library-search-order#standard-search-order-for-packaged-apps).
+  Pass `-Baseline` and
+  `-Candidate` directories each containing the matching MSI and unsigned MSIX,
+  a fresh `-Results` directory and `-Launch`. Use `-MsiOnly` or `-MsixOnly`
+  to rerun one route in a fresh guest. Verify clean install, upgrade,
+  rejection of downgrade, exit, uninstall and retention of application data.
+  The first pair may be made from the original Alpha 1 binaries as a fixture.
+  It must never be published as an official Alpha 1 installer.
+- A local build records its local state. Only the matching clean Quality run
+  can supply the public update index. Never trust a local manifest as permission
+  to distribute or install a build.
 
 ## Stage implementation plan
 

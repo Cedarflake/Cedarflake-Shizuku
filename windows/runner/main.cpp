@@ -14,8 +14,16 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     CreateAndAttachConsole();
   }
 
+  const auto arguments = GetCommandLineArguments();
+  // Velopack invokes its lifecycle hooks during portable replacement. They
+  // must exit before single-instance activation can reopen the player.
+  if (arguments.size() == 2 &&
+      (arguments[0] == "--veloapp-obsolete" || arguments[0] == "--veloapp-updated" ||
+       arguments[0] == "--veloapp-install" || arguments[0] == "--veloapp-uninstall")) {
+    return EXIT_SUCCESS;
+  }
   SingleInstance activation;
-  const auto activation_result = activation.Start(GetCommandLineArguments());
+  const auto activation_result = activation.Start(arguments);
   if (activation_result == SingleInstance::StartResult::forwarded) {
     return EXIT_SUCCESS;
   }

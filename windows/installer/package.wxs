@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Cedarflake Shizuku" Manufacturer="Cedarflake" Scope="perMachine"
+           Version="$(var.Version)" ProductCode="$(var.ProductCode)" UpgradeCode="$(var.UpgradeCode)">
+    <MajorUpgrade Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="A newer version of Cedarflake Shizuku is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="Shizuku.ico" SourceFile="$(var.Icon)" />
+    <Property Id="ARPPRODUCTICON" Value="Shizuku.ico" />
+    <SetProperty Id="ARPINSTALLLOCATION" Value="[INSTALLFOLDER]" Before="InstallValidate" Sequence="execute" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Cedarflake Shizuku" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="Shizuku">
+      <Component Id="Application" Directory="INSTALLFOLDER">
+        <File Id="ShizukuExecutable" Source="$(var.Payload)\cedarflake_shizuku.exe" KeyPath="yes">
+          <Shortcut Id="StartMenu" Name="Shizuku" Directory="ProgramMenuFolder"
+                    Advertise="yes" WorkingDirectory="INSTALLFOLDER" Icon="Shizuku.ico">
+            <ShortcutProperty Key="System.AppUserModel.ID" Value="mpv_audio_kit.Shizuku" />
+          </Shortcut>
+        </File>
+      </Component>
+      <Component Id="Registration" Directory="INSTALLFOLDER" Bitness="always64">
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Cedarflake\Shizuku\Installer"
+                       Name="InstallFolder" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+      </Component>
+      <Files Directory="INSTALLFOLDER" Include="$(var.Payload)\**">
+        <Exclude Files="$(var.Payload)\cedarflake_shizuku.exe" />
+      </Files>
+    </Feature>
+  </Package>
+</Wix>

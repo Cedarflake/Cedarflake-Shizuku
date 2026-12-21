@@ -13,6 +13,88 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appName => 'Shizuku';
 
   @override
+  String get updatesTitle => 'App updates';
+
+  @override
+  String get updateInstalled => 'Installed';
+
+  @override
+  String get updatePortable => 'Portable';
+
+  @override
+  String get updateSystem => 'Updates are managed by Windows';
+
+  @override
+  String get updateCheck => 'Check for updates';
+
+  @override
+  String get updateAutomatic => 'Check automatically';
+
+  @override
+  String get updateAutomaticHelp =>
+      'Check GitHub once a day. Notify me before downloading a new version.';
+
+  @override
+  String get updateChecking => 'Checking for updates…';
+
+  @override
+  String get updateCurrent => 'You’re up to date';
+
+  @override
+  String updateAvailable(String version) {
+    return 'Shizuku $version is available';
+  }
+
+  @override
+  String updateDownloading(int percent) {
+    return 'Downloading update · $percent%';
+  }
+
+  @override
+  String updateReady(String version) {
+    return '$version verified. Restart to update.';
+  }
+
+  @override
+  String get updateRestarting => 'Preparing to restart…';
+
+  @override
+  String get updateDownload => 'Download';
+
+  @override
+  String get updateRestart => 'Restart and update';
+
+  @override
+  String get updateCancel => 'Cancel';
+
+  @override
+  String get updateFailed => 'The last update didn’t finish. Check again.';
+
+  @override
+  String updateDone(String version) {
+    return 'Updated to $version';
+  }
+
+  @override
+  String get updateNetworkError =>
+      'Can’t get the update. Check your connection and retry.';
+
+  @override
+  String get updateInvalid =>
+      'Update verification failed. Check for updates again.';
+
+  @override
+  String get updatePreferencesError =>
+      'Couldn’t save update preferences. Try again.';
+
+  @override
+  String get updateBusy => 'Wait for the library to finish, then retry.';
+
+  @override
+  String get updateHandoffError =>
+      'Couldn’t start the update. Check for updates again.';
+
+  @override
   String get appDescription => 'Local music player';
 
   @override

@@ -21,7 +21,7 @@ case "$(uname -s)" in
     # Rebuilding in place can leave obsolete plugins in the runner directory.
     for file in cedarflake_shizuku.exe flutter_windows.dll mpv_audio_kit.dll \
         mpv_audio_kit_plugin.dll file_selector_windows_plugin.dll cnativeapi.dll \
-        sqlite3.dll bass.dll bass_fx.dll dartjni.dll; do
+        sqlite3.dll bass.dll bass_fx.dll dartjni.dll ShizukuUpdate.exe; do
       test -s "$bundle/$file"
       cp "$bundle/$file" "$app/"
     done
@@ -107,8 +107,8 @@ cp third_party/mpv_audio_kit/LICENSE "$notices/mpv_audio_kit.txt"
 
 case "$platform" in
   windows-x86_64)
-    artifact="$out/$name-windows-x64.zip"
-    (cd "$stage" && 7z a -tzip "../$name-windows-x64.zip" Cedarflake-Shizuku)
+    pwsh -NoProfile -File tool/windows/release_package.ps1 -Payload "$(cygpath -w "$app")" -AcceptWixBinaryEula
+    artifact="$out/windows-public/$name-windows-x64.zip"
     7z t "$artifact"
     ;;
   linux-x86_64)

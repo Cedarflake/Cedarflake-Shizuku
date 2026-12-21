@@ -3,6 +3,7 @@
 param([switch]$Publish)
 
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot/windows/release_manifest.ps1"
 $PSNativeCommandUseErrorActionPreference = $true
 $repo = 'Cedarflake/Cedarflake-Shizuku'
 $releases = "repos/$repo/releases"
@@ -44,7 +45,8 @@ function Get-ShizukuPackages([string]$Commit, [string]$Tag) {
     throw 'The source archive does not match libmpv r29.'
   }
   gh run download $run -R $repo --pattern 'shizuku-*' --dir $dir | Out-Host
-  $assets = foreach ($target in 'windows-x64.zip', 'linux-x64.deb', 'macos-arm64.dmg') {
+  $assets = @(Get-ShizukuWindowsFiles (Join-Path $dir 'shizuku-windows') $Tag.Substring(1) $build $Commit $run)
+  $assets += foreach ($target in 'linux-x64.deb', 'macos-arm64.dmg') {
     $platform = $target.Split('-')[0]
     $file = "Cedarflake-Shizuku-$Tag-$target"
     $out = Join-Path $dir "shizuku-$platform"
@@ -101,6 +103,7 @@ try {
     throw 'Expected an alpha version with a build number.'
   }
   $tag = "v$($Matches[1])"
+  $build = [int]$version.Split('+')[1]
   $notes = Get-Item -LiteralPath "docs/releases/$tag.md"
   if ($notes.PSIsContainer -or $notes.LinkType -or $notes.Length -gt 64KB) {
     throw 'Expected a release notes file of at most 64 KiB.'

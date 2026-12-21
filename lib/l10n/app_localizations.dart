@@ -103,6 +103,144 @@ abstract class AppLocalizations {
   /// **'Shizuku'**
   String get appName;
 
+  /// No description provided for @updatesTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用更新'**
+  String get updatesTitle;
+
+  /// No description provided for @updateInstalled.
+  ///
+  /// In zh, this message translates to:
+  /// **'安装版'**
+  String get updateInstalled;
+
+  /// No description provided for @updatePortable.
+  ///
+  /// In zh, this message translates to:
+  /// **'便携版'**
+  String get updatePortable;
+
+  /// No description provided for @updateSystem.
+  ///
+  /// In zh, this message translates to:
+  /// **'由 Windows 管理更新'**
+  String get updateSystem;
+
+  /// No description provided for @updateCheck.
+  ///
+  /// In zh, this message translates to:
+  /// **'检查更新'**
+  String get updateCheck;
+
+  /// No description provided for @updateAutomatic.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动检查更新'**
+  String get updateAutomatic;
+
+  /// No description provided for @updateAutomaticHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'每天向 GitHub 检查一次。有新版时提醒我，下载前先询问。'**
+  String get updateAutomaticHelp;
+
+  /// No description provided for @updateChecking.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在检查更新…'**
+  String get updateChecking;
+
+  /// No description provided for @updateCurrent.
+  ///
+  /// In zh, this message translates to:
+  /// **'已是最新版本'**
+  String get updateCurrent;
+
+  /// No description provided for @updateAvailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'发现新版本 {version}'**
+  String updateAvailable(String version);
+
+  /// No description provided for @updateDownloading.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在下载更新 {percent}%'**
+  String updateDownloading(int percent);
+
+  /// No description provided for @updateReady.
+  ///
+  /// In zh, this message translates to:
+  /// **'{version} 已校验，重启后更新'**
+  String updateReady(String version);
+
+  /// No description provided for @updateRestarting.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在准备重启…'**
+  String get updateRestarting;
+
+  /// No description provided for @updateDownload.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载更新'**
+  String get updateDownload;
+
+  /// No description provided for @updateRestart.
+  ///
+  /// In zh, this message translates to:
+  /// **'重启并更新'**
+  String get updateRestart;
+
+  /// No description provided for @updateCancel.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消'**
+  String get updateCancel;
+
+  /// No description provided for @updateFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'上次更新未完成，请重新检查'**
+  String get updateFailed;
+
+  /// No description provided for @updateDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'已更新至 {version}'**
+  String updateDone(String version);
+
+  /// No description provided for @updateNetworkError.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法获取更新，请检查网络后重试'**
+  String get updateNetworkError;
+
+  /// No description provided for @updateInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新文件未通过校验，请重新检查更新'**
+  String get updateInvalid;
+
+  /// No description provided for @updatePreferencesError.
+  ///
+  /// In zh, this message translates to:
+  /// **'未能保存更新偏好，请重试'**
+  String get updatePreferencesError;
+
+  /// No description provided for @updateBusy.
+  ///
+  /// In zh, this message translates to:
+  /// **'请在曲库操作结束后重试'**
+  String get updateBusy;
+
+  /// No description provided for @updateHandoffError.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法启动更新，请重新检查更新'**
+  String get updateHandoffError;
+
   /// No description provided for @appDescription.
   ///
   /// In zh, this message translates to:

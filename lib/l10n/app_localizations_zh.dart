@@ -13,6 +13,83 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appName => 'Shizuku';
 
   @override
+  String get updatesTitle => '应用更新';
+
+  @override
+  String get updateInstalled => '安装版';
+
+  @override
+  String get updatePortable => '便携版';
+
+  @override
+  String get updateSystem => '由 Windows 管理更新';
+
+  @override
+  String get updateCheck => '检查更新';
+
+  @override
+  String get updateAutomatic => '自动检查更新';
+
+  @override
+  String get updateAutomaticHelp => '每天向 GitHub 检查一次。有新版时提醒我，下载前先询问。';
+
+  @override
+  String get updateChecking => '正在检查更新…';
+
+  @override
+  String get updateCurrent => '已是最新版本';
+
+  @override
+  String updateAvailable(String version) {
+    return '发现新版本 $version';
+  }
+
+  @override
+  String updateDownloading(int percent) {
+    return '正在下载更新 $percent%';
+  }
+
+  @override
+  String updateReady(String version) {
+    return '$version 已校验，重启后更新';
+  }
+
+  @override
+  String get updateRestarting => '正在准备重启…';
+
+  @override
+  String get updateDownload => '下载更新';
+
+  @override
+  String get updateRestart => '重启并更新';
+
+  @override
+  String get updateCancel => '取消';
+
+  @override
+  String get updateFailed => '上次更新未完成，请重新检查';
+
+  @override
+  String updateDone(String version) {
+    return '已更新至 $version';
+  }
+
+  @override
+  String get updateNetworkError => '无法获取更新，请检查网络后重试';
+
+  @override
+  String get updateInvalid => '更新文件未通过校验，请重新检查更新';
+
+  @override
+  String get updatePreferencesError => '未能保存更新偏好，请重试';
+
+  @override
+  String get updateBusy => '请在曲库操作结束后重试';
+
+  @override
+  String get updateHandoffError => '无法启动更新，请重新检查更新';
+
+  @override
   String get appDescription => '本地音乐播放器';
 
   @override

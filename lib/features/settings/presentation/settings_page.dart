@@ -19,6 +19,7 @@ import 'output_device_setting.dart';
 import 'playback_preferences.dart';
 import 'settings_choice_button.dart';
 import 'settings_section.dart';
+import 'update_settings.dart';
 import 'wave_sync_setting.dart';
 
 typedef SettingsBehavior = ({
@@ -104,6 +105,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final strings = AppLocalizations.of(context);
     final appearance = AppearanceScope.of(context);
     final audio = widget.audio;
+    final build = UpdateScope.of(context)?.build;
     final outputRows = <Widget>[
       if (audio != null)
         if (audio.output case final output?)
@@ -144,8 +146,13 @@ class _SettingsPageState extends State<SettingsPage> {
             SettingsRow(
               icon: Symbols.info_rounded,
               title: strings.settingsVersion,
-              subtitle: Text('${strings.appName} $shizukuVersion'),
+              subtitle: Text(
+                build == null
+                    ? '${strings.appName} $shizukuVersion'
+                    : '${strings.appName} $shizukuVersion · ${build.distribution.label} · ${build.commit.substring(0, 8)}',
+              ),
             ),
+            ...updateSettings(context),
             SettingsRow(
               key: const ValueKey('open-source-licenses'),
               icon: Symbols.code_rounded,

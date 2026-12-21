@@ -42,6 +42,10 @@ import '../presentation/desktop_settings_section.dart';
 import '../window/player_window.dart';
 import '../library_playback.dart';
 import '../presentation/shizuku_app.dart';
+import '../presentation/shizuku_licenses.dart' show shizukuVersion;
+import '../../features/settings/presentation/update_settings.dart';
+import '../../features/updates/application/app_updates.dart';
+import '../../features/updates/adapters/windows_updates.dart';
 import '../activation/activation_controller.dart';
 import '../activation/native_activation_source.dart';
 import '../window/file_explorer.dart';
@@ -89,6 +93,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
   late final ThemeController _theme;
   late final NativeAccentColorSource _accentColor;
   late final WindowController _window;
+  late final AppUpdates _updates;
   final _prompt = ClosePrompt();
   late final PlayerWindow _forms;
   late final DesktopTray _tray;
@@ -168,6 +173,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
         hide: backend.hide,
       ),
       beforeClose: () async {
+        await _updates.retire();
         await _activationSource.beginClose();
         _taskbar?.dispose();
         await _systemMedia.retire();
@@ -185,7 +191,13 @@ class _ApplicationHostState extends State<_ApplicationHost> {
         await _music.retire();
         _desktop.retire();
         _tray.dispose();
+        await _updates.commitRestart();
       },
+    );
+    _updates = AppUpdates(
+      WindowsUpdates(shizukuVersion, enabled: !widget.isolated),
+      exit: _window.exit,
+      canExit: () => !_window.isClosing && _music.library.canMutate,
     );
     _tray = DesktopTray(
       _music.session,
@@ -216,6 +228,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
       if (!mounted || _window.isClosing) return;
       backend.show();
       if (Platform.isWindows) {
+        unawaited(_updates.initialize());
         _taskbar = DesktopTaskbar(
           backend.nativeWindow,
           _music.session,
@@ -264,30 +277,33 @@ class _ApplicationHostState extends State<_ApplicationHost> {
   Widget build(BuildContext context) => ValueListenableBuilder<bool>(
     valueListenable: widget.backend.foreground,
     builder: (_, visible, child) => TickerMode(enabled: visible, child: child!),
-    child: PlayerWindowScope(
-      notifier: _forms,
-      nativeWindow: widget.backend.nativeWindow,
-      child: AppearanceScope(
-        notifier: _appearance,
-        child: DesktopSettingsScope(
-          notifier: _desktop,
-          child: ShizukuApp(
-            navigatorKey: _prompt.navigator,
-            locale: _locale,
-            window: _window,
-            readSongFile: readLocalSongFile,
-            explorer: openInExplorer,
-            theme: _theme,
-            sortStore: const NativeLibrarySortStore(),
-            accentColor: _accentColor,
-            library: _music.library,
-            session: _music.session,
-            listening: _listening,
-            tempo: _tempo,
-            waveSync: _waveSync,
-            selectFolder: () => widget.isolated
-                ? getDirectoryPath()
-                : selectMusicFolder(() => getDirectoryPath()),
+    child: UpdateScope(
+      notifier: _updates,
+      child: PlayerWindowScope(
+        notifier: _forms,
+        nativeWindow: widget.backend.nativeWindow,
+        child: AppearanceScope(
+          notifier: _appearance,
+          child: DesktopSettingsScope(
+            notifier: _desktop,
+            child: ShizukuApp(
+              navigatorKey: _prompt.navigator,
+              locale: _locale,
+              window: _window,
+              readSongFile: readLocalSongFile,
+              explorer: openInExplorer,
+              theme: _theme,
+              sortStore: const NativeLibrarySortStore(),
+              accentColor: _accentColor,
+              library: _music.library,
+              session: _music.session,
+              listening: _listening,
+              tempo: _tempo,
+              waveSync: _waveSync,
+              selectFolder: () => widget.isolated
+                  ? getDirectoryPath()
+                  : selectMusicFolder(() => getDirectoryPath()),
+            ),
           ),
         ),
       ),
@@ -296,6 +312,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
 
   @override
   void dispose() {
+    _updates.dispose();
     _activationSource.dispose();
     _activation.dispose();
     _taskbar?.dispose();

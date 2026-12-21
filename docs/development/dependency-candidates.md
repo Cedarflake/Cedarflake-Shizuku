@@ -57,7 +57,7 @@ and [plugin builder](https://github.com/material-foundation/flutter-packages/blo
 | R8 | Audio devices | Backend device enumeration, `setAudioDevice`, `reloadAudio` and sample-rate controls | Map device state, reconnect and fallback policy to the application. Qualify actual built-in, USB and Bluetooth outputs; no custom device driver or resampler is planned. |
 | R8 | Audio processing | Backend `setReplayGain`, gain controls and typed `setAudioEffects` filters | Select processing order and parameters, persist presets and verify packaged filter support. EQ, loudness and limiting use backend DSP capabilities. |
 | R8 | Crossfade | Existing libmpv PCM writer and `mpv_audio_kit` live input | [ADR 0004](../architecture/0004-basic-playback.md#overlap-output) owns the bounded two-input mix and one timed output. |
-| R9 | Packaging and qualification | Flutter desktop tooling, `dpkg-deb` and `hdiutil` for local Linux and macOS candidates, Windows packaging candidates including `msix` and applicable Ame release procedures | Configure product identity, notices, migrations and package checks; select the distribution format in this stage. No custom installer or updater is planned. |
+| R9 | Packaging and qualification | The existing `crypto` SHA-256 implementation, `pub_semver` 2.2.1 for version ordering, WiX 7, Windows SDK MakeAppx, Velopack 1.2.161 with the Cedarflake directory rollback fix, Flutter desktop tooling, `dpkg-deb` and `hdiutil` | Keep replacement with the delivery engine. The application owns verification and orderly shutdown. |
 
 ## Evidence and remaining choices
 
@@ -79,7 +79,7 @@ and [plugin builder](https://github.com/material-foundation/flutter-packages/blo
   integration surfaces. Current basic-playback acceptance does not qualify these later workflows.
 - [nativeapi](https://pub.dev/packages/nativeapi/versions/0.6.3) provides the tray and
   [global hotkeys](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-registerhotkey).
-  [msix](https://pub.dev/packages/msix) remains a packaging candidate.
+  [MakeAppx](https://learn.microsoft.com/windows/msix/package/create-app-package-with-makeappx-tool) packages the same verified program files for unsigned tests.
 - [m3u 1.0.3](https://pub.dev/packages/m3u) and [m3u_nullsafe 1.0.4](https://pub.dev/packages/m3u_nullsafe)
   document whole-string parsing. The application still needs local file admission, Windows path
   resolution, text encoding and export. Reuse Dart's line splitter, codecs and the existing path

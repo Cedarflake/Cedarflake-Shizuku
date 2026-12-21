@@ -6,8 +6,31 @@ Use the [Windows x64 runner](../architecture/0002-windows-foundation.md), the
 session already owns queue restoration and joined shutdown. The short integration
 workflows do not cover extended playback, large migrations or an installed Windows
 identity. The [alpha workflow](../development/verification.md#alpha-releases)
-ships a Windows ZIP, Ubuntu DEB and Apple silicon DMG. Installer selection,
-signing and clean-system qualification remain separate release work.
+prepares a Windows MSI, portable ZIP and an unsigned MSIX test package alongside
+the Ubuntu DEB and Apple silicon DMG. Signing, Store registration and publication are
+separate decisions.
+
+## Windows update qualification
+
+1. Stage one allowlisted x64 payload. Bind the tag, numeric build, source commit,
+   architecture and Quality run to each distribution. Recompute the package digests
+   before publication. Release notes and an existing tag never replace binaries.
+2. Use WiX 7 for Windows Installer, the Windows SDK for a test-only MSIX and
+   Velopack for portable updates. Keep the desktop executable and the entire
+   catalog separate. Only an installed product or a verified portable layout
+   can enter the corresponding updater. A packaged process never uses either.
+3. In Settings, offer a manual check and an opt-out for automatic checks.
+   Only check after startup, prompt on an available release, and require separate
+   user decisions to download and restart. The updates feature owns discovery,
+   progress, verification and handoff. Bootstrap owns normal retirement.
+4. Verify the original Alpha 1 ZIP migration with a private test catalog. Use
+   explicitly labeled fixtures for installed and packaged upgrade paths that
+   had no public predecessor. Exercise fresh install, upgrade, downgrade refusal
+   and uninstall in an isolated guest. Check retries, wrong versions, corrupt
+   downloads, an interrupted handoff, restoration and the package identity.
+5. Require the previous or new runnable version after failed replacement,
+   intact music, settings and a restored paused queue. Track package verification
+   separately from device qualification. A test MSIX is not a Store upgrade path.
 
 ## Qualification sequence
 

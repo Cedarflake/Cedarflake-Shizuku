@@ -1,0 +1,6 @@
+add_executable(ShizukuUpdate WIN32 main.cpp)
+target_compile_features(ShizukuUpdate PRIVATE cxx_std_17)
+target_compile_definitions(ShizukuUpdate PRIVATE NOMINMAX)
+target_compile_options(ShizukuUpdate PRIVATE /W4 /WX /EHsc /utf-8)
+target_link_libraries(ShizukuUpdate PRIVATE bcrypt msi ole32 shell32 advapi32)
+set_property(TARGET ShizukuUpdate PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")

@@ -13,6 +13,84 @@ class AppLocalizationsJa extends AppLocalizations {
   String get appName => 'Shizuku';
 
   @override
+  String get updatesTitle => 'アプリの更新';
+
+  @override
+  String get updateInstalled => 'インストール版';
+
+  @override
+  String get updatePortable => 'ポータブル版';
+
+  @override
+  String get updateSystem => '更新は Windows が管理します';
+
+  @override
+  String get updateCheck => '更新を確認';
+
+  @override
+  String get updateAutomatic => '更新を自動で確認';
+
+  @override
+  String get updateAutomaticHelp =>
+      '1 日 1 回 GitHub を確認し、新しいバージョンがある場合はダウンロード前に通知します。';
+
+  @override
+  String get updateChecking => '更新を確認中…';
+
+  @override
+  String get updateCurrent => '最新バージョンです';
+
+  @override
+  String updateAvailable(String version) {
+    return 'Shizuku $version が利用できます';
+  }
+
+  @override
+  String updateDownloading(int percent) {
+    return '更新をダウンロード中 · $percent%';
+  }
+
+  @override
+  String updateReady(String version) {
+    return '$version の検証が完了しました。再起動すると更新されます。';
+  }
+
+  @override
+  String get updateRestarting => '再起動の準備中…';
+
+  @override
+  String get updateDownload => 'ダウンロード';
+
+  @override
+  String get updateRestart => '再起動して更新';
+
+  @override
+  String get updateCancel => 'キャンセル';
+
+  @override
+  String get updateFailed => '前回の更新が完了しませんでした。もう一度確認してください。';
+
+  @override
+  String updateDone(String version) {
+    return '$version に更新しました';
+  }
+
+  @override
+  String get updateNetworkError => '更新を取得できません。接続を確認して再試行してください。';
+
+  @override
+  String get updateInvalid => '更新の検証に失敗しました。もう一度更新を確認してください。';
+
+  @override
+  String get updatePreferencesError => '更新設定を保存できませんでした。再試行してください。';
+
+  @override
+  String get updateBusy => 'ライブラリの処理が完了してから再試行してください。';
+
+  @override
+  String get updateHandoffError => '更新を開始できません。もう一度更新を確認してください。';
+
+  @override
   String get appDescription => 'ローカル音楽プレーヤー';
 
   @override
