@@ -22,6 +22,7 @@ void main() {
     final store = NativeAppearancePreferenceStore(scope: scope);
     expect(
       store.save((
+        language: AppLanguage.ja,
         font: InterfaceFont.yahei,
         coverColor: false,
         lyrics: const LyricStyle(
@@ -35,6 +36,7 @@ void main() {
       isTrue,
     );
     final restored = NativeAppearancePreferenceStore(scope: scope).load();
+    expect(restored.language, AppLanguage.ja);
     expect(restored.font, InterfaceFont.yahei);
     expect(restored.coverColor, isFalse);
     expect(restored.lyrics.font, LyricFont.simsun);

@@ -40,6 +40,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsWindowAndShortcuts => '窗口与快捷键';
 
   @override
+  String get settingsLanguage => '界面语言';
+
+  @override
+  String get settingsLanguageHelp => '歌曲信息和歌词保留原文';
+
+  @override
+  String get languageSystem => '跟随系统';
+
+  @override
+  String get languageChinese => '简体中文';
+
+  @override
+  String get languageEnglish => 'English';
+
+  @override
+  String get languageJapanese => '日本語';
+
+  @override
   String get playbackRate => '播放倍速';
 
   @override
@@ -1040,10 +1058,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get playlistName => '歌单名称';
 
   @override
-  String get playlistDescription => '简介';
-
-  @override
-  String get optionalText => '选填';
+  String get playlistDescription => '简介（选填）';
 
   @override
   String get playlistCreate => '创建';

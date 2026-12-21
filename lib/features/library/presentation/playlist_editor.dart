@@ -42,6 +42,8 @@ class _PlaylistEditor extends StatefulWidget {
   State<_PlaylistEditor> createState() => _PlaylistEditorState();
 }
 
+enum _PlaylistError { cover, changed, save }
+
 class _PlaylistEditorState extends State<_PlaylistEditor> {
   late final _name = TextEditingController(text: widget.playlist?.name);
   late final _description = TextEditingController(
@@ -53,7 +55,7 @@ class _PlaylistEditorState extends State<_PlaylistEditor> {
   bool _pick = false;
   bool _busy = false;
   bool _reset = false;
-  String? _error;
+  _PlaylistError? _error;
   Uint8List? _cover;
 
   bool get _canSave =>
@@ -72,18 +74,16 @@ class _PlaylistEditorState extends State<_PlaylistEditor> {
   });
 
   Future<void> _local() async {
-    final s = AppLocalizations.of(context);
     try {
       final bytes = await widget.library.files?.chooseCover();
       if (mounted && bytes != null) _selected(bytes);
     } catch (_) {
-      if (mounted) setState(() => _error = s.coverLoadError);
+      if (mounted) setState(() => _error = _PlaylistError.cover);
     }
   }
 
   Future<void> _save() async {
     if (!_canSave) return;
-    final s = AppLocalizations.of(context);
     setState(() {
       _busy = true;
       _error = null;
@@ -111,8 +111,8 @@ class _PlaylistEditorState extends State<_PlaylistEditor> {
         setState(() {
           _busy = false;
           _error = error == LibraryFailure.changed
-              ? s.listChanged
-              : s.playlistError;
+              ? _PlaylistError.changed
+              : _PlaylistError.save;
         });
       }
     }
@@ -121,6 +121,12 @@ class _PlaylistEditorState extends State<_PlaylistEditor> {
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
+    final error = switch (_error) {
+      _PlaylistError.cover => s.coverLoadError,
+      _PlaylistError.changed => s.listChanged,
+      _PlaylistError.save => s.playlistError,
+      null => null,
+    };
     final title = widget.playlist == null ? s.newPlaylist : s.editPlaylist;
     final custom =
         _cover != null || (!_reset && widget.playlist?.customCover == true);
@@ -129,14 +135,15 @@ class _PlaylistEditorState extends State<_PlaylistEditor> {
         MediaQuery.sizeOf(context).width < 600 ||
         MediaQuery.textScalerOf(context).scale(14) > 19;
     const spacing = SizedBox(height: 18);
-    final choose = Row(
-      mainAxisSize: MainAxisSize.min,
+    final choose = Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         TextButton(
           onPressed: !canPick || _busy
               ? null
               : () => setState(() => _pick = true),
-          child: Text(s.coverPick),
+          child: Text(s.coverPick, textAlign: TextAlign.center),
         ),
         if (custom)
           IconButton(
@@ -194,7 +201,7 @@ class _PlaylistEditorState extends State<_PlaylistEditor> {
           maxLines: 3,
           decoration: InputDecoration(
             alignLabelWithHint: true,
-            labelText: '${s.playlistDescription}（${s.optionalText}）',
+            labelText: s.playlistDescription,
             border: const OutlineInputBorder(),
           ),
           onChanged: (_) => setState(() {}),
@@ -262,20 +269,25 @@ class _PlaylistEditorState extends State<_PlaylistEditor> {
                               Expanded(child: fields),
                             ],
                           ),
-                        if (_error != null)
+                        if (error != null)
                           Text(
-                            _error!,
+                            error,
                             style: TextStyle(
                               color: Theme.of(context).colorScheme.error,
                             ),
                           ),
                         const SizedBox(height: 20),
                         Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             if (!compact)
-                              SizedBox(
-                                width: 150,
-                                child: Center(child: choose),
+                              Flexible(
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 150,
+                                  ),
+                                  child: Center(widthFactor: 1, child: choose),
+                                ),
                               ),
                             Expanded(child: buttons),
                           ],

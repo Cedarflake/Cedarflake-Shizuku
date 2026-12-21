@@ -5,6 +5,7 @@ import 'package:cedarflake_shizuku/app/desktop/native_desktop_settings.dart';
 import 'package:cedarflake_shizuku/app/desktop/desktop_tray.dart';
 import 'package:cedarflake_shizuku/app/presentation/close_prompt.dart';
 import 'package:cedarflake_shizuku/app/presentation/desktop_settings_section.dart';
+import 'package:cedarflake_shizuku/app/presentation/interface_locale.dart';
 import 'package:cedarflake_shizuku/app/presentation/shizuku_app.dart';
 import 'package:cedarflake_shizuku/app/window/native_window_backend.dart';
 import 'package:cedarflake_shizuku/app/window/player_window.dart';
@@ -19,6 +20,8 @@ import 'package:cedarflake_shizuku/features/playback/application/playback_contro
 import 'package:cedarflake_shizuku/features/playback/application/playback_session.dart';
 import 'package:cedarflake_shizuku/features/playback/application/system_media_binding.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
+import 'package:cedarflake_shizuku/features/settings/application/appearance_controller.dart';
+import 'package:cedarflake_shizuku/features/settings/presentation/appearance_scope.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,6 +30,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nativeapi/nativeapi.dart' as native;
 import 'package:window_manager/window_manager.dart' as desktop;
 
+import '../test/features/settings/support/appearance_store.dart';
 import 'support/window_waits.dart';
 
 void main() {
@@ -54,11 +58,12 @@ void main() {
       const NativeLyricOffsetStore(),
     );
     final media = SystemMediaBinding(session, listening, DesktopSystemMedia());
-    final strings = lookupAppLocalizations(const Locale('zh'));
+    final appearance = AppearanceController(MemoryAppearanceStore());
+    final locale = InterfaceLocale(appearance);
     final tray = DesktopTray(
       session,
       listening,
-      strings,
+      locale,
       show: () => backend.show(restoreMinimized: true),
       exit: () {},
     );
@@ -74,6 +79,8 @@ void main() {
       backend.show(restoreMinimized: true);
       form.restore();
       tray.dispose();
+      locale.dispose();
+      appearance.dispose();
       settings.dispose();
       await media.retire();
       await listening.retire();
@@ -93,23 +100,31 @@ void main() {
     await tester.pumpWidget(
       PlayerWindowScope(
         notifier: form,
-        child: DesktopSettingsScope(
-          notifier: settings,
-          child: ShizukuApp(
-            navigatorKey: prompt.navigator,
-            window: controller,
-            library: library,
-            selectFolder: () async => null,
-            explorer: (_, {required select}) async => false,
-            readSongFile: (_) async => null,
-            session: session,
-            listening: listening,
+        child: AppearanceScope(
+          notifier: appearance,
+          child: DesktopSettingsScope(
+            notifier: settings,
+            child: ShizukuApp(
+              navigatorKey: prompt.navigator,
+              locale: locale,
+              window: controller,
+              library: library,
+              selectFolder: () async => null,
+              explorer: (_, {required select}) async => false,
+              readSongFile: (_) async => null,
+              session: session,
+              listening: listening,
+            ),
           ),
         ),
       ),
     );
     backend.show();
     await tester.pumpAndSettle();
+    final settingsButton = find.byKey(const ValueKey('settings'));
+    AppLocalizations labels() =>
+        AppLocalizations.of(tester.element(settingsButton));
+    var strings = labels();
     final window = desktop.WindowManager.instance.getCurrent()!;
     expect(tray.available, isTrue);
     const chord = 'Ctrl+Alt+Shift+F9';
@@ -151,8 +166,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(window.isVisible, isTrue);
     final normal = window.size.toSize();
-    await tester.tap(find.byKey(const ValueKey('settings')));
+    await tester.tap(settingsButton);
     await tester.pumpAndSettle();
+    final language = find.byKey(const ValueKey('app-language'));
+    final target = strings.localeName == 'ja'
+        ? strings.languageEnglish
+        : strings.languageJapanese;
+    await tester.ensureVisible(language);
+    await tester.pumpAndSettle();
+    await tester.tap(language);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(MenuItemButton, target));
+    await tester.pumpAndSettle();
+    expect(labels().localeName, isNot(strings.localeName));
+    strings = labels();
+    final nativeText = tray.nativeText;
+    expect(nativeText.tooltip, contains(strings.trayPaused));
+    expect(nativeText.labels, [
+      strings.trayOpen,
+      strings.previousTrack,
+      strings.play,
+      strings.nextTrack,
+      strings.trayExit,
+    ]);
     final shortcuts = find.byKey(const ValueKey('open-shortcuts'));
     await tester.ensureVisible(shortcuts);
     await tester.pumpAndSettle();
