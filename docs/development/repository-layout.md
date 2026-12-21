@@ -11,6 +11,8 @@ The [architecture decision](../architecture/0001-flutter-application-boundaries.
 | `lib/app/activation` | Desktop launch arguments and their application handoff |
 | `lib/app/bootstrap` | Production composition, startup and joined shutdown |
 | `lib/app/*.dart` | Cross-feature playback selections and song details |
+| `linux`, `macos`, `windows` | Flutter platform runners and native window integration |
+| `hook/build.dart`, `native/posix_file.c` | Host-compiled POSIX file operations consumed by the file adapters |
 | `lib/audio` | Shared identity, supported inputs, local file exchange and read-only metadata adapters |
 | `lib/app/presentation` | Feature-independent theme and visual primitives |
 | `lib/app/window` | Desktop window contracts and platform integration, when applicable |

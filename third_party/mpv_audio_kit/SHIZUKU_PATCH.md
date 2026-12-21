@@ -21,14 +21,12 @@ Upstream code is BSD-3-Clause. Existing copyright headers and the complete licen
 are retained. Local changes and tests use the same license. Generated filter
 documentation retains its upstream FFmpeg notices.
 
-The build hook and native release pins are unchanged. The Windows x64 library is
-the LGPL-3.0-or-later audio build from
-[libmpv-r27](https://github.com/ales-drnz/mpv_audio_kit/releases/tag/libmpv-r27),
-built by [libmpv-scripts](https://github.com/ales-drnz/libmpv-scripts). Its expected
-SHA-256 in `hook/build.dart` is
-`1b3d4a9711d03bb1e02c4db784acd1b56caec0512282ef8ab50f9a33638c0f66`.
-The hook downloads it during the Windows build; no native binary is committed in
-this directory. `LICENSES.md` and the retained license-registry sources describe
+The native artifacts use [libmpv-r29](https://github.com/ales-drnz/mpv_audio_kit/releases/tag/libmpv-r29)
+on all three desktops. The asset checksums in [the build hook](hook/build.dart),
+release constant and generated license inventory come from
+[upstream v0.8.3](https://github.com/ales-drnz/mpv_audio_kit/tree/v0.8.3).
+The mpv bindings and native event layouts are identical in v0.8.1 and v0.8.3.
+Keep the patched Dart package at 0.8.1. Builds fetch and verify native artifacts. `LICENSES.md` and the retained license-registry sources describe
 the notices and source requirements. A distributable still needs the corresponding
 native release notices and source availability; the wrapper license does not
 replace those requirements.
@@ -36,7 +34,7 @@ replace those requirements.
 ## Shared desktop media session
 
 The Linux MPRIS and macOS MediaPlayer implementations come from the same
-published archive. The original hook pins the Linux shared library and the
+published archive. The hook pins the Linux shared library and the
 Darwin framework. Native distribution obligations apply to each build.
 
 Export the existing media-session channel and its metadata and playback snapshots.
@@ -47,8 +45,9 @@ also executes transport commands, which would duplicate application-level handli
 
 ## Seekable IMA ADPCM WAV
 
-The r27 audio build lacks the IMA WAV decoder. For those files the Windows
-plugin exposes a read-only `mak-ima` stream via
+Linux and macOS use FFmpeg's IMA WAV decoder added in r29. The metadata
+reader computes the duration from complete blocks and any final sample count.
+Windows retains the existing read-only `mak-ima` stream via
 [libmpv's stream callbacks](https://github.com/mpv-player/mpv/blob/v0.42.0/include/mpv/stream_cb.h).
 [Windows ACM](https://learn.microsoft.com/windows/win32/api/msacm/nf-msacm-acmstreamconvert)
 decodes one independent IMA block at a time. The stream maps byte seeks to
@@ -141,10 +140,9 @@ The joined future remains pending until that call returns. The bounded event/hoo
 waits preserve their existing two-second limits. Fatal VM/native failures are not
 treated as recoverable Dart disposal errors.
 
-This patch qualifies the native playback core. The upstream optional OS media
-session remains best-effort on shutdown and is not enabled for Shizuku R2. It needs
-separate lifecycle admission if used in a later stage. Non-Windows behavior is not
-qualified by this snapshot.
+Shizuku owns system media publication outside the player. Retire that channel
+before the listening session. Verify media commands on an interactive desktop
+separately from the headless native playback checks.
 
 ## Regression coverage and replacement
 

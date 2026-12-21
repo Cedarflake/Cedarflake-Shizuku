@@ -1,9 +1,9 @@
 ![Cedarflake Shizuku](docs/images/shizuku.png)
 
-A local music player for Windows built with Flutter and Dart. Shizuku follows changes in
+A local music player for Windows, Linux and macOS built with Flutter and Dart. Shizuku follows changes in
 registered folders and brings playlists, liked songs and saved albums into one catalog.
 Home shows recent listening and additions. A normal launch restores the queue and position
-paused. Opening a file in Explorer leaves the saved listening session intact.
+paused. Opening a file from the desktop leaves the saved listening session intact.
 
 The [personal library](docs/product/personal-library.md) covers selection, M3U/M3U8 exchange
 and explicit tag edits for supported MP3 and FLAC files. See the [roadmap](docs/roadmap.md)
@@ -55,6 +55,26 @@ first build requires access to the upstream GitHub release.
 Application text is generated from `lib/l10n/app_zh.arb`. Generated localization files are not
 edited manually. UI/package choices are recorded in
 [ADR 0002](docs/architecture/0002-windows-foundation.md).
+
+### Linux and macOS previews
+
+R9 targets Ubuntu 24.04 x64 and Apple silicon Macs for the first desktop checks.
+Use the same Flutter version and lockfile on each host. Follow the Flutter
+[Linux](https://docs.flutter.dev/platform-integration/linux/setup) or
+[macOS](https://docs.flutter.dev/platform-integration/macos/setup) setup guide.
+Linux also needs the GTK 3, X11 and Xi development packages. macOS requires Xcode.
+The first build downloads the pinned mpv and BPM libraries.
+
+Run `flutter pub get --enforce-lockfile`, then `flutter gen-l10n`. Start the
+app with `flutter run -d linux` or `flutter run -d macos`. Select music folders
+through the app so macOS can restore the user's access on the next launch.
+
+For an internal candidate, run `flutter build linux --release` or
+`flutter build macos --release` on the matching host. Then run
+`bash tool/desktop_candidate.sh` to assemble a DEB or DMG under
+`build/candidates`. The script does not install, notarize or publish the app.
+See the [qualification plan](docs/plans/r9-reliability-and-release.md)
+for the remaining device and distribution checks.
 
 ## Product and implementation contracts
 

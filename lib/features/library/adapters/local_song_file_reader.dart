@@ -39,7 +39,9 @@ SongFileDetails? _inspect(String path) {
       channels: stream?.channels,
       bitrate: stream?.bitrate,
       bitDepth: tags?.bitDepth ?? (pcm == null ? null : int.tryParse(pcm[1]!)),
-      durationMs: stream?.durationMs ?? tags?.durationMs,
+      durationMs: tags?.durationFromSamples == true
+          ? tags?.durationMs
+          : stream?.durationMs ?? tags?.durationMs,
     );
   } on AudioInspectionException {
     return null;

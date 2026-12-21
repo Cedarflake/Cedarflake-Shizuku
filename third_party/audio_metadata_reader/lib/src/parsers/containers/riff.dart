@@ -17,6 +17,8 @@ class RiffParser extends TagParser<RiffMetadata> {
 
   /// Possible size of the `data` chunck
   int? dataSize;
+  int? _imaBlockSize;
+  int? _imaBlockFrames;
 
   /// Create a RIFF parser.
   ///
@@ -35,7 +37,27 @@ class RiffParser extends TagParser<RiffMetadata> {
     // Read chunks after the RIFF header (starting with WAVE header)
     _parseChunks();
 
-    if (metadata.bitrate != null && dataSize != null) {
+    final block = _imaBlockSize;
+    final samples = _imaBlockFrames;
+    final rate = metadata.samplerate;
+    final size = dataSize;
+    if (block != null &&
+        samples != null &&
+        rate != null &&
+        rate > 0 &&
+        size != null &&
+        size > 0 &&
+        size % block == 0) {
+      // Recorder byte rates can be rounded. A fact chunk can shorten the last block.
+      final total = size ~/ block * samples;
+      final fact = metadata.unknownChunks
+          .where((chunk) => chunk.id == 'fact' && chunk.data.length >= 4)
+          .firstOrNull;
+      final count = fact == null ? total : getUint32LE(fact.data.sublist(0, 4));
+      final valid = count <= total && total - count < samples ? count : total;
+      metadata.validFrames = valid;
+      metadata.duration = Duration(milliseconds: (valid * 1000 / rate).round());
+    } else if ((metadata.bitrate ?? 0) > 0 && dataSize != null) {
       final double durationSeconds = dataSize! * 8 / metadata.bitrate!;
       metadata.duration =
           Duration(microseconds: (durationSeconds * 1000000).round());
@@ -113,6 +135,23 @@ class RiffParser extends TagParser<RiffMetadata> {
 
     metadata.samplerate = getUint32LE(chunkData.sublist(4, 8));
     metadata.bitrate = getUint32LE(chunkData.sublist(8, 12)) * 8;
+    _imaBlockSize = null;
+    _imaBlockFrames = null;
+    if (chunkData.length < 20) return;
+    final fmt = ByteData.sublistView(chunkData);
+    if (fmt.getUint16(0, Endian.little) != 0x11 ||
+        fmt.getUint16(14, Endian.little) != 4 ||
+        fmt.getUint16(16, Endian.little) != 2) return;
+    final channels = fmt.getUint16(2, Endian.little);
+    final block = fmt.getUint16(12, Endian.little);
+    final frames = fmt.getUint16(18, Endian.little);
+    if ((channels == 1 || channels == 2) &&
+        block >= 4 * channels &&
+        block % (4 * channels) == 0 &&
+        frames == (block - 4 * channels) * 2 ~/ channels + 1) {
+      _imaBlockSize = block;
+      _imaBlockFrames = frames;
+    }
   }
 
   /// Parse a `LIST` chunk and delegate INFO payload parsing when available.

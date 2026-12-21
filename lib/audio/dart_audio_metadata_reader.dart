@@ -93,6 +93,8 @@ class DartAudioMetadataReader implements AudioMetadataReader {
             : null,
         lyrics: _present(fields.lyrics),
         durationMs: durationMs != null && durationMs > 0 ? durationMs : null,
+        durationFromSamples:
+            parsed is metadata.RiffMetadata && parsed.validFrames != null,
         artworkData: artwork.data,
         artworkMimeType: artwork.mimeType,
         warnings: artwork.warnings,

@@ -18,13 +18,14 @@ domain values. Playback policy stays outside this worker.
 
 | Dependency | Selected version | License | Responsibility |
 | --- | --- | --- | --- |
-| `audio_metadata_reader` | 1.8.1 with the documented local Buffer patch | MIT | Read-only music tags, duration and embedded images |
+| `audio_metadata_reader` | 1.8.1 with the documented reader patches | MIT | Read-only music tags, duration and embedded images |
 | `image` | 4.13.1 | MIT | Bounded first-frame decoding and preview encoding in the library worker |
 | `sqlite3` | 3.9.2 | MIT wrapper; SQLite public domain | Catalog and retained scan work |
 | `file_selector` | 1.1.0 | BSD-3-Clause | Native folder and file selection, including save destinations |
 | `path_provider` | 2.1.6 | BSD-3-Clause | Default application storage |
 | `path` | 1.9.1 | BSD-3-Clause | Platform paths |
-| `ffi` | 2.2.0 | BSD-3-Clause | Windows file attributes, identity, write leases and verified replacement |
+| `ffi` | 2.2.0 | BSD-3-Clause | Desktop file attributes, identity, write leases and verified replacement |
+| `native_toolchain_c`, `hooks`, `code_assets` | 0.19.6, 2.2.0, 2.2.0 | BSD-3-Clause | Compile the POSIX adapter with the target headers using the existing Dart build toolchain |
 
 `flutter_taglib` 1.7.0 requires `code_assets` 1.x, while the admitted window stack requires 2.x.
 The chosen Dart parser resolves with the existing dependency graph and can be exercised with small
@@ -107,11 +108,16 @@ retaining transactions, unique constraints and an explicit repository boundary.
   establish a move. Confirm absence using a metadata operation that returns its own error code.
   Inaccessible and ambiguous candidates remain separate. Explicit root rebinding checks identity
   or evidence from existing tracks before atomically updating paths and the scan checkpoint.
+- The [POSIX adapter](../../native/posix_file.c) reads device and inode using
+  `lstat`. Only a missing entry establishes absence. A link cannot establish a move.
+  Fold paths only on Windows. Preserve case in POSIX paths, even on volumes that
+  can resolve two spellings to the same file. Group by the host's path separator.
 - LibraryBrowser evaluates the requested view over the catalog snapshot. Large projections run
   off the UI isolate with at most one running job and one pending query. A newer request retires
   the previous result. Per-tab ordering uses the same scoped preference API as the theme.
 - The worker probes local audio with the bundled decoder and a silent output. Windows ACM
-  handles IMA ADPCM WAV. On MP3 metadata errors, a bounded ID3v1 recovery reads the last
+  handles IMA ADPCM WAV on Windows. Linux and macOS decode IMA in libmpv r29.
+  The RIFF reader uses the exact sample count for complete IMA blocks. On MP3 metadata errors, a bounded ID3v1 recovery reads the last
   128 bytes and uses strict UTF-8 or Windows code pages with filename corroboration or a
   unique interpretation. Uncertain fields use display fallbacks.
 - For MP3 files under ten minutes, conflicting durations or filler blocks can trigger a second
@@ -138,9 +144,9 @@ A track stays in the catalog while any registered folder, playlist or favorite r
 Removing the last reference prunes the catalog entry. A missing file keeps its references.
 A detached recording is checked in batches of up to 128 without enumerating its directory.
 
-Playlist membership stores an ordinal, enforces unique track IDs and checks available Windows
-file keys to detect hard links. A revision guards reorder, removal and editor saves against
-a stale view. Albums use the folded album title and Windows parent directory in both the
+Playlist membership stores an ordinal, enforces unique track IDs and checks available filesystem
+keys to detect hard links. A revision guards reorder, removal and editor saves against
+a stale view. Albums use the folded album title and host parent directory in both the
 browser and the store. Album membership and individual likes are independent. Custom playlist
 covers live in SQLite. Cache eviction cannot reset one to automatically selected artwork.
 
@@ -178,6 +184,13 @@ the source against renames during staging. Verify the requested fields and compa
 audio byte for byte before calling [ReplaceFileW](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-replacefilew)
 on the same volume. Remove the recovery copy only after checking the installed identity.
 A failed catalog refresh after replacement requires a rescan. Do not write that file twice.
+
+On Linux and macOS, hold a nonblocking advisory lock, verify the open inode,
+link count and change time, and exchange both names atomically on the source
+volume. The replacement retains mode and group. Reject unsupported metadata
+on Linux, including extended attributes. On macOS copy ACLs and extended
+attributes before exchange. A failed exchange keeps the source intact.
+Remove the displaced original only after checking its identity and the installed file.
 
 Publish the refreshed track and playback cursor together. Stopping a batch finishes the
 current file and retains unsaved edits with their original numbering. A future metadata

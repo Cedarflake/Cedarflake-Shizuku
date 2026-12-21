@@ -181,15 +181,18 @@ before retiring the listening session.
 ## Native packaging
 
 The local bass_bpm package uses the standard Dart native-assets build hook. Download
-official archives, verify pinned SHA256 digests and extract only the two Windows x64
-DLLs. Reuse verified build-cache artifacts; do not track proprietary binaries or depend
+official archives, verify pinned SHA256 digests and extract the matching BASS
+and BASS FX libraries. Use PE for Windows, ELF for Linux and matching slices
+of the universal libraries for macOS. Verify each macOS slice after extraction.
+Reuse verified build-cache artifacts. Do not track proprietary binaries or depend
 on machine-specific paths. The wrapper validates input and releases the BPM state,
 stream, no-sound device and native allocation in finally blocks.
 
 BASS is closed source and free for qualifying non-commercial use; commercial use
 requires an appropriate license. This distribution condition is accepted for the
 detector without changing the application's own license. Windows bundles the required
-notices under data/licenses; Flutter's license registry exposes both BASS and BASS FX.
+notices under data/licenses. Linux and macOS include them in the Flutter
+asset bundle. Flutter's license registry exposes both BASS and BASS FX.
 
 ## Ownership and bounds
 

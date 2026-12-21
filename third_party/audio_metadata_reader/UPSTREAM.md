@@ -30,6 +30,12 @@ The local source modifications are:
 - Reject a breached limit with `MetadataParserException`; the read entrypoint still closes the
   file in `finally`, and the application maps the failure to an individual inspection issue.
 
+`lib/src/parsers/containers/riff.dart` and `lib/src/metadata/riff_metadata.dart`:
+
+- For 4-bit mono and stereo IMA WAV, use validated block sizes and samples per block.
+  A valid `fact` count can trim the last block. Carry this sample-based duration to
+  playback when the recorder's byte rate would overstate the length.
+
 `lib/src/parsers/containers/ogg.dart`:
 
 - Derive duration from the final container granule instead of a `LENGTH` comment. Opus uses the

@@ -56,6 +56,9 @@ class RiffMetadata extends ParserTag {
   /// Sample rate in Hz.
   int? samplerate;
 
+  /// Sample count derived from complete IMA blocks and an optional fact chunk.
+  int? validFrames;
+
   /// Playback duration.
   Duration? duration;
 

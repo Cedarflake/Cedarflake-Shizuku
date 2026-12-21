@@ -64,6 +64,8 @@ void main() {
         audio.setEqualizer(eq.update(null, eq.global.adjust(3, 2)));
         await session.playCollection(() async => [a, b, b], selected: a);
         await until(() => playback.snapshot.phase == PlaybackPhase.playing);
+        await until(() => playback.dynamics.value?.features != null);
+        expect(playback.dynamics.value!.levelDb.isFinite, isTrue);
         await until(
           () =>
               session.currentIndex == 1 &&
@@ -118,11 +120,8 @@ void main() {
     (tester) async {
       final dir = await _scratch('shizuku-overlap-');
       addTearDown(() => dir.delete(recursive: true));
-      final recording = await File(p.join(dir.path, '录音.wav')).writeAsBytes(
-        Platform.isWindows
-            ? silentImaWave()
-            : silentWav(seconds: 4, sampleRate: 32000, channels: 2),
-      );
+      final recording = await File(p.join(dir.path, '录音.wav'))
+          .writeAsBytes(silentImaWave());
       final pcm = await File(p.join(dir.path, 'second.wav'))
           .writeAsBytes(silentWav(seconds: 4, sampleRate: 44100));
       final clip = await File(p.join(dir.path, 'clip.wav'))
@@ -383,22 +382,25 @@ void main() {
     },
   );
 
-  // The Windows ACM scanner and format fixtures exercise the Windows runner.
-  if (!Platform.isWindows) return;
   testWidgets('native decoding, playback, recovery and integrated navigation', (
     tester,
   ) async {
     final scratch = await _scratch('shizuku-playback-');
     final music = await Directory(p.join(scratch.path, '音楽 # % ü')).create();
     final originals = <String, List<int>>{};
-    for (final name in [
-      'tagged.mp3',
-      'tagged.flac',
-      'tagged.m4a',
-      'tagged.opus',
-      'tagged.ogg',
-      'raw.aac',
-    ]) {
+    // The sandboxed app can use its own generated files. Checkout fixtures
+    // are also tested outside the sandbox on macOS.
+    for (final name
+        in Platform.isMacOS
+            ? const <String>[]
+            : const [
+                'tagged.mp3',
+                'tagged.flac',
+                'tagged.m4a',
+                'tagged.opus',
+                'tagged.ogg',
+                'raw.aac',
+              ]) {
       final source = File(p.absolute('test/fixtures/audio_metadata/$name'));
       originals[source.path] = await source.readAsBytes();
       await source.copy(
@@ -408,6 +410,7 @@ void main() {
         ),
       );
     }
+    final trackCount = originals.length + 2;
     final wave = File(p.join(music.path, 'Silent.wav'));
     final silence = silentWav();
     await wave.writeAsBytes(silence);
@@ -540,7 +543,7 @@ void main() {
       () =>
           !library.importing &&
           !library.snapshot.scanning &&
-          library.snapshot.total == 8,
+          library.snapshot.total == trackCount,
     );
     final recording = library.snapshot.tracks.firstWhere(
       (track) => track.path == ima.path,
@@ -558,7 +561,7 @@ void main() {
       tester,
       () => playback.snapshot.position > const Duration(milliseconds: 200),
     );
-    expect(session.snapshot.entries, hasLength(8));
+    expect(session.snapshot.entries, hasLength(trackCount));
     await tester.tap(find.byKey(const ValueKey('next-track')));
     await pumpUntil(
       tester,

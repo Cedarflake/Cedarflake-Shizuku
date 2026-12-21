@@ -91,8 +91,7 @@ private final class DesktopBridge: NSObject, FlutterAppLifecycleDelegate {
     if ready { activation.invokeMethod("pending", arguments: nil) }
   }
 
-  @objc(handleOpenURLs:)
-  func handleOpenURLs(_ urls: [URL]) -> Bool {
+  func handleOpen(_ urls: [URL]) -> Bool {
     let paths = urls.filter(\.isFileURL).prefix(64).map(\.path)
     guard !paths.isEmpty && !closing else { return false }
     enqueue(paths)

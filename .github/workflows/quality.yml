@@ -68,6 +68,8 @@ jobs:
       - name: Check native audio, local media and tag updates
         run: |
           flutter test --no-pub -j 1 -r expanded \
+            test/audio/dart_audio_metadata_reader_test.dart \
+            third_party/mpv_audio_kit/test \
             test/features/playback/adapters/mpv_tempo_analyzer_test.dart \
             test/features/playback/adapters/playback_mixer_test.dart \
             test/features/library/adapters/playlist_import_test.dart \
@@ -84,3 +86,13 @@ jobs:
           fi
           "${prefix[@]}" flutter test integration_test/playback_flow_test.dart \
             -d ${{ matrix.target }} --no-pub -r expanded --dart-define=SHIZUKU_TEST_NULL_AUDIO=true
+      - name: Start the release with a new catalog
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            xvfb-run -a dbus-run-session -- bash tool/check_desktop_launch.sh
+          else
+            bash tool/check_desktop_launch.sh
+          fi
+      - name: Assemble and inspect a local candidate
+        run: bash tool/desktop_candidate.sh

@@ -22,6 +22,7 @@ class InspectedAudio {
     this.bitDepth,
     this.lyrics,
     this.durationMs,
+    this.durationFromSamples = false,
     this.artworkData,
     this.artworkMimeType,
     this.warnings = const [],
@@ -38,6 +39,7 @@ class InspectedAudio {
   final int? bitDepth;
   final String? lyrics;
   final int? durationMs;
+  final bool durationFromSamples;
   final Uint8List? artworkData;
   final String? artworkMimeType;
   final List<AudioInspectionWarning> warnings;

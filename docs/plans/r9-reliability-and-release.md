@@ -40,8 +40,8 @@ need evaluation before selecting a distribution format.
 Use the [Flutter desktop templates](https://docs.flutter.dev/platform-integration/desktop)
 from the pinned SDK. The existing window manager, file picker, SQLite and mpv build hooks
 have desktop implementations. Restore the Linux and shared Darwin plugins from the
-same mpv snapshot for system media commands. The BPM hook, PCM input pipes, native
-window channels and file identity rules currently constrain those implementations.
+same mpv snapshot for system media commands. Verify the native audio libraries, PCM input pipes, window channels and host
+file identity rules on each system.
 
 1. Add Linux x64 and macOS Apple silicon hosts and native build checks. Keep the
    Windows runner and its existing catalog location. Use the same application
