@@ -1,6 +1,6 @@
 ![Cedarflake Shizuku](docs/images/shizuku.png)
 
-<p align="center">English | <a href="./README.zh-Hans.md">简体中文</a></p>
+<p align="center">English | <a href="./README.zh-Hans.md">简体中文</a> | <a href="./README.ja.md">日本語</a></p>
 
 Shizuku is a local music player for Windows, Linux and macOS. Its progress bar
 moves with the music. Watch the wave stretch out during a quiet passage,
@@ -10,14 +10,13 @@ then tighten and pick up speed as the drums come in.
 
 *Ophidian — The Stars. This silent loop holds the playhead still so you can see how the wave responds to the drums.*
 
-![Shizuku showing Home, Now Playing with synced lyrics, the album library, the play queue, a playlist and the equalizer](docs/images/shizuku-showcase.webp)
+![Shizuku showing Home, Now playing with synced lyrics, Albums, Queue, a playlist and the Equalizer](docs/images/shizuku-showcase.webp)
 
 ## Download
 
 **[Download Shizuku from GitHub Releases](https://github.com/Cedarflake/Cedarflake-Shizuku/releases)**
 
-Choose the package for your computer under **Assets**. Shizuku follows your system
-language by default. To choose English, 简体中文 or 日本語, go to **Settings → Appearance → App language**.
+Choose the package for your computer under **Assets**.
 
 | Platform | Package | Getting started |
 | --- | --- | --- |
@@ -29,35 +28,51 @@ Each release lists its system requirements, installation notes and known issues.
 
 ## Start listening
 
-Select **导入文件夹** on the left and choose a music folder. Your files stay
-where they are. Browse by song, album, artist, genre or folder, or search by
-name. Shizuku recognizes MP3, FLAC, WAV, AAC, M4A, Opus and Ogg files.
+Select **Import folder** on the left and choose your music folder. Your files
+stay where they are. Browse **Library** by song, album, artist, genre or
+folder, or search by name. Shizuku supports MP3, FLAC, WAV, AAC, M4A, Opus and Ogg.
+
+Shizuku follows your system language by default. To switch languages, open
+**Settings → Appearance → App language** and choose **English**, **简体中文** or
+**日本語**. Choose **Follow system** to switch back. Song details and lyrics
+stay in their original language. Older versions without **App language**
+only support Simplified Chinese.
 
 ### Follow the music
 
-Click the song title in the playback bar to open **正在播放** (Now Playing).
-The cover sets the colors of the page. Click a line of synced lyrics to play
-from there. You can adjust the text size, spacing and timing, or switch to
-the mini player to keep the wave in view while you work.
+Click the song title in the playback bar to open **Now playing**. The page
+picks up colors from the album cover. Click a line of synced lyrics to hear
+it again. Use **Lyrics style** to change the text size and spacing, or
+**Lyrics offset** to adjust the timing. Switch to **Mini player** to
+keep the wave in view while you work.
 
-If the wave moves ahead of what you hear through Bluetooth headphones, open
-**设置 → 输出与同步 → 波浪同步**. Tap along with the beat, fine-tune the delay
-and save it for that device.
+If the wave moves ahead of the sound in your Bluetooth headphones, open
+**Settings → Output and sync → Wave sync**. Select **Tap to calibrate** and
+press the space bar on each beat. Fine-tune the delay, then select **Save**.
+Shizuku remembers the setting for that device.
 
 ### Pick up where you left off
 
-Open Shizuku again to find your queue and position restored, ready to resume.
-You can put a song next, drag tracks into a new order or save the queue as a
-playlist. Like songs, save albums and import or export M3U and M3U8 playlists.
+Shizuku restores your queue and position when you reopen it. Press play to
+continue. Choose **Play next** from a song’s menu or drag songs to reorder
+them. To save the whole queue, open **Queue** and choose
+**Add to playlist → New playlist** at the top.
+
+Save songs and albums to **Favorites**. You can also import and export
+M3U and M3U8 playlists.
 
 ### Adjust the sound
 
-Play an album without gaps or crossfade between songs. Choose an output device,
-adjust the ten-band equalizer and change playback speed from 0.5× to 2× while
-keeping the original pitch.
+Playback is gapless by default. Open **Settings → Playback and effects** to
+turn on **Crossfade** or adjust the ten-band **Equalizer**. Use the speed
+button on the playback bar to choose a speed from 0.5× to 2×. By default,
+Shizuku keeps the original pitch.
+
+To switch speakers or headphones, go to **Settings → Output and sync → Output device**.
 
 [How the wave follows the music (in Chinese)](docs/blog/shizuku-wave/README.md)
 
 <sub>The screenshots use a sample library with simulated playback, a moonlit
 cover made for this preview and [Open Access paintings from The Met](https://www.metmuseum.org/policies/frequently-asked-questions-image-and-data-resources).
-The downloads contain no sample music. For credits, open 设置 → 开源许可.</sub>
+The downloads contain no sample music. For credits, see
+Settings → About → Open source licenses.</sub>
