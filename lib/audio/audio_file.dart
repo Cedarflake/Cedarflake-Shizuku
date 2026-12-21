@@ -11,4 +11,4 @@ const _audioExtensions = {
 };
 
 bool isAudioPath(String path) =>
-    _audioExtensions.contains(p.windows.extension(path).toLowerCase());
+    _audioExtensions.contains(p.extension(path).toLowerCase());

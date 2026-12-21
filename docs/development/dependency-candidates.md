@@ -12,14 +12,14 @@ from candidates and link to the relevant integration decisions.
 | R0 follow-up | Theme preference | `nativeapi` 0.6.3 `Preferences`, already packaged through `window_manager`, promoted to a pinned direct dependency |
 | R1 | Metadata and artwork | Patched `audio_metadata_reader` 1.8.1 and `image` 4.13.1 for bounded cached previews; TagLib deferred due to build-hook incompatibility |
 | R1 | Storage and files | `sqlite3` 3.9.2, `file_selector`, `path_provider` and `path`; retain the existing catalog worker |
-| R2 | Playback | Patched `mpv_audio_kit` 0.8.1 for Windows x64; [ADR 0004](../architecture/0004-basic-playback.md) owns native artifacts, licensing and retirement |
+| R2 | Playback | Patched `mpv_audio_kit` 0.8.1 with libmpv r29 for desktop; [ADR 0004](../architecture/0004-basic-playback.md) owns native artifacts, licensing and retirement |
 | R3 | Session and composition | Existing Dart/Flutter ownership and playback-session operations; add a state-management dependency only for a demonstrated shared-state need |
 | R4 follow-up | Tempo-driven wave | BASS 2.4.18.3 + BASS FX 2.4.12.6 offline detection, 40–320 BPM; existing libmpv supplies bounded silent decoding; [ADR 0006](../architecture/0006-playback-tempo.md) owns licensing, estimation limits and retirement |
 | R5 | Catalog browsing | Existing SQLite snapshot, Dart background projections, Material tabs, menus and search bar, native ordering preferences |
 | R5 | Automatic updates | Dart filesystem notifications, catalog reconciliation and Windows file identity through the existing FFI dependency |
 | R6 | Personal collections and exchange | SQLite worker, file_selector 1.1.0, Dart text codecs and Windows path handling in [ADR 0003](../architecture/0003-local-library-storage.md#personal-collections) |
 | R6 | Playback and window restoration | Existing session, [SQLite checkpoint and history](../architecture/0004-basic-playback.md#session-recovery-and-history), window_manager and nativeapi preferences |
-| R6 | Tag editing | Patched audio_metadata_reader, image, crypto and Windows FFI through the [tag adapter](../architecture/0003-local-library-storage.md#tag-editing) |
+| R6 | Tag editing | Patched audio_metadata_reader, image, crypto and desktop FFI through the [tag adapter](../architecture/0003-local-library-storage.md#tag-editing) |
 
 [ADR 0003](../architecture/0003-local-library-storage.md) owns the library admissions.
 Drift remains an option if later relational/reactive requirements justify migration. Playback
@@ -57,7 +57,7 @@ and [plugin builder](https://github.com/material-foundation/flutter-packages/blo
 | R8 | Audio devices | Backend device enumeration, `setAudioDevice`, `reloadAudio` and sample-rate controls | Map device state, reconnect and fallback policy to the application. Qualify actual built-in, USB and Bluetooth outputs; no custom device driver or resampler is planned. |
 | R8 | Audio processing | Backend `setReplayGain`, gain controls and typed `setAudioEffects` filters | Select processing order and parameters, persist presets and verify packaged filter support. EQ, loudness and limiting use backend DSP capabilities. |
 | R8 | Crossfade | Existing libmpv PCM writer and `mpv_audio_kit` live input | [ADR 0004](../architecture/0004-basic-playback.md#overlap-output) owns the bounded two-input mix and one timed output. |
-| R9 | Packaging and qualification | Flutter/Windows build tooling, established packaging such as the `msix` candidate, and applicable Ame release procedures | Configure product identity, notices, migrations and package checks; select the distribution format in this stage. No custom installer or updater is planned. |
+| R9 | Packaging and qualification | Flutter desktop tooling, `dpkg-deb` and `hdiutil` for local Linux and macOS candidates, Windows packaging candidates including `msix` and applicable Ame release procedures | Configure product identity, notices, migrations and package checks; select the distribution format in this stage. No custom installer or updater is planned. |
 
 ## Evidence and remaining choices
 

@@ -401,7 +401,7 @@ class _PathMenuItemState extends State<_PathMenuItem> {
                 child: !_hovered && !_keyboardFocused
                     ? null
                     : IconButton(
-                        tooltip: AppLocalizations.of(context).openInExplorer,
+                        tooltip: AppLocalizations.of(context).openInFileManager,
                         icon: const Icon(
                           Symbols.arrow_outward_rounded,
                           size: 20,

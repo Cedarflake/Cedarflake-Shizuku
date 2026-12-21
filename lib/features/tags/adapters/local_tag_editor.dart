@@ -49,7 +49,7 @@ class LocalTagEditor implements TagEditor {
           throw TagFailure.changed;
         }
         late TagHeader check;
-        final current = replaceTagFile(path, stamp.key, (staged) {
+        final current = replaceTagFile(path, stamp, (staged) {
           check = _stage(File(path), stamp, original, patch, artwork, staged);
         });
         return _document(

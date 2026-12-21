@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,6 +9,20 @@ typedef OpenInExplorer = Future<bool> Function(
   String path, {
   required bool select,
 });
+
+extension FileManagerLabels on AppLocalizations {
+  String get openInFileManager => switch (defaultTargetPlatform) {
+    TargetPlatform.macOS => openInFinder,
+    TargetPlatform.linux => openInFiles,
+    _ => openInExplorer,
+  };
+
+  String get fileManagerUnavailable => switch (defaultTargetPlatform) {
+    TargetPlatform.macOS => finderUnavailable,
+    TargetPlatform.linux => filesUnavailable,
+    _ => explorerUnavailable,
+  };
+}
 
 class ExplorerActions extends InheritedWidget {
   const ExplorerActions({
@@ -35,7 +50,7 @@ class ExplorerActions extends InheritedWidget {
   }) async {
     final actions = context.getInheritedWidgetOfExactType<ExplorerActions>()!;
     final notifications = AppNotifications.of(context);
-    final message = AppLocalizations.of(context).explorerUnavailable;
+    final message = AppLocalizations.of(context).fileManagerUnavailable;
     // A queue item may predate a folder move or source relocation.
     final target = trackId == null ? path : actions.trackPath(trackId) ?? path;
     if (!await actions.open(target, select: !folder) && notifications.mounted) {
@@ -54,7 +69,7 @@ class ExplorerActions extends InheritedWidget {
         ? () => show(context, path, trackId: trackId, folder: folder)
         : null,
     leadingIcon: const Icon(Symbols.folder_open_rounded),
-    child: Text(AppLocalizations.of(context).openInExplorer),
+    child: Text(AppLocalizations.of(context).openInFileManager),
   );
 
   @override

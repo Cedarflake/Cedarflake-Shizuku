@@ -26,6 +26,44 @@ Future<PlaybackTrack> _marker(Directory root, {required bool left}) async {
 }
 
 void main() {
+  test('a seek into the fade lead-in keeps the full common overlap', () async {
+    final temporary = await Directory.systemTemp.createTemp('shizuku-seam-');
+    addTearDown(() => temporary.delete(recursive: true));
+    final root = await temporary.resolveSymbolicLinks();
+    final a = await File(p.join(root, 'a.wav')).writeAsBytes(silentImaWave());
+    final b = await File(p.join(root, 'b.wav'))
+        .writeAsBytes(silentWav(seconds: 4, sampleRate: 44100));
+    final worker = await MixWorker.open(
+      PlaybackTrack(path: a.path, title: 'A'),
+      const Duration(milliseconds: 2500),
+      (fade: const Crossfade(enabled: true), rate: 1.0, gain: ReplayGain.no),
+      (id) => fail('Unexpected rejection of occurrence $id'),
+    );
+    addTearDown(worker.close);
+    worker.prepare(0, (
+      token: 1,
+      track: PlaybackTrack(path: b.path, title: 'B'),
+      continuous: false,
+      manual: false,
+      gain: ReplayGain.no,
+    ));
+
+    // Consume at decoder speed, without waiting for a hardware clock.
+    var overlapBeforeHandoff = 0;
+    while (true) {
+      final block = await worker.read();
+      if (block == null) fail('Playback stopped before handoff');
+      if (block.token == 1) {
+        expect(block.cursor, 24000);
+        expect(overlapBeforeHandoff, block.cursor);
+        break;
+      }
+      if (block.blending != null) {
+        overlapBeforeHandoff += block.samples.length ~/ 2;
+      }
+    }
+  });
+
   for (final (reason, continuous, slowDown) in [
     ('continuous entries preserve every decoded frame', true, false),
     (
@@ -40,7 +78,10 @@ void main() {
     ),
   ]) {
     test(reason, () async {
-      final root = await Directory.systemTemp.createTemp('shizuku-markers-');
+      final temporary = await Directory.systemTemp.createTemp(
+        'shizuku-markers-',
+      );
+      final root = Directory(await temporary.resolveSymbolicLinks());
       addTearDown(() => root.delete(recursive: true));
       final a = await _marker(root, left: true);
       final b = await _marker(root, left: false);
@@ -96,6 +137,6 @@ void main() {
         expect(handoff, continuous ? (192000, 0) : (180000, 12000));
       }
       expect(worst, lessThan(.0001));
-    }, skip: !Platform.isWindows);
+    });
   }
 }

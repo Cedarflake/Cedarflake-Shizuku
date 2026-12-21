@@ -53,6 +53,7 @@ final class PlaybackMixer {
   final _waiting = Stopwatch();
 
   bool get ended => _current.exhausted && _target == null;
+  int get bufferedFrames => _current.available + (_incoming?.available ?? 0);
 
   void configure(MixOptions options) {
     if (_fade case final envelope? when options.rate != _options.rate) {

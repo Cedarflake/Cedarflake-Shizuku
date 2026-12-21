@@ -19,6 +19,8 @@ topics:
   - tv
 
 platforms:
+  linux:
+  macos:
   windows:
 
 environment:
@@ -47,6 +49,13 @@ dev_dependencies:
 flutter:
   plugin:
     platforms:
+      linux:
+        pluginClass: MpvAudioKitPlugin
+        ffiPlugin: true
+      macos:
+        pluginClass: MpvAudioKitPlugin
+        ffiPlugin: true
+        sharedDarwinSource: true
       windows:
         pluginClass: MpvAudioKitPluginCApi
         ffiPlugin: true

@@ -8,7 +8,10 @@ import 'package:path/path.dart' as p;
 
 import '../../../audio/local_file_access.dart';
 import '../../../audio/local_file_key.dart';
+import '../../../audio/posix_file.dart';
 import '../domain/song_tags.dart';
+
+part 'posix_tag_file.dart';
 
 final _kernel = DynamicLibrary.open('kernel32.dll');
 final _open = _kernel
@@ -68,10 +71,11 @@ typedef TagFileStamp = ({
   int size,
   int modifiedMs,
   int changeTicks,
+  int? descriptor,
 });
 
-/// Deny concurrent writers even across isolates. ReplaceFile needs delete
-/// sharing on the old file. Keep this handle through verification and commit.
+/// Hold the writer lease across verification and commit. On POSIX this is
+/// advisory, so also check the open inode and change time before exchange.
 T withTagFile<T>(
   String path, {
   required bool writing,
@@ -84,8 +88,8 @@ T _withFile<T>(
   required bool inspectOnly,
   required T Function(TagFileStamp stamp) run,
 }) {
-  if (!Platform.isWindows ||
-      !RegExp(r'^[a-zA-Z]:[\\/]').hasMatch(path) ||
+  if (!Platform.isWindows) return _withPosixFile(path, run);
+  if (!RegExp(r'^[a-zA-Z]:[\\/]').hasMatch(path) ||
       path.substring(2).contains(':') ||
       path.contains('\u0000') ||
       !isLocalReadablePath(path)) {
@@ -147,6 +151,7 @@ T _withFile<T>(
         size: size,
         modifiedMs: (writeTime - 116444736000000000) ~/ 10000,
         changeTicks: changeTime,
+        descriptor: null,
       ));
     } finally {
       _close(handle);
@@ -158,9 +163,10 @@ T _withFile<T>(
 /// preserved the original ACL and streams and installed the verified file.
 TagFileStamp replaceTagFile(
   String path,
-  String originalKey,
+  TagFileStamp original,
   void Function(File staged) prepare,
 ) {
+  final originalKey = original.key;
   final folder = File(path).parent.createTempSync('.shizuku-');
   final staged = File(p.join(folder.path, 'replacement.tmp'));
   final previous = File(p.join(folder.path, 'original.bak'));
@@ -169,6 +175,9 @@ TagFileStamp replaceTagFile(
     staged.createSync(exclusive: true);
     stagedKey = localFileKey(staged.path);
     if (stagedKey == null) throw TagFailure.unsupported;
+    if (!Platform.isWindows) {
+      return _replacePosixFile(path, original, staged, stagedKey, prepare);
+    }
     return using((arena) {
       final target = path.toNativeUtf16(allocator: arena);
       final update = staged.path.toNativeUtf16(allocator: arena);

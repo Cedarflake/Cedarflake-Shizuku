@@ -22,6 +22,30 @@ void main() {
   PlaylistSong external(File song) =>
       (id: null, path: song.path, expectedFileKey: null);
 
+  test(
+    'case-sensitive volumes keep distinct tracks and ignore symbolic links',
+    () async {
+      final first = await File(p.join(files.music.path, 'Song.wav'))
+          .writeAsBytes(shortWav());
+      final second = File(p.join(files.music.path, 'song.wav'));
+      if (await second.exists()) return;
+      await first.copy(second.path);
+      final link = await Link(p.join(files.music.path, 'alias.wav'))
+          .create(first.path);
+      final scan = await files.scan(library);
+      expect(
+        scan.tracks.map((t) => t.path),
+        unorderedEquals([first.path, second.path]),
+      );
+      final paths = [first.path, second.path];
+      final playlist = p.join(files.scratch.path, 'roundtrip.m3u8');
+      await writePlaylist(playlist, paths, relative: true);
+      expect(readPlaylist(playlist).paths, paths);
+      expect(await link.target(), first.path);
+    },
+    skip: Platform.isWindows,
+  );
+
   test('a mixed queue keeps its order, offline songs and custom cover without importing sibling files', () async {
     final file = await File(p.join(files.music.path, 'same.wav'))
         .writeAsBytes(silentWav());
@@ -120,9 +144,10 @@ void main() {
     final b = await a.copy(p.join(other.path, p.basename(a.path)));
     await a.copy(p.join(other.path, 'not-listed.wav'));
     final uri = b.uri;
+    final extension = Platform.isWindows ? 'WAV' : 'wav';
     await input.writeAsString(
       '\uFEFF#EXTM3U\r\n#EXTINF:12,Title\nmusic/#同名.wav\n'
-      'music/../music/#同名.WAV\nhttps://example.invalid/stream.mp3\n'
+      'music/../music/#同名.$extension\nhttps://example.invalid/stream.mp3\n'
       '$uri\nfile://server/share/file.wav\nmusic/missing.wav\n',
     );
     final outcome = await library.importPlaylist(input.path);

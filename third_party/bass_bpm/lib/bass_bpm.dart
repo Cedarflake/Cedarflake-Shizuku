@@ -1,5 +1,4 @@
 import 'dart:ffi';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
@@ -38,11 +37,17 @@ double? analyzeMono(Float32List samples, {int sampleRate = bassBpmSampleRate}) {
     }
   }
   if (samples.isEmpty) return null;
-  if (!Platform.isWindows || Abi.current() != Abi.windowsX64) {
-    throw UnsupportedError('bass_bpm supports Windows x64.');
+  if (!const [
+    Abi.windowsX64,
+    Abi.linuxX64,
+    Abi.linuxArm64,
+    Abi.macosX64,
+    Abi.macosArm64,
+  ].contains(Abi.current())) {
+    throw UnsupportedError('Unsupported BASS ABI: ${Abi.current()}.');
   }
 
-  // Resolving the base asset first satisfies bass_fx.dll's dependency on bass.dll.
+  // BASS FX links against the base library in the same application bundle.
   final bassVersion = _getBassVersion();
   if (bassVersion != _bassVersion) {
     throw StateError('Unexpected BASS version: $bassVersion.');

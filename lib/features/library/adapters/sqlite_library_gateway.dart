@@ -59,8 +59,10 @@ class SqliteLibraryGateway
       await lease.lock(FileLock.exclusive);
     } on FileSystemException catch (error) {
       await lease.close();
-      if (Platform.isWindows &&
-          (error.osError?.errorCode == 32 || error.osError?.errorCode == 33)) {
+      final code = error.osError?.errorCode;
+      if (Platform.isWindows
+          ? code == 32 || code == 33
+          : code == 13 || code == (Platform.isMacOS ? 35 : 11)) {
         throw LibraryFailure.inUse;
       }
       rethrow;

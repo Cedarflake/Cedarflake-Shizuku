@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:ffi/ffi.dart';
 
+import 'posix_file.dart';
+
 final _kernel = DynamicLibrary.open('kernel32.dll');
 final _open = _kernel
     .lookupFunction<
@@ -26,9 +28,9 @@ final _info = _kernel
 final _close = _kernel
     .lookupFunction<Int32 Function(IntPtr), int Function(int)>('CloseHandle');
 
-/// Volume serial + 128-bit FileId. An unsupported filesystem cannot prove a move.
+/// Filesystem identity, independent of a name or folder change.
 String? localFileKey(String path) {
-  if (!Platform.isWindows) return null;
+  if (!Platform.isWindows) return posixFileInfo(path)?.key;
   return using((arena) {
     const readAttributes = 0x80;
     const shareReadWriteDelete = 7;

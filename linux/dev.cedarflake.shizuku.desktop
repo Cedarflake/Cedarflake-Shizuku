@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Shizuku
+GenericName=Music Player
+GenericName[zh_CN]=音乐播放器
+Exec=shizuku %f
+TryExec=shizuku
+Icon=dev.cedarflake.shizuku
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+StartupWMClass=dev.cedarflake.shizuku
+MimeType=audio/mpeg;audio/flac;audio/x-wav;audio/aac;audio/mp4;audio/ogg;audio/opus;

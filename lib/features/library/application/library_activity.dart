@@ -93,7 +93,7 @@ class LibraryActivity {
           .where(
             (s) => _sourceId != null
                 ? s.id == _sourceId
-                : p.windows.equals(s.path, _path!),
+                : p.equals(s.path, _path!),
           )
           .firstOrNull;
       _sourceId = null;

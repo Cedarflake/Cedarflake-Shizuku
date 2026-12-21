@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:cedarflake_shizuku/app/bootstrap/library_session.dart';
 import 'package:cedarflake_shizuku/app/library_playback.dart';
@@ -11,7 +12,7 @@ import 'package:cedarflake_shizuku/features/library/adapters/local_song_file_rea
 import 'package:cedarflake_shizuku/features/library/adapters/sqlite_library_gateway.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/adapters/mpv_playback_backend.dart';
-import 'package:cedarflake_shizuku/features/playback/adapters/windows_wave_output.dart';
+import 'package:cedarflake_shizuku/features/playback/adapters/desktop_output_devices.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_backend.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_audio.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
@@ -22,6 +23,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mpv_audio_kit/pcm_reader.dart';
 import 'package:path/path.dart' as p;
 import 'package:window_manager/window_manager.dart' as desktop;
 
@@ -32,12 +34,17 @@ Future<PlaybackBackend> _createBackend() {
   return MpvPlaybackBackend.create(audioDriver: useNullOutput ? 'null' : null);
 }
 
+Future<Directory> _scratch(String prefix) async {
+  final dir = await Directory.systemTemp.createTemp(prefix);
+  return Directory(await dir.resolveSymbolicLinks());
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets(
     'native playback keeps one output across repeated queue entries',
     (tester) async {
-      final dir = await Directory.systemTemp.createTemp('shizuku-continuous-');
+      final dir = await _scratch('shizuku-continuous-');
       addTearDown(() => dir.delete(recursive: true));
       final first = await File(p.join(dir.path, 'first.wav'))
           .writeAsBytes(silentWav(seconds: 3));
@@ -59,6 +66,8 @@ void main() {
         audio.setEqualizer(eq.update(null, eq.global.adjust(3, 2)));
         await session.playCollection(() async => [a, b, b], selected: a);
         await until(() => playback.snapshot.phase == PlaybackPhase.playing);
+        await until(() => playback.dynamics.value?.features != null);
+        expect(playback.dynamics.value!.levelDb.isFinite, isTrue);
         await until(
           () =>
               session.currentIndex == 1 &&
@@ -108,10 +117,41 @@ void main() {
       }
     },
   );
+  testWidgets('the bundled IMA decoder supplies every frame inside the host', (
+    tester,
+  ) async {
+    final folder = await _scratch('shizuku-blocks-');
+    addTearDown(() => folder.delete(recursive: true));
+    final path = p.join(folder.path, 'blocks.wav');
+    await File(path).writeAsBytes(silentImaWave());
+    final count = await Isolate.run(() {
+      final decoder = PcmReader(path, sampleRate: 32000);
+      try {
+        var count = 0;
+        final clock = Stopwatch()..start();
+        while (!decoder.drained) {
+          final block = decoder.read(4096);
+          if (clock.elapsed > const Duration(seconds: 5)) {
+            throw TimeoutException('IMA decoder stopped after $count frames');
+          }
+          if (block == null) {
+            sleep(const Duration(milliseconds: 1));
+          } else {
+            count += block.length ~/ 2;
+          }
+        }
+        return count;
+      } finally {
+        decoder.close();
+      }
+    });
+    expect(count, 64 * 2041);
+  });
+
   testWidgets(
-    'crossfade advances on audible overlap and reuses the output for IMA and PCM',
+    'crossfade advances on audible overlap and reuses a single output',
     (tester) async {
-      final dir = await Directory.systemTemp.createTemp('shizuku-overlap-');
+      final dir = await _scratch('shizuku-overlap-');
       addTearDown(() => dir.delete(recursive: true));
       final recording = await File(p.join(dir.path, '录音.wav'))
           .writeAsBytes(silentImaWave());
@@ -120,12 +160,16 @@ void main() {
       final clip = await File(p.join(dir.path, 'clip.wav'))
           .writeAsBytes(shortWav());
       final short = PlaybackTrack(path: clip.path, title: 'Clip');
+      // The sandboxed macOS host cannot read arbitrary files in the checkout.
+      final bytes = Platform.isMacOS
+          ? silentWav(seconds: 3)
+          : await File('test/fixtures/audio_metadata/tagged.flac')
+                .readAsBytes();
       // STREAMINFO claims one second, but all three seconds are decodable.
-      final bytes = await File('test/fixtures/audio_metadata/tagged.flac')
-          .readAsBytes();
-      ByteData.sublistView(bytes).setUint32(22, 48000);
-      final copy = await File(p.join(dir.path, 'short-tag.flac'))
-          .writeAsBytes(bytes);
+      if (!Platform.isMacOS) ByteData.sublistView(bytes).setUint32(22, 48000);
+      final copy = await File(
+        p.join(dir.path, Platform.isMacOS ? 'three.wav' : 'short-tag.flac'),
+      ).writeAsBytes(bytes);
       final corrected = PlaybackTrack(
         path: copy.path,
         title: 'Measured',
@@ -195,9 +239,54 @@ void main() {
     },
   );
   testWidgets(
+    'crossfade keeps advancing when speed changes after a paused seek',
+    (tester) async {
+      final dir = await _scratch('shizuku-speed-');
+      addTearDown(() => dir.delete(recursive: true));
+      Future<PlaybackTrack> song(String name, int hz) async {
+        final file = await File(p.join(dir.path, '$name.wav'))
+            .writeAsBytes(silentWav(seconds: 4, sampleRate: hz, channels: 2));
+        return PlaybackTrack(path: file.path, title: name);
+      }
+
+      final a = await song('first', 44100);
+      final b = await song('second', 48000);
+      final player = PlaybackController(_createBackend, initialVolume: 0);
+      final session = PlaybackSession(player);
+      try {
+        player.audio.setCrossfade(enabled: true);
+        player.audio.setRate(1.8);
+        await session.playCollection(() async => [a, a, b], selected: a);
+        await until(() => player.snapshot.position > Duration.zero);
+        for (final index in [2, 0, 2, 0]) {
+          player.audio.setRate(1.8);
+          await session.togglePlaying();
+          await until(() => player.snapshot.phase == PlaybackPhase.paused);
+          await player.seek(const Duration(milliseconds: 510));
+          await session.togglePlaying();
+          await until(() => player.snapshot.phase == PlaybackPhase.playing);
+          player.audio.setRate(1);
+          await session.playEntry(session.snapshot.entries[index].id);
+          await until(
+            () =>
+                session.currentIndex == index &&
+                player.snapshot.phase == PlaybackPhase.playing &&
+                player.snapshot.position > const Duration(milliseconds: 500),
+          );
+        }
+        expect(session.snapshot.failedIds, isEmpty);
+        expect(player.snapshot.failure, isNull);
+      } finally {
+        await session.retire();
+        session.dispose();
+        player.dispose();
+      }
+    },
+  );
+  testWidgets(
     'paused session resumes at the saved time through the transport',
     (tester) async {
-      final scratch = await Directory.systemTemp.createTemp('shizuku-resume-');
+      final scratch = await _scratch('shizuku-resume-');
       addTearDown(() => scratch.delete(recursive: true));
       final catalog = p.join(scratch.path, 'catalog');
       final music = await Directory(p.join(scratch.path, 'music')).create();
@@ -235,7 +324,7 @@ void main() {
       final playback = PlaybackController(
         _createBackend,
         initialVolume: 0,
-        devices: const WindowsWaveOutput(),
+        devices: desktopOutputDevices(),
       );
       final restored = LibrarySession(
         playback: playback,
@@ -329,17 +418,22 @@ void main() {
   testWidgets('native decoding, playback, recovery and integrated navigation', (
     tester,
   ) async {
-    final scratch = await Directory.systemTemp.createTemp('shizuku-playback-');
+    final scratch = await _scratch('shizuku-playback-');
     final music = await Directory(p.join(scratch.path, '音楽 # % ü')).create();
     final originals = <String, List<int>>{};
-    for (final name in [
-      'tagged.mp3',
-      'tagged.flac',
-      'tagged.m4a',
-      'tagged.opus',
-      'tagged.ogg',
-      'raw.aac',
-    ]) {
+    // The sandboxed app can use its own generated files. Checkout fixtures
+    // are also tested outside the sandbox on macOS.
+    for (final name
+        in Platform.isMacOS
+            ? const <String>[]
+            : const [
+                'tagged.mp3',
+                'tagged.flac',
+                'tagged.m4a',
+                'tagged.opus',
+                'tagged.ogg',
+                'raw.aac',
+              ]) {
       final source = File(p.absolute('test/fixtures/audio_metadata/$name'));
       originals[source.path] = await source.readAsBytes();
       await source.copy(
@@ -349,6 +443,7 @@ void main() {
         ),
       );
     }
+    final trackCount = originals.length + 2;
     final wave = File(p.join(music.path, 'Silent.wav'));
     final silence = silentWav();
     await wave.writeAsBytes(silence);
@@ -481,7 +576,7 @@ void main() {
       () =>
           !library.importing &&
           !library.snapshot.scanning &&
-          library.snapshot.total == 8,
+          library.snapshot.total == trackCount,
     );
     final recording = library.snapshot.tracks.firstWhere(
       (track) => track.path == ima.path,
@@ -499,7 +594,7 @@ void main() {
       tester,
       () => playback.snapshot.position > const Duration(milliseconds: 200),
     );
-    expect(session.snapshot.entries, hasLength(8));
+    expect(session.snapshot.entries, hasLength(trackCount));
     await tester.tap(find.byKey(const ValueKey('next-track')));
     await pumpUntil(
       tester,

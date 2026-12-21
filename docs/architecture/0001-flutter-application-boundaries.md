@@ -79,10 +79,12 @@ upstream package evolves. Adapter round-trip and controller restore/retry checks
 
 ## Scope of this decision
 
-Flutter, Dart-owned application logic, Material 3 and the ownership model are accepted. Windows is
-the [product target](../product/overview.md#scope-and-platform); supported versions and processor
-architectures require R0 admission. Exact SDK revisions, state-management packages, audio engines
-and database selection remain candidates until their integration checks are complete.
+Flutter, Dart-owned application logic, Material 3 and the ownership model apply to all
+[desktop targets](../product/overview.md#scope-and-platform). The Linux runner forwards launches
+over GApplication and the session bus. The macOS runner accepts local file URLs and restores
+security-scoped bookmarks for selected music folders. All runners feed the same bounded
+activation channel and temporary playback policy. The shared session owns the catalog
+and its playback cursor. Qualify each target architecture in R9.
 
 Reusing Ame's organization does not import its dependency graph, platform patches, gallery schema,
 release credentials or measured performance claims. Native plugin/FFI access remains a narrow

@@ -4,9 +4,11 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
+import 'pcm_pipe.dart';
+
 /// Local input for mpv's PCM writer. One worker reads and closes each pipe.
 /// Reading only available bytes lets that worker also service pause and close.
-final class WindowsPcmPipe {
+final class WindowsPcmPipe implements PcmPipe {
   /// Create one private inbound byte stream for a local decoder.
   WindowsPcmPipe() {
     final random = Random.secure();
@@ -35,6 +37,7 @@ final class WindowsPcmPipe {
   static const _capacity = 16384;
 
   /// Output path passed to the untimed mpv writer.
+  @override
   late final String path;
   late final int _handle;
   late final Pointer<Uint32> _count;
@@ -42,6 +45,7 @@ final class WindowsPcmPipe {
   bool _closed = false;
 
   /// Read up to [maxFrames] complete stereo frames, or null if none are ready.
+  @override
   Float32List? read(int maxFrames) {
     if (_closed) throw StateError('Decoder pipe closed');
     if (_peek(_handle, nullptr, 0, nullptr, _count, nullptr) == 0) return null;
@@ -55,6 +59,7 @@ final class WindowsPcmPipe {
   }
 
   /// Disconnect the writer before releasing the native read buffers.
+  @override
   void close() {
     if (_closed) return;
     _closed = true;

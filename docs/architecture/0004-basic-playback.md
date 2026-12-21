@@ -13,10 +13,11 @@ components with usable playback events and verifiable native artifacts.
 
 ## Decision
 
-### Windows media control
+### Desktop media control
 
 SystemMediaBinding publishes the active track after restoration, before a decoder exists.
-The WindowsSystemMedia adapter uses the existing plugin channel directly. The automatic
+DesktopSystemMedia uses the existing plugin channel for Windows SMTC, Linux
+MPRIS and macOS MediaPlayer. The automatic
 player integration would handle the same commands and bind the session to one decoder.
 Only the application session executes transport commands. The adapter sends metadata
 when it changes, anchors the timeline on seeks and state changes, and refreshes it every
@@ -27,7 +28,7 @@ and the [local patch](../../third_party/mpv_audio_kit/SHIZUKU_PATCH.md).
 
 ### Audio engine
 
-Use the Windows source snapshot of `mpv_audio_kit` 0.8.1 at
+Use the patched desktop snapshot of `mpv_audio_kit` 0.8.1 at
 `third_party/mpv_audio_kit`, including the joined-disposal patch, behind
 `PlaybackBackend` for R2. The application owns
 track selection, command ordering, failure recovery and presentation state.
@@ -57,8 +58,8 @@ retains ownership for the existing shutdown retry action.
 ### Overlap output
 
 The [pinned build](../../third_party/mpv_audio_kit/SHIZUKU_PATCH.md#pcm-input-for-transitions)
-has no two-input mix filter. Separate timed players would have separate clocks and
-would not yield one reliable waveform tap. Keep native file playback for the default
+provides a live PCM source. Its single input is the application mix. This keeps
+occurrence-aware seeks, replacement and one waveform tap on the same clock. Keep native file playback for the default
 path. With crossfade enabled, use one mpv live PCM entry for the whole session,
 including sequential album tracks. This path converts both inputs to stereo float
 at 48 kHz. It shares the player's output device, rate, pitch correction, wave tap,
@@ -72,14 +73,20 @@ one outstanding output block. Verify four times the proposed overlap against
 actual decoded frames, capped at 96 seconds of the next file at 2×. Keep at
 most 32 occurrence markers for clips shorter than an output buffer and validate
 them against the session when the queue changes. Pausing stops the clock and
-further production once the bounded buffer fills.
+further production once the bounded buffer fills. When a tempo change or sparse
+position events leave the live input empty, replenish up to the startup limit.
+Only a new output timestamp can advance the displayed position.
 
 Only the output timestamp commits the next queue occurrence. Split the mixed
 stream at equal gain and map that frame to the incoming file's elapsed position.
 Keep the wave analysis continuous while remapping its timestamp. A seek discards
 pending samples and reopens the displayed source at its own position. An edit
 invalidates an obsolete incoming source, including already queued samples.
-Close the decoder pipes and join the worker before releasing the output player.
+Windows uses a private named pipe. On Linux, mpv opens a process-local pipe
+via `/dev/fd`. macOS uses a mode 0600 FIFO inside the app container so the
+sandboxed writer only opens a path owned by the application. The worker reads
+only complete, available frames. Close the pipes and join the worker before
+releasing the output player.
 A replacement must preserve sample continuity, clock alignment, cancellation and
 resource bounds under changes of rate, queue, audio processing and endpoint.
 
@@ -198,12 +205,12 @@ the window close workflow.
 | [`media_kit` 1.2.6](https://pub.dev/documentation/media_kit/latest/media_kit/NativePlayer/dispose.html) | Provides the needed controls, but its published native dispose schedules destruction after five seconds without awaiting it. Switching would not resolve joined retirement. Its separate Windows audio artifact also needs independent license and packaging admission. |
 | [`flutter_soloud` 5.4.3](https://pub.dev/packages/flutter_soloud/versions/5.4.3) | Actively maintained alternative. Long music needs disk loading, separate source/voice ownership and position polling. Its [Xiph Windows prebuild](https://docs.page/alnitak/flutter_soloud_docs/get_started/xiph_libs) also needs an explicit artifact pin. These add work to the current workflow. |
 
-The selected wrapper is BSD-3-Clause. Its Windows x64 audio library is the
+The selected wrapper is BSD-3-Clause. The desktop audio libraries use the
 LGPL-3.0-or-later build from
-[`libmpv-r27`](https://github.com/ales-drnz/mpv_audio_kit/releases/tag/libmpv-r27)
-(mpv 0.42.0 and FFmpeg 9.0.2), with artifact hashes in the retained build hook.
+[`libmpv-r29`](https://github.com/ales-drnz/mpv_audio_kit/releases/tag/libmpv-r29)
+(mpv 0.42.0 and FFmpeg 9.0.3), with artifact hashes in the retained build hook.
 The preserved [native license inventory](../../third_party/mpv_audio_kit/lib/src/internals/libmpv_licenses.dart)
-records the Windows build's components, source hashes and build-script revision.
+records each native build's components, source hashes and build-script revision.
 Each component retains its own license and notices. The [upstream licensing
 record](../../third_party/mpv_audio_kit/LICENSES.md) and [build documentation](https://github.com/ales-drnz/libmpv-scripts#licenses)
 describe the native library's notice, corresponding-source and replacement

@@ -21,21 +21,21 @@ import '../../features/playback/adapters/native_audio_preference_store.dart';
 import '../../features/playback/application/wave_sync_controller.dart';
 import '../../features/playback/adapters/mpv_calibration_audio.dart';
 import '../../features/playback/adapters/native_wave_delay_store.dart';
-import '../../features/playback/adapters/windows_wave_output.dart';
+import '../../features/playback/adapters/desktop_output_devices.dart';
 
 import '../../features/settings/adapters/native_theme_preference_store.dart';
 import '../../features/settings/adapters/native_appearance_preference_store.dart';
 import '../../features/settings/application/appearance_controller.dart';
 import '../../features/settings/presentation/appearance_scope.dart';
 import '../../features/playback/application/system_media_binding.dart';
-import '../../features/playback/adapters/windows_system_media.dart';
+import '../../features/playback/adapters/desktop_system_media.dart';
 import '../../l10n/app_localizations.dart';
 import '../../features/settings/application/theme_controller.dart';
 
 import '../appearance/native_accent_color_source.dart';
 import '../desktop/desktop_settings.dart';
 import '../desktop/native_desktop_settings.dart';
-import '../desktop/windows_tray.dart';
+import '../desktop/desktop_tray.dart';
 import '../presentation/close_prompt.dart';
 import '../presentation/desktop_settings_section.dart';
 import '../window/player_window.dart';
@@ -90,7 +90,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
   late final WindowController _window;
   final _prompt = ClosePrompt();
   late final PlayerWindow _forms;
-  late final WindowsTray _tray;
+  late final DesktopTray _tray;
   late final DesktopSettings _desktop;
   late final AppearanceController _appearance;
   late final SystemMediaBinding _systemMedia;
@@ -118,7 +118,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
         MpvPlaybackBackend.create,
         volumeStore: const NativeVolumePreferenceStore(),
         audioStore: widget.isolated ? null : const NativeAudioPreferenceStore(),
-        devices: const WindowsWaveOutput(),
+        devices: desktopOutputDevices(),
       ),
     );
     _tempo = PlaybackTempo(_music.playback, MpvTempoAnalyzer());
@@ -143,7 +143,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     _systemMedia = SystemMediaBinding(
       _music.session,
       _listening,
-      WindowsSystemMedia(),
+      DesktopSystemMedia(),
     );
     _desktop = DesktopSettings(
       widget.isolated ? null : const NativeDesktopStore(),
@@ -169,12 +169,20 @@ class _ApplicationHostState extends State<_ApplicationHost> {
         await _waveSync.retire();
         await _tempo.retire();
         await _listening.retire();
+        if (Platform.isMacOS &&
+            !widget.isolated &&
+            !_music.library.loading &&
+            !_music.library.blocked) {
+          await retainMusicFolders(
+            _music.library.snapshot.sources.map((s) => s.path).toList(),
+          );
+        }
         await _music.retire();
         _desktop.retire();
         _tray.dispose();
       },
     );
-    _tray = WindowsTray(
+    _tray = DesktopTray(
       _music.session,
       _listening,
       lookupAppLocalizations(const Locale('zh')),
@@ -260,7 +268,9 @@ class _ApplicationHostState extends State<_ApplicationHost> {
             listening: _listening,
             tempo: _tempo,
             waveSync: _waveSync,
-            selectFolder: () => getDirectoryPath(),
+            selectFolder: () => widget.isolated
+                ? getDirectoryPath()
+                : selectMusicFolder(() => getDirectoryPath()),
           ),
         ),
       ),

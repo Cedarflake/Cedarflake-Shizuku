@@ -142,15 +142,25 @@ void _run(_Start request) {
     mixer?.close();
   }
 
+  var idleDelayMs = 1;
   void pull() {
     try {
-      final block = mixer!.pull();
+      final buffered = mixer!.bufferedFrames;
+      final block = mixer.pull();
       if (block != null) {
+        idleDelayMs = 1;
         replies.send(block);
       } else if (mixer.ended) {
         replies.send(false);
       } else {
-        retry = Timer(const Duration(milliseconds: 4), pull);
+        // A small pipe may need many reads to verify the overlap. Yield to
+        // control messages between batches, but only sleep on an empty read.
+        final progressed = mixer.bufferedFrames > buffered;
+        final delay = progressed
+            ? Duration.zero
+            : Duration(milliseconds: idleDelayMs);
+        idleDelayMs = progressed ? 1 : (idleDelayMs * 2).clamp(1, 4);
+        retry = Timer(delay, pull);
       }
     } catch (error) {
       stop(error);

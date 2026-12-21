@@ -3,18 +3,76 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
+
+const _files = MethodChannel('cedarflake.shizuku/files');
+
+Future<void> restoreMusicFolders() => _files.invokeMethod<void>('restore');
+
+Future<void> retainMusicFolders(List<String> paths) =>
+    _files.invokeMethod<void>('retain', paths);
+
+Future<String?> selectMusicFolder(Future<String?> Function() pick) async {
+  final chosen = await pick();
+  if (chosen == null || !Platform.isMacOS) return chosen;
+  final path = await Directory(chosen).resolveSymbolicLinks();
+  if (await _files.invokeMethod<bool>('remember', path) != true) {
+    throw const FileSystemException('Unable to retain folder access');
+  }
+  return path;
+}
 
 /// Select a file in its parent or navigate to a directory without opening a file.
 Future<bool> openInExplorer(String path, {required bool select}) async {
-  if (!Platform.isWindows ||
-      !p.windows.isAbsolute(path) ||
-      p.windows.isRootRelative(path) ||
+  if (!p.isAbsolute(path) ||
+      p.isRootRelative(path) ||
       path.contains('\u0000')) {
     return false;
   }
   try {
-    return await Isolate.run(() => _open(p.windows.normalize(path), select));
+    final local = p.normalize(path);
+    if (Platform.isWindows) {
+      return await Isolate.run(() => _open(local, select));
+    }
+    final type = await FileSystemEntity.type(local, followLinks: false);
+    if (type !=
+        (select ? FileSystemEntityType.file : FileSystemEntityType.directory)) {
+      return false;
+    }
+    if (Platform.isMacOS) {
+      return await _files.invokeMethod<bool>(
+            select ? 'reveal' : 'open',
+            local,
+          ) ??
+          false;
+    }
+    if (select) {
+      try {
+        final uri = Uri.file(local).toString().replaceAll("'", "%27");
+        final result = await Process.run('gdbus', [
+          'call',
+          '--session',
+          '--timeout',
+          '3',
+          '--dest',
+          'org.freedesktop.FileManager1',
+          '--object-path',
+          '/org/freedesktop/FileManager1',
+          '--method',
+          'org.freedesktop.FileManager1.ShowItems',
+          "['$uri']",
+          "''",
+        ]);
+        if (result.exitCode == 0) return true;
+      } on ProcessException {
+        // Minimal desktops may only provide xdg-open.
+      }
+    }
+    final result = await Process.run('xdg-open', [
+      select ? p.dirname(local) : local,
+    ]);
+    return result.exitCode == 0;
   } catch (_) {
     return false;
   }

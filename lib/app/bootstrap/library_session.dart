@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -12,11 +13,16 @@ import '../../features/playback/application/playback_recovery.dart';
 import '../../features/playback/application/playback_session.dart';
 import '../../features/tags/adapters/local_tag_editor.dart';
 import '../library_playback.dart';
+import '../window/file_explorer.dart';
 
 /// Owns the player and the catalog that stores its queue and listening history.
 class LibrarySession {
   LibrarySession({required this.playback, required String? dataDirectory}) {
     library = LibraryController(() async {
+      if (Platform.isMacOS &&
+          (dataDirectory == null || dataDirectory.isEmpty)) {
+        await restoreMusicFolders();
+      }
       final directory = dataDirectory != null && dataDirectory.isNotEmpty
           ? p.absolute(dataDirectory)
           : p.join((await getApplicationSupportDirectory()).path, 'Shizuku');

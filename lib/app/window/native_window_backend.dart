@@ -25,7 +25,7 @@ class NativeWindowBackend implements WindowBackend, PlayerWindowHost {
 
   static NativeWindowBackend create({NativeWindowPlacementStore? store}) {
     final window = desktop.WindowManager.instance.getCurrent();
-    if (window == null) throw StateError('The Windows runner has no window.');
+    if (window == null) throw StateError('The desktop runner has no window.');
     window.title = 'Shizuku';
     window.titleBarStyle = desktop.TitleBarStyle.hidden;
     final saved = store?.load();

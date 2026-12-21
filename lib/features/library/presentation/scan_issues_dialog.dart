@@ -103,7 +103,7 @@ class _ScanIssuesDialogState extends State<_ScanIssuesDialog> {
     setState(
       () => _message = opened
           ? null
-          : AppLocalizations.of(context).explorerUnavailable,
+          : AppLocalizations.of(context).fileManagerUnavailable,
     );
   }
 
@@ -241,7 +241,7 @@ class _ScanIssuesDialogState extends State<_ScanIssuesDialog> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    p.windows.basename(issue.path),
+                                    p.basename(issue.path),
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                     style: theme.textTheme.titleMedium,
@@ -252,7 +252,7 @@ class _ScanIssuesDialogState extends State<_ScanIssuesDialog> {
                               ),
                             ),
                             IconButton(
-                              tooltip: strings.openInExplorer,
+                              tooltip: strings.openInFileManager,
                               onPressed: _running ? null : () => _reveal(issue),
                               icon: const Icon(Symbols.folder_open_rounded),
                             ),

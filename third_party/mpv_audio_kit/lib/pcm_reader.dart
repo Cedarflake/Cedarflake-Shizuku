@@ -7,6 +7,8 @@ import 'package:ffi/ffi.dart';
 import 'src/internals/ima_wave_stream.dart';
 import 'src/internals/struct_layout.dart';
 import 'src/mpv_bindings.dart';
+import 'src/pcm/pcm_pipe.dart';
+import 'src/pcm/posix_pcm_pipe.dart';
 import 'src/pcm/windows_pcm_pipe.dart';
 import 'src/types/enums/replay_gain.dart';
 
@@ -21,14 +23,18 @@ final class PcmReader {
     ReplayGain replayGain = ReplayGain.no,
     bool imaWave = false,
   }) {
-    if (!Platform.isWindows ||
-        !RegExp(r'^(?:[A-Za-z]:[\\/]|\\\\)').hasMatch(path) ||
+    final local = Platform.isWindows
+        ? RegExp(r'^(?:[A-Za-z]:[\\/]|\\\\)').hasMatch(path)
+        : (Platform.isLinux || Platform.isMacOS) &&
+              path.startsWith('/') &&
+              !path.startsWith('//');
+    if (!local ||
         path.contains('\u0000') ||
         start.isNegative ||
         sampleRate <= 0) {
       throw ArgumentError('Invalid local PCM source');
     }
-    _pipe = WindowsPcmPipe();
+    _pipe = Platform.isWindows ? WindowsPcmPipe() : PosixPcmPipe();
     try {
       _handle = _lib.mpvCreate();
       if (_handle == nullptr) throw StateError('Cannot create decoder');
@@ -92,7 +98,7 @@ final class PcmReader {
   }
 
   final _lib = MpvLibrary.open();
-  late final WindowsPcmPipe _pipe;
+  late final PcmPipe _pipe;
   Pointer<MpvHandle> _handle = nullptr;
   bool _ended = false;
   bool _drained = false;

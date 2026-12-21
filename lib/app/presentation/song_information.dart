@@ -344,7 +344,7 @@ class _SongDialogState extends State<_SongDialog> {
     final info = SongDetails(song, track, details);
     final path = info.path;
     final duration = info.durationMs;
-    final type = p.windows.extension(path);
+    final type = p.extension(path);
     final rate = details?.bitrate;
     final average = info.averageBitrateKbps;
     final technical = <String, Object?>{
@@ -369,10 +369,7 @@ class _SongDialogState extends State<_SongDialog> {
           Text(s.songFileUnavailable),
         _fields(context, technical, pair: true),
         const Divider(height: 24),
-        _fields(context, {
-          s.fileName: p.windows.basename(path),
-          s.filePath: path,
-        }),
+        _fields(context, {s.fileName: p.basename(path), s.filePath: path}),
       ],
     );
   }

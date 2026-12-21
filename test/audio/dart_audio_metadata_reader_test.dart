@@ -37,6 +37,25 @@ void main() {
     );
   }
 
+  test('IMA uses decoded frames and honors a partially filled final block', () {
+    final file = File(paths.join(fixture.directory.path, 'recording.wav'));
+    final original = silentImaWave();
+    file.writeAsBytesSync(original);
+    final info = reader.read(file.path);
+    expect(info.durationFromSamples, isTrue);
+    expect(info.durationMs, 4082);
+    final trimmed = Uint8List(original.length + 12)
+      ..setRange(0, 40, original)
+      ..setRange(40, 44, 'fact'.codeUnits)
+      ..setRange(52, original.length + 12, original, 40);
+    ByteData.sublistView(trimmed)
+      ..setUint32(4, trimmed.length - 8, Endian.little)
+      ..setUint32(44, 4, Endian.little)
+      ..setUint32(48, 130048, Endian.little);
+    file.writeAsBytesSync(trimmed);
+    expect(reader.read(file.path).durationMs, 4064);
+  });
+
   test('uses the original filename and unknown fields for untagged WAV', () {
     final file = File(paths.join(fixture.directory.path, '名前のない曲.wav'));
     final original = silentWav(seconds: 1, sampleRate: 8000);

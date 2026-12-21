@@ -9,8 +9,8 @@ import '../../features/playback/application/playback_session.dart';
 import '../../features/playback/domain/playback_state.dart';
 import '../../l10n/app_localizations.dart';
 
-final class WindowsTray {
-  WindowsTray(
+final class DesktopTray {
+  DesktopTray(
     this._session,
     this._listening,
     this._strings, {
@@ -21,8 +21,14 @@ final class WindowsTray {
       if (!native.TrayManager.instance.isSupported()) return;
       final image = _image = native.Image.fromFile(
         p.join(
-          p.dirname(Platform.resolvedExecutable),
-          'data',
+          Platform.isMacOS
+              ? p.join(
+                  p.dirname(p.dirname(Platform.resolvedExecutable)),
+                  'Frameworks',
+                  'App.framework',
+                  'Resources',
+                )
+              : p.join(p.dirname(Platform.resolvedExecutable), 'data'),
           'flutter_assets',
           'assets',
           'branding',
@@ -52,7 +58,7 @@ final class WindowsTray {
       _session.playback.controls.addListener(_refresh);
       _ready = true;
     } catch (error) {
-      debugPrint('Could not initialize the Windows tray: $error');
+      debugPrint('Could not initialize the desktop tray: $error');
     } finally {
       if (!_ready) dispose();
     }

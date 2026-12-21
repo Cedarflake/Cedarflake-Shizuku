@@ -10,7 +10,10 @@ class SongIdentity {
     return SongIdentity('external:$normalized', legacyKey: normalized);
   }
 
-  static String pathKey(String path) => p.windows.normalize(path).toLowerCase();
+  static String pathKey(String path) {
+    final normalized = p.normalize(path);
+    return p.style == p.Style.windows ? normalized.toLowerCase() : normalized;
+  }
 
   final String key;
   final String? legacyKey;

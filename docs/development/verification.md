@@ -79,6 +79,16 @@ on a runner without an audio endpoint. It still exercises native decoding, queue
 timing and recovery. Keep the flag in the test entrypoint and the normal output failure path
 intact. Run affected tray and device checks on an interactive Windows desktop before delivery.
 
+The Linux x64 and macOS Apple silicon jobs build the Release app, check the
+patched decoder, mixer, tag editor and catalog on temporary files, then run
+`integration_test/playback_flow_test.dart` with timed null audio. Use a session
+bus and Xvfb on headless Linux. macOS uses generated WAV files inside the
+sandbox and reads the repository fixtures in host-side tests. The hosted
+launch check starts the production entrypoint with a fresh catalog. The
+candidate check compares license files and verifies the DEB or DMG locally.
+Test physical outputs, global commands, desktop file handoff, bookmarks after
+relaunch, installation, upgrade and uninstall on their actual target systems.
+
 UI changes follow the [UI integration checks](#ui-integration-checks). Use Profile/Release evidence
 for performance claims; Debug timing alone is not a performance baseline.
 

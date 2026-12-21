@@ -85,7 +85,7 @@ class TrackInspector {
             warnings: const [AudioInspectionWarning.unsupportedMetadata],
           );
       var duration = wave ?? audio.durationMs ?? check.durationMs;
-      var measuredDuration = false;
+      var measuredDuration = wave != null || audio.durationFromSamples;
       if (check.playable &&
           extension == '.mp3' &&
           duration != null &&

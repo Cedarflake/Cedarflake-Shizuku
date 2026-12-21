@@ -796,6 +796,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get trackActions => '歌曲操作';
 
   @override
+  String get openInFinder => '在访达中显示';
+
+  @override
+  String get finderUnavailable => '无法在访达中显示';
+
+  @override
+  String get openInFiles => '在文件管理器中打开';
+
+  @override
+  String get filesUnavailable => '无法在文件管理器中打开';
+
+  @override
   String get openInExplorer => '在资源管理器中打开';
 
   @override

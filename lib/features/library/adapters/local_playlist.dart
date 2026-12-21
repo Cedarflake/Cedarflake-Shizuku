@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 
 import '../../../audio/audio_file.dart';
 import '../../../audio/local_exchange.dart';
+import '../../../audio/song_identity.dart';
 import '../application/library_gateway.dart';
 
 const _extensions = {'.m3u', '.m3u8'};
@@ -30,7 +31,7 @@ LocalPlaylist readPlaylist(String file) {
     final path = localAudioEntry(entry, root: p.dirname(file));
     if (path == null) {
       skipped++;
-    } else if (!seen.add(path.toLowerCase())) {
+    } else if (!seen.add(SongIdentity.pathKey(path))) {
       duplicates++;
     } else {
       paths.add(path);
@@ -45,7 +46,7 @@ String? localAudioEntry(String entry, {String? root}) {
     try {
       final uri = Uri.parse(entry);
       if (uri.host.isNotEmpty || uri.hasQuery || uri.hasFragment) return null;
-      entry = uri.toFilePath(windows: true);
+      entry = uri.toFilePath();
     } on FormatException {
       return null;
     } on UnsupportedError {
@@ -54,7 +55,19 @@ String? localAudioEntry(String entry, {String? root}) {
       return null;
     }
   }
-  if (entry.startsWith(r'\') || entry.startsWith('/') || !isAudioPath(entry)) {
+  if (!isAudioPath(entry) || entry.contains(RegExp(r'[\x00-\x1f]'))) {
+    return null;
+  }
+  if (p.style == p.Style.posix) {
+    if (entry.startsWith('//') ||
+        entry.startsWith(r'\') ||
+        RegExp(r'^[A-Za-z][A-Za-z0-9+.-]*:').hasMatch(entry)) {
+      return null;
+    }
+    final path = root == null ? entry : p.join(root, entry);
+    return p.isAbsolute(path) ? p.normalize(path) : null;
+  }
+  if (entry.startsWith(r'\') || entry.startsWith('/')) {
     return null;
   }
   // Exclude streams, UNC and drive-relative paths. Nothing in a text playlist
@@ -63,9 +76,7 @@ String? localAudioEntry(String entry, {String? root}) {
       !RegExp(r'^[a-zA-Z]:[\\/][^:]*$').hasMatch(entry)) {
     return null;
   }
-  final path = p.windows.normalize(
-    root == null ? entry : p.windows.join(root, entry),
-  );
+  final path = p.normalize(root == null ? entry : p.join(root, entry));
   if (!RegExp(r'^[A-Za-z]:\\').hasMatch(path) ||
       path.contains(RegExp(r'[\x00-\x1f<>"|?*]'))) {
     return null;
@@ -79,11 +90,13 @@ Future<void> writePlaylist(
   required bool relative,
 }) => Isolate.run(() {
   if (tracks.length > _maxEntries) throw LibraryFailure.operation;
-  final directory = p.windows.dirname(file);
+  final directory = p.dirname(file);
   final listing = StringBuffer('#EXTM3U\r\n');
   for (final track in tracks) {
-    var path = relative ? p.windows.relative(track, from: directory) : track;
-    if (path.startsWith('#') || path.trimLeft() != path) path = '.\\$path';
+    var path = relative ? p.relative(track, from: directory) : track;
+    if (path.startsWith('#') || path.trimLeft() != path) {
+      path = '.${p.separator}$path';
+    }
     if (path.contains(RegExp(r'[\r\n\x00]')) || listing.length > _maxBytes) {
       throw LibraryFailure.operation;
     }
