@@ -57,6 +57,27 @@ permits the use. Keep required attribution notices and identify modified files.
 Section 6 of the Apache License governs use of names and marks for attribution.
 Do not imply endorsement by the contributors.
 
+### Third-party display
+
+You may copy, host and display the official Shizuku logo, app icons and wordmark
+to identify Shizuku accurately. Examples include project showcases, software
+directories, reviews, documentation and lists of apps that use your libraries.
+No fee or prior approval is required. This permission applies equally to
+positive, neutral and critical commentary, including on commercial and
+ad-supported sites.
+
+You may resize the artwork proportionally, compress it or convert it to another
+format such as WebP, provided you preserve its appearance. A link to the
+[official project](https://github.com/Cedarflake/Cedarflake-Shizuku) is welcome but optional.
+
+This permission does not cover other changes to the artwork or its use to brand
+another product, a fork or a modified distribution. It excludes impersonation
+and other deceptive uses, such as passing off a statement as official or falsely
+implying affiliation, partnership, sponsorship or endorsement by Cedarflake or
+the Shizuku contributors.
+
+This section preserves any rights you have under applicable law or other licenses.
+
 ## 4. Your music and local data
 
 You and other rights holders keep your rights in the recordings, lyrics, artwork

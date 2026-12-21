@@ -82,7 +82,13 @@ Settings → About → Open source licenses.</sub>
 Copyright 2026 Cedarflake Shizuku contributors.
 
 Shizuku’s original code and documentation are available under the
-[Apache License 2.0](LICENSE). The logo, app icons and wordmark are reserved.
+[Apache License 2.0](LICENSE).
+
+The logo, app icons and wordmark remain the property of their rights holders.
+You can use them to identify Shizuku in showcases, directories and reviews,
+including critical reviews, without asking first. See the
+[third-party display terms](EULA.md#third-party-display).
+
 Third-party components keep their own terms. The downloads include BASS for
 tempo analysis. Commercial products that include BASS require a separate
 [BASS license](https://www.un4seen.com/bass.html).

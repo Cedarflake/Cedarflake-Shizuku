@@ -56,6 +56,10 @@ Shizuku 默认无缝播放。在「设置 → 播放与音效」里可以开启�
 
 版权所有 © 2026 Cedarflake Shizuku 贡献者。
 
-Shizuku 的原创代码和文档采用 [Apache 许可证 2.0](LICENSE)。品牌标志、应用图标和字标的权利由各自的权利人保留。第三方组件沿用各自的许可。安装包内含用于节拍分析的 BASS，将 BASS 用于商业产品需另行取得 [BASS 许可](https://www.un4seen.com/bass.html)。
+Shizuku 的原创代码和文档采用 [Apache 许可证 2.0](LICENSE)。
+
+Shizuku 的标志、应用图标和字标归各自的权利人所有。在项目展示、软件目录或评测中介绍 Shizuku 时，可按[品牌展示条款](EULA.md#third-party-display)（英文）展示这些品牌图形，无需事先申请。批评性评论同样适用。
+
+第三方组件沿用各自的许可。安装包内含用于节拍分析的 BASS，将 BASS 用于商业产品需另行取得 [BASS 许可](https://www.un4seen.com/bass.html)。
 
 使用条款见[最终用户许可协议](EULA.md)（英文）。如发现安全漏洞，请按照[安全政策](SECURITY.md)（英文）私下报告。
