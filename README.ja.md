@@ -19,6 +19,7 @@ Shizuku は、パソコンに保存した音楽を再生できる Windows、Linu
 | 環境 | 形式 | インストールと起動 |
 | --- | --- | --- |
 | Windows x64 | MSI またはポータブル版 ZIP | MSI がある場合は実行してインストールします。ZIP は新しいフォルダーにすべて展開し、`Cedarflake Shizuku.exe`（旧版では `cedarflake_shizuku.exe`）を起動します。 |
+| Windows 11 x64 | 署名なし MSIX（テスト用） | リリースノートの手順に従い、管理者権限で PowerShell からインストールします。 |
 | Ubuntu x64 | DEB パッケージ | ソフトウェアインストーラーでパッケージを開いてインストールし、アプリ一覧から Shizuku を起動します。 |
 | Apple シリコン搭載の Mac | DMG ディスクイメージ | ディスクイメージを開き、Shizuku を「アプリケーション」フォルダにドラッグします。 |
 

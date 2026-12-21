@@ -243,14 +243,17 @@ artifacts expire. To correct the current version's notes, push the edited
 file and run **Release** again without changing the version.
 
 For a new tag, the publisher waits for **Quality** on that exact commit and
-uses its Windows MSI, portable ZIP, full update package and update index,
-Ubuntu DEB and macOS DMG. A version bump in `pubspec.yaml`
+uses its Windows MSI, portable ZIP, full update package, update index,
+unsigned MSIX and preview manifest, Ubuntu DEB and macOS DMG. A version bump in `pubspec.yaml`
 selects all three. If the latest commit received only scoped checks or the
 three-day artifacts expired, run **Quality** manually on that `main` commit
 before **Release**. A notes-only update to a published tag still needs no packages.
 The publisher checks the source archive, generates SHA-256 checksums and
-checks the eight uploaded assets before publishing the draft as a prerelease.
-The unsigned MSIX and its test manifest stay in a separate Quality artifact.
+checks all ten uploaded assets before publishing the draft as a prerelease.
+The publisher takes the unsigned MSIX and its manifest from the separate
+`test-msix-windows` artifact. It checks the same source, build, run attempt and
+payload as the other Windows packages, plus the preview identity and digest.
+Keep this optional test package out of the in-app update index.
 Run `./tool/publish_alpha.ps1` without `-Publish` for a read-only release
 preflight. This downloads the existing CI artifacts into a fresh directory.
 A retry for the same commit fills missing draft assets. A digest mismatch

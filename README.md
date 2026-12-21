@@ -21,6 +21,7 @@ Choose the package for your computer under **Assets**.
 | Platform | Package | Getting started |
 | --- | --- | --- |
 | Windows x64 | MSI or portable ZIP | Run the MSI if offered. For ZIP, extract the whole folder and launch `Cedarflake Shizuku.exe` (`cedarflake_shizuku.exe` in older packages). |
+| Windows 11 x64 | Unsigned MSIX (testing) | Follow the PowerShell instructions in the release notes. Administrator access is required. |
 | Ubuntu x64 | DEB | Open the package with your software installer, then launch Shizuku. |
 | Mac with Apple silicon | DMG | Open the disk image and drag Shizuku to Applications. |
 

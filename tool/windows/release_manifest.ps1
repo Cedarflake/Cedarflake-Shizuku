@@ -21,13 +21,15 @@ function Get-ShizukuAsset([string]$Path) {
 }
 
 function Get-ShizukuWindowsFiles {
-  param([string]$Directory, [string]$Version, [int]$Build, [string]$Commit, [long]$RunId)
+  param([string[]]$Directory, [string]$Version, [int]$Build, [string]$Commit, [long]$RunId)
   $names = Get-ShizukuWindowsRelease $Version
   $index = 'shizuku-update-windows-x64.json'
   $files = @(Get-ChildItem -LiteralPath $Directory -Recurse -File -Force)
   $manifest = @($files | Where-Object Name -CEQ $index)
-  if ($files.Count -ne 4 -or $manifest.Count -ne 1 -or $manifest[0].Length -gt 32KB -or $manifest[0].LinkType) {
-    throw 'Expected exactly the update manifest, MSI, ZIP and full update package.'
+  $preview = @($files | Where-Object Name -CEQ 'shizuku-msix-test-windows-x64.json')
+  if ($files.Count -ne 6 -or $manifest.Count -ne 1 -or $preview.Count -ne 1 -or
+      $manifest[0].Length -gt 32KB -or $preview[0].Length -gt 32KB -or $manifest[0].LinkType -or $preview[0].LinkType) {
+    throw 'Expected the two manifests, MSI, ZIP, full update package and unsigned MSIX.'
   }
   $data = Get-Content -LiteralPath $manifest[0].FullName -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable
   if ($data.schema -ne 1 -or $data.repository -cne 'Cedarflake/Cedarflake-Shizuku' -or
@@ -44,7 +46,35 @@ function Get-ShizukuWindowsFiles {
       $data.portable.engine_sha256 -cnotmatch '^[a-f0-9]{64}$') {
     throw 'Invalid Windows package identity.'
   }
+  # Keep the preview out of the in-app update index, but require the same CI payload.
+  $test = Get-Content -LiteralPath $preview[0].FullName -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable
+  foreach ($field in 'schema','repository','tag','version','build','channel','architecture','commit',
+                     'run_id','run_attempt','local_changes','payload_sha256') {
+    if (!$test.Contains($field) -or $test[$field] -cne $data[$field]) { throw "MSIX build mismatch: $field" }
+  }
+  $msix = Join-Path $preview[0].DirectoryName "Cedarflake-Shizuku-v$Version-windows-x64-unsigned.msix"
+  $package = Get-ShizukuAsset $msix
+  foreach ($field in $package.Keys) {
+    if ($test.msix[$field] -cne $package[$field]) { throw "MSIX asset mismatch: $field" }
+  }
+  if ($test.msix.signed -isnot [bool] -or $test.msix.signed -or
+      $test.msix.name -cne 'Cedarflake.Shizuku.Preview' -or $test.msix.package_version -cne "$productVersion.0" -or
+      $test.msix.publisher -cne 'CN=Cedarflake, OID.2.25.311729368913984317654407730594956997722=1') {
+    throw 'Expected the unsigned Shizuku preview identity.'
+  }
+  $zip = [IO.Compression.ZipFile]::OpenRead($msix)
+  try {
+    if ($zip.GetEntry('AppxSignature.p7x')) { throw 'Unexpected MSIX signature.' }
+    $reader = [IO.StreamReader]::new($zip.GetEntry('AppxManifest.xml').Open())
+    try { $identity = ([xml]$reader.ReadToEnd()).Package.Identity } finally { $reader.Dispose() }
+    if ($identity.Name -cne $test.msix.name -or $identity.Publisher -cne $test.msix.publisher -or
+        $identity.Version -cne $test.msix.package_version -or $identity.ProcessorArchitecture -cne 'x64') {
+      throw 'MSIX contents differ from the preview manifest.'
+    }
+  } finally { $zip.Dispose() }
   $manifest[0].FullName
+  $preview[0].FullName
+  $msix
   foreach ($key in $names.Keys) {
     $path = Join-Path $manifest[0].DirectoryName $names[$key]
     $expected = Get-ShizukuAsset $path

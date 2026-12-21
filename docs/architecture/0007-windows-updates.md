@@ -20,8 +20,9 @@ semantic version.
 | Other | Missing or inconsistent evidence, including development builds | No direct update |
 
 An unsigned MSIX has a [test publisher identity](https://learn.microsoft.com/windows/msix/package/unsigned-package).
-It is a separate test artifact. A future signed or Store package needs its own
-identity and a migration decision.
+The release includes this optional test package and its own provenance manifest.
+The in-app update index only offers MSI and portable downloads. A future signed
+or Store package needs its own identity and a migration decision.
 
 ## Discovery, download and restart
 

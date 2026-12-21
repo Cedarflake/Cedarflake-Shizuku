@@ -28,10 +28,13 @@ function Get-ShizukuPackages([string]$Commit, [string]$Tag) {
 
   $available = @(gh api "repos/$repo/actions/runs/$run/artifacts" `
     --jq '.artifacts[] | select(.expired == false) | .name')
-  foreach ($platform in 'windows', 'linux', 'macos') {
-    if ($available -cnotcontains "shizuku-$platform") {
-      throw "Quality run $run has no current $platform package. Run Quality manually on main at $Commit, then retry Release."
+  $artifacts = 'shizuku-windows', 'test-msix-windows', 'shizuku-linux', 'shizuku-macos'
+  $selection = foreach ($artifact in $artifacts) {
+    if ($available -cnotcontains $artifact) {
+      throw "Quality run $run has no current $artifact package. Run Quality manually on main at $Commit, then retry Release."
     }
+    '--name'
+    $artifact
   }
 
   $dir = Join-Path $PWD.Path "build/releases/$Tag-$run-$([guid]::NewGuid().ToString('N'))"
@@ -44,8 +47,9 @@ function Get-ShizukuPackages([string]$Commit, [string]$Tag) {
   if ((Get-FileHash -LiteralPath $archive).Hash -ne '637EEEC8C34A4E9F37AF4A1F62ED04E5A2309127DBB8CFFAA48EE44933341E62') {
     throw 'The source archive does not match libmpv r29.'
   }
-  gh run download $run -R $repo --pattern 'shizuku-*' --dir $dir | Out-Host
-  $assets = @(Get-ShizukuWindowsFiles (Join-Path $dir 'shizuku-windows') $Tag.Substring(1) $build $Commit $run)
+  gh run download $run -R $repo @selection --dir $dir | Out-Host
+  $windows = (Join-Path $dir 'shizuku-windows'), (Join-Path $dir 'test-msix-windows')
+  $assets = @(Get-ShizukuWindowsFiles $windows $Tag.Substring(1) $build $Commit $run)
   $assets += foreach ($target in 'linux-x64.deb', 'macos-arm64.dmg') {
     $platform = $target.Split('-')[0]
     $file = "Cedarflake-Shizuku-$Tag-$target"

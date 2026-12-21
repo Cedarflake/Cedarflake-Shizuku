@@ -69,7 +69,7 @@ try {
   Copy-Item -LiteralPath $packages.MsixPath -Destination $preview
   $update | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath "$distribution/shizuku-update-windows-x64.json" -Encoding utf8
   $test | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath "$preview/shizuku-msix-test-windows-x64.json" -Encoding utf8
-  Get-ShizukuWindowsFiles $distribution $version $build $sha $identity.run_id
+  Get-ShizukuWindowsFiles @($distribution, $preview) $version $build $sha $identity.run_id
 } finally {
   Assert-ShizukuInstallerPath $work $buildRoot
   if (!(Get-ChildItem -LiteralPath $work -Attributes ReparsePoint -Recurse -Force)) {
