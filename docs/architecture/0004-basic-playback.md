@@ -73,7 +73,9 @@ one outstanding output block. Verify four times the proposed overlap against
 actual decoded frames, capped at 96 seconds of the next file at 2×. Keep at
 most 32 occurrence markers for clips shorter than an output buffer and validate
 them against the session when the queue changes. Pausing stops the clock and
-further production once the bounded buffer fills.
+further production once the bounded buffer fills. When a tempo change or sparse
+position events leave the live input empty, replenish up to the startup limit.
+Only a new output timestamp can advance the displayed position.
 
 Only the output timestamp commits the next queue occurrence. Split the mixed
 stream at equal gain and map that frame to the incoming file's elapsed position.

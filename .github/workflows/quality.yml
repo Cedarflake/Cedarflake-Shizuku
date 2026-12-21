@@ -73,6 +73,7 @@ jobs:
             third_party/mpv_audio_kit/test \
             test/features/playback/adapters/mpv_tempo_analyzer_test.dart \
             test/features/playback/adapters/playback_mixer_test.dart \
+            test/features/playback/adapters/mpv_mix_stream_test.dart \
             test/features/library/adapters/playlist_import_test.dart \
             test/features/tags/adapters/local_tag_editor_test.dart
       - name: Run desktop playback and restore with timed null output

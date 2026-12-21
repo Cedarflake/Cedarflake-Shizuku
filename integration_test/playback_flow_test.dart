@@ -258,7 +258,7 @@ void main() {
         player.audio.setRate(1.8);
         await session.playCollection(() async => [a, a, b], selected: a);
         await until(() => player.snapshot.position > Duration.zero);
-        for (final index in [2, 0]) {
+        for (final index in [2, 0, 2, 0]) {
           player.audio.setRate(1.8);
           await session.togglePlaying();
           await until(() => player.snapshot.phase == PlaybackPhase.paused);

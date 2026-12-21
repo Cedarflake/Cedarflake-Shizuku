@@ -274,8 +274,7 @@ final class MpvMixStream {
         // One time update is not one block of credit, especially below 1x.
         // Recheck the actual queued duration on every wakeup.
         while (_fed - _clock > _bufferLimit) {
-          _room = Completer<void>();
-          await _room!.future;
+          await _waitForRoom(sink);
           if (revision != _epoch || sink.isDone) return;
         }
         block = await worker.read();
@@ -315,9 +314,31 @@ final class MpvMixStream {
 
   int get _runningLimit => (mixRate * math.max(.1, _options.rate * .16)).ceil();
 
-  int get _bufferLimit => _clock <= _primeThrough
-      ? (mixRate * math.max(.4, _options.rate * .35)).ceil()
-      : _runningLimit;
+  int get _primeLimit => (mixRate * math.max(.4, _options.rate * .35)).ceil();
+
+  int get _bufferLimit => _clock <= _primeThrough ? _primeLimit : _runningLimit;
+
+  Future<void> _waitForRoom(mpv.PcmSource sink) async {
+    final room = _room = Completer<void>();
+    Timer? check;
+    if (_playing && _fed - _clock < _primeLimit) {
+      // The tempo filter can drain the input before the next position event.
+      // Check native demand halfway through the normal lead. Grant at most
+      // the startup buffer, without synthesizing a playback timestamp.
+      final interval = mixTime(_runningLimit) * (.5 / _options.rate);
+      check = Timer(interval, () {
+        if (_playing && !sink.isDone && sink.buffered == Duration.zero) {
+          _primeThrough = _clock;
+        }
+        _wake();
+      });
+    }
+    try {
+      await room.future;
+    } finally {
+      check?.cancel();
+    }
+  }
 
   Future<void> _recover() async {
     try {
@@ -344,8 +365,11 @@ final class MpvMixStream {
 
   void onPosition(Duration pts) {
     if (!ready) return;
-    _clock = mixFrames(pts).clamp(_clock, _fed);
-    _wake();
+    final next = mixFrames(pts).clamp(_clock, _fed);
+    if (next > _clock) {
+      _clock = next;
+      _wake();
+    }
     _publishClock();
   }
 
@@ -402,6 +426,7 @@ final class MpvMixStream {
 
   Future<void> setPlaying(bool value) async {
     _playing = value;
+    _wake();
     await _opening;
     if (_closed) return;
     if (value) {
