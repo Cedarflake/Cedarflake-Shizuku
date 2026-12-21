@@ -86,13 +86,16 @@ void main() {
       }
 
       await tap(byKey('library-folders-tab'));
-      await tester.enterText(field, 'North');
+      await tester.enterText(field, 'iR');
       await finishTransitions(tester);
       await filter('all');
       expect(byKey('track-1'), findsOneWidget);
       await filter('current');
       expect(byKey('track-1'), findsOneWidget);
       expect(byKey('track-2'), findsOneWidget);
+      await tester.enterText(field, 'North');
+      await finishTransitions(tester);
+      expect(byKey('track-1'), findsNothing);
       await filter('albums');
       await tap(find.text('North').first);
       await tap(byKey('settings'));
@@ -144,14 +147,14 @@ void main() {
       await tester.showKeyboard(field);
       tester.testTextInput.updateEditingValue(
         const TextEditingValue(
-          text: 'minA',
-          composing: TextRange(start: 0, end: 4),
+          text: 'iR',
+          composing: TextRange(start: 0, end: 2),
         ),
       );
       await finishTransitions(tester);
       expect(byKey('collection-back'), findsOneWidget);
       tester.testTextInput.updateEditingValue(
-        const TextEditingValue(text: 'minA'),
+        const TextEditingValue(text: 'iR'),
       );
       await finishTransitions(tester);
       await tap(byKey('track-2'));
@@ -191,10 +194,13 @@ void main() {
       expect(byKey('track-3'), findsOneWidget);
       await filter('current');
       expect(byKey('track-3'), findsNothing);
-      await tester.enterText(field, 'nort');
+      await tester.enterText(field, 'ir');
       await finishTransitions(tester);
       expect(byKey('track-2'), findsOneWidget);
       expect(byKey('track-1'), findsNothing);
+      await tester.enterText(field, 'nort');
+      await finishTransitions(tester);
+      expect(byKey('track-2'), findsNothing);
       final input = tester.widget<EditableText>(field);
       input.controller.selection = const TextSelection.collapsed(offset: 2);
       await filter('albums');
@@ -211,7 +217,7 @@ void main() {
       await filter('all');
       expect(find.text('North'), findsNWidgets(2));
       await filter('songs');
-      expect(byKey('track-3'), findsOneWidget);
+      expect(byKey('track-3'), findsNothing);
       await tap(byKey('library-search-menu'));
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await finishTransitions(tester);

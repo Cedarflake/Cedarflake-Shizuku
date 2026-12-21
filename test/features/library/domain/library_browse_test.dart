@@ -27,7 +27,8 @@ void main() {
         title: '星空',
         artist: 'Nao',
         album: 'Concert',
-        genre: 'Pop',
+        albumArtist: 'Ensemble',
+        genre: 'Pop; Other',
         discNumber: 1,
         trackNumber: 8,
       ),
@@ -165,7 +166,7 @@ void main() {
     },
   );
 
-  test('credits stay distinct, multi-tag songs do not duplicate, and multi-word search crosses fields', () {
+  test('credits stay distinct and multi-tag songs do not duplicate', () {
     final artists = const LibraryQuery(
       LibrarySection.artists,
       title,
@@ -179,13 +180,32 @@ void main() {
       title,
     ).evaluate(catalog).groups;
     expect(genres.singleWhere((g) => g.title == 'Pop').count, 2);
-    final search = const LibraryQuery(
-      LibrarySection.songs,
-      title,
-      search: '星 Nao',
-    ).evaluate(catalog);
-    expect(search.songs.single.id, 2);
-    expect(search.groups, isEmpty);
+  });
+
+  test('search matches every term in a single name of the selected type', () {
+    LibraryResults find(LibrarySection type, String text) =>
+        LibraryQuery(type, title, search: text).evaluate(catalog);
+
+    final titles = find(LibrarySection.songs, '星 空');
+    expect(titles.songs.single.id, 2);
+    expect(titles.groups, isEmpty);
+    for (final query in [
+      '星 Nao',
+      'Nao',
+      'Concert',
+      'Ensemble',
+      'the',
+      'b.flac',
+    ]) {
+      expect(find(LibrarySection.songs, query).empty, isTrue, reason: query);
+    }
+    expect(find(LibrarySection.genres, 'the').groups.single.title, 'Other');
+    expect(find(LibrarySection.artists, 'Mina Nao').empty, isTrue);
+    for (final type in LibrarySection.values.where(
+      (t) => t != LibrarySection.songs,
+    )) {
+      expect(find(type, 'Horizon').empty, isTrue, reason: type.name);
+    }
   });
 
   test('single-type search respects the source, folder boundary and collection identity', () {

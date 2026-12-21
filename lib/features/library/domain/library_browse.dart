@@ -181,17 +181,7 @@ class LibraryQuery {
           continue;
         }
         if (kind == LibrarySection.songs) {
-          if (!isSearch ||
-              matches(
-                [
-                  track.title,
-                  track.artist,
-                  track.album,
-                  track.albumArtist,
-                  track.genre,
-                  p.basename(track.path),
-                ].whereType<String>().join(' '),
-              )) {
+          if (!isSearch || matches(track.title)) {
             songs.add(track);
           }
           continue;

@@ -355,7 +355,10 @@ controls in a delivered stage.
   number, then title by default. Present explicit multiple credits in each matching group.
   Keep the chosen order separately for each Library tab.
 - The search menu always offers one result type (songs by default, albums, artists, genres
-  or folders) and one scope (Current or Library). At the top level, select Current by default.
+  or folders) and one scope (Current or Library). Match all search terms within one name
+  of the selected type, ignoring case. Songs use the displayed title, including a filename
+  used as the title when tags are missing. Folders use the directory name alone.
+  At the top level, select Current by default.
   Both scopes cover the entire catalog there. Inside a collection, default to Library and
   let Current limit results to the starting collection, including subdirectories.
   Retain that scope in result details. Show the selected type and count in the existing header.
