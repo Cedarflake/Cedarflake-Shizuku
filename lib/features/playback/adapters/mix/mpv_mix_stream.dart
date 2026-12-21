@@ -77,15 +77,20 @@ final class MpvMixStream {
   void configure(PlaybackOptions options) {
     final previous = _mixOptions;
     final automatic = _options.automaticGain;
-    if (_options.selectedId != options.selectedId ||
-        _options.effectiveId != options.effectiveId) {
-      _primeOutput();
-    }
+    final timingChanged =
+        _options.rate != options.rate ||
+        _options.preservePitch != options.preservePitch;
+    final deviceChanged =
+        _options.selectedId != options.selectedId ||
+        _options.effectiveId != options.effectiveId;
     _options = options;
-    if (previous != _mixOptions) {
-      _worker?.configure(_mixOptions);
-      _wake();
+    if (timingChanged || deviceChanged) {
+      // Replacing the output needs fresh samples. A rebuilt tempo filter can
+      // also consume a full input window before the output clock advances.
+      _primeThrough = _fed + (timingChanged ? _runningLimit : 0);
     }
+    if (previous != _mixOptions) _worker?.configure(_mixOptions);
+    if (timingChanged || deviceChanged || previous != _mixOptions) _wake();
     if (previous.gain != _mixOptions.gain ||
         automatic != options.automaticGain) {
       _prepare();
@@ -308,19 +313,11 @@ final class MpvMixStream {
     return true;
   }
 
-  void _primeOutput() {
-    // The replacement device needs its own startup buffer before it can
-    // advance the output clock. Previously fed samples cannot fill it again.
-    _primeThrough = _fed;
-    _wake();
-  }
+  int get _runningLimit => (mixRate * math.max(.1, _options.rate * .16)).ceil();
 
-  int get _bufferLimit {
-    final seconds = _clock <= _primeThrough
-        ? math.max(.4, _options.rate * .35)
-        : math.max(.1, _options.rate * .16);
-    return (mixRate * seconds).ceil();
-  }
+  int get _bufferLimit => _clock <= _primeThrough
+      ? (mixRate * math.max(.4, _options.rate * .35)).ceil()
+      : _runningLimit;
 
   Future<void> _recover() async {
     try {

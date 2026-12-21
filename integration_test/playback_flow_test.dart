@@ -195,6 +195,51 @@ void main() {
     },
   );
   testWidgets(
+    'crossfade keeps advancing when speed changes after a paused seek',
+    (tester) async {
+      final dir = await Directory.systemTemp.createTemp('shizuku-speed-');
+      addTearDown(() => dir.delete(recursive: true));
+      Future<PlaybackTrack> song(String name, int hz) async {
+        final file = await File(p.join(dir.path, '$name.wav'))
+            .writeAsBytes(silentWav(seconds: 4, sampleRate: hz, channels: 2));
+        return PlaybackTrack(path: file.path, title: name);
+      }
+
+      final a = await song('first', 44100);
+      final b = await song('second', 48000);
+      final player = PlaybackController(_createBackend, initialVolume: 0);
+      final session = PlaybackSession(player);
+      try {
+        player.audio.setCrossfade(enabled: true);
+        player.audio.setRate(1.8);
+        await session.playCollection(() async => [a, a, b], selected: a);
+        await until(() => player.snapshot.position > Duration.zero);
+        for (final index in [2, 0]) {
+          player.audio.setRate(1.8);
+          await session.togglePlaying();
+          await until(() => player.snapshot.phase == PlaybackPhase.paused);
+          await player.seek(const Duration(milliseconds: 510));
+          await session.togglePlaying();
+          await until(() => player.snapshot.phase == PlaybackPhase.playing);
+          player.audio.setRate(1);
+          await session.playEntry(session.snapshot.entries[index].id);
+          await until(
+            () =>
+                session.currentIndex == index &&
+                player.snapshot.phase == PlaybackPhase.playing &&
+                player.snapshot.position > const Duration(milliseconds: 500),
+          );
+        }
+        expect(session.snapshot.failedIds, isEmpty);
+        expect(player.snapshot.failure, isNull);
+      } finally {
+        await session.retire();
+        session.dispose();
+        player.dispose();
+      }
+    },
+  );
+  testWidgets(
     'paused session resumes at the saved time through the transport',
     (tester) async {
       final scratch = await Directory.systemTemp.createTemp('shizuku-resume-');
