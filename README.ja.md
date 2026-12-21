@@ -51,3 +51,11 @@ Shizuku を開き直すと、前回の再生キューと再生位置が復元さ
 [再生バーの波が音楽に合わせて動く仕組み（中国語）](docs/blog/shizuku-wave/README.md)
 
 <sub>スクリーンショットはサンプルのライブラリを使い、再生中の状態を再現したものです。月夜のジャケットはこの紹介用に制作し、ほかの絵画には[メトロポリタン美術館のオープンアクセス作品](https://www.metmuseum.org/policies/frequently-asked-questions-image-and-data-resources)を使用しています。配布パッケージにサンプル音源は含まれません。使用しているソフトウェアのライセンスは「設定 → Shizuku について → オープンソースライセンス」で確認できます。</sub>
+
+## ライセンスとセキュリティ
+
+Copyright 2026 Cedarflake Shizuku contributors.
+
+Shizuku 独自のコードとドキュメントには [Apache License 2.0](LICENSE) が適用されます。ロゴ、アプリアイコン、ワードマークの権利は各権利者が留保します。サードパーティ製のコンポーネントには、それぞれのライセンスが適用されます。配布パッケージにはテンポ解析用の BASS が含まれます。商用製品に BASS を組み込むには、別途 [BASS のライセンス](https://www.un4seen.com/bass.html) が必要です。
+
+利用条件は[エンドユーザー使用許諾契約](EULA.md)（英語）をご覧ください。脆弱性を見つけた場合は、[セキュリティポリシー](SECURITY.md)（英語）に従って非公開でご報告ください。

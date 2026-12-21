@@ -80,10 +80,17 @@ for license in bass bass_fx; do
   cmp "third_party/bass_bpm/licenses/$license.txt" "$bass/$license.txt"
 done
 test -s "$assets/assets/branding/shizuku.png"
-test -s "$assets/NOTICES.Z"
+# Flutter collects the root LICENSE for the in-app license page.
+gzip -cd "$assets/NOTICES.Z" | grep -Fx 'cedarflake_shizuku' > /dev/null
+
+# Keep the relative links in the offline agreement and security policy intact.
+mkdir -p "$notices"
+for document in LICENSE EULA.md SECURITY.md; do
+  test -s "$document"
+  cp "$document" "$notices/"
+done
 
 # The native release supplies per-platform texts, source URLs and build revisions.
-mkdir -p "$notices"
 archive="$out/licenses.zip"
 grep -Fq "libmpvRelease = 'r29'" third_party/mpv_audio_kit/lib/src/internals/libmpv_release.dart
 digest=ed0573fb2032a3823379e9e76767a12293d6bf4bd3d7b4de0237472c8001659e

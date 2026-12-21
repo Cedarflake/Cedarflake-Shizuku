@@ -134,6 +134,10 @@ bus and Xvfb on headless Linux. macOS uses generated WAV files inside the
 sandbox and reads the repository fixtures in host-side tests. The hosted
 launch check starts the production entrypoint with a fresh catalog. The
 candidate check compares license files and verifies the DEB or DMG locally.
+The [packager](../../tool/desktop_candidate.sh) checks that Flutter collected the app
+license. It ships [LICENSE](../../LICENSE), [EULA.md](../../EULA.md) and
+[SECURITY.md](../../SECURITY.md) together in `data/licenses` in the Windows ZIP,
+`/usr/share/doc/shizuku` in the DEB and `Licenses` on the macOS disk image.
 Test physical outputs, global commands, desktop file handoff, bookmarks after
 relaunch, installation, upgrade and uninstall on their actual target systems.
 
