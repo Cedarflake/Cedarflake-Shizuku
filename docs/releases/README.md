@@ -41,10 +41,9 @@ From the second release onward, end with a link to the full comparison
 between the previous published tag and the new tag. Use the form
 `https://github.com/Cedarflake/Cedarflake-Shizuku/compare/<previous>...<current>`.
 
-Commit the notes on `main` and add the version to the list below. Follow the
-[publication steps](../development/verification.md#alpha-releases). For a
-wording correction after publication, update this version's file and the
-existing release body together. Keep the tag and verified downloads intact.
+Commit the notes on `main` and add the version to the list below. Use the
+[same workflow](../development/verification.md#alpha-releases) to publish a
+new version or correct the current release's notes.
 
 ## Versions
 

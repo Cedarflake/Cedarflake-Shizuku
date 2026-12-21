@@ -163,22 +163,27 @@ Keep permanent tests for behavior and lifetime; visual tuning follows the tempor
 
 ## Alpha releases
 
-Release work stays on `main`. Use the existing Quality workflow and GitHub CLI.
-No release branch, separate build or signing key is needed for an unsigned alpha.
-
-1. Set the version in [pubspec.yaml](../../pubspec.yaml) and the matching display
+1. On `main`, set the version in [pubspec.yaml](../../pubspec.yaml) and the display
    version in [Shizuku licenses](../../lib/app/presentation/shizuku_licenses.dart).
-   For example, `0.1.0-alpha.1+1` displays as `0.1.0-alpha.1`. Write the
-   [release notes](../releases/README.md) for the matching tag.
-2. Push to `main`. Quality builds and verifies the Windows ZIP, Linux DEB and
-   macOS DMG on their respective hosts. Only main builds retain the packages,
-   for three days. Run Quality manually on the same commit if they expire.
-3. From a clean checkout of that commit, use PowerShell 7.3 or later with
-   Git and an authenticated GitHub CLI. Run `./tool/publish_alpha.ps1` to
-   download and inspect the files locally. With authorization to publish,
-   run `./tool/publish_alpha.ps1 -Publish`. This creates a GitHub prerelease
-   at the verified commit with the three packages, source archive and SHA-256
-   list. Verify the published asset names and digests.
+   For example, `0.1.0-alpha.1+1` displays as `0.1.0-alpha.1`. Commit the matching
+   [release notes](../releases/README.md) and push to `main`.
+2. With publication authorized, open [Actions → Release](https://github.com/Cedarflake/Cedarflake-Shizuku/actions/workflows/release.yml)
+   and choose **Run workflow** on `main`. There are no inputs. Start a fresh
+   dispatch after a change to `main` so the run reads the new commit.
+
+The [publisher](../../tool/publish_alpha.ps1) reads the tag and notes from
+the selected commit. For a published tag it updates only the release body,
+skipping the write if the notes already match. This works after build
+artifacts expire. To correct the current version's notes, push the edited
+file and run **Release** again without changing the version.
+
+For a new tag, the publisher waits for **Quality** on that exact commit and
+uses its Windows ZIP, Ubuntu DEB and macOS DMG. Quality keeps packages for
+three days. If they expire, run **Quality** on the same commit first.
+The publisher checks the source archive, generates SHA-256 checksums and
+verifies the five uploaded assets before publishing the draft as a prerelease.
+A retry for the same commit fills missing draft assets. A digest mismatch
+stops publication and leaves existing attachments intact.
 
 Keep the pinned libmpv source archive with its matching binaries. For the same
 native revision the script can reuse the archive from Alpha 1. When changing
