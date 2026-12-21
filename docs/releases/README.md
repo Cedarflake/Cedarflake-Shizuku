@@ -31,11 +31,12 @@ a GitHub `IMPORTANT` or `WARNING` alert.
 ## Downloads and upgrades
 
 After the changes, use **下载与运行** for the first release and **下载与升级**
-for later releases. List the actual packages by operating system and CPU,
-how to install or extract each one, and any update, signing or notarization
-limitations. Explain which attachments are for verification or third-party
-source code. Keep version-specific details here so the project READMEs can
-link to the [Releases page](https://github.com/Cedarflake/Cedarflake-Shizuku/releases).
+for later releases. Give each package one line with a direct link, operating
+system, CPU and the action to take. Keep upgrade and signing notes short.
+Put optional MSIX commands in a collapsed `<details>` section. Link to
+[the download guide](downloads.md) for checksums, update files and source
+archives. Use an absolute GitHub link in the release body so it also works
+on the [Releases page](https://github.com/Cedarflake/Cedarflake-Shizuku/releases).
 
 From the second release onward, end with a link to the full comparison
 between the previous published tag and the new tag. Use the form
