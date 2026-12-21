@@ -84,10 +84,11 @@ Copyright 2026 Cedarflake Shizuku contributors.
 Shizuku’s original code and documentation are available under the
 [Apache License 2.0](LICENSE).
 
-The logo, app icons and wordmark remain the property of their rights holders.
-You can use them to identify Shizuku in showcases, directories and reviews,
-including critical reviews, without asking first. See the
-[third-party display terms](EULA.md#third-party-display).
+The logo, app icons and wordmark belong to their respective rights holders.
+You may use them, the [listed screenshots and wave demo](docs/images/README.md)
+and your own captures in reviews, tutorials and project showcases, including
+critical coverage. See the [display terms](EULA.md#third-party-display).
+Advertising another product requires separate permission.
 
 Third-party components keep their own terms. The downloads include BASS for
 tempo analysis. Commercial products that include BASS require a separate
