@@ -64,7 +64,8 @@ jobs:
       - run: flutter --version
       - run: flutter pub get --enforce-lockfile
       - run: flutter gen-l10n
-      - run: flutter build ${{ matrix.target }} --release --no-pub
+      - id: build
+        run: flutter build ${{ matrix.target }} --release --no-pub
       - name: Check native audio, local media and tag updates
         run: |
           flutter test --no-pub -j 1 -r expanded \
@@ -87,6 +88,7 @@ jobs:
           "${prefix[@]}" flutter test integration_test/playback_flow_test.dart \
             -d ${{ matrix.target }} --no-pub -r expanded --dart-define=SHIZUKU_TEST_NULL_AUDIO=true
       - name: Start the release with a new catalog
+        if: "!cancelled() && steps.build.outcome == 'success'"
         shell: bash
         run: |
           if [[ "$RUNNER_OS" == Linux ]]; then
@@ -95,4 +97,5 @@ jobs:
             bash tool/check_desktop_launch.sh
           fi
       - name: Assemble and inspect a local candidate
+        if: "!cancelled() && steps.build.outcome == 'success'"
         run: bash tool/desktop_candidate.sh

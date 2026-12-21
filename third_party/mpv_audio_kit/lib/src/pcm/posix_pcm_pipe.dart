@@ -7,12 +7,48 @@ import 'package:ffi/ffi.dart';
 
 import 'pcm_pipe.dart';
 
-/// mpv opens the write descriptor through /dev/fd in the same process.
-/// The extra writer stays alive until teardown, so END_FILE (not pipe EOF)
-/// determines when to finish reading. No filesystem entry needs cleaning up.
+/// Input for the untimed mpv writer. END_FILE, not a transiently empty pipe,
+/// determines when to finish reading.
 final class PosixPcmPipe implements PcmPipe {
   /// Allocate a process-local stereo stream for one decoder.
   PosixPcmPipe() {
+    if (Platform.isMacOS) {
+      _openSandboxPipe();
+    } else {
+      _openDescriptors();
+    }
+    _available = calloc<Int32>();
+    _samples = calloc<Float>(_capacity * 2);
+  }
+
+  // The sandbox does not grant the audio writer a second open via /dev/fd.
+  // Keep only a FIFO name (never PCM data) in a private container directory.
+  void _openSandboxPipe() {
+    final folder = Directory.systemTemp.createTempSync('shizuku-pcm-');
+    try {
+      path = '${folder.path}/stream';
+      using((arena) {
+        final name = path.toNativeUtf8(allocator: arena);
+        const ownerReadWrite = 0x180;
+        if (_mkfifo(name, ownerReadWrite) != 0) {
+          throw StateError('Cannot create a container decoder FIFO');
+        }
+        const readNonBlocking = 0x0004;
+        const closeOnExec = 0x01000000;
+        _reader = _open(name, readNonBlocking | closeOnExec);
+        if (_reader < 0) {
+          _unlink(name);
+          throw StateError('Cannot read the container decoder FIFO');
+        }
+      });
+      _directory = folder;
+    } catch (_) {
+      folder.deleteSync();
+      rethrow;
+    }
+  }
+
+  void _openDescriptors() {
     final fds = calloc<Int32>(2);
     try {
       if (_pipe(fds) != 0) throw StateError('Cannot create decoder pipe');
@@ -26,8 +62,7 @@ final class PosixPcmPipe implements PcmPipe {
         _close(_writer);
         throw StateError('Cannot isolate decoder pipe');
       }
-      _available = calloc<Int32>();
-      _samples = calloc<Float>(_capacity * 2);
+      path = '/dev/fd/$_writer';
     } finally {
       calloc.free(fds);
     }
@@ -35,13 +70,14 @@ final class PosixPcmPipe implements PcmPipe {
 
   static const _capacity = 8192;
   late final int _reader;
-  late final int _writer;
+  int _writer = -1;
+  Directory? _directory;
   late final Pointer<Int32> _available;
   late final Pointer<Float> _samples;
   bool _closed = false;
 
   @override
-  String get path => '/dev/fd/$_writer';
+  late final String path;
 
   @override
   Float32List? read(int maxFrames) {
@@ -65,14 +101,37 @@ final class PosixPcmPipe implements PcmPipe {
   void close() {
     if (_closed) return;
     _closed = true;
+    final folder = _directory;
+    if (folder != null) {
+      using((arena) => _unlink(path.toNativeUtf8(allocator: arena)));
+      try {
+        folder.deleteSync();
+      } on FileSystemException {
+        // Leave unexpected contents untouched. Always unblock the decoder.
+      }
+    }
     _close(_reader);
-    _close(_writer);
+    if (_writer >= 0) _close(_writer);
     calloc.free(_available);
     calloc.free(_samples);
   }
 }
 
 final _libc = DynamicLibrary.process();
+final _mkfifo = _libc
+    .lookupFunction<
+      Int32 Function(Pointer<Utf8>, Uint16),
+      int Function(Pointer<Utf8>, int)
+    >('mkfifo');
+final _open = _libc
+    .lookupFunction<
+      Int32 Function(Pointer<Utf8>, Int32),
+      int Function(Pointer<Utf8>, int)
+    >('open');
+final _unlink = _libc
+    .lookupFunction<Int32 Function(Pointer<Utf8>), int Function(Pointer<Utf8>)>(
+      'unlink',
+    );
 final _pipe = _libc
     .lookupFunction<
       Int32 Function(Pointer<Int32>),

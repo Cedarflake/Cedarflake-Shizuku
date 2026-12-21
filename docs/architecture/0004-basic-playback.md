@@ -80,8 +80,9 @@ stream at equal gain and map that frame to the incoming file's elapsed position.
 Keep the wave analysis continuous while remapping its timestamp. A seek discards
 pending samples and reopens the displayed source at its own position. An edit
 invalidates an obsolete incoming source, including already queued samples.
-Use a private Windows named pipe or a process-local POSIX pipe. On Linux
-and macOS, mpv opens the write descriptor via `/dev/fd`. The worker reads
+Windows uses a private named pipe. On Linux, mpv opens a process-local pipe
+via `/dev/fd`. macOS uses a mode 0600 FIFO inside the app container so the
+sandboxed writer only opens a path owned by the application. The worker reads
 only complete, available frames. Close the pipes and join the worker before
 releasing the output player.
 A replacement must preserve sample continuity, clock alignment, cancellation and

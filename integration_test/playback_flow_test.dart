@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:cedarflake_shizuku/app/bootstrap/library_session.dart';
 import 'package:cedarflake_shizuku/app/library_playback.dart';
@@ -22,6 +23,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mpv_audio_kit/pcm_reader.dart';
 import 'package:path/path.dart' as p;
 import 'package:window_manager/window_manager.dart' as desktop;
 
@@ -115,6 +117,37 @@ void main() {
       }
     },
   );
+  testWidgets('the bundled IMA decoder supplies every frame inside the host', (
+    tester,
+  ) async {
+    final folder = await _scratch('shizuku-blocks-');
+    addTearDown(() => folder.delete(recursive: true));
+    final path = p.join(folder.path, 'blocks.wav');
+    await File(path).writeAsBytes(silentImaWave());
+    final count = await Isolate.run(() {
+      final decoder = PcmReader(path, sampleRate: 32000);
+      try {
+        var count = 0;
+        final clock = Stopwatch()..start();
+        while (!decoder.drained) {
+          final block = decoder.read(4096);
+          if (clock.elapsed > const Duration(seconds: 5)) {
+            throw TimeoutException('IMA decoder stopped after $count frames');
+          }
+          if (block == null) {
+            sleep(const Duration(milliseconds: 1));
+          } else {
+            count += block.length ~/ 2;
+          }
+        }
+        return count;
+      } finally {
+        decoder.close();
+      }
+    });
+    expect(count, 64 * 2041);
+  });
+
   testWidgets(
     'crossfade advances on audible overlap and reuses a single output',
     (tester) async {
