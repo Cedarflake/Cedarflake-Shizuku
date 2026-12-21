@@ -168,9 +168,8 @@ No release branch, separate build or signing key is needed for an unsigned alpha
 
 1. Set the version in [pubspec.yaml](../../pubspec.yaml) and the matching display
    version in [Shizuku licenses](../../lib/app/presentation/shizuku_licenses.dart).
-   For example, `0.1.0-alpha.1+1` displays as `0.1.0-alpha.1`. Add `docs/releases/v0.1.0-alpha.1.md`
-   for that tag. Keep version-specific links and known issues in the release notes.
-   Both READMEs link to the project's Releases page.
+   For example, `0.1.0-alpha.1+1` displays as `0.1.0-alpha.1`. Write the
+   [release notes](../releases/README.md) for the matching tag.
 2. Push to `main`. Quality builds and verifies the Windows ZIP, Linux DEB and
    macOS DMG on their respective hosts. Only main builds retain the packages,
    for three days. Run Quality manually on the same commit if they expire.
