@@ -16,7 +16,9 @@ R5 browsing, synchronization, scan issue recovery and read-only song information
 R6 [personal collections, tag editing and session recovery](product/personal-library.md)
 are complete. [R7 Windows controls and player forms](plans/r7-windows-player.md) is implemented.
 Physical media-key and headset operation remain in the Windows integration review.
-[R8 advanced audio](plans/r8-advanced-audio.md) is in progress. R9 remains planned.
+[R8 advanced audio](plans/r8-advanced-audio.md) remains open for physical output changes
+and listening checks. Preparation for [R9 reliability and release](plans/r9-reliability-and-release.md)
+starts with hardware-independent playback, recovery and library checks.
 The [tempo-driven wave follow-up](plans/playback-tempo.md) extends the delivered per-track
 estimate to local tempo and current-audio strength/activity without reopening R4.
 These updates pass native continuous-playback and desktop interaction checks. The wider-range
