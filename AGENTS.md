@@ -179,6 +179,8 @@ Use the selected Flutter SDK for both Flutter and Dart. Keep SDK selection repro
 installation paths out of tracked configuration. Run local builds and tests serially; preserve SDK
 locks and limit process cleanup to proven task-owned descendants. Do not install another SDK or
 terminate unrelated processes to bypass a toolchain problem.
+Before adopting a new Flutter SDK or changing the Windows UI thread policy, follow the
+[SDK regression checks](docs/development/verification.md#flutter-sdk-upgrades).
 
 Use `uv` for Python tooling and `pnpm` if JavaScript tooling is introduced. Prefer native PowerShell
 file operations with literal paths on Windows. Scripts need an actual recurring workflow; one-time

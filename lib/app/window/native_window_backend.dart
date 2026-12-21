@@ -89,6 +89,8 @@ class NativeWindowBackend implements WindowBackend, PlayerWindowHost {
   final _closeRequests = StreamController<void>.broadcast(sync: true);
   bool _disposed = false;
 
+  desktop.Window get nativeWindow => _window;
+
   void _attachListener() {
     _listener = _window.addListener((event) {
       if (_disposed) return;

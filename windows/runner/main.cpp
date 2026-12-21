@@ -32,6 +32,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
   flutter::DartProject project(L"data");
+  // Keep animation and semantics work off the thread that dispatches input.
+  project.set_ui_thread_policy(flutter::UIThreadPolicy::RunOnSeparateThread);
 
   FlutterWindow window(project, activation);
   Win32Window::Point origin(10, 10);
@@ -42,10 +44,12 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   }
   window.SetQuitOnClose(true);
 
-  ::MSG msg;
-  while (::GetMessage(&msg, nullptr, 0, 0) > 0) {
+  MSG msg;
+  while (window.GetHandle() && ::GetMessageW(&msg, nullptr, 0, 0) > 0) {
+    // GetMessage can dispatch a sent close before returning queued plugin work.
+    if (!window.GetHandle()) break;
     ::TranslateMessage(&msg);
-    ::DispatchMessage(&msg);
+    ::DispatchMessageW(&msg);
   }
 
   window.Destroy();

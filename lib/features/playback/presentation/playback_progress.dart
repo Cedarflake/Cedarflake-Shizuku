@@ -47,6 +47,8 @@ class _PlaybackProgressState extends State<PlaybackProgress>
     animationBehavior: AnimationBehavior.preserve,
   );
   final _elapsedSeconds = ValueNotifier(0);
+  final _sliderPosition = ValueNotifier(0.0);
+  double _windowWidthPx = 0;
   late final AppLifecycleListener _lifecycle;
   double? _drag;
   PlaybackTrack? _dragTrack;
@@ -58,9 +60,7 @@ class _PlaybackProgressState extends State<PlaybackProgress>
   @override
   void initState() {
     super.initState();
-    _position.addListener(() {
-      _elapsedSeconds.value = _position.value.round() ~/ 1000;
-    });
+    _position.addListener(_publishPosition);
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     _visible = lifecycle == null || _isVisible(lifecycle);
     _lifecycle = AppLifecycleListener(
@@ -72,12 +72,32 @@ class _PlaybackProgressState extends State<PlaybackProgress>
     _sync(reset: true);
   }
 
+  void _publishPosition() {
+    final value = _position.value;
+    final seconds = value.round() ~/ 1000;
+    // Each Slider value invalidates semantics. Only coalesce predicted motion
+    // below 1/8 of a physical pixel, even if the track filled the window.
+    final delta = (value - _sliderPosition.value).abs();
+    if (_position.isAnimating &&
+        seconds == _elapsedSeconds.value &&
+        _windowWidthPx > 0 &&
+        delta < 100 &&
+        delta * _windowWidthPx * 8 < widget.state.duration.inMilliseconds) {
+      return;
+    }
+    _elapsedSeconds.value = seconds;
+    _sliderPosition.value = value;
+  }
+
   bool _isVisible(AppLifecycleState state) =>
       state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _windowWidthPx =
+        MediaQuery.sizeOf(context).width *
+        MediaQuery.devicePixelRatioOf(context);
     final enabled =
         TickerMode.valuesOf(context).enabled &&
         !MediaQuery.disableAnimationsOf(context) &&
@@ -237,10 +257,10 @@ class _PlaybackProgressState extends State<PlaybackProgress>
                       state.phase == PlaybackPhase.playing &&
                       !state.buffering &&
                       state.pendingSeek == null,
-                  child: AnimatedBuilder(
-                    animation: _position,
-                    builder: (context, _) {
-                      final value = _position.value.clamp(0.0, maximum);
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: _sliderPosition,
+                    builder: (context, position, _) {
+                      final value = position.clamp(0.0, maximum);
                       return Slider(
                         key: const ValueKey('playback-seek'),
                         value: value,
@@ -292,6 +312,7 @@ class _PlaybackProgressState extends State<PlaybackProgress>
   void dispose() {
     _lifecycle.dispose();
     _position.dispose();
+    _sliderPosition.dispose();
     _elapsedSeconds.dispose();
     super.dispose();
   }

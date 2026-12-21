@@ -18,6 +18,7 @@ class _PlayerFormMotionState extends State<PlayerFormMotion>
     with SingleTickerProviderStateMixin {
   late final _motion = AnimationController.unbounded(vsync: this);
   PlayerForm? _previous;
+  int _transition = 0;
 
   @override
   void didChangeDependencies() {
@@ -27,19 +28,35 @@ class _PlayerFormMotionState extends State<PlayerFormMotion>
     _previous = form;
     if (MediaQuery.disableAnimationsOf(context) ||
         MediaQuery.reduceMotionOf(context)) {
+      _transition++;
       _motion.value = 0;
     } else if (previous != null && previous != form) {
       final expanding =
           form == PlayerForm.fullscreen || previous == PlayerForm.mini;
-      _motion.animateWith(
-        SpringSimulation(
-          Springs.expressiveDefaultSpatial,
-          _motion.isAnimating ? _motion.value : (expanding ? 1 : -1),
-          0,
-          _motion.velocity,
-          snapToEnd: true,
-        ),
-      );
+      final transition = ++_transition;
+      final velocity = _motion.velocity;
+      final start = _motion.isAnimating
+          ? _motion.value
+          : (expanding ? 1.0 : -1.0);
+      _motion.value = start;
+      // Native resize can leave both the layout frame and its queued vsync
+      // timestamped before the new surface was visible. Paint the initial
+      // transform now and start the spring on a fresh vsync.
+      final binding = WidgetsBinding.instance;
+      binding.scheduleFrameCallback((_) {
+        binding.addPostFrameCallback((_) {
+          if (!mounted || transition != _transition) return;
+          _motion.animateWith(
+            SpringSimulation(
+              Springs.expressiveDefaultSpatial,
+              start,
+              0,
+              velocity,
+              snapToEnd: true,
+            ),
+          );
+        });
+      });
     }
   }
 

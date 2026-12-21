@@ -170,6 +170,42 @@ Add CI with the first executable workflow. Use minimal token permissions, pinned
 redistributable fixtures. Do not expose local media or credentials to pull-request jobs.
 Inspect results for the submitted revision before authorized merge/publication.
 
+## Flutter SDK upgrades
+
+Apply these checks when changing the pinned Flutter SDK or Windows UI thread policy.
+Keep ordinary changes on the [existing check selection](#hosted-quality-checks).
+
+1. Compare the candidate with the accepted build on the same machine, display and
+   isolated catalog. Use the same media and actions. Check Flutter, Dart and engine
+   revisions, dependency resolution and relevant upstream fixes or deprecations.
+   A matching baseline run or existing build is sufficient. No second SDK is required.
+2. For an SDK change, keep [the pin](../../.fvmrc), package constraints, lockfile and
+   [Windows foundation](../architecture/0002-windows-foundation.md) in sync. Require
+   [Quality](../../.github/workflows/quality.yml) on the candidate revision for Windows,
+   Linux and macOS. The Windows runner alone selects the Windows checks.
+3. On Windows, compare the [selected thread policy](../architecture/0002-windows-foundation.md)
+   and the SDK default when both are available. Exercise the original failure in Debug
+   and assess responsiveness in Profile or Release. With continuous wave motion, try
+   repeated search menu clicks, typing, long seeks in both directions, queue toggles,
+   switching away and back, minimize/restore, close and paused recovery.
+   Enter and leave mini and fullscreen. Check intermediate frames of the artwork,
+   metadata and progress bar after the native resize, including reduced motion.
+   Repeat page and window transitions with crossfade on and off. Verify continuous
+   output and compare elapsed playback with wall time away from track boundaries.
+   Include real mouse and keyboard input through the native window. Widget tests inject
+   events downstream of the Windows queue.
+4. Repeat under accessibility load with semantics active. Check that the focused
+   control, elapsed time and seek actions remain available, including after navigation.
+   Compare input latency, frame timing and semantics cost. If delays appear, use a
+   bounded [upstream event-loop reproduction](https://github.com/flutter/flutter/issues/173843)
+   to distinguish engine scheduling from app work.
+
+Do not accept missed releases, delayed bursts of clicks, lost activation, skipped
+transitions, audio dropouts, broken accessibility or a reproducible responsiveness
+regression. Resolve failures and repeat the affected checks. Summarize the comparison
+and any untested environment in the change review. Switch back to the SDK default
+only when it meets the same criteria.
+
 ## UI integration checks
 
 Apply the [component selection rules](../../AGENTS.md#6-flutter-presentation-and-product-wording)

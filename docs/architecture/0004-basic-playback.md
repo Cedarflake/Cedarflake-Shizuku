@@ -284,3 +284,8 @@ and [separate wave amplitude and phase](https://github.com/androidx/androidx/blo
 The Dart track uses independently implemented sinusoidal cubic segments, bounded by visible width.
 The widget owns and disposes its phase controller; pause, reduced motion, hidden ticker mode and
 hidden application states freeze the displayed phase. Only the slider subtree animates.
+
+The wave repaints at the animation cadence. Predicted thumb motion below one eighth of
+a physical pixel can share a Slider value for up to 100 ms of track time to avoid
+rebuilding accessibility information every frame. Whole seconds, drag input and
+authoritative position resets update immediately.

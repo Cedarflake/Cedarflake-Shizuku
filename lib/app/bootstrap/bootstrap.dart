@@ -253,6 +253,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     builder: (_, visible, child) => TickerMode(enabled: visible, child: child!),
     child: PlayerWindowScope(
       notifier: _forms,
+      nativeWindow: widget.backend.nativeWindow,
       child: AppearanceScope(
         notifier: _appearance,
         child: DesktopSettingsScope(

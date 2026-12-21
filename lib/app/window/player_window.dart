@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:window_manager/window_manager.dart' show Window;
 
 enum PlayerForm { regular, mini, fullscreen }
 
@@ -58,7 +59,14 @@ class PlayerWindowScope extends InheritedNotifier<PlayerWindow> {
     super.key,
     required super.notifier,
     required super.child,
+    this.nativeWindow,
   });
+
+  final Window? nativeWindow;
+
+  static Window? nativeWindowOf(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<PlayerWindowScope>()
+      ?.nativeWindow;
 
   static PlayerWindow? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<PlayerWindowScope>()?.notifier;
