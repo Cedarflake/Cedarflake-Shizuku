@@ -10,6 +10,7 @@
 #include <flutter/standard_method_codec.h>
 
 #include "audio_output_channel.h"
+#include "taskbar_toolbar.h"
 #include "flutter/generated_plugin_registrant.h"
 
 namespace {
@@ -115,6 +116,8 @@ bool FlutterWindow::OnCreate() {
   InitializeSystemThemeChannel();
   audio_output_ = std::make_unique<AudioOutputChannel>(
       GetHandle(), flutter_controller_->engine()->messenger());
+  taskbar_ = std::make_unique<TaskbarToolbar>(
+      GetHandle(), flutter_controller_->engine()->messenger());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -140,6 +143,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  taskbar_.reset();
   audio_output_.reset();
   if (system_theme_channel_) {
     system_theme_channel_->SetMethodCallHandler(nullptr);
@@ -157,6 +161,9 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (taskbar_ && taskbar_->HandleMessage(message, wparam)) {
+    return 0;
+  }
   if (message == AudioOutputChannel::kOutputChanged && audio_output_) {
     audio_output_->SendPending();
     return 0;

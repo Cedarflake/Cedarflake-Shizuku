@@ -6,7 +6,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 import 'package:material_symbols_icons/symbols.dart';
-import 'package:nativeapi/nativeapi.dart' as native;
 
 import '../../audio/local_exchange.dart';
 import '../../features/library/adapters/library_artwork_preview.dart';
@@ -27,7 +26,7 @@ enum TaskbarIcon {
 
   /// The shell takes bitmaps. Rasterize the player's glyphs only when the
   /// system appearance changes, independently of progress and track updates.
-  Future<native.Image> render(Brightness brightness) async {
+  Future<Uint8List> render(Brightness brightness) async {
     final placeholder = this == missing;
     final size = placeholder ? 192 : 48;
     final foreground = switch (this) {
@@ -69,13 +68,8 @@ enum TaskbarIcon {
       final image = await picture.toImage(size, size);
       try {
         final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-        final icon = bytes == null
-            ? null
-            : native.Image.fromBase64(
-                base64Encode(Uint8List.sublistView(bytes)),
-              );
-        if (icon == null) throw StateError('Taskbar icon unavailable');
-        return icon;
+        if (bytes == null) throw StateError('Taskbar icon unavailable');
+        return Uint8List.sublistView(bytes);
       } finally {
         image.dispose();
       }

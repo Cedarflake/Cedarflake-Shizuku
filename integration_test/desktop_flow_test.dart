@@ -143,7 +143,19 @@ void main() {
     addTearDown(preview.dispose);
     final taskbar = window.taskbar!;
     addTearDown(taskbar.dispose);
-    expect(taskbar.thumbnailButtonCount, 0);
+    const toolbar = MethodChannel('cedarflake_shizuku/taskbar');
+    Future<List<(int, String, bool)>> submitted() async {
+      final rows = await toolbar.invokeListMethod<Object?>(
+        'debugSubmittedButtons',
+      );
+      return [
+        for (final row in rows!)
+          if (row case [final int id, final String label, final bool enabled])
+            (id, label, enabled),
+      ];
+    }
+
+    expect(await submitted(), isEmpty);
     const chord = 'Ctrl+Alt+Shift+F9';
     expect(settings.assign(DesktopCommand.toggleWindow, chord), isNull);
     final manager = native.ShortcutManager.instance;
@@ -173,18 +185,16 @@ void main() {
     expect(state['smtcEnabled'], isTrue);
     expect(state['smtcStatus'], 'paused');
     expect(state['smtcTitle'], 'Restored');
-    await waitForWindow(tester, () => taskbar.thumbnailButtonCount == 4);
-    final controls = taskbar.allThumbnailButtons;
-    addTearDown(() {
-      for (final control in controls) {
-        control.dispose();
-      }
-    });
-    expect(controls.map((button) => button.isEnabled), [
-      false,
-      true,
-      false,
-      true,
+    final deadline = DateTime.now().add(const Duration(seconds: 5));
+    while ((await submitted()).isEmpty && DateTime.now().isBefore(deadline)) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    final controls = await submitted();
+    expect(controls, [
+      (0, strings.previousTrack, false),
+      (1, strings.play, true),
+      (2, strings.nextTrack, false),
+      (3, strings.likeSong, true),
     ]);
     expect(window.title, contains('Restored'));
     double? artworkWidth() {
@@ -207,6 +217,7 @@ void main() {
     backend.show(restoreMinimized: true);
     await tester.pumpAndSettle();
     expect(window.isVisible, isTrue);
+    expect(await submitted(), controls);
     final normal = window.size.toSize();
     await tester.tap(settingsButton);
     await tester.pumpAndSettle();
@@ -222,7 +233,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(labels().localeName, isNot(strings.localeName));
     strings = labels();
-    expect(controls.map((button) => button.tooltip), [
+    expect((await submitted()).map((button) => button.$2), [
       strings.previousTrack,
       strings.play,
       strings.nextTrack,
@@ -305,10 +316,19 @@ void main() {
     expect(player.snapshot.phase, PlaybackPhase.paused);
     expect(opened, 0);
 
-    // Route events using the IDs that the native toolbar returned.
-    Future<void> click(int index) => preview.handleEvent(
-      native.TaskbarThumbnailButtonClickedEvent(buttonId: controls[index].id),
-    );
+    // Exercise the platform handler with the slots accepted by Explorer.
+    Future<void> click(int index) async {
+      final response = await tester.binding.defaultBinaryMessenger
+          .handlePlatformMessage(
+            toolbar.name,
+            toolbar.codec.encodeMethodCall(
+              MethodCall('click', controls[index].$1),
+            ),
+            null,
+          );
+      toolbar.codec.decodeEnvelope(response!);
+    }
+
     final cover = await rootBundle.load('assets/branding/shizuku.png');
     final artwork = await File('${scratch.path}/cover.png').writeAsBytes(
       cover.buffer.asUint8List(cover.offsetInBytes, cover.lengthInBytes),
@@ -328,29 +348,30 @@ void main() {
       final width = artworkWidth();
       return width != null && width > 0 && width != placeholder;
     });
-    expect(controls[1].tooltip, strings.pause);
+    expect((await submitted())[1].$2, strings.pause);
     await click(1);
     expect(player.snapshot.phase, PlaybackPhase.paused);
-    expect(controls[1].tooltip, strings.play);
+    expect((await submitted())[1].$2, strings.play);
     await click(1);
     expect(player.snapshot.phase, PlaybackPhase.playing);
     await click(3);
     await waitForWindow(
       tester,
-      () => controls[3].tooltip == strings.unlikeSong,
+      () => library.snapshot.personal.liked.isNotEmpty,
     );
+    expect((await submitted())[3].$2, strings.unlikeSong);
     expect(library.snapshot.personal.liked, hasLength(1));
     await click(3);
     await waitForWindow(tester, () => library.snapshot.personal.liked.isEmpty);
     await click(0);
     expect(session.currentIndex, 0);
     expect(artworkWidth(), placeholder);
-    expect(controls[3].tooltip, strings.likeSong);
+    expect((await submitted())[3].$2, strings.likeSong);
     expect(tester.takeException(), isNull);
     await media.retire();
     expect((await system())['smtcEnabled'], isNot(true));
     preview.dispose();
-    expect(taskbar.thumbnailButtonCount, 0);
+    expect(await submitted(), isEmpty);
     tray.dispose();
     expect(tray.available, isFalse);
   });
