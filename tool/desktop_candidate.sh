@@ -28,7 +28,12 @@ case "$(uname -s)" in
     # The release folder can still contain an earlier native build.
     cmp build/native_assets/windows/mpv_audio_kit.dll "$app/mpv_audio_kit.dll"
     mkdir -p "$app/data/licenses"
-    cp -a "$bundle/data/"{app.so,icudtl.dat,flutter_assets} "$app/data/"
+    cp -a "$bundle/data/"{app.so,icudtl.dat} "$app/data/"
+    # Flutter reuses build/flutter_assets across build modes. A previous
+    # debug run can leave a kernel with local source paths beside release assets.
+    mkdir -p "$app/data/flutter_assets"
+    cp -a "$bundle/data/flutter_assets/"{assets,fonts,packages,shaders,AssetManifest.bin,FontManifest.json,NativeAssetsManifest.json,NOTICES.Z} \
+      "$app/data/flutter_assets/"
     cp -a "$bundle/data/licenses/bass_bpm" "$app/data/licenses/"
     test -s "$app/data/app.so"
     test -s "$app/data/icudtl.dat"
