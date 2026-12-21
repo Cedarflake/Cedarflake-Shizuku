@@ -9,9 +9,9 @@ import '../application/system_media_binding.dart';
 import '../domain/playback_queue.dart';
 
 /// Player.setMediaSession also acts on commands itself. Use only the plugin's
-/// transport so that Windows and the in-app controls drive the same queue.
-class WindowsSystemMedia implements SystemMedia {
-  WindowsSystemMedia({bool hotRestartCleanup = true}) {
+/// transport so that desktop and the in-app controls drive the same queue.
+class DesktopSystemMedia implements SystemMedia {
+  DesktopSystemMedia({bool hotRestartCleanup = true}) {
     if (kDebugMode && hotRestartCleanup) {
       // The plugin's first initialization after a hot restart clears the old
       // VM's session. Run it before publishing a paused restore. This sets up

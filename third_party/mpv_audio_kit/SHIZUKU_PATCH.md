@@ -66,7 +66,10 @@ the [same IMA callback](lib/src/internals/ima_wave_stream.dart) as normal playba
 It reads one absolute local source, with secondary files and external references
 disabled. Route the [untimed PCM writer](https://github.com/mpv-player/mpv/blob/v0.42.0/audio/out/ao_pcm.c)
 to a per-decoder, single-instance [inbound pipe](lib/src/pcm/windows_pcm_pipe.dart)
-with a random name and remote clients rejected. The worker reads available whole
+with a random name and remote clients rejected on Windows. Linux and macOS
+use a [private anonymous pipe](lib/src/pcm/posix_pcm_pipe.dart) exposed to
+the in-process decoder through its own write descriptor under `/dev/fd`.
+The worker reads available whole
 stereo frames, drains buffered data at EOF, and disconnects the pipe before
 joining the decoder so a blocked writer can retire. No temporary file or extra
 audio endpoint is created.

@@ -59,8 +59,8 @@ class GroupSliver extends StatelessWidget {
               shareCover: shareCover,
               title: groupName(s, group),
               subtitle: group.title == null
-                  ? p.windows.basename(folder)
-                  : group.artist ?? p.windows.basename(folder),
+                  ? p.basename(folder)
+                  : group.artist ?? p.basename(folder),
               onOpen: (tile) => onOpen(tile, group),
             ),
           );

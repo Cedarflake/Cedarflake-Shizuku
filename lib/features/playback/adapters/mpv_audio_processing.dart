@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
@@ -9,7 +10,10 @@ import 'windows_wave_output.dart';
 
 mpv.Device playbackDevice(String? id) => id == null
     ? mpv.Device.auto
-    : mpv.Device(name: WindowsWaveOutput.audioDeviceName(id), description: '');
+    : mpv.Device(
+        name: Platform.isWindows ? WindowsWaveOutput.audioDeviceName(id) : id,
+        description: '',
+      );
 
 mpv.ReplayGain replayGainMode(LoudnessMode mode) => switch (mode) {
   LoudnessMode.track => mpv.ReplayGain.track,

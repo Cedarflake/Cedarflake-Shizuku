@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:cedarflake_shizuku/features/playback/adapters/windows_system_media.dart';
+import 'package:cedarflake_shizuku/features/playback/adapters/desktop_system_media.dart';
 import 'package:cedarflake_shizuku/features/playback/application/listening_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_session.dart';
@@ -68,7 +68,7 @@ void main() {
     final binding = SystemMediaBinding(
       session,
       listening,
-      WindowsSystemMedia(hotRestartCleanup: false),
+      DesktopSystemMedia(hotRestartCleanup: false),
     );
     addTearDown(() async {
       if (!reader.first.isCompleted) {
@@ -205,7 +205,7 @@ void main() {
       final binding = SystemMediaBinding(
         session,
         listening,
-        WindowsSystemMedia(hotRestartCleanup: false),
+        DesktopSystemMedia(hotRestartCleanup: false),
       );
       try {
         playback.restorePaused(

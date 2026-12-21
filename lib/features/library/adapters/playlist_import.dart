@@ -195,12 +195,11 @@ extension PlaylistImportJob on CatalogJob {
       if (i % 32 == 0) await Future<void>.delayed(Duration.zero);
       if (stopped()) throw LibraryFailure.stopped;
       owners.putIfAbsent(
-        p.windows.dirname(move.path),
+        p.dirname(move.path),
         () =>
             sources
                     .where(
-                      (row) =>
-                          p.windows.isWithin(row['path'] as String, move.path),
+                      (row) => p.isWithin(row['path'] as String, move.path),
                     )
                     .firstOrNull?['id']
                 as int?,
@@ -214,11 +213,7 @@ extension PlaylistImportJob on CatalogJob {
     late final int result;
     catalogTransaction(db, () {
       for (final move in moves.values) {
-        catalog.adoptMove(
-          owners[p.windows.dirname(move.path)],
-          move.path,
-          move.song,
-        );
+        catalog.adoptMove(owners[p.dirname(move.path)], move.path, move.song);
       }
       result = save(PersonalCatalog(db));
     });

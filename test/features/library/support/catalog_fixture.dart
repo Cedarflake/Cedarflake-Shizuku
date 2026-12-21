@@ -14,9 +14,10 @@ class CatalogFixture {
   String get database => p.join(catalog, 'library.sqlite');
 
   static Future<CatalogFixture> create() async {
-    final scratch = await Directory.systemTemp.createTemp(
+    final temporary = await Directory.systemTemp.createTemp(
       'shizuku-library-test-',
     );
+    final scratch = Directory(await temporary.resolveSymbolicLinks());
     addTearDown(() => scratch.delete(recursive: true));
     final music = await Directory(p.join(scratch.path, 'music')).create();
     return CatalogFixture._(scratch, music);

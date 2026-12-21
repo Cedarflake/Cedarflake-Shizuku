@@ -263,7 +263,7 @@ class _LibraryPageState extends State<LibraryPage> {
         onOpen: (source) => browser.open(
           LibraryGroup(
             folderKey(source.id, source.path),
-            p.windows.basename(source.path),
+            p.basename(source.path),
           ),
         ),
         onRescan: busy ? null : controller.importFolder,
@@ -341,7 +341,7 @@ class _LibraryPageState extends State<LibraryPage> {
     SourceCleanup kind,
     int count,
   ) async {
-    final folder = p.windows.basename(source.path);
+    final folder = p.basename(source.path);
     final missing = kind == SourceCleanup.missing;
     final s = AppLocalizations.of(context);
     final confirmed = await showDialog<bool>(

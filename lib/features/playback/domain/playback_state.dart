@@ -52,10 +52,7 @@ class PlaybackTrack {
     if (name == null ||
         name.isEmpty ||
         previous.album?.trim().toLowerCase() != name ||
-        !p.windows.equals(
-          p.windows.dirname(path),
-          p.windows.dirname(previous.path),
-        )) {
+        !p.equals(p.dirname(path), p.dirname(previous.path))) {
       return false;
     }
     final disc = discNumber ?? 1;

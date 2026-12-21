@@ -14,7 +14,8 @@ void main() {
   const editor = LocalTagEditor();
   late Directory folder;
   setUp(() async {
-    folder = await Directory.systemTemp.createTemp('shizuku-tags-');
+    final temporary = await Directory.systemTemp.createTemp('shizuku-tags-');
+    folder = Directory(await temporary.resolveSymbolicLinks());
     addTearDown(() => folder.delete(recursive: true));
   });
 
@@ -103,14 +104,27 @@ void main() {
       await file.writeAsBytes(_mp3);
       final original = await editor.read(file.path);
       const patch = TagPatch(values: {TagField.title: 'test'});
-      final lock = file.openSync(mode: FileMode.writeOnlyAppend);
-      try {
-        await expectLater(
-          editor.save(original, patch),
-          throwsA(TagFailure.busy),
+      if (Platform.isWindows) {
+        final lock = file.openSync(mode: FileMode.writeOnlyAppend);
+        try {
+          await expectLater(
+            editor.save(original, patch),
+            throwsA(TagFailure.busy),
+          );
+        } finally {
+          lock.closeSync();
+        }
+      } else {
+        withTagFile(
+          file.path,
+          writing: true,
+          run: (_) {
+            expect(
+              () => editor.saveSync(original, patch),
+              throwsA(TagFailure.busy),
+            );
+          },
         );
-      } finally {
-        lock.closeSync();
       }
       expect(await file.readAsBytes(), _mp3);
       await editor.save(original, patch);
@@ -130,7 +144,16 @@ void main() {
         await file.writeAsBytes(_flac);
         const patch = TagPatch(values: {TagField.genre: 'now'});
         final draft = await editor.read(file.path);
-        expect(Process.runSync('attrib.exe', ['+R', file.path]).exitCode, 0);
+        int writable(bool write) => Platform.isWindows
+            ? Process.runSync('attrib.exe', [
+                write ? '-R' : '+R',
+                file.path,
+              ]).exitCode
+            : Process.runSync('chmod', [
+                write ? '600' : '400',
+                file.path,
+              ]).exitCode;
+        expect(writable(false), 0);
         try {
           await expectLater(
             editor.save(draft, patch),
@@ -138,7 +161,7 @@ void main() {
           );
           expect(await file.readAsBytes(), _flac);
         } finally {
-          Process.runSync('attrib.exe', ['-R', file.path]);
+          expect(writable(true), 0);
         }
         final fresh = await editor.read(file.path);
         final modified = file.lastModifiedSync();
@@ -186,17 +209,24 @@ void main() {
           file.path,
           writing: true,
           run: (stamp) {
-            replaceTagFile(file.path, stamp.key, (staged) {
+            replaceTagFile(file.path, stamp, (staged) {
               staged.writeAsBytesSync(_taggedMp3(4));
               file.renameSync(moved);
             });
           },
         ),
-        throwsA(isA<FileSystemException>()),
+        throwsA(
+          Platform.isWindows ? isA<FileSystemException>() : TagFailure.changed,
+        ),
       );
-      expect(file.readAsBytesSync(), _mp3);
-      expect(folder.listSync().map((entry) => entry.path), [file.path]);
-      expect(file.renameSync(moved).readAsBytesSync(), _mp3);
+      if (Platform.isWindows) {
+        expect(file.readAsBytesSync(), _mp3);
+        expect(file.renameSync(moved).readAsBytesSync(), _mp3);
+      } else {
+        expect(File(moved).readAsBytesSync(), _mp3);
+        expect(file.existsSync(), isFalse);
+      }
+      expect(folder.listSync().map((entry) => entry.path), [moved]);
     });
 
     test(
@@ -221,7 +251,7 @@ void main() {
         }
       },
     );
-  }, skip: !Platform.isWindows);
+  });
 }
 
 // 30 ms of 44.1 kHz mono digital silence encoded with FFmpeg's anullsrc.

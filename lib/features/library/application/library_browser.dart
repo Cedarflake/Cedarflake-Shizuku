@@ -200,25 +200,24 @@ class LibraryBrowser extends ChangeNotifier {
     final source = _catalog.sources
         .where((s) => s.id == track.sourceId)
         .firstOrNull;
-    if (source == null || !p.windows.isWithin(source.path, track.path)) {
+    if (source == null || !p.isWithin(source.path, track.path)) {
       return null;
     }
-    final folder = p.windows.dirname(track.path);
+    final folder = p.dirname(track.path);
     final here = current?.key;
-    if (here?.sourceId == source.id &&
-        p.windows.equals(here!.directory!, folder)) {
+    if (here?.sourceId == source.id && p.equals(here!.directory!, folder)) {
       return null;
     }
 
     // Restore the entire breadcrumb trail, even when jumping between sources.
     LibraryGroup group(String path) =>
-        LibraryGroup(folderKey(source.id, path), p.windows.basename(path));
+        LibraryGroup(folderKey(source.id, path), p.basename(path));
     final route = [group(source.path)];
-    if (!p.windows.equals(source.path, folder)) {
-      final relative = p.windows.relative(folder, from: source.path);
+    if (!p.equals(source.path, folder)) {
+      final relative = p.relative(folder, from: source.path);
       var path = source.path;
-      for (final name in p.windows.split(relative)) {
-        path = p.windows.join(path, name);
+      for (final name in p.split(relative)) {
+        path = p.join(path, name);
         route.add(group(path));
       }
     }

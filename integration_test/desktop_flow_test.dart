@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:cedarflake_shizuku/app/desktop/desktop_settings.dart';
 import 'package:cedarflake_shizuku/app/desktop/native_desktop_settings.dart';
-import 'package:cedarflake_shizuku/app/desktop/windows_tray.dart';
+import 'package:cedarflake_shizuku/app/desktop/desktop_tray.dart';
 import 'package:cedarflake_shizuku/app/presentation/close_prompt.dart';
 import 'package:cedarflake_shizuku/app/presentation/desktop_settings_section.dart';
 import 'package:cedarflake_shizuku/app/presentation/shizuku_app.dart';
@@ -13,7 +13,7 @@ import 'package:cedarflake_shizuku/features/library/adapters/sqlite_library_gate
 import 'package:cedarflake_shizuku/features/library/application/library_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/adapters/local_listening_details_reader.dart';
 import 'package:cedarflake_shizuku/features/playback/adapters/native_lyric_offset_store.dart';
-import 'package:cedarflake_shizuku/features/playback/adapters/windows_system_media.dart';
+import 'package:cedarflake_shizuku/features/playback/adapters/desktop_system_media.dart';
 import 'package:cedarflake_shizuku/features/playback/application/listening_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_session.dart';
@@ -53,9 +53,9 @@ void main() {
       const LocalListeningDetailsReader(),
       const NativeLyricOffsetStore(),
     );
-    final media = SystemMediaBinding(session, listening, WindowsSystemMedia());
+    final media = SystemMediaBinding(session, listening, DesktopSystemMedia());
     final strings = lookupAppLocalizations(const Locale('zh'));
-    final tray = WindowsTray(
+    final tray = DesktopTray(
       session,
       listening,
       strings,

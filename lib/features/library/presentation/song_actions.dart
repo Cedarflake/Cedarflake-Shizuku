@@ -1,5 +1,6 @@
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 
 import '../../../app/presentation/app_notifications.dart';
 import '../../../l10n/app_localizations.dart';
@@ -82,8 +83,9 @@ class SongActions extends InheritedWidget {
 
   bool isCurrent(TrackSummary track) =>
       current?.id == track.id ||
-      current?.id == null &&
-          current?.path.toLowerCase() == track.path.toLowerCase();
+      current != null &&
+          current!.id == null &&
+          p.equals(current!.path, track.path);
 
   Future<int?> change(BuildContext context, CollectionChange change) =>
       applyChange(context, library, change);

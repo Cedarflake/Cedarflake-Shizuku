@@ -65,5 +65,22 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: flutter gen-l10n
       - run: flutter build ${{ matrix.target }} --release --no-pub
-      - name: Check the bundled decoder and tempo detector
-        run: flutter test --no-pub test/features/playback/adapters/mpv_tempo_analyzer_test.dart
+      - name: Check native audio, local media and tag updates
+        run: |
+          flutter test --no-pub -j 1 -r expanded \
+            test/features/playback/adapters/mpv_tempo_analyzer_test.dart \
+            test/features/playback/adapters/playback_mixer_test.dart \
+            test/features/library/adapters/playlist_import_test.dart \
+            test/features/tags/adapters/local_tag_editor_test.dart
+      - name: Run desktop playback and restore with timed null output
+        shell: bash
+        env:
+          SHIZUKU_DATA_DIRECTORY: ${{ runner.temp }}/shizuku-integration
+        run: |
+          prefix=()
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            prefix=(xvfb-run -a dbus-run-session --)
+            export LIBGL_ALWAYS_SOFTWARE=1
+          fi
+          "${prefix[@]}" flutter test integration_test/playback_flow_test.dart \
+            -d ${{ matrix.target }} --no-pub -r expanded --dart-define=SHIZUKU_TEST_NULL_AUDIO=true

@@ -5,6 +5,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../../../audio/local_file_access.dart';
 import '../../../audio/local_file_key.dart';
+import '../../../audio/song_identity.dart';
 import '../application/library_gateway.dart';
 import '../domain/library_snapshot.dart';
 import 'library_schema.dart';
@@ -16,8 +17,7 @@ class SourceCatalog {
   const SourceCatalog(this.db);
   final Database db;
 
-  String key(String path) =>
-      Platform.isWindows ? p.normalize(path).toLowerCase() : p.normalize(path);
+  String key(String path) => SongIdentity.pathKey(path);
 
   void issue(int source, String path, ScanIssueKind kind) => db.execute(
     '''INSERT INTO issues(source_id,path,path_key,code) VALUES(?,?,?,?)

@@ -358,9 +358,7 @@ class SourceScan {
     final publish = await inspector.prepare(
       source,
       path,
-      force:
-          adopting ||
-          track != null && track['file_key'] == null && Platform.isWindows,
+      force: adopting || track != null && track['file_key'] == null,
     );
     if (publish == null) return null;
     return () {

@@ -40,7 +40,10 @@ void main() {
     ),
   ]) {
     test(reason, () async {
-      final root = await Directory.systemTemp.createTemp('shizuku-markers-');
+      final temporary = await Directory.systemTemp.createTemp(
+        'shizuku-markers-',
+      );
+      final root = Directory(await temporary.resolveSymbolicLinks());
       addTearDown(() => root.delete(recursive: true));
       final a = await _marker(root, left: true);
       final b = await _marker(root, left: false);
@@ -96,6 +99,6 @@ void main() {
         expect(handoff, continuous ? (192000, 0) : (180000, 12000));
       }
       expect(worst, lessThan(.0001));
-    }, skip: !Platform.isWindows);
+    });
   }
 }

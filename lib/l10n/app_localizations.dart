@@ -1579,6 +1579,30 @@ abstract class AppLocalizations {
   /// **'歌曲操作'**
   String get trackActions;
 
+  /// No description provided for @openInFinder.
+  ///
+  /// In zh, this message translates to:
+  /// **'在访达中显示'**
+  String get openInFinder;
+
+  /// No description provided for @finderUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法在访达中显示'**
+  String get finderUnavailable;
+
+  /// No description provided for @openInFiles.
+  ///
+  /// In zh, this message translates to:
+  /// **'在文件管理器中打开'**
+  String get openInFiles;
+
+  /// No description provided for @filesUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法在文件管理器中打开'**
+  String get filesUnavailable;
+
   /// No description provided for @openInExplorer.
   ///
   /// In zh, this message translates to:

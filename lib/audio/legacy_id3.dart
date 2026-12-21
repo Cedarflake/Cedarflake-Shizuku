@@ -11,7 +11,7 @@ import 'inspected_audio.dart';
 // ID3v1 has no charset field. Only consider an alternative to UTF-8 when
 // the file name corroborates it or a single Windows code page is plausible.
 InspectedAudio? recoverId3v1(File file) {
-  if (!Platform.isWindows || p.extension(file.path).toLowerCase() != '.mp3') {
+  if (p.extension(file.path).toLowerCase() != '.mp3') {
     return null;
   }
   final handle = file.openSync();
@@ -44,7 +44,8 @@ InspectedAudio? recoverId3v1(File file) {
   }).toList();
   final candidates = <List<String?>>[];
   final matches = <List<String?>>[];
-  for (final cp in [936, 950, 932, 949]) {
+  for (final cp
+      in Platform.isWindows ? const [936, 950, 932, 949] : const <int>[]) {
     final parts = [
       for (var i = 0; i < 3; i++) known[i] ?? _convert(fields[i], cp),
     ];

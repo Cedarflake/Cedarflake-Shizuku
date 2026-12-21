@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 
 import '../../../audio/ima_wave.dart';
 import '../../../audio/local_file_access.dart';
+import '../../../audio/song_identity.dart';
 import '../application/playback_tempo.dart';
 import 'kick_detector.dart';
 import 'local_audio_resources.dart';
@@ -195,7 +196,7 @@ class _MpvTempoAnalysis implements TempoAnalysis {
     final stat = File(path).statSync();
     if (stat.type != FileSystemEntityType.file) return null;
     return (
-      path: p.normalize(path).toLowerCase(),
+      path: SongIdentity.pathKey(path),
       length: stat.size,
       modified: stat.modified.microsecondsSinceEpoch,
     );

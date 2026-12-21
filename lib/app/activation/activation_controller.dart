@@ -21,7 +21,9 @@ class ActivationRequest {
       var path = argument;
       if (argument.startsWith('file:')) {
         try {
-          path = Uri.parse(argument).toFilePath(windows: true);
+          final uri = Uri.parse(argument);
+          if (uri.host.isNotEmpty || uri.hasQuery || uri.hasFragment) continue;
+          path = uri.toFilePath();
         } on FormatException {
           continue;
         } on UnsupportedError {
@@ -30,16 +32,19 @@ class ActivationRequest {
       } else if (argument.contains('://')) {
         continue;
       }
-      if (!isAudioPath(path)) {
+      if (!isAudioPath(path) ||
+          path.contains('\u0000') ||
+          (p.style == p.Style.posix &&
+              (path.startsWith('//') || path.startsWith(r'\')))) {
         continue;
       }
-      if (!p.windows.isAbsolute(path)) {
-        if (!p.windows.isAbsolute(workingDirectory) || path.contains(':')) {
+      if (!p.isAbsolute(path)) {
+        if (!p.isAbsolute(workingDirectory) || path.contains(':')) {
           continue;
         }
-        path = p.windows.join(workingDirectory, path);
+        path = p.join(workingDirectory, path);
       }
-      return p.windows.normalize(path);
+      return p.normalize(path);
     }
     return null;
   }
@@ -64,7 +69,7 @@ class ActivationController {
     if (path == null) return;
     beforeExternal?.call();
     await session.playTrack(
-      PlaybackTrack(path: path, title: p.windows.basename(path)),
+      PlaybackTrack(path: path, title: p.basename(path)),
       temporary: true,
     );
   }

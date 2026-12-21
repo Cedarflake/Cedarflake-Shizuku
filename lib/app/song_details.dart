@@ -16,7 +16,7 @@ class SongDetails {
   String get path => track?.path ?? song.path;
   String get title {
     final title = file?.tags?.title;
-    if (title == null || title == p.windows.basename(path)) {
+    if (title == null || title == p.basename(path)) {
       return track?.title ?? song.title;
     }
     return title;

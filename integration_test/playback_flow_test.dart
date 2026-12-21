@@ -11,7 +11,7 @@ import 'package:cedarflake_shizuku/features/library/adapters/local_song_file_rea
 import 'package:cedarflake_shizuku/features/library/adapters/sqlite_library_gateway.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/adapters/mpv_playback_backend.dart';
-import 'package:cedarflake_shizuku/features/playback/adapters/windows_wave_output.dart';
+import 'package:cedarflake_shizuku/features/playback/adapters/desktop_output_devices.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_backend.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_audio.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
@@ -32,12 +32,17 @@ Future<PlaybackBackend> _createBackend() {
   return MpvPlaybackBackend.create(audioDriver: useNullOutput ? 'null' : null);
 }
 
+Future<Directory> _scratch(String prefix) async {
+  final dir = await Directory.systemTemp.createTemp(prefix);
+  return Directory(await dir.resolveSymbolicLinks());
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets(
     'native playback keeps one output across repeated queue entries',
     (tester) async {
-      final dir = await Directory.systemTemp.createTemp('shizuku-continuous-');
+      final dir = await _scratch('shizuku-continuous-');
       addTearDown(() => dir.delete(recursive: true));
       final first = await File(p.join(dir.path, 'first.wav'))
           .writeAsBytes(silentWav(seconds: 3));
@@ -109,23 +114,30 @@ void main() {
     },
   );
   testWidgets(
-    'crossfade advances on audible overlap and reuses the output for IMA and PCM',
+    'crossfade advances on audible overlap and reuses a single output',
     (tester) async {
-      final dir = await Directory.systemTemp.createTemp('shizuku-overlap-');
+      final dir = await _scratch('shizuku-overlap-');
       addTearDown(() => dir.delete(recursive: true));
-      final recording = await File(p.join(dir.path, '录音.wav'))
-          .writeAsBytes(silentImaWave());
+      final recording = await File(p.join(dir.path, '录音.wav')).writeAsBytes(
+        Platform.isWindows
+            ? silentImaWave()
+            : silentWav(seconds: 4, sampleRate: 32000, channels: 2),
+      );
       final pcm = await File(p.join(dir.path, 'second.wav'))
           .writeAsBytes(silentWav(seconds: 4, sampleRate: 44100));
       final clip = await File(p.join(dir.path, 'clip.wav'))
           .writeAsBytes(shortWav());
       final short = PlaybackTrack(path: clip.path, title: 'Clip');
+      // The sandboxed macOS host cannot read arbitrary files in the checkout.
+      final bytes = Platform.isMacOS
+          ? silentWav(seconds: 3)
+          : await File('test/fixtures/audio_metadata/tagged.flac')
+                .readAsBytes();
       // STREAMINFO claims one second, but all three seconds are decodable.
-      final bytes = await File('test/fixtures/audio_metadata/tagged.flac')
-          .readAsBytes();
-      ByteData.sublistView(bytes).setUint32(22, 48000);
-      final copy = await File(p.join(dir.path, 'short-tag.flac'))
-          .writeAsBytes(bytes);
+      if (!Platform.isMacOS) ByteData.sublistView(bytes).setUint32(22, 48000);
+      final copy = await File(
+        p.join(dir.path, Platform.isMacOS ? 'three.wav' : 'short-tag.flac'),
+      ).writeAsBytes(bytes);
       final corrected = PlaybackTrack(
         path: copy.path,
         title: 'Measured',
@@ -197,7 +209,7 @@ void main() {
   testWidgets(
     'crossfade keeps advancing when speed changes after a paused seek',
     (tester) async {
-      final dir = await Directory.systemTemp.createTemp('shizuku-speed-');
+      final dir = await _scratch('shizuku-speed-');
       addTearDown(() => dir.delete(recursive: true));
       Future<PlaybackTrack> song(String name, int hz) async {
         final file = await File(p.join(dir.path, '$name.wav'))
@@ -242,7 +254,7 @@ void main() {
   testWidgets(
     'paused session resumes at the saved time through the transport',
     (tester) async {
-      final scratch = await Directory.systemTemp.createTemp('shizuku-resume-');
+      final scratch = await _scratch('shizuku-resume-');
       addTearDown(() => scratch.delete(recursive: true));
       final catalog = p.join(scratch.path, 'catalog');
       final music = await Directory(p.join(scratch.path, 'music')).create();
@@ -280,7 +292,7 @@ void main() {
       final playback = PlaybackController(
         _createBackend,
         initialVolume: 0,
-        devices: const WindowsWaveOutput(),
+        devices: desktopOutputDevices(),
       );
       final restored = LibrarySession(
         playback: playback,
@@ -371,10 +383,12 @@ void main() {
     },
   );
 
+  // The Windows ACM scanner and format fixtures exercise the Windows runner.
+  if (!Platform.isWindows) return;
   testWidgets('native decoding, playback, recovery and integrated navigation', (
     tester,
   ) async {
-    final scratch = await Directory.systemTemp.createTemp('shizuku-playback-');
+    final scratch = await _scratch('shizuku-playback-');
     final music = await Directory(p.join(scratch.path, '音楽 # % ü')).create();
     final originals = <String, List<int>>{};
     for (final name in [

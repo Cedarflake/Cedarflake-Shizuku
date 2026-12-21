@@ -1,5 +1,6 @@
 import 'package:flutter/rendering.dart' show RenderSliver;
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 
 import '../../../app/presentation/track_list_locator.dart';
 import '../../../app/presentation/track_list_physics.dart';
@@ -25,7 +26,7 @@ class LibrarySongLocator extends TrackListLocator {
           : tracks.indexWhere(
               (t) => song.id != null
                   ? t.id == song.id
-                  : t.path.toLowerCase() == song.path.toLowerCase(),
+                  : p.equals(t.path, song.path),
             );
     }
     update(_index < 0 ? null : _bounds);

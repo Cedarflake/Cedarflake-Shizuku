@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:ffi/ffi.dart';
 
+import 'posix_file.dart';
+
 final _attributes = Platform.isWindows
     ? DynamicLibrary.open('kernel32.dll').lookupFunction<
         Uint32 Function(Pointer<Utf16>),
@@ -22,7 +24,8 @@ int? _windowsAttributes(String path) {
 
 /// A link, inaccessible entry or unknown error is never proof of a move.
 bool isLocalPathAbsent(String path) {
-  if (!Platform.isWindows || _windowsAttributes(path) != null) return false;
+  if (!Platform.isWindows) return posixPathAbsent(path);
+  if (_windowsAttributes(path) != null) return false;
   try {
     // A separate GetLastError FFI call can lose the thread's error code.
     // dart:io returns the metadata error together with the failed operation.

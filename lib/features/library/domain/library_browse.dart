@@ -1,5 +1,6 @@
 import 'package:path/path.dart' as p;
 
+import '../../../audio/song_identity.dart';
 import 'library_snapshot.dart';
 
 typedef LibraryTrackReference = ({int? id, String path});
@@ -27,7 +28,7 @@ typedef CollectionKey = ({
 CollectionKey albumKey(String? album, String trackPath) => (
   section: LibrarySection.albums,
   name: album?.toLowerCase(),
-  directory: p.windows.dirname(trackPath).toLowerCase(),
+  directory: SongIdentity.pathKey(p.dirname(trackPath)),
   sourceId: null,
 );
 
@@ -144,24 +145,26 @@ class LibraryQuery {
     final folder = isFolder ? group!.directory : null;
     final folderPrefix = folder == null
         ? null
-        : (folder.endsWith(p.windows.separator)
-                  ? folder
-                  : folder + p.windows.separator)
-              .toLowerCase();
+        : folder.endsWith(p.separator)
+        ? folder
+        : folder + p.separator;
+    String foldPath(String path) =>
+        p.style == p.Style.windows ? path.toLowerCase() : path;
+    final foldedPrefix = folderPrefix == null ? null : foldPath(folderPrefix);
     final kind = group?.section ?? section;
     final tracks = _withinScope(catalog.tracks);
     if (group == null && kind == LibrarySection.folders) {
       _folders(catalog, tracks, matches, folders);
     } else {
       for (final track in tracks) {
-        if (folderPrefix != null) {
+        if (folderPrefix != null && foldedPrefix != null) {
           if (track.sourceId != group!.sourceId ||
-              !track.path.toLowerCase().startsWith(folderPrefix)) {
+              !foldPath(track.path).startsWith(foldedPrefix)) {
             continue;
           }
           descendants.add(track);
           final separator = track.path.indexOf(
-            p.windows.separator,
+            p.separator,
             folderPrefix.length,
           );
           if (separator == -1) {
@@ -169,14 +172,10 @@ class LibraryQuery {
           } else {
             final path = track.path.substring(0, separator);
             final key = folderKey(group!.sourceId!, path);
-            final child = folders[key] ??= _Folder(
-              key,
-              p.windows.basename(path),
-            );
+            final child = folders[key] ??= _Folder(key, p.basename(path));
             child.add(
               track,
-              direct:
-                  track.path.indexOf(p.windows.separator, separator + 1) < 0,
+              direct: track.path.indexOf(p.separator, separator + 1) < 0,
             );
           }
           continue;
@@ -190,7 +189,7 @@ class LibraryQuery {
                   track.album,
                   track.albumArtist,
                   track.genre,
-                  p.windows.basename(track.path),
+                  p.basename(track.path),
                 ].whereType<String>().join(' '),
               )) {
             songs.add(track);
@@ -252,7 +251,7 @@ class LibraryQuery {
     _Folder? consider(int id, String path) {
       final key = folderKey(id, path);
       if (folders[key] case final existing?) return existing;
-      final title = p.windows.basename(path);
+      final title = p.basename(path);
       if (isSearch && !matches(title)) return null;
       return folders[key] = _Folder(key, title);
     }
@@ -270,21 +269,21 @@ class LibraryQuery {
       if (id == null) continue;
       final root = inDirectory ? scope!.directory : roots[id]?.path;
       if (root == null) continue;
-      final directory = p.windows.dirname(track.path);
+      final directory = p.dirname(track.path);
       final parents = known.putIfAbsent((id, directory), () {
-        if (!p.windows.isWithin(root, track.path)) return const [];
+        if (!p.isWithin(root, track.path)) return const [];
         final found = <(_Folder, bool)>[];
         if (!inDirectory) {
           if (consider(id, root) case final source?) {
-            found.add((source, p.windows.equals(directory, root)));
+            found.add((source, p.equals(directory, root)));
           }
         }
         var path = directory;
-        while (isSearch && p.windows.isWithin(root, path)) {
+        while (isSearch && p.isWithin(root, path)) {
           if (consider(id, path) case final match?) {
             found.add((match, path == directory));
           }
-          path = p.windows.dirname(path);
+          path = p.dirname(path);
         }
         return found;
       });
@@ -306,7 +305,7 @@ class LibraryQuery {
       return tracks.where(
         (track) =>
             track.sourceId == key.sourceId &&
-            p.windows.isWithin(key.directory!, track.path),
+            p.isWithin(key.directory!, track.path),
       );
     }
     return tracks.where((track) {
