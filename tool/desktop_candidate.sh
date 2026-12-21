@@ -1,15 +1,37 @@
 #!/usr/bin/env bash
-# Build an internal test candidate in a new directory. Never install or publish it.
+# Package the Release build from this checkout without installing or publishing it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=$(awk '/^version:/{print $2}' pubspec.yaml)
-[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+$ ]]
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+\.[0-9]+)?\+[0-9]+$ ]]
+release=${version%+*}
+grep -Fq "const shizukuVersion = '$release';" lib/app/presentation/shizuku_licenses.dart
+name="Cedarflake-Shizuku-v$release"
 mkdir -p build/candidates
 out=$(mktemp -d "$PWD/build/candidates/shizuku.XXXXXXXX")
 stage="$out/package"
 mkdir "$stage"
 
 case "$(uname -s)" in
+  MINGW*|MSYS*)
+    bundle=build/windows/x64/runner/Release
+    app="$stage/Cedarflake-Shizuku"
+    mkdir -p "$app"
+    # Rebuilding in place can leave obsolete plugins in the runner directory.
+    for file in cedarflake_shizuku.exe flutter_windows.dll mpv_audio_kit.dll \
+        mpv_audio_kit_plugin.dll file_selector_windows_plugin.dll cnativeapi.dll \
+        sqlite3.dll bass.dll bass_fx.dll dartjni.dll; do
+      test -s "$bundle/$file"
+      cp "$bundle/$file" "$app/"
+    done
+    cp -a "$bundle/data" "$app/"
+    test -s "$app/data/app.so"
+    test -s "$app/data/icudtl.dat"
+    assets="$app/data/flutter_assets"
+    bass="$app/data/licenses/bass_bpm"
+    notices="$app/data/licenses"
+    platform=windows-x86_64
+    ;;
   Linux)
     [[ $(uname -m) == x86_64 ]]
     bundle=build/linux/x64/release/bundle
@@ -22,7 +44,7 @@ case "$(uname -s)" in
     install -m 644 linux/dev.cedarflake.shizuku.desktop "$stage/usr/share/applications/"
     cat > "$stage/DEBIAN/control" <<EOF
 Package: shizuku
-Version: $version
+Version: ${version/-/\~}
 Architecture: amd64
 Maintainer: Cedarflake
 Section: sound
@@ -31,6 +53,8 @@ Depends: libgtk-3-0t64 | libgtk-3-0, libstdc++6, libgl1, libxi6, libx11-6, libas
 Description: Shizuku local music player
 EOF
     assets="$app/data/flutter_assets"
+    notices="$stage/usr/share/doc/shizuku"
+    platform=linux-x86_64
     ;;
   Darwin)
     bundle=build/macos/Build/Products/Release/Shizuku.app
@@ -40,25 +64,48 @@ EOF
     lipo "$app/Contents/MacOS/Shizuku" -verify_arch arm64
     ln -s /Applications "$stage/Applications"
     assets="$app/Contents/Frameworks/App.framework/Resources/flutter_assets"
+    notices="$stage/Licenses"
+    platform=macos
     ;;
-  *) echo "Build on Linux x64 or macOS Apple silicon." >&2; exit 1 ;;
+  *) echo "Build on Windows x64, Linux x64 or macOS Apple silicon." >&2; exit 1 ;;
 esac
 
+bass=${bass:-"$assets/third_party/bass_bpm"}
 for license in bass bass_fx; do
-  cmp "third_party/bass_bpm/licenses/$license.txt" "$assets/third_party/bass_bpm/licenses/$license.txt"
+  cmp "third_party/bass_bpm/licenses/$license.txt" "$bass/licenses/$license.txt"
 done
 test -s "$assets/assets/branding/shizuku.png"
 test -s "$assets/NOTICES.Z"
 
-if [[ $(uname -s) == Linux ]]; then
-  artifact="$out/shizuku_${version}_amd64.deb"
-  dpkg-deb --root-owner-group --build "$stage" "$artifact"
-  dpkg-deb --extract "$artifact" "$out/check"
-  test -x "$out/check/usr/bin/shizuku"
-  cmp "$app/cedarflake_shizuku" "$out/check/usr/bin/shizuku"
-else
-  artifact="$out/Shizuku-$version.dmg"
-  hdiutil create -quiet -volname Shizuku -srcfolder "$stage" -format UDZO "$artifact"
-  hdiutil verify "$artifact"
-fi
+# The native release supplies per-platform texts, source URLs and build revisions.
+mkdir -p "$notices"
+archive="$out/licenses.zip"
+grep -Fq "libmpvRelease = 'r29'" third_party/mpv_audio_kit/lib/src/internals/libmpv_release.dart
+digest=ed0573fb2032a3823379e9e76767a12293d6bf4bd3d7b4de0237472c8001659e
+curl -fsSL --retry 3 -o "$archive" https://github.com/ales-drnz/mpv_audio_kit/releases/download/libmpv-r29/licenses.zip
+[[ $(openssl dgst -sha256 "$archive" | awk '{print $NF}') == "$digest" ]]
+unzip -q "$archive" "$platform/*" -d "$notices/libmpv"
+test -s "$notices/libmpv/$platform/THIRD_PARTY_LICENSES.txt"
+cp third_party/mpv_audio_kit/LICENSE "$notices/mpv_audio_kit.txt"
+
+case "$platform" in
+  windows-x86_64)
+    artifact="$out/$name-windows-x64.zip"
+    PATH="$PATH:/c/Program Files/7-Zip"
+    (cd "$stage" && 7z a -tzip "../$name-windows-x64.zip" Cedarflake-Shizuku)
+    7z t "$artifact"
+    ;;
+  linux-x86_64)
+    artifact="$out/$name-linux-x64.deb"
+    dpkg-deb --root-owner-group --build "$stage" "$artifact"
+    dpkg-deb --extract "$artifact" "$out/check"
+    test -x "$out/check/usr/bin/shizuku"
+    cmp "$app/cedarflake_shizuku" "$out/check/usr/bin/shizuku"
+    ;;
+  macos)
+    artifact="$out/$name-macos-arm64.dmg"
+    hdiutil create -quiet -volname Shizuku -srcfolder "$stage" -format UDZO "$artifact"
+    hdiutil verify "$artifact"
+    ;;
+esac
 echo "$artifact"

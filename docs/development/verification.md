@@ -116,6 +116,31 @@ and return focus. Volume and lyric changes use their own state and interaction p
 cases affected by the change, preserve the local-execution safety rules, and reuse valid results.
 Keep permanent tests for behavior and lifetime; visual tuning follows the temporary-check policy above.
 
+## Alpha releases
+
+Release work stays on `main`. Use the existing Quality workflow and GitHub CLI.
+No release branch, separate build or signing key is needed for an unsigned alpha.
+
+1. Set the version in [pubspec.yaml](../../pubspec.yaml) and the matching display
+   version in [Shizuku licenses](../../lib/app/presentation/shizuku_licenses.dart).
+   For example, `0.1.0-alpha.1+1` displays as `0.1.0-alpha.1`. Update the README
+   download links and add `docs/releases/v0.1.0-alpha.1.md` for that tag.
+2. Push to `main`. Quality builds and verifies the Windows ZIP, Linux DEB and
+   macOS DMG on their respective hosts. Only main builds retain the packages,
+   for three days. Run Quality manually on the same commit if they expire.
+3. From a clean checkout of that commit, use PowerShell 7.3 or later with
+   Git and an authenticated GitHub CLI. Run `./tool/publish_alpha.ps1` to
+   download and inspect the files locally. With authorization to publish,
+   run `./tool/publish_alpha.ps1 -Publish`. This creates a GitHub prerelease
+   at the verified commit with the three packages, source archive and SHA-256
+   list. Verify the published asset names and digests.
+
+Keep the pinned libmpv source archive with its matching binaries. For the same
+native revision the script can reuse the archive from Alpha 1. When changing
+the native release, collect and verify the sources and build scripts specified
+by its per-platform license inventory, update the pins and check the replacement
+library before distribution. Keep private media and test catalogs out of packages.
+
 ## Stage implementation plan
 
 Before implementing a roadmap stage, write or update its scoped plan under `docs/plans`. Include

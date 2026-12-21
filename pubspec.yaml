@@ -1,7 +1,7 @@
 name: cedarflake_shizuku
 description: A local music library and player for Windows, Linux and macOS.
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.1.0-alpha.1+1
 
 environment:
   sdk: ">=3.14.3 <4.0.0"

@@ -1,14 +1,53 @@
 ![Cedarflake Shizuku](docs/images/shizuku.png)
 
-A local music player for Windows, Linux and macOS built with Flutter and Dart. Shizuku follows changes in
-registered folders and brings playlists, liked songs and saved albums into one catalog.
-Home shows recent listening and additions. A normal launch restores the queue and position
-paused. Opening a file from the desktop leaves the saved listening session intact.
+Shizuku is a local music player for Windows, Linux and macOS. Its progress bar
+moves with the music. A drum hit can give the wave a sharp push, while a sustained
+note lets it stretch out. The player takes its colors from the album cover and
+keeps the current lyric in focus.
 
-The [personal library](docs/product/personal-library.md) covers selection, M3U/M3U8 exchange
-and explicit tag edits for supported MP3 and FLAC files. See the [roadmap](docs/roadmap.md)
-for delivery status and [ADR 0004](docs/architecture/0004-basic-playback.md) for playback
-ownership and native dependencies.
+![Shizuku showing Home, Now Playing with synced lyrics, the album library, the play queue, a playlist and the equalizer](docs/images/shizuku-showcase.webp)
+
+## Download
+
+**[Shizuku 0.1.0 Alpha 1](https://github.com/Cedarflake/Cedarflake-Shizuku/releases/tag/v0.1.0-alpha.1)** ·
+[Release notes](docs/releases/v0.1.0-alpha.1.md) ·
+[SHA-256 checksums](https://github.com/Cedarflake/Cedarflake-Shizuku/releases/download/v0.1.0-alpha.1/SHA256SUMS.txt)
+
+| Platform | Package | Getting started |
+| --- | --- | --- |
+| Windows x64 | [ZIP](https://github.com/Cedarflake/Cedarflake-Shizuku/releases/download/v0.1.0-alpha.1/Cedarflake-Shizuku-v0.1.0-alpha.1-windows-x64.zip) | Extract the entire folder and run `cedarflake_shizuku.exe`. |
+| Ubuntu 24.04 x64 | [DEB](https://github.com/Cedarflake/Cedarflake-Shizuku/releases/download/v0.1.0-alpha.1/Cedarflake-Shizuku-v0.1.0-alpha.1-linux-x64.deb) | Open the package with your software installer, then launch Shizuku. |
+| macOS on Apple silicon | [DMG](https://github.com/Cedarflake/Cedarflake-Shizuku/releases/download/v0.1.0-alpha.1/Cedarflake-Shizuku-v0.1.0-alpha.1-macos-arm64.dmg) | Open the disk image and drag Shizuku to Applications. |
+
+The interface is in Simplified Chinese. This first preview has no automatic
+updates. Windows may warn about an unknown publisher. The Mac app is not
+notarized and macOS may block it. Tests on Linux and macOS used a silent audio
+output. Physical devices and clean installs still need testing.
+
+## Listening with Shizuku
+
+- **Bring your own music.** Choose **导入文件夹** to add a folder. Browse songs,
+  albums, artists, genres or folders. Search the whole library or narrow it to
+  the album, artist or folder you have open.
+- **Pick up where you left off.** Reopen Shizuku with the queue and position
+  restored, paused. Opening a single file from your desktop leaves your saved
+  session intact.
+- **Shape the queue.** Play a list from any song, add tracks next or at the
+  end, or save the queue as a playlist. Like songs, save albums and exchange
+  playlists in M3U or M3U8 format.
+- **Follow a line.** Open Now Playing for synced lyrics. Select a line to play
+  from it, adjust the lyric offset, or calibrate the wave for a Bluetooth headset.
+  Switch to the mini player to keep the wave in view.
+- **Adjust the sound.** Change playback speed with pitch control, choose an
+  output, tune the ten-band equalizer or set a crossfade between tracks.
+
+The [personal library guide](docs/product/personal-library.md) covers playlist
+exchange and editing MP3 and FLAC tags. Saving tag edits changes the original
+files. Keep a backup before trying batch edits in the alpha.
+
+<sub>The screenshots use a sample library with simulated playback and
+[Open Access artwork from The Metropolitan Museum of Art](https://www.metmuseum.org/policies/frequently-asked-questions-image-and-data-resources).
+The sample library is not included in the downloads.</sub>
 
 ## Development
 
@@ -69,12 +108,9 @@ Run `flutter pub get --enforce-lockfile`, then `flutter gen-l10n`. Start the
 app with `flutter run -d linux` or `flutter run -d macos`. Select music folders
 through the app so macOS can restore the user's access on the next launch.
 
-For an internal candidate, run `flutter build linux --release` or
-`flutter build macos --release` on the matching host. Then run
-`bash tool/desktop_candidate.sh` to assemble a DEB or DMG under
-`build/candidates`. The script does not install, notarize or publish the app.
-See the [qualification plan](docs/plans/r9-reliability-and-release.md)
-for the remaining device and distribution checks.
+See [packaging and publishing an alpha](docs/development/verification.md#alpha-releases)
+and the [qualification plan](docs/plans/r9-reliability-and-release.md) for the
+remaining device and installation checks.
 
 ## Product and implementation contracts
 
@@ -88,6 +124,14 @@ Local music, extracted artwork and development tools are excluded from source an
 For an isolated acceptance catalog, set `SHIZUKU_DATA_DIRECTORY` for the application process to an
 empty scratch directory. Normal startup uses the platform application-support directory. Do not
 point this setting at a source music folder. Synthetic test audio lives under `test/fixtures`.
+
+## Third-party software
+
+Shizuku uses [libmpv](third_party/mpv_audio_kit/LICENSES.md) under the LGPL
+version 3 or later. The release includes the matching source and build scripts
+as a separate download. [BASS and BASS FX](third_party/bass_bpm/UPSTREAM.md)
+provide tempo detection under their respective terms. This is a non-commercial
+release. See **设置 → 开源许可** for component credits.
 
 ## Development blog
 

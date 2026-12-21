@@ -213,6 +213,9 @@ proportionate document checks.
 - Small cohesive changes stay on the current appropriate branch. Use `codex/<topic>` for broad
   cross-layer, schema, infrastructure or independently reversible changes unless the user directs
   otherwise. Avoid branches created solely for routine documentation or visual tuning.
+- Prepare and publish releases directly on `main`, including version changes, screenshots,
+  release notes and packaging workflow updates. Do not create a release branch. Publication
+  still requires explicit user authorization.
 - Use English Conventional Commits with summaries of at most 20 words. Commit the complete owned
   outcome after applicable verification.
 - When an authorized remote exists, ordinary task delivery includes pushing the owned change and

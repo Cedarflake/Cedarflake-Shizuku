@@ -5,8 +5,9 @@ Use the [Windows x64 runner](../architecture/0002-windows-foundation.md), the
 [existing playback backend](../architecture/0004-basic-playback.md). The production
 session already owns queue restoration and joined shutdown. The short integration
 workflows do not cover extended playback, large migrations or an installed Windows
-identity. The [packaging candidates](../development/dependency-candidates.md) still
-need evaluation before selecting a distribution format.
+identity. The [alpha workflow](../development/verification.md#alpha-releases)
+ships a Windows ZIP, Ubuntu DEB and Apple silicon DMG. Installer selection,
+signing and clean-system qualification remain separate release work.
 
 ## Qualification sequence
 
