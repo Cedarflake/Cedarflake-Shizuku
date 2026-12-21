@@ -38,7 +38,10 @@ Widget _scene(
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   home: MediaQuery(
-    data: MediaQueryData(disableAnimations: reduced),
+    data: MediaQueryData(
+      size: const Size(800, 600),
+      disableAnimations: reduced,
+    ),
     child: TickerMode(
       enabled: ticking,
       child: Scaffold(
@@ -98,6 +101,33 @@ void main() {
       expect(_value(tester), stalled);
       await tester.pumpWidget(const SizedBox.shrink());
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'long tracks coalesce predicted movement but publish seconds and pause immediately',
+    (tester) async {
+      const duration = 480000;
+      final state = ValueNotifier(_snapshot(950, duration: duration));
+      addTearDown(state.dispose);
+      await tester.pumpWidget(_scene(state));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(_value(tester), 950);
+      await tester.pump(const Duration(milliseconds: 34));
+      expect(_value(tester), 1000);
+      expect(find.text('0:01'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(_value(tester), closeTo(1080, 0.1));
+      state.value = _snapshot(
+        1085,
+        phase: PlaybackPhase.paused,
+        duration: duration,
+      );
+      await tester.pump();
+      expect(_value(tester), 1085);
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(tester.binding.transientCallbackCount, 0);
     },
   );
 

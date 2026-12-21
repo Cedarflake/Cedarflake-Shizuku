@@ -101,6 +101,11 @@ The nativeapi shortcut manager routes registered combinations through its event 
 Reserve a new binding before saving and retiring the previous one. Failed registrations remain
 editable after restart. The application owns only its own registrations and releases them on
 exit. The Windows media session owns hardware media commands.
+The Windows host uses the same window's `nativeapi` 0.6.3 `WindowTaskbar` for
+[thumbnail buttons](https://learn.microsoft.com/windows/win32/api/shobjidl_core/nf-shobjidl_core-itaskbarlist3-thumbbaraddbuttons)
+and the [cover thumbnail](https://learn.microsoft.com/windows/win32/api/dwmapi/nf-dwmapi-dwmseticonicthumbnail).
+It shares the queue and library commands, discards stale covers and detaches
+its button callbacks before closing the window.
 
 Flutter's `gen-l10n` generates messages and Material UI delegates from the ARB resources.
 The [appearance settings](../product/interaction.md) own the language choice. The controller
@@ -129,6 +134,22 @@ provides equivalent behavior. Do not overlay `DragToResizeArea` on application c
 Readonly title text and unused caption space share the move region; interactive controls
 retain separate hit targets. Material controls retain keyboard/focus and
 semantic behavior. A broader state-management dependency is unnecessary for this shell.
+
+The Windows runner selects `UIThreadPolicy::RunOnSeparateThread` so that animation
+and accessibility updates run independently of native input. On the default merged
+thread, sustained [Flutter wake-ups](https://github.com/flutter/flutter/issues/173843)
+can keep [posted messages ahead of keyboard and mouse input](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getmessagew).
+The runner retains the standard blocking message loop and stops dispatching when a
+synchronous close destroys the window, even if a plugin message is already queued.
+Pass the host's window to `MaximizeButtonArea`. A late frame must not enumerate
+windows and synchronously query titles while the platform thread joins Flutter.
+Start the form transition on a fresh frame after the destination layout and its
+queued resize vsync. Earlier timestamps can predate the visible surface.
+
+[Flutter 3.50.3](https://github.com/flutter/flutter/blob/3.50.3/engine/src/flutter/shell/platform/windows/flutter_windows_engine.cc#L381-L387)
+warns that separate UI threads will be removed. Retire this setting once the default
+passes the [SDK regression checks](../development/verification.md#flutter-sdk-upgrades).
+If the SDK removes the option, verify the replacement before adopting that SDK.
 
 The current `window_manager` major version uses `nativeapi`; its locked native artifacts and
 runtime behavior require an actual Windows build and interaction check. Windows 10 compatibility

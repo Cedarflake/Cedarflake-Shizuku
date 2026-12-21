@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
 
@@ -12,13 +11,14 @@ import '../../domain/playback_state.dart';
 import '../mpv_audio_processing.dart';
 import 'mix_input.dart';
 import 'mix_worker.dart';
-import 'playback_mixer.dart';
+import 'playback_mixer.dart' show MixOptions;
 
 final class _Boundary {
-  _Boundary(this.entry, this.frame, MixBlock block)
-    : token = block.token,
-      origin = frame - block.cursor,
-      length = block.length;
+  _Boundary(this.entry, MixMarker marker)
+    : token = marker.token,
+      frame = marker.frame,
+      origin = marker.frame - marker.cursor,
+      length = marker.length;
 
   PlaybackSuccessor entry;
   final int token;
@@ -40,7 +40,6 @@ final class MpvMixStream {
   mpv.PcmSource? _source;
   Future<void>? _pump;
   Future<void>? _opening;
-  Completer<void>? _room;
   bool _closed = false;
   bool _finished = false;
   bool _playing = false;
@@ -61,7 +60,6 @@ final class MpvMixStream {
   int _origin = 0;
   int _clock = 0;
   int _fed = 0;
-  int _primeThrough = 0;
   int _length = 0;
 
   bool get ready => !_closed && _opening == null && _source != null;
@@ -77,20 +75,8 @@ final class MpvMixStream {
   void configure(PlaybackOptions options) {
     final previous = _mixOptions;
     final automatic = _options.automaticGain;
-    final timingChanged =
-        _options.rate != options.rate ||
-        _options.preservePitch != options.preservePitch;
-    final deviceChanged =
-        _options.selectedId != options.selectedId ||
-        _options.effectiveId != options.effectiveId;
     _options = options;
-    if (timingChanged || deviceChanged) {
-      // Replacing the output needs fresh samples. A rebuilt tempo filter can
-      // also consume a full input window before the output clock advances.
-      _primeThrough = _fed + (timingChanged ? _runningLimit : 0);
-    }
     if (previous != _mixOptions) _worker?.configure(_mixOptions);
-    if (timingChanged || deviceChanged || previous != _mixOptions) _wake();
     if (previous.gain != _mixOptions.gain ||
         automatic != options.automaticGain) {
       _prepare();
@@ -187,7 +173,7 @@ final class MpvMixStream {
     _ended = false;
     _finished = false;
     _token = 0;
-    _clock = _fed = _primeThrough = 0;
+    _clock = _fed = 0;
     _origin = -mixFrames(offset);
     if (_length > 0 && -_origin >= _length) {
       _finishPlayback();
@@ -235,7 +221,8 @@ final class MpvMixStream {
         completed: false,
       ),
     );
-    _pump = _feed(revision, worker, sink, first);
+    worker.setPlaying(_playing);
+    _pump = _feed(revision, worker, sink);
     if (_playing) await _player.play();
   }
 
@@ -247,97 +234,53 @@ final class MpvMixStream {
     );
   }
 
-  Future<void> _feed(
-    int revision,
-    MixWorker worker,
-    mpv.PcmSource sink,
-    MixBlock first,
-  ) async {
+  Future<void> _feed(int revision, MixWorker worker, mpv.PcmSource sink) async {
     try {
-      MixBlock? block = first;
-      while (revision == _epoch && !sink.isDone) {
-        if (block == null) {
-          _finished = true;
-          await sink.close();
-          await worker.close();
-          return;
-        }
-        if (!_acceptBlock(block)) {
-          // A block was in transit when the next occurrence changed.
+      await for (final marker in worker.feed(sink.takeWorkerWriter())) {
+        if (revision != _epoch || sink.isDone) return;
+        if (!_acceptMarker(marker)) {
+          // The queue changed after the worker began rendering the transition.
           unawaited(_recover());
           return;
         }
-        sink.add(Uint8List.sublistView(block.samples));
-        _fed += block.samples.length ~/ 2;
-        await sink.ready;
-        if (revision != _epoch || sink.isDone) return;
-        // One time update is not one block of credit, especially below 1x.
-        // Recheck the actual queued duration on every wakeup.
-        while (_fed - _clock > _bufferLimit) {
-          await _waitForRoom(sink);
-          if (revision != _epoch || sink.isDone) return;
+        if (_pending.isNotEmpty && _clock >= _pending.first.frame) {
+          _publishClock();
         }
-        block = await worker.read();
       }
+      if (revision != _epoch || sink.isDone) return;
+      _fed = worker.writtenFrames;
+      _finished = true;
+      await sink.close();
+      await worker.close();
     } catch (error) {
       if (revision == _epoch) _fail(error);
     }
   }
 
-  bool _acceptBlock(MixBlock block) {
-    if (block.blending != null && block.blending != _requestId) return false;
-    _blending = block.blending;
-    if (block.token != _rendered) {
+  bool _acceptMarker(MixMarker marker) {
+    if (marker.blending != null && marker.blending != _requestId) return false;
+    _blending = marker.blending;
+    if (marker.token != _rendered) {
       final entry = _next;
-      if (block.token != _requestId || entry == null) return false;
-      _pending.add(_Boundary(entry, _fed, block));
+      if (marker.token != _requestId || entry == null) return false;
+      _pending.add(_Boundary(entry, marker));
       _next = null;
       // The audible cursor may be behind the entire following clip. Ask
       // the session for one more occurrence before declaring the stream done.
-      if (block.length - block.cursor <= mixRate && _pending.length < 32) {
-        _next = _following?.call(entry);
-        if (_next != null) {
-          _requestId++;
-          _prepare();
-        }
+      if (marker.requestNext) {
+        if (_pending.length < 32) _next = _following?.call(entry);
+        if (_next != null) _requestId++;
+        _prepare();
       }
-    } else if (block.length > 0) {
+    } else if (marker.length > 0) {
       if (_pending.isNotEmpty) {
-        _pending.last.length = block.length;
-      } else if (block.length != _length) {
-        _length = block.length;
+        _pending.last.length = marker.length;
+      } else if (marker.length != _length) {
+        _length = marker.length;
         _emit(PlaybackUpdate(duration: mixTime(_length)));
       }
     }
     return true;
-  }
-
-  int get _runningLimit => (mixRate * math.max(.1, _options.rate * .16)).ceil();
-
-  int get _primeLimit => (mixRate * math.max(.4, _options.rate * .35)).ceil();
-
-  int get _bufferLimit => _clock <= _primeThrough ? _primeLimit : _runningLimit;
-
-  Future<void> _waitForRoom(mpv.PcmSource sink) async {
-    final room = _room = Completer<void>();
-    Timer? check;
-    if (_playing && _fed - _clock < _primeLimit) {
-      // The tempo filter can drain the input before the next position event.
-      // Check native demand halfway through the normal lead. Grant at most
-      // the startup buffer, without synthesizing a playback timestamp.
-      final interval = mixTime(_runningLimit) * (.5 / _options.rate);
-      check = Timer(interval, () {
-        if (_playing && !sink.isDone && sink.buffered == Duration.zero) {
-          _primeThrough = _clock;
-        }
-        _wake();
-      });
-    }
-    try {
-      await room.future;
-    } finally {
-      check?.cancel();
-    }
   }
 
   Future<void> _recover() async {
@@ -358,18 +301,10 @@ final class MpvMixStream {
     );
   }
 
-  void _wake() {
-    _room?.complete();
-    _room = null;
-  }
-
   void onPosition(Duration pts) {
     if (!ready) return;
-    final next = mixFrames(pts).clamp(_clock, _fed);
-    if (next > _clock) {
-      _clock = next;
-      _wake();
-    }
+    final next = mixFrames(pts);
+    _clock = math.max(_clock, _finished ? math.min(next, _fed) : next);
     _publishClock();
   }
 
@@ -426,7 +361,7 @@ final class MpvMixStream {
 
   Future<void> setPlaying(bool value) async {
     _playing = value;
-    _wake();
+    _worker?.setPlaying(value);
     await _opening;
     if (_closed) return;
     if (value) {
@@ -437,16 +372,16 @@ final class MpvMixStream {
   }
 
   Future<void> _retireSource() async {
-    _wake();
     final source = _source;
     _source = null;
+    // Stop the only native writer before releasing its borrowed buffer.
+    await _worker?.close();
     try {
       // An abort on a live entry schedules playlist-next. Complete stop
       // before installing a replacement so that cut cannot skip the new PCM.
       if (source != null && !_closed) await _player.stop();
     } finally {
       source?.abort();
-      await _worker?.close();
       await _pump;
       _pump = null;
       _worker = null;
@@ -457,7 +392,6 @@ final class MpvMixStream {
     _closed = true;
     _delivery?.cancel();
     _epoch++;
-    _wake();
     await _worker?.close();
     // Open errors belong to the command that triggered them. The native
     // player and subscriptions must still be released after a failed open.

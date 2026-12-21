@@ -1,5 +1,6 @@
 import 'package:cedarflake_shizuku/app/window/player_window.dart';
 import 'package:cedarflake_shizuku/features/playback/presentation/now_playing_page.dart';
+import 'package:cedarflake_shizuku/features/playback/presentation/player_form_motion.dart';
 import 'package:cedarflake_shizuku/features/playback/presentation/track_artwork.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
@@ -11,6 +12,59 @@ import '../../../support/window_hit_testing.dart';
 import '../../../support/player_fixture.dart';
 
 void main() {
+  testWidgets('a delayed resize does not consume the player transition', (
+    tester,
+  ) async {
+    final window = PlayerWindow(_FormHost());
+    addTearDown(window.dispose);
+    const cover = ValueKey('moving-cover');
+    Widget example({bool reduced = false}) => MediaQuery(
+      data: MediaQueryData(disableAnimations: reduced),
+      child: PlayerWindowScope(
+        notifier: window,
+        child: const PlayerFormMotion(
+          child: Center(
+            child: PlayerPartTransition(
+              PlayerPart.artwork,
+              child: SizedBox.square(key: cover, dimension: 100),
+            ),
+          ),
+        ),
+      ),
+    );
+    Offset center() => tester.getCenter(find.byKey(cover));
+    await tester.pumpWidget(example());
+    final resting = center();
+    for (final change in [
+      window.enterMini,
+      window.restore,
+      window.enterFullscreen,
+      window.restore,
+    ]) {
+      change();
+      await tester.pump();
+      final start = center();
+      expect(start, isNot(resting));
+      // The native resize has already taken most of a spring by the time
+      // the new frame and the queued vsync reach Flutter.
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump(const Duration(milliseconds: 90));
+      final firstVisible = (center() - resting).distance;
+      expect(firstVisible, greaterThan((start - resting).distance * .8));
+      await tester.pump(const Duration(milliseconds: 65));
+      expect((center() - resting).distance, inExclusiveRange(0, firstVisible));
+      await tester.pumpAndSettle();
+      expect(center(), resting);
+    }
+    window.enterMini();
+    await tester.pump();
+    window.restore();
+    await tester.pumpWidget(example(reduced: true));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(center(), resting);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
   testWidgets(
     'fullscreen keeps seek active and dismisses the queue before leaving',
     (tester) async {
@@ -73,6 +127,7 @@ void main() {
     await finishTransitions(tester);
     await tester.tap(find.byKey(const ValueKey('mini-player')));
     tester.view.physicalSize = const Size(304, 158);
+    await tester.pump();
     await finishTransitions(tester);
     expect(host.form, PlayerForm.mini);
     expect(hitsDragRegion(tester, const Offset(150, 8)), isTrue);
@@ -192,6 +247,7 @@ void main() {
     expect(play, findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('mini-restore')));
     tester.view.physicalSize = const Size(1100, 760);
+    await tester.pump();
     await finishTransitions(tester);
     expect(host.form, PlayerForm.regular);
     expect(find.byType(NowPlayingPage), findsOneWidget);

@@ -83,7 +83,12 @@ class WindowFrame extends StatelessWidget {
                           icon: const Icon(Symbols.remove_rounded, size: 20),
                         ),
                         if (nativeRegions)
-                          MaximizeButtonArea(child: maximize)
+                          // Resolving the current window after every paint can
+                          // block on title queries while Windows joins Flutter.
+                          MaximizeButtonArea(
+                            window: PlayerWindowScope.nativeWindowOf(context),
+                            child: maximize,
+                          )
                         else
                           maximize,
                         IconButton(

@@ -18,6 +18,7 @@ try {
     $missing = @(Get-ShizukuChangedPaths ('f' * 40))
     if ($missing.Count -or $LASTEXITCODE) { throw 'Missing history must allow full verification' }
     Assert-Checks @('.github/workflows/quality.yml') full 'linux,macos'
+    Assert-Checks @('.fvmrc') full 'linux,macos'
     Assert-Checks @('README.ja.md', 'docs/images/wave.gif', 'EULA.md', 'SECURITY.md', 'LICENSE') skip
     Assert-Checks @('docs/releases/v1.0.0.md', 'pubspec.yaml') full 'linux,macos'
     Assert-Checks @('windows/runner/main.cpp', 'README.md') full

@@ -240,6 +240,10 @@ Hiding preserves playback. If the tray is unavailable, keep a visible choice to 
 
 Windows owns selection among system media sessions. A paused restore publishes the current
 track without starting playback. Media keys and the Windows panel share the player queue.
+When a song is loaded, hovering over the Windows taskbar button shows its title,
+artwork and controls for previous, play or pause, next and like or unlike. The heart
+uses the same file identity and single-file import behavior as the playback bar.
+Unavailable actions are disabled. Without a song, show the normal window preview.
 Settings → Window and shortcuts → Global shortcuts keeps the rail and transport visible. Play/pause,
 previous, next, volume up/down and window visibility start unassigned. Escape cancels
 recording or returns to Settings when idle. Backspace
@@ -355,7 +359,10 @@ controls in a delivered stage.
   number, then title by default. Present explicit multiple credits in each matching group.
   Keep the chosen order separately for each Library tab.
 - The search menu always offers one result type (songs by default, albums, artists, genres
-  or folders) and one scope (Current or Library). At the top level, select Current by default.
+  or folders) and one scope (Current or Library). Match all search terms within one name
+  of the selected type, ignoring case. Songs use the displayed title, including a filename
+  used as the title when tags are missing. Folders use the directory name alone.
+  At the top level, select Current by default.
   Both scopes cover the entire catalog there. Inside a collection, default to Library and
   let Current limit results to the starting collection, including subdirectories.
   Retain that scope in result details. Show the selected type and count in the existing header.

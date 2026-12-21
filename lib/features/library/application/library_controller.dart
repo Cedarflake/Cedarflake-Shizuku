@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../audio/song_identity.dart';
 import '../domain/library_snapshot.dart';
+import '../domain/personal_library.dart';
 import '../domain/personal_lists.dart';
 import '../../tags/application/tag_store.dart';
 import 'personal_files.dart';
@@ -47,6 +48,29 @@ class LibraryController extends ChangeNotifier {
     for (final track in snapshot.tracks)
       SongIdentity.pathKey(track.path): track,
   })[SongIdentity.pathKey(path)];
+
+  /// A playing file can outlive its catalog ID when its last personal
+  /// reference is removed. Never transfer a favorite to a replaced file.
+  ({bool liked, CollectionChange? change}) favoriteForSong(
+    int? id,
+    String path,
+    SongIdentity? identity,
+  ) {
+    final original = id == null ? null : trackById(id);
+    final track = original ?? trackByPath(path);
+    final replaced = identity?.replacedBy(track?.identity?.fileKey) ?? false;
+    final liked =
+        track != null &&
+        !replaced &&
+        snapshot.personal.liked.contains(track.id);
+    if (replaced || blocked || isRetiring || loading) {
+      return (liked: liked, change: null);
+    }
+    final change = track == null
+        ? FavoriteFile(path, expectedFileKey: identity?.fileKey)
+        : SetFavorites([track.id], save: !liked);
+    return (liked: liked, change: change);
+  }
 
   bool _disposed = false;
   bool _retiring = false;

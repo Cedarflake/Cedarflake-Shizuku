@@ -1,9 +1,13 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:typed_data';
 
-import '../../domain/playback_state.dart';
+import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
+
 import '../../application/playback_backend.dart';
+import '../../domain/playback_state.dart';
+import 'mix_input.dart';
 import 'playback_mixer.dart';
 
 typedef _Start = ({
@@ -14,8 +18,18 @@ typedef _Start = ({
 });
 typedef _Prepare = ({int displayed, MixTarget? next});
 
-/// One outstanding block per output. Pausing or a full sink stops requests,
-/// so a slow UI cannot accumulate a backlog of decoded samples.
+/// Location of a metadata change in the continuous output stream.
+typedef MixMarker = ({
+  int frame,
+  bool requestNext,
+  int token,
+  int cursor,
+  int length,
+  int? blending,
+});
+
+/// The session prepares one successor at a time. Its audio can cross the
+/// midpoint while Flutter is busy. Only timestamps travel back to the UI.
 final class MixWorker {
   MixWorker._(this._onRejected);
 
@@ -67,13 +81,30 @@ final class MixWorker {
   void prepare(int displayed, MixTarget? next) =>
       _commands?.send((displayed: displayed, next: next));
 
+  StreamController<MixMarker>? _markers;
+  int _written = 0;
+  int get writtenFrames => _written;
+
+  void setPlaying(bool value) => _commands?.send((playing: value));
+
+  /// Read the first block before committing a native player to this input.
   Future<MixBlock?> read() {
     if (_closing) return Future.value();
     if (_failure != null) return Future.error(_failure!);
-    assert(_pull == null);
+    assert(_pull == null && _markers == null);
     final result = _pull = Completer<MixBlock?>();
     _commands!.send(true);
     return result.future;
+  }
+
+  /// The worker retains the last block read and writes it exactly once.
+  Stream<MixMarker> feed(mpv.PcmWorkerWriter output) {
+    if (_closing) return const Stream.empty();
+    if (_failure != null) return Stream.error(_failure!);
+    assert(_pull == null && _markers == null);
+    final markers = _markers = StreamController<MixMarker>();
+    _commands!.send(output);
+    return markers.stream;
   }
 
   void _receive(Object? message) {
@@ -85,6 +116,11 @@ final class MixWorker {
         _complete(block);
       case false:
         _complete(null);
+      case final MixMarker marker:
+        _markers!.add(marker);
+      case (frames: final int frames):
+        _written = frames;
+        unawaited(_markers!.close());
       case int():
         if (!_closing) _onRejected(message);
       case PlaybackFailure():
@@ -99,6 +135,11 @@ final class MixWorker {
         }
         if (!_ready.isCompleted) _ready.complete();
         _complete(null);
+        final markers = _markers;
+        if (markers != null && !markers.isClosed) {
+          if (!_closing) markers.addError(_failure!);
+          unawaited(markers.close());
+        }
         _exited.complete();
     }
   }
@@ -142,16 +183,74 @@ void _run(_Start request) {
     mixer?.close();
   }
 
+  var rate = request.options.rate;
+  var playing = false;
+  var parked = false;
+  var written = 0;
+  int? requesting;
+  var reachedEnd = false;
+  mpv.PcmWorkerWriter? writer;
+  MixBlock? held;
+  MixBlock? last;
+
+  void write(MixBlock block) {
+    final previous = last;
+    if (previous == null ||
+        block.token != previous.token ||
+        block.blending != previous.blending ||
+        block.length != previous.length) {
+      final requestNext =
+          block.token != 0 &&
+          block.token != previous?.token &&
+          block.length - block.cursor <= mixRate;
+      if (requestNext) requesting = block.token;
+      replies.send((
+        frame: written,
+        requestNext: requestNext,
+        token: block.token,
+        cursor: block.cursor,
+        length: block.length,
+        blending: block.blending,
+      ));
+    }
+    writer!.write(Uint8List.sublistView(block.samples));
+    last = block;
+    written += block.samples.length ~/ 2;
+  }
+
   var idleDelayMs = 1;
   void pull() {
     try {
+      // mpv already buffers 100 ms of output. Keep a short native reserve
+      // in front of it, independent of how often the UI reports position.
+      if (writer != null &&
+          writer!.bufferedFrames >= (mixRate * rate * .08).ceil()) {
+        if (playing) {
+          retry = Timer(const Duration(milliseconds: 20), pull);
+        } else {
+          parked = true;
+        }
+        return;
+      }
       final buffered = mixer!.bufferedFrames;
       final block = mixer.pull();
       if (block != null) {
         idleDelayMs = 1;
-        replies.send(block);
+        if (writer == null) {
+          held = block;
+          replies.send(block);
+        } else {
+          write(block);
+          retry = Timer(Duration.zero, pull);
+        }
       } else if (mixer.ended) {
-        replies.send(false);
+        // A complete clip can be shorter than one native buffer. Its marker
+        // asks for the next occurrence. Defer EOF, never the available PCM.
+        if (requesting != null) {
+          reachedEnd = true;
+        } else {
+          replies.send(writer == null ? false : (frames: written));
+        }
       } else {
         // A small pipe may need many reads to verify the overlap. Yield to
         // control messages between batches, but only sleep on an empty read.
@@ -178,9 +277,29 @@ void _run(_Start request) {
       try {
         switch (message) {
           case final MixOptions options:
+            rate = options.rate;
             mixer!.configure(options);
+          case (playing: final bool value):
+            playing = value;
+            if (playing && parked) {
+              parked = false;
+              pull();
+            }
+          case final mpv.PcmWorkerWriter output:
+            mpv.MpvAudioKit.ensureInitialized(hotRestartCleanup: false);
+            writer = output;
+            write(held!);
+            held = null;
+            pull();
           case final _Prepare offer:
             mixer!.prepare(offer.displayed, offer.next);
+            if (requesting == offer.displayed) {
+              requesting = null;
+              if (reachedEnd) {
+                reachedEnd = false;
+                pull();
+              }
+            }
           case true:
             pull();
           case null:

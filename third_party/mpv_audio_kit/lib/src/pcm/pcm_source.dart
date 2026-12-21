@@ -17,6 +17,33 @@ import 'pcm_native.dart';
 part 'pcm_poller.dart';
 part 'pcm_registry.dart';
 
+/// A single producer's borrow of a live, native PCM buffer. Send only this
+/// value to the worker, with the same libmpv initialized in both isolates.
+/// The original [PcmSource] owns the lifetime and must outlive the worker.
+final class PcmWorkerWriter {
+  const PcmWorkerWriter._(this._id, this._frameBytes);
+
+  final int _id;
+  final int _frameBytes;
+
+  int get bufferedFrames {
+    final bytes = pcmNative().buffered(_id);
+    if (bytes < 0) throw StateError('PCM input closed');
+    return bytes ~/ _frameBytes;
+  }
+
+  /// Submit a whole block. The producer checks available space before writing.
+  /// A short native write is terminal: replaying the block would duplicate PCM.
+  void write(Uint8List samples) {
+    if (samples.length % _frameBytes != 0) {
+      throw ArgumentError('Expected complete PCM frames');
+    }
+    if (pcmNative().write(_id, samples) != samples.length) {
+      throw StateError('Incomplete PCM write');
+    }
+  }
+}
+
 /// Where a [PcmSource] is in its life.
 enum PcmSourceState {
   /// Created, not yet opened by a player. Chunks wait in the buffer.
@@ -153,6 +180,17 @@ final class PcmSource {
     return source;
   }
 
+  bool _workerWrites = false;
+
+  /// Reserve a fresh source for a single worker. Close or abort it here.
+  PcmWorkerWriter takeWorkerWriter() {
+    if (_workerWrites || _closing || isDone || _bufferedBytes != 0) {
+      throw StateError('PCM source is not available for a worker');
+    }
+    _workerWrites = true;
+    return PcmWorkerWriter._(_id, format.bytesPerFrame);
+  }
+
   /// The layout of the chunks this source takes.
   final PcmFormat format;
 
@@ -240,6 +278,7 @@ final class PcmSource {
   /// the next chunk. After the source is [done] (the player stopped it,
   /// or [abort]), chunks are dropped. Throws [StateError] after [close].
   void add(Uint8List chunk) {
+    if (_workerWrites) throw StateError('PCM input belongs to a worker');
     if (_closing && !isDone) {
       throw StateError('PcmSource.add() after close()');
     }
@@ -281,6 +320,7 @@ final class PcmSource {
   /// Does not [close] the source, so several streams can follow each
   /// other: call [close] after the last one.
   Future<void> addStream(Stream<Uint8List> stream) {
+    if (_workerWrites) throw StateError('PCM input belongs to a worker');
     if (_closing && !isDone) {
       throw StateError('PcmSource.addStream() after close()');
     }

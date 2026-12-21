@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../playback/application/playback_controller.dart';
 import '../application/library_controller.dart';
-import '../domain/personal_library.dart';
 import 'browse_motion.dart';
 import 'song_actions.dart';
 
@@ -26,35 +25,22 @@ class PlayingSongFavorite extends StatelessWidget {
     builder: (context, _) {
       final song = playback.snapshot.track;
       if (song == null) return const SizedBox.shrink();
-      // Removing the last personal reference can retire an ID mid-playback.
-      final original = song.id == null ? null : library.trackById(song.id!);
-      final track = original ?? library.trackByPath(song.path);
-      final replaced =
-          song.identity?.replacedBy(track?.identity?.fileKey) ?? false;
-      final liked =
-          track != null &&
-          !replaced &&
-          library.snapshot.personal.liked.contains(track.id);
+      final favorite = library.favoriteForSong(
+        song.id,
+        song.path,
+        song.identity,
+      );
+      final change = favorite.change;
       return SongFavoriteButton(
         key: ObjectKey(song),
         buttonKey: const ValueKey('playback-favorite'),
-        liked: liked,
+        liked: favorite.liked,
         inPlayer: true,
-        onPressed:
-            replaced || library.blocked || library.isRetiring || library.loading
+        onPressed: change == null
             ? null
             : () {
                 if (!identical(playback.snapshot.track, song)) return;
-                SongActions.applyChange(
-                  context,
-                  library,
-                  track == null
-                      ? FavoriteFile(
-                          song.path,
-                          expectedFileKey: song.identity?.fileKey,
-                        )
-                      : SetFavorites([track.id], save: !liked),
-                );
+                SongActions.applyChange(context, library, change);
               },
       );
     },
