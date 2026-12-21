@@ -66,16 +66,21 @@ at 48 kHz. It shares the player's output device, rate, pitch correction, wave ta
 EQ and volume. Limit the sum once after EQ, even when EQ is disabled.
 
 The domain caps the overlap in media frames using the selected rate and both
-durations. The adapter owns a single pull worker with at most two untimed local
+durations. The adapter owns one mix worker with at most two untimed local
 decoders. Apply ReplayGain to each input before mixing. Read ahead only near the
-seam, bound the tail by the maximum overlap and preparation margin, and allow
-one outstanding output block. Verify four times the proposed overlap against
+seam and bound the tail by the maximum overlap and preparation margin.
+Verify four times the proposed overlap against
 actual decoded frames, capped at 96 seconds of the next file at 2×. Keep at
 most 32 occurrence markers for clips shorter than an output buffer and validate
 them against the session when the queue changes. Pausing stops the clock and
-further production once the bounded buffer fills. When a tempo change or sparse
-position events leave the live input empty, replenish up to the startup limit.
-Only a new output timestamp can advance the displayed position.
+further production once the bounded buffer fills.
+
+The mix worker writes directly into the live PCM source. It checks native demand
+before each block, targeting 80 ms at the current rate ahead of mpv's output
+buffer. Neither supply nor a prepared transition waits for a UI frame, a timer
+on the UI isolate or a position event. Send the session timestamped markers for
+occurrence, blend and length changes. The session owns approval of successors
+and the player owns the source lifetime.
 
 Only the output timestamp commits the next queue occurrence. Split the mixed
 stream at equal gain and map that frame to the incoming file's elapsed position.

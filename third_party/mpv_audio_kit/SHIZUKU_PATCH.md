@@ -74,10 +74,13 @@ joining the decoder so a blocked writer can retire. No temporary file or extra
 audio endpoint is created.
 
 The package supplies frames to the [playback adapter](../../lib/features/playback/adapters/mix/playback_mixer.dart).
-The application owns scheduling and mixing. It feeds the result to the upstream
-[PCM source](lib/src/pcm/pcm_source.dart) on a single output player. Retire the
-reader patch if the admitted backend provides equivalent local, cancellable
-two-input playback with one mixed analysis tap and a shared clock.
+The application owns scheduling and mixing. The [PCM source](lib/src/pcm/pcm_source.dart)
+lends a single writer to the mix isolate so UI work cannot interrupt the stream.
+The writer uses the bundled library's existing buffer and write calls. It checks
+whole frames and treats a short write as terminal. The output player retains
+ownership of closing, aborting and releasing the source. Retire these changes
+when the admitted backend provides equivalent local, cancellable two-input
+playback with one mixed analysis tap and a shared clock.
 
 ## Library inspection
 
