@@ -42,7 +42,7 @@ smaller set of collaborators when the check concerns only the interaction.
 
 For a suite move or split, compare discovered scenarios before and after, including generated
 cases. Check affected imports and run the moved suites and callers of changed fixtures. Update
-the [development commands](../../README.md#development) and [Windows workflow](../../.github/workflows/quality.yml)
+the [development commands](#running-from-source) and [Windows workflow](../../.github/workflows/quality.yml)
 together when discovery changes. Keep temporary inventories outside the repository.
 
 ## Local execution
@@ -59,6 +59,51 @@ ownership invariant, not solely to rename a standard command.
 Use isolated, ignored scratch data for destructive or failure-injection checks. Do not start playback,
 scan private collections, change audio devices or mutate real media as a side effect of routine
 automated checks. An explicitly requested real-device workflow retains its authorized scope.
+
+### Running from source
+
+Use Flutter **3.50.3 stable** and its bundled Dart **3.14.3**. CI reads
+[`.fvmrc`](../../.fvmrc). With FVM, use `fvm flutter` and `fvm dart`. Otherwise,
+select that SDK's `bin` directory in your terminal and editor. Check
+`flutter --version` first. Use Visual Studio with Desktop development with C++
+on Windows. The first build downloads the pinned mpv and BPM libraries and
+verifies the downloads. It needs access to the upstream releases.
+
+Run these commands serially from the repository root on an interactive Windows
+desktop. Use a scratch directory for the test catalog. Keep original music
+outside it and use disposable fixture copies for tag writes.
+
+```powershell
+flutter pub get --enforce-lockfile
+flutter gen-l10n
+dart format --output=none --set-exit-if-changed lib test integration_test
+flutter analyze
+flutter test test third_party/mpv_audio_kit/test
+$previousDataDirectory = $env:SHIZUKU_DATA_DIRECTORY
+try {
+  $env:SHIZUKU_DATA_DIRECTORY = Join-Path $env:TEMP ("shizuku-tests-" + [guid]::NewGuid())
+  flutter test integration_test -d windows --no-pub
+} finally {
+  $env:SHIZUKU_DATA_DIRECTORY = $previousDataDirectory
+}
+flutter build windows --release
+flutter run -d windows
+```
+
+Run a single suite by passing its path in place of the directory. The test
+commands cover both the application and the patched player's spectrum and
+disposal, then exercise the desktop and playback recovery workflows.
+Edit interface strings in `lib/l10n/app_zh.arb` and regenerate them with
+`flutter gen-l10n`. See the [Windows foundation](../architecture/0002-windows-foundation.md)
+for the SDK and UI decisions.
+
+For Ubuntu 24.04 x64 or Apple silicon Macs, use the same Flutter version and
+lockfile. Follow the Flutter [Linux](https://docs.flutter.dev/platform-integration/linux/setup)
+or [macOS](https://docs.flutter.dev/platform-integration/macos/setup) setup guide.
+Linux also needs the GTK 3, X11 and Xi development packages. macOS requires Xcode.
+Run `flutter pub get --enforce-lockfile`, then `flutter gen-l10n`. Start with
+`flutter run -d linux` or `flutter run -d macos`. On macOS, select music folders
+inside the app to restore access on subsequent launches.
 
 ## Checks after the application scaffold exists
 
@@ -123,8 +168,9 @@ No release branch, separate build or signing key is needed for an unsigned alpha
 
 1. Set the version in [pubspec.yaml](../../pubspec.yaml) and the matching display
    version in [Shizuku licenses](../../lib/app/presentation/shizuku_licenses.dart).
-   For example, `0.1.0-alpha.1+1` displays as `0.1.0-alpha.1`. Update the README
-   download links and add `docs/releases/v0.1.0-alpha.1.md` for that tag.
+   For example, `0.1.0-alpha.1+1` displays as `0.1.0-alpha.1`. Add `docs/releases/v0.1.0-alpha.1.md`
+   for that tag. Keep version-specific links and known issues in the release notes.
+   Both READMEs link to the project's Releases page.
 2. Push to `main`. Quality builds and verifies the Windows ZIP, Linux DEB and
    macOS DMG on their respective hosts. Only main builds retain the packages,
    for three days. Run Quality manually on the same commit if they expire.

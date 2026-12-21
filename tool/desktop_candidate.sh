@@ -24,7 +24,11 @@ case "$(uname -s)" in
       test -s "$bundle/$file"
       cp "$bundle/$file" "$app/"
     done
-    cp -a "$bundle/data" "$app/"
+    # The release folder can still contain an earlier native build.
+    cmp build/native_assets/windows/mpv_audio_kit.dll "$app/mpv_audio_kit.dll"
+    mkdir -p "$app/data/licenses"
+    cp -a "$bundle/data/"{app.so,icudtl.dat,flutter_assets} "$app/data/"
+    cp -a "$bundle/data/licenses/bass_bpm" "$app/data/licenses/"
     test -s "$app/data/app.so"
     test -s "$app/data/icudtl.dat"
     assets="$app/data/flutter_assets"
@@ -70,9 +74,9 @@ EOF
   *) echo "Build on Windows x64, Linux x64 or macOS Apple silicon." >&2; exit 1 ;;
 esac
 
-bass=${bass:-"$assets/third_party/bass_bpm"}
+bass=${bass:-"$assets/third_party/bass_bpm/licenses"}
 for license in bass bass_fx; do
-  cmp "third_party/bass_bpm/licenses/$license.txt" "$bass/licenses/$license.txt"
+  cmp "third_party/bass_bpm/licenses/$license.txt" "$bass/$license.txt"
 done
 test -s "$assets/assets/branding/shizuku.png"
 test -s "$assets/NOTICES.Z"
