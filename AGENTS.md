@@ -175,9 +175,10 @@ Supported languages and navigation belong to product requirements, not assumptio
 Read and write text as UTF-8. Repository configuration owns formatting. Dart uses `snake_case`
 files, `PascalCase` types, `camelCase` members, `dart format` and the admitted analyzer rules.
 
-Use the selected Flutter SDK for both Flutter and Dart. Keep SDK selection reproducible and local
-installation paths out of tracked configuration. Run local builds and tests serially; preserve SDK
-locks and limit process cleanup to proven task-owned descendants. Do not install another SDK or
+Use [the project SDK](docs/development/verification.md#running-from-source) through `fvm flutter`
+and `fvm dart` when FVM is installed. Keep machine paths out of tracked configuration.
+Run local builds and tests serially. Preserve SDK locks and limit process cleanup to proven
+task-owned descendants. Do not install another SDK or
 terminate unrelated processes to bypass a toolchain problem.
 Before adopting a new Flutter SDK or changing the Windows UI thread policy, follow the
 [SDK regression checks](docs/development/verification.md#flutter-sdk-upgrades).

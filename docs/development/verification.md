@@ -62,32 +62,44 @@ automated checks. An explicitly requested real-device workflow retains its autho
 
 ### Running from source
 
-Use Flutter **3.50.3 stable** and its bundled Dart **3.14.3**. CI reads
-[`.fvmrc`](../../.fvmrc). With FVM, use `fvm flutter` and `fvm dart`. Otherwise,
-select that SDK's `bin` directory in your terminal and editor. Check
-`flutter --version` first. Use Visual Studio with Desktop development with C++
-on Windows. The first build downloads the pinned mpv and BPM libraries and
-verifies the downloads. It needs access to the upstream releases.
+CI and [FVM](https://fvm.app/documentation/getting-started/installation) read
+the same [Flutter pin](../../.fvmrc). On Windows, install Visual Studio with
+Desktop development with C++. The first build downloads and verifies the pinned
+mpv and BPM libraries from the upstream releases.
 
-Run these commands serially from the repository root on an interactive Windows
-desktop. Use a scratch directory for the test catalog. Keep original music
-outside it and use disposable fixture copies for tag writes.
+After cloning or pulling a new Flutter pin, run these commands from the repository root.
+The first command links the selected SDK at `.fvm/flutter_sdk` for VS Code. FVM leaves
+dependency resolution to the explicit lockfile check.
 
 ```powershell
-flutter pub get --enforce-lockfile
-flutter gen-l10n
-dart format --output=none --set-exit-if-changed lib test integration_test
-flutter analyze
-flutter test test third_party/mpv_audio_kit/test
+fvm use
+fvm flutter --version
+fvm flutter pub get --enforce-lockfile
+fvm flutter gen-l10n
+```
+
+For everyday use, run `fvm flutter run -d windows`. Use `fvm dart` for Dart commands.
+With the [matching SDK](../architecture/0002-windows-foundation.md#decision) already
+on `PATH`, you can skip `fvm use` and omit the `fvm` prefix.
+
+### Windows verification
+
+Run the relevant checks serially from the repository root on an interactive
+Windows desktop. Use a scratch directory for the test catalog. Keep original
+music outside it and use disposable fixture copies for tag writes.
+
+```powershell
+fvm dart format --output=none --set-exit-if-changed lib test integration_test
+fvm flutter analyze
+fvm flutter test test third_party/mpv_audio_kit/test
 $previousDataDirectory = $env:SHIZUKU_DATA_DIRECTORY
 try {
   $env:SHIZUKU_DATA_DIRECTORY = Join-Path $env:TEMP ("shizuku-tests-" + [guid]::NewGuid())
-  flutter test integration_test -d windows --no-pub
+  fvm flutter test integration_test -d windows --no-pub
 } finally {
   $env:SHIZUKU_DATA_DIRECTORY = $previousDataDirectory
 }
-flutter build windows --release
-flutter run -d windows
+fvm flutter build windows --release
 ```
 
 Run a single suite by passing its path in place of the directory. The test
@@ -95,17 +107,18 @@ commands cover both the application and the patched player's spectrum and
 disposal, then exercise the desktop and playback recovery workflows.
 Add messages and placeholder types to [the Simplified Chinese template](../../lib/l10n/app_zh.arb).
 Update the [English](../../lib/l10n/app_en.arb) and [Japanese](../../lib/l10n/app_ja.arb)
-translations in the same change, preserving placeholder names. Run `flutter gen-l10n`
+translations in the same change, preserving placeholder names. Run `fvm flutter gen-l10n`
 and commit the generated files. Check all three languages at narrow widths.
 See the [Windows foundation](../architecture/0002-windows-foundation.md)
 for the SDK and UI decisions.
 
-For Ubuntu 24.04 x64 or Apple silicon Macs, use the same Flutter version and
-lockfile. Follow the Flutter [Linux](https://docs.flutter.dev/platform-integration/linux/setup)
+### Linux and macOS
+
+For Ubuntu 24.04 x64 or Apple silicon Macs, use the same
+[project setup](#running-from-source). Follow the Flutter [Linux](https://docs.flutter.dev/platform-integration/linux/setup)
 or [macOS](https://docs.flutter.dev/platform-integration/macos/setup) setup guide.
 Linux also needs the GTK 3, X11 and Xi development packages. macOS requires Xcode.
-Run `flutter pub get --enforce-lockfile`, then `flutter gen-l10n`. Start with
-`flutter run -d linux` or `flutter run -d macos`. On macOS, select music folders
+Start with `fvm flutter run -d linux` or `fvm flutter run -d macos`. On macOS, select music folders
 inside the app to restore access on subsequent launches.
 
 ## Checks after the application scaffold exists
@@ -179,7 +192,8 @@ Keep ordinary changes on the [existing check selection](#hosted-quality-checks).
    isolated catalog. Use the same media and actions. Check Flutter, Dart and engine
    revisions, dependency resolution and relevant upstream fixes or deprecations.
    A matching baseline run or existing build is sufficient. No second SDK is required.
-2. For an SDK change, keep [the pin](../../.fvmrc), package constraints, lockfile and
+2. To select a candidate, run `fvm use <version>` with an exact release in the
+   repository root. Keep [the pin](../../.fvmrc), package constraints, lockfile and
    [Windows foundation](../architecture/0002-windows-foundation.md) in sync. Require
    [Quality](../../.github/workflows/quality.yml) on the candidate revision for Windows,
    Linux and macOS. The Windows runner alone selects the Windows checks.

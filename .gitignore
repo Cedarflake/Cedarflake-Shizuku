@@ -32,6 +32,7 @@ coverage/
 **/flutter_export_environment.sh
 
 # Local tooling and editor state.
+.fvm/
 .venv/
 venv/
 __pycache__/
@@ -43,7 +44,8 @@ __pycache__/
 uv-cache/
 node_modules/
 .idea/
-.vscode/
+**/.vscode/*
+!/.vscode/settings.json
 *.iml
 *.log
 *.tmp
