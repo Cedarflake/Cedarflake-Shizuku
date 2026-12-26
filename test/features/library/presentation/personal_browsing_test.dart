@@ -2,6 +2,7 @@ import 'package:cedarflake_shizuku/app/presentation/shizuku_app.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
 import 'package:cedarflake_shizuku/features/library/domain/personal_library.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -74,6 +75,37 @@ Future<List<FakePlaybackBackend>> _pump(WidgetTester tester, Size size) async {
 }
 
 void main() {
+  testWidgets('first history entry leaves Escape with the open search menu', (
+    tester,
+  ) async {
+    final catalog = browserSnapshot(SourceScanState.complete);
+    final gateway = BrowserGateway(catalog);
+    final library = await pumpLibrary(tester, gateway);
+    await tester.tap(_item('home-destination'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      _item('library-search-menu'),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    final choice = _item('search-songs').hitTestable();
+    expect(choice, findsOneWidget);
+
+    final id = catalog.tracks.single.id;
+    gateway.value = LibrarySnapshot(
+      sources: catalog.sources,
+      tracks: catalog.tracks,
+      history: {id: (lastPlayed: 100, plays: 1)},
+    );
+    await library.refresh();
+    await tester.pumpAndSettle();
+    expect(_item('track-$id'), findsOneWidget);
+    expect(choice, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(choice, findsNothing);
+  });
+
   testWidgets(
     'refreshing a search suspends actions and retains surviving selections',
     (tester) async {

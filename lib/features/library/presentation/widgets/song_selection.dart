@@ -136,7 +136,12 @@ class SongSelectionState extends State<SongSelection> {
       child: Focus(
         focusNode: _focus,
         skipTraversal: true,
-        autofocus: widget.tracks.isNotEmpty,
+        // A background refresh can populate an empty nested route while
+        // the search field or its menu owns focus outside that navigator.
+        autofocus:
+            widget.tracks.isNotEmpty &&
+            (_focus.context == null ||
+                Navigator.of(context).focusNode.hasFocus),
         child: widget.builder(this, active ? _toolbar(context) : null),
       ),
     );
