@@ -233,7 +233,7 @@ void _run(_Start request) {
         return;
       }
       final buffered = mixer!.bufferedFrames;
-      final block = mixer.pull();
+      final block = mixer.pull(live: writer != null && playing);
       if (block != null) {
         idleDelayMs = 1;
         if (writer == null) {

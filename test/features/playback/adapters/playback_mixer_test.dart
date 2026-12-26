@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:cedarflake_shizuku/features/playback/adapters/mix/mix_worker.dart';
+import 'package:cedarflake_shizuku/features/playback/adapters/mix/playback_mixer.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/crossfade.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,6 +27,33 @@ Future<PlaybackTrack> _marker(Directory root, {required bool left}) async {
 }
 
 void main() {
+  test('slow preroll and pause do not spend the live output reserve', () {
+    for (final manual in [false, true]) {
+      final wait = MixWait();
+      bool pending(int ms, int buffered, {bool live = false}) => wait.canWait(
+        now: Duration(milliseconds: ms),
+        live: live,
+        manual: manual,
+        buffered: buffered,
+      );
+
+      expect(pending(0, 1024), isTrue);
+      expect(pending(152, 190464), isTrue);
+      expect(pending(5000, 190464), isTrue);
+      expect(pending(5152, 190464), isFalse);
+
+      // Progress must not renew the live deadline while the sink drains.
+      final limit = manual ? 60 : 120;
+      expect(pending(6000, 190464, live: true), isTrue);
+      expect(pending(6000 + limit - 1, 190976, live: true), isTrue);
+      expect(pending(6000 + limit, 191488, live: true), isFalse);
+      expect(pending(6300, 191488), isTrue);
+      expect(pending(7000, 191488, live: true), isTrue);
+      wait.reset();
+      expect(pending(7200, 191488, live: true), isTrue);
+    }
+  });
+
   test('a seek into the fade lead-in keeps the full common overlap', () async {
     final temporary = await Directory.systemTemp.createTemp('shizuku-seam-');
     addTearDown(() => temporary.delete(recursive: true));

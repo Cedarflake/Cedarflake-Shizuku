@@ -17,6 +17,8 @@ Duration mixTime(int frames) =>
 
 /// Stereo PCM belongs to the mix isolate. Only the unread tail is retained.
 final class MixInput {
+  static const stallTimeout = Duration(seconds: 5);
+
   MixInput({
     required this.token,
     required this.track,
@@ -88,7 +90,7 @@ final class MixInput {
           _decoder.close();
         } else if (available == 0) {
           _starved.start();
-          if (_starved.elapsed > const Duration(seconds: 5)) {
+          if (_starved.elapsed > stallTimeout) {
             throw const FormatException('Decoder stopped producing audio');
           }
         }

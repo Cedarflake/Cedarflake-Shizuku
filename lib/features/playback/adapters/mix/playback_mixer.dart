@@ -50,7 +50,8 @@ final class PlaybackMixer {
   MixTarget? _target;
   MixTarget? _following;
   _Envelope? _fade;
-  final _waiting = Stopwatch();
+  final _clock = Stopwatch()..start();
+  final _waiting = MixWait();
 
   bool get ended => _current.exhausted && _target == null;
   int get bufferedFrames => _current.available + (_incoming?.available ?? 0);
@@ -86,9 +87,7 @@ final class PlaybackMixer {
     if (_target?.token != next?.token) {
       _incoming?.close();
       _incoming = null;
-      _waiting
-        ..stop()
-        ..reset();
+      _waiting.reset();
       _fade = null;
     } else if (next != null) {
       if (next.manual) _fade?.finishSoon(_skipFrames);
@@ -119,6 +118,7 @@ final class PlaybackMixer {
     _incoming?.close();
     _incoming = null;
     _fade = null;
+    _waiting.reset();
     if (target != null) _reject(target.token);
   }
 
@@ -171,7 +171,14 @@ final class PlaybackMixer {
     }
   }
 
-  MixBlock? pull() {
+  bool _canWait(bool live) => _waiting.canWait(
+    now: _clock.elapsed,
+    live: live,
+    manual: _target!.manual,
+    buffered: bufferedFrames,
+  );
+
+  MixBlock? pull({required bool live}) {
     _current.fill(_lookAhead);
     _preload();
     var n = math.min(_current.available, blockFrames);
@@ -183,11 +190,11 @@ final class PlaybackMixer {
       if (other.exhausted) {
         if (_fade!.crossed) throw const FormatException('Incomplete input');
         _dropCandidate();
-        return pull();
+        return pull(live: live);
       }
       if (_current.exhausted) {
         _promote();
-        return pull();
+        return pull(live: live);
       }
       n = math.min(n, other.available);
       if (n == 0) return null;
@@ -201,8 +208,7 @@ final class PlaybackMixer {
               1,
               Crossfade.minTrackToFadeRatio * _overlap(other.length),
             )) {
-      _waiting.start();
-      if (_waiting.elapsed < const Duration(milliseconds: 60)) return null;
+      if (_canWait(live)) return null;
     }
     if (other != null && _fade == null && !_target!.manual) {
       final planned = _overlap(
@@ -211,17 +217,12 @@ final class PlaybackMixer {
       final spare = _current.available - planned;
       if (spare > 0) {
         n = math.min(n, spare);
-        _waiting
-          ..stop()
-          ..reset();
+        _waiting.reset();
       } else if (!_current.ended ||
           (!other.ended &&
               other.available <
                   math.max(1, Crossfade.minTrackToFadeRatio * planned))) {
-        // Avoid advancing past the seam while the last read is in flight.
-        // Bound any wait by the audio already queued in the output.
-        _waiting.start();
-        if (_waiting.elapsed < const Duration(milliseconds: 120)) return null;
+        if (_canWait(live)) return null;
       }
     }
     if (other != null && _fade == null && other.available > 0) {
@@ -230,7 +231,7 @@ final class PlaybackMixer {
       final remaining = _current.available;
       if (remaining == 0 && _current.ended) {
         _promote();
-        return pull();
+        return pull(live: live);
       }
       if (!manual && remaining > overlap) {
         n = math.min(n, remaining - overlap);
@@ -280,9 +281,7 @@ final class PlaybackMixer {
     _fade = null;
     _target = _following;
     _following = null;
-    _waiting
-      ..stop()
-      ..reset();
+    _waiting.reset();
   }
 
   void close() {
@@ -291,6 +290,30 @@ final class PlaybackMixer {
     } finally {
       _incoming?.close();
     }
+  }
+}
+
+/// Only a running output consumes its reserve. During preroll or pause,
+/// small decoder reads can take longer than the entire live buffer.
+final class MixWait {
+  Duration? _since;
+  bool _live = false;
+  int _buffered = 0;
+
+  void reset() => _since = null;
+
+  bool canWait({
+    required Duration now,
+    required bool live,
+    required bool manual,
+    required int buffered,
+  }) {
+    if (live != _live || (!live && buffered > _buffered)) _since = now;
+    _live = live;
+    _buffered = buffered;
+    final elapsed = now - (_since ??= now);
+    if (!live) return elapsed < MixInput.stallTimeout;
+    return elapsed < Duration(milliseconds: manual ? 60 : 120);
   }
 }
 
