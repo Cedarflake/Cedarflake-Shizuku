@@ -73,8 +73,9 @@ class NativeAudioPreferenceStore implements AudioPreferenceStore {
         'output': value.preferredId,
       });
       final text = Platform.isWindows ? windowsAudioJson(json) : json;
-      if (Platform.isWindows && text.length >= maxWindowsAudioBytes)
+      if (Platform.isWindows && text.length >= maxWindowsAudioBytes) {
         return false;
+      }
       return prefs.set(_key, text);
     } finally {
       prefs.dispose();
