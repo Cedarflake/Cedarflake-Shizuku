@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../domain/playback_state.dart';
 import '../domain/playback_dynamics.dart';
 import 'ports/playback_backend.dart';
+import 'audio/output_recovery.dart';
 import 'audio/playback_audio.dart';
 import 'audio/playback_volume.dart';
 import 'ports/wave_output.dart';
@@ -25,6 +26,8 @@ class PlaybackController extends ChangeNotifier {
   }
 
   final PlaybackAudio audio;
+  final _route = OutputRecovery();
+  Future<bool>? _replacement;
   PlaybackOptions? _appliedOptions;
   bool _parkedAtEnd = false;
   PlaybackSuccessor? _successor;
@@ -77,6 +80,7 @@ class PlaybackController extends ChangeNotifier {
 
   void _audioChanged() {
     if (_inactive) return;
+    _route.observe(audio.outputId.value);
     _notify();
     unawaited(_schedule());
   }
@@ -178,6 +182,8 @@ class PlaybackController extends ChangeNotifier {
 
   Future<void> playTrack(PlaybackTrack track, {bool resume = false}) {
     if (_inactive) return Future<void>.value();
+    _route.cancel();
+    _replacement = null;
     final start =
         resume && (_duration == Duration.zero || _position < _duration)
         ? _position
@@ -215,6 +221,7 @@ class PlaybackController extends ChangeNotifier {
       _wantPlaying = true;
     } else {
       _wantPlaying = !_wantPlaying;
+      if (!_wantPlaying) _route.cancel();
     }
     _notify();
     return _schedule();
@@ -284,6 +291,22 @@ class PlaybackController extends ChangeNotifier {
           if (_loadedGeneration != generation) {
             await _release();
             if (_inactive || generation != _generation) continue;
+            if (_replacement case final pending?) {
+              final replaced = await pending;
+              if (_inactive || generation != _generation) continue;
+              _replacement = null;
+              if (!_wantPlaying) {
+                _position = _seek ?? _position;
+                _seek = null;
+                _deferred = true;
+                _buffering = false;
+                break;
+              }
+              if (!replaced || audio.outputId.value == null) {
+                _fail(PlaybackFailure.output);
+                break;
+              }
+            }
             final backend = await _create();
             _backend = backend;
             if (_inactive || generation != _generation) continue;
@@ -332,6 +355,7 @@ class PlaybackController extends ChangeNotifier {
             if (audio.output case final output?) await output.ready;
             if (_inactive || generation != _generation) continue;
             final options = audio.options;
+            _route.bind(options.effectiveId);
             await backend.configure(options);
             if (_inactive || generation != _generation) continue;
             if (_failure != null) break;
@@ -430,6 +454,7 @@ class PlaybackController extends ChangeNotifier {
       }
     } finally {
       if (!_inactive &&
+          !_deferred &&
           _failure == null &&
           _track != null &&
           (_loadedGeneration != _generation ||
@@ -515,6 +540,27 @@ class PlaybackController extends ChangeNotifier {
   }
 
   void _fail(PlaybackFailure failure) {
+    final canRecover =
+        failure == PlaybackFailure.output &&
+        !_completed &&
+        !_releaseFailed &&
+        _loadedGeneration == _generation;
+    final replacement = canRecover
+        ? _route.waitForReplacement(playing: _wantPlaying)
+        : null;
+    if (replacement != null) {
+      // Ignore the retired output's late events, including a spurious EOF.
+      // Keep pause and seek available while discovery catches up.
+      _replacement = replacement;
+      _generation++;
+      _seek ??= _position;
+      _seekRevision++;
+      _phase = PlaybackPhase.paused;
+      _buffering = _wantPlaying;
+      _playing = false;
+      _notify();
+      return;
+    }
     _failure = failure;
     _phase = PlaybackPhase.failed;
     _wantPlaying = false;
@@ -554,6 +600,8 @@ class PlaybackController extends ChangeNotifier {
   Future<void> retire() {
     if (_retirement case final retirement?) return retirement;
     _retiring = true;
+    _route.cancel();
+    _replacement = null;
     audio.removeListener(_audioChanged);
     _volumeSettings.flush();
     _phase = PlaybackPhase.closing;

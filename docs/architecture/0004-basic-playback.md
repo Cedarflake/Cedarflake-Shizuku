@@ -130,6 +130,15 @@ The controller serializes their application with seek, pause and replacement. Me
 remains authoritative. Only interpolation between samples and conversion of output latency
 to a media position use the playback multiplier.
 
+An automatic route with no identified endpoint uses the global EQ and no
+device correction. Never assign the first enumerated speaker as a default.
+For a loaded track, the output error and device change can arrive in either
+order. The controller releases the failed backend immediately and allows up
+to two seconds between those events. Reopen at the current position only
+after a confirmed replacement and with playback still requested. A pause
+parks the track, a new selection supersedes the handoff, and a timeout
+leaves a retryable error. Each backend starts with fresh route evidence.
+
 The adapter keeps the waveform tap before the ten EQ bands. Floating-point bands preserve
 headroom between boosts and the limiter, including for integer input. With protection enabled,
 the limiter applies input gain before limiting, with automatic makeup gain disabled.

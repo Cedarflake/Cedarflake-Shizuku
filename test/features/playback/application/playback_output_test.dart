@@ -2,8 +2,13 @@ import 'dart:async';
 
 import 'package:cedarflake_shizuku/features/playback/adapters/desktop/windows_wave_output.dart';
 import 'package:cedarflake_shizuku/features/playback/application/audio/playback_output.dart';
+import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
+import 'package:cedarflake_shizuku/features/playback/application/ports/playback_backend.dart';
 import 'package:cedarflake_shizuku/features/playback/application/ports/wave_output.dart';
+import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../../support/fake_playback_backend.dart';
 
 void main() {
   const local = (id: 'local', name: 'Output', isBluetoothHeadset: false);
@@ -14,6 +19,176 @@ void main() {
   );
   const speakers = (defaultId: 'local', devices: [local]);
   const both = (defaultId: 'local', devices: [local, remote]);
+
+  group('output interruption', () {
+    late _Ports source;
+    late List<FakePlaybackBackend> players;
+    late PlaybackController playback;
+    const song = PlaybackTrack(path: 'a.wav', title: 'A');
+    const position = Duration(seconds: 12);
+    const failure = PlaybackUpdate(failure: PlaybackFailure.output);
+
+    void interruption(String label, Future<void> Function() exercise) {
+      test(label, () async {
+        source = _Ports();
+        players = [];
+        playback = PlaybackController(() async {
+          final backend = FakePlaybackBackend();
+          players.add(backend);
+          return backend;
+        }, devices: source);
+        source.events.add(both);
+        playback.audio.selectOutput(remote.id);
+        try {
+          await exercise();
+        } finally {
+          await playback.retire();
+          playback.dispose();
+          await source.events.close();
+        }
+      });
+    }
+
+    Future<void> waitForFailure() async {
+      final failed = Completer<void>();
+      void check() {
+        if (!failed.isCompleted && playback.snapshot.failure != null) {
+          failed.complete();
+        }
+      }
+
+      playback.addListener(check);
+      try {
+        check();
+        await failed.future.timeout(const Duration(seconds: 5));
+      } finally {
+        playback.removeListener(check);
+      }
+    }
+
+    for (final deviceFirst in [false, true]) {
+      interruption(
+        'fallback preserves position when ${deviceFirst ? 'the speaker' : 'the error'} arrives first',
+        () async {
+          await playback.playTrack(song);
+          await playback.seek(position);
+          final first = players.single;
+          if (deviceFirst) {
+            source.events.add(speakers);
+            await Future<void>.delayed(Duration.zero);
+          }
+          first.events.add(failure);
+          await Future<void>.delayed(Duration.zero);
+          if (!deviceFirst) {
+            source.events.add((defaultId: null, devices: []));
+            await Future<void>.delayed(Duration.zero);
+            expect(players, hasLength(1));
+            source.events.add(speakers);
+            await Future<void>.delayed(Duration.zero);
+          }
+          expect(first.closed, isTrue);
+          expect(players, hasLength(2));
+          final replacement = players.last;
+          expect(replacement.configurations.single.selectedId, isNull);
+          expect(replacement.configurations.single.effectiveId, local.id);
+          expect(replacement.seeks, [position]);
+          expect(replacement.playing, [true]);
+          expect(playback.snapshot.phase, PlaybackPhase.playing);
+          expect(playback.audio.output!.preferredId, remote.id);
+          replacement.events.add(failure);
+          await waitForFailure();
+          await Future<void>.delayed(Duration.zero);
+          expect(players, hasLength(2));
+          expect(playback.snapshot.failure, PlaybackFailure.output);
+        },
+      );
+    }
+
+    interruption(
+      'pause while waiting for a device cancels audible recovery',
+      () async {
+        await playback.playTrack(song);
+        await playback.seek(position);
+        players.single.events.add(failure);
+        final paused = playback.togglePlaying();
+        source.events.add(speakers);
+        await Future<void>.delayed(Duration.zero);
+        await paused;
+        expect(playback.snapshot.phase, PlaybackPhase.paused);
+        expect(playback.snapshot.position, position);
+        expect(playback.snapshot.playWhenReady, isFalse);
+        expect(players, hasLength(1));
+        await playback.togglePlaying();
+        expect(players.last.seeks, [position]);
+        expect(players.last.playing, [true]);
+      },
+    );
+
+    interruption(
+      'a paused song remains parked until the user resumes on the new output',
+      () async {
+        await playback.playTrack(song);
+        await playback.seek(position);
+        await playback.togglePlaying();
+        players.single.events.add(failure);
+        source.events.add(speakers);
+        await Future<void>.delayed(Duration.zero);
+        expect(playback.snapshot.phase, PlaybackPhase.paused);
+        expect(playback.snapshot.failure, isNull);
+        expect(playback.snapshot.position, position);
+        expect(players, hasLength(1));
+        await playback.togglePlaying();
+        expect(players.last.seeks, [position]);
+        expect(players.last.playing, [true]);
+      },
+    );
+
+    interruption(
+      'an unrelated output error expires before later device changes',
+      () async {
+        await playback.playTrack(song);
+        players.single.events.add(failure);
+        await waitForFailure();
+        await Future<void>.delayed(Duration.zero);
+        expect(playback.snapshot.failure, PlaybackFailure.output);
+        source.events.add(speakers);
+        await Future<void>.delayed(Duration.zero);
+        expect(players, hasLength(1));
+        expect(playback.snapshot.playWhenReady, isFalse);
+      },
+    );
+
+    interruption('a new selection supersedes an interrupted output', () async {
+      await playback.playTrack(song);
+      players.single.events.add(failure);
+      const next = PlaybackTrack(path: 'b.wav', title: 'B');
+      await playback.playTrack(next);
+      source.events.add(speakers);
+      expect(playback.snapshot.track, next);
+      expect(players, hasLength(2));
+      expect(players.last.opened, [next.path]);
+    });
+
+    interruption(
+      'automatic routing never borrows a listed device profile',
+      () async {
+        final audio = playback.audio;
+        final settings = audio.equalizer.value
+            .remember(true)
+            .select(local.id, 'pop');
+        audio.setEqualizer(settings);
+        audio.selectOutput(null);
+        expect(audio.options.equalizer.selection, 'pop');
+        source.events.add((defaultId: null, devices: [local]));
+        expect(audio.options.effectiveId, isNull);
+        expect(audio.options.equalizer, settings.global);
+        expect(await audio.output!.watch().first, isNull);
+        audio.selectOutput(local.id);
+        expect(audio.options.equalizer.selection, 'pop');
+        expect(await audio.output!.watch().first, local);
+      },
+    );
+  });
 
   test(
     'saved output returns after fallback without moving calibration',
