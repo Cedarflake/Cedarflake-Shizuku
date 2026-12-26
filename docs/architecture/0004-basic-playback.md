@@ -106,6 +106,14 @@ Controller retirement cancels the timer and saves the latest value before native
 A rejected write retains the current level, reports a diagnostic and retries on the next change
 or retirement. Playback continues during a preference write failure.
 
+The separate audio settings value includes named EQ presets. On Windows,
+nativeapi 0.6.3 writes the full value but its reader has a 4096-byte buffer.
+Read the existing registry string in that same scope with a size query and
+a bounded retry, up to 1 MiB including the terminator. Escape non-ASCII JSON
+characters on write so names survive the native code page. A missing value
+permits first-run defaults. An unreadable or malformed value blocks writes
+for the session to preserve the saved settings.
+
 ## Application-owned playback session
 
 `PlaybackSession` owns queue policy. For automatic transitions it may prepare one successor

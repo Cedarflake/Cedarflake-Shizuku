@@ -127,7 +127,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
       playback: PlaybackController(
         MpvPlaybackBackend.create,
         volumeStore: const NativeVolumePreferenceStore(),
-        audioStore: widget.isolated ? null : const NativeAudioPreferenceStore(),
+        audioStore: widget.isolated ? null : NativeAudioPreferenceStore(),
         devices: desktopOutputDevices(),
       ),
     );
