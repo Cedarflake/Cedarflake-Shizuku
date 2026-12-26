@@ -520,10 +520,21 @@ class PlaybackController extends ChangeNotifier {
   }
 
   Future<void> _release() async {
-    await _dynamicsSubscription?.cancel();
+    final dynamics = _dynamicsSubscription;
+    final updates = _subscription;
     _dynamicsSubscription = null;
-    await _subscription?.cancel();
     _subscription = null;
+    try {
+      await Future.wait<void>([
+        if (dynamics != null) Future.sync(dynamics.cancel),
+        if (updates != null) Future.sync(updates.cancel),
+      ]);
+    } finally {
+      await _closeBackend();
+    }
+  }
+
+  Future<void> _closeBackend() async {
     try {
       await _backend?.close();
       _backend = null;
@@ -549,9 +560,12 @@ class PlaybackController extends ChangeNotifier {
 
   Future<void> _retire() async {
     try {
-      await audio.retire();
-      await _work;
-      await _release();
+      try {
+        await audio.retire();
+      } finally {
+        await _work;
+        await _release();
+      }
     } catch (_) {
       _retirement = null;
       rethrow;

@@ -91,7 +91,11 @@ final class PlaybackOutput extends ChangeNotifier implements WaveOutputSource {
     try {
       await _subscription?.cancel();
     } finally {
+      _subscription = null;
       await _changes.close();
+      // Cancellation is one-shot. Propagate its error to current callers,
+      // but a later shutdown attempt has no subscription left to cancel.
+      _retirement = Future.value();
     }
   }
 
