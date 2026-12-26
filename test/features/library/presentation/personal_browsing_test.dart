@@ -83,10 +83,11 @@ void main() {
     final library = await pumpLibrary(tester, gateway);
     await tester.tap(_item('home-destination'));
     await tester.pumpAndSettle();
-    await tester.tap(
-      _item('library-search-menu'),
-      kind: PointerDeviceKind.mouse,
-    );
+    final trigger = _item('library-search-menu');
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(trigger));
+    await mouse.down(tester.getCenter(trigger));
+    await mouse.up();
     await tester.pumpAndSettle();
     final choice = _item('search-songs').hitTestable();
     expect(choice, findsOneWidget);
@@ -101,9 +102,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(_item('track-$id'), findsOneWidget);
     expect(choice, findsOneWidget);
+    // Returning to the trigger used to put its tooltip ahead of the open
+    // menu in the Escape handler chain.
+    await mouse.moveTo(const Offset(8, 7));
+    await tester.pumpAndSettle();
+    await mouse.moveTo(tester.getCenter(trigger));
+    await tester.pumpAndSettle();
+    final hint = AppLocalizations.of(tester.element(trigger)).filterSearch;
+    expect(tester.getSemantics(trigger).getSemanticsData().tooltip, hint);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(choice, findsNothing);
+    expect(tester.getSemantics(trigger).getSemanticsData().tooltip, isNotEmpty);
+    await mouse.removePointer();
   });
 
   testWidgets(

@@ -82,6 +82,7 @@ class SongSortMenu extends StatelessWidget {
         );
     return TrailingMenuAnchor(
       gap: 4,
+      semanticLabel: s.librarySort,
       reservedPadding: const EdgeInsets.all(20),
       menuChildren: [
         if (restoreFavoriteOrder case final restore?)
