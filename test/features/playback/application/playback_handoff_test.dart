@@ -96,6 +96,44 @@ void main() {
       expect(session.canPrevious, isFalse);
     });
 
+    test(
+      'clearing a replacement preserves the detached audible song',
+      () async {
+        await session.playCollection(
+          () async => [a, b, c],
+          selected: a,
+          origin: 'First',
+        );
+        await session.playCollection(
+          () async => [b, c],
+          selected: b,
+          origin: 'Second',
+        );
+        final stale = output.pending!;
+        expect(session.checkpoint(), isNull);
+        session.clear();
+        output.events.add(PlaybackUpdate(advanced: stale));
+        final saved = session.checkpoint()!;
+        expect(saved.order.entries, isEmpty);
+        expect(saved.cursor.active?.track, a);
+        expect(saved.cursor.origin, 'First');
+        expect(session.canNext, isFalse);
+        await session.playTrack(b);
+        output.advance();
+        session.clear();
+        expect(session.checkpoint()!.cursor.active?.track, b);
+      },
+    );
+
+    test('a cleared replacement never saves an external audition', () async {
+      await session.playTrack(c, temporary: true);
+      await session.playCollection(() async => [a, b], selected: a);
+      await session.playTrack(b);
+      session.remove(session.snapshot.entries.single.id);
+      expect(player.snapshot.track, c);
+      expect(session.checkpoint(), isNull);
+    });
+
     test('only the audible queue position is eligible for recovery', () async {
       await session.playTrack(c, temporary: true);
       session.toggleShuffle();
