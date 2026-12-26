@@ -122,6 +122,35 @@ void main() {
     },
   );
 
+  testWidgets('changing outputs retires only the covered calibration dialog', (
+    tester,
+  ) async {
+    final fixture = WaveSyncFixture();
+    final s = await pumpSettings(tester, fixture.sync);
+    await tester.tap(find.text(s.waveSync));
+    await tester.pumpAndSettle();
+    final dialog = find.byType(WaveSyncDialog);
+    final original = tester.widget<WaveSyncDialog>(dialog).session;
+    final cover = showDialog<void>(
+      context: tester.element(dialog),
+      builder: (_) => const AlertDialog(title: Text('Confirm')),
+    );
+    await tester.pumpAndSettle();
+    fixture.ports.outputs.add(wireless);
+    await tester.pumpAndSettle();
+    expect(original.closed, isTrue);
+    expect(find.text('Confirm'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await cover;
+    expect(dialog, findsNothing);
+    await tester.tap(find.text(s.waveSync));
+    await tester.pumpAndSettle();
+    expect(tester.widget<WaveSyncDialog>(dialog).session.device, wireless);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets(
     'settings accepts keyboard and pointer beats together, saves and restores the track',
     (tester) async {

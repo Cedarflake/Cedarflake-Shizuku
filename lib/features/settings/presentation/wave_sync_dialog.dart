@@ -49,7 +49,14 @@ class _WaveSyncDialogState extends State<WaveSyncDialog> {
 
   void _changed() {
     if (session.closed) {
-      if (ModalRoute.isCurrentOf(context) == true) Navigator.of(context).pop();
+      final route = ModalRoute.of(context);
+      if (route == null || !route.isActive) return;
+      if (route.isCurrent) {
+        Navigator.of(context).pop();
+      } else {
+        // Output changes also invalidate a preview under a close confirmation.
+        route.navigator?.removeRoute(route);
+      }
       return;
     }
     setState(() => _saveFailed = false);
