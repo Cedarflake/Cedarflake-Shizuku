@@ -8,15 +8,14 @@ import 'package:bass_bpm/bass_bpm.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
 import 'package:path/path.dart' as p;
 
-import '../../../../audio/ima_wave.dart';
-import '../../../../audio/local_file_access.dart';
 import '../../../../audio/song_identity.dart';
 import '../../application/timing/playback_tempo.dart';
 import 'kick_detector.dart';
 import '../files/local_audio_resources.dart';
+import '../files/local_playback_file.dart';
 import 'phrase_detector.dart';
 
-typedef _FileKey = ({String path, int length, int modified});
+typedef _FileKey = ({String path, PlaybackFileStamp stamp});
 typedef _SegmentKey = ({_FileKey file, Duration start, Duration length});
 
 class MpvTempoAnalyzer implements TempoAnalyzer {
@@ -96,7 +95,7 @@ class _MpvTempoAnalysis implements TempoAnalysis {
       if (!_canAnalyze()) return null;
       final path = _path;
       final file = await Isolate.run(() => _inspect(path));
-      if (file == null || _cancelled.isCompleted) return null;
+      if (_cancelled.isCompleted) return null;
       final key = (file: file, start: _start, length: _length);
       if (_cache.containsKey(key)) {
         final cached = _cache.remove(key);
@@ -106,7 +105,9 @@ class _MpvTempoAnalysis implements TempoAnalysis {
       temporary = await _temporaryDirectory.createTemp('shizuku-tempo-');
       if (_cancelled.isCompleted || !_canAnalyze()) return null;
       final pcmPath = p.join(temporary.path, 'samples.f32');
-      if (!await _decode(pcmPath) || _cancelled.isCompleted) return null;
+      if (!await _decode(pcmPath, file.stamp.key) || _cancelled.isCompleted) {
+        return null;
+      }
       if (!_canAnalyze()) return null;
       final estimate = await _detectOffThread(pcmPath);
       if (_cancelled.isCompleted) return null;
@@ -137,7 +138,7 @@ class _MpvTempoAnalysis implements TempoAnalysis {
     }
   }
 
-  Future<bool> _decode(String output) async {
+  Future<bool> _decode(String output, String? expectedKey) async {
     mpv.MpvAudioKit.ensureInitialized();
     final player = mpv.Player(
       configuration: const mpv.PlayerConfiguration(resumePlayback: false),
@@ -173,8 +174,8 @@ class _MpvTempoAnalysis implements TempoAnalysis {
         await player.setRawProperty(option.key, option.value);
       }
       if (_cancelled.isCompleted) return false;
-      final uri = await localPlaybackUri(_path);
       await useLocalAudio(player);
+      final uri = await localPlaybackUri(_path, expectedKey: expectedKey);
       if (_cancelled.isCompleted || !_canAnalyze()) return false;
       await player.open(mpv.Media(uri));
       if (_cancelled.isCompleted) return false;
@@ -191,16 +192,8 @@ class _MpvTempoAnalysis implements TempoAnalysis {
     }
   }
 
-  static _FileKey? _inspect(String path) {
-    if (!p.isAbsolute(path) || !isLocalReadableEntry(path)) return null;
-    final stat = File(path).statSync();
-    if (stat.type != FileSystemEntityType.file) return null;
-    return (
-      path: SongIdentity.pathKey(path),
-      length: stat.size,
-      modified: stat.modified.microsecondsSinceEpoch,
-    );
-  }
+  static _FileKey _inspect(String path) =>
+      (path: SongIdentity.pathKey(path), stamp: inspectPlaybackFile(path));
 
   Future<TempoEstimate?> _detectOffThread(String path) async {
     final ready = ReceivePort();

@@ -128,8 +128,15 @@ void main() {
             as Map<Object?, Object?>;
     expect(metadata()['artworkBytes'], [0x89]);
     expect(metadata()['artist'], 'Artist');
-    Future<void> send(String type, {int? positionMs}) async {
-      events.success({'type': type, 'positionMs': ?positionMs});
+    Map<Object?, Object?> transport() =>
+        calls.lastWhere((call) => call.method == 'updatePlayback').arguments
+            as Map<Object?, Object?>;
+    Future<void> send(String type, {int? positionMs, int? offsetMs}) async {
+      events.success({
+        'type': type,
+        'positionMs': ?positionMs,
+        'offsetMs': ?offsetMs,
+      });
       await Future<void>.delayed(Duration.zero);
     }
 
@@ -150,15 +157,23 @@ void main() {
 
     await send('seekTo', positionMs: 21500);
     expect(playback.snapshot.position.inMilliseconds, 21500);
+    expect(transport()['actualPlaying'], isFalse);
+    expect(transport()['seek'], isTrue);
+    await send('seekBy', offsetMs: 15000);
+    expect(transport()['positionMs'], 36500);
+    await send('seekBy', offsetMs: -15000);
+    expect(transport()['positionMs'], 21500);
     expect(backends, isEmpty);
 
     playback.audio.setRate(1.5);
     await Future<void>.delayed(Duration.zero);
     final changed = calls.lastWhere((c) => c.method == 'updatePlayback');
     expect((changed.arguments as Map)['rate'], 1.5);
+    expect(transport()['seek'], isFalse);
     expect(backends, isEmpty);
 
     await start('play', 0);
+    expect(transport()['actualPlaying'], isTrue);
     await send('play');
     expect(backends.single.playing, [true]);
     expect(backends.single.seeks, [const Duration(milliseconds: 21500)]);

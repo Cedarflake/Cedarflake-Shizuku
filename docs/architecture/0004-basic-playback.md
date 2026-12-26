@@ -106,6 +106,14 @@ Controller retirement cancels the timer and saves the latest value before native
 A rejected write retains the current level, reports a diagnostic and retries on the next change
 or retirement. Playback continues during a preference write failure.
 
+The separate audio settings value includes named EQ presets. On Windows,
+nativeapi 0.6.3 writes the full value but its reader has a 4096-byte buffer.
+Read the existing registry string in that same scope with a size query and
+a bounded retry, up to 1 MiB including the terminator. Escape non-ASCII JSON
+characters on write so names survive the native code page. A missing value
+permits first-run defaults. An unreadable or malformed value blocks writes
+for the session to preserve the saved settings.
+
 ## Application-owned playback session
 
 `PlaybackSession` owns queue policy. For automatic transitions it may prepare one successor
@@ -121,6 +129,15 @@ preferences. The effective output determines the calibration and optional per-de
 The controller serializes their application with seek, pause and replacement. Media time
 remains authoritative. Only interpolation between samples and conversion of output latency
 to a media position use the playback multiplier.
+
+An automatic route with no identified endpoint uses the global EQ and no
+device correction. Never assign the first enumerated speaker as a default.
+For a loaded track, the output error and device change can arrive in either
+order. The controller releases the failed backend immediately and allows up
+to two seconds between those events. Reopen at the current position only
+after a confirmed replacement and with playback still requested. A pause
+parks the track, a new selection supersedes the handoff, and a timeout
+leaves a retryable error. Each backend starts with fresh route evidence.
 
 The adapter keeps the waveform tap before the ten EQ bands. Floating-point bands preserve
 headroom between boosts and the limiter, including for integer input. With protection enabled,

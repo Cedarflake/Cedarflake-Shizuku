@@ -17,6 +17,7 @@ abstract interface class OutputDeviceSource {
 }
 
 abstract interface class WaveOutputSource {
-  /// The current output and subsequent changes. Null means no usable endpoint.
+  /// Null means no identified endpoint for a device-specific correction.
+  /// Automatic routing can still play audio without a known hardware ID.
   Stream<WaveOutput?> watch();
 }

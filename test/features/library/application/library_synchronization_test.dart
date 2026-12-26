@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:cedarflake_shizuku/features/library/adapters/catalog/sqlite_library_gateway.dart';
+import 'package:cedarflake_shizuku/features/library/adapters/scanning/source_watches.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_controller.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_failure.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
@@ -19,12 +20,135 @@ void main() {
   late File song;
 
   setUp(() async {
-    scratch = await Directory.systemTemp.createTemp('shizuku-sync-');
+    final temporary = await Directory.systemTemp.createTemp('shizuku-sync-');
+    scratch = Directory(await temporary.resolveSymbolicLinks());
     root = await Directory(p.join(scratch.path, 'Music')).create();
     catalog = p.join(scratch.path, 'catalog');
     song = await File(p.join(root.path, 'first.wav')).writeAsBytes(shortWav());
   });
   tearDown(() => scratch.delete(recursive: true));
+
+  test(
+    'a same-size, same-time atomic replacement refreshes duration and identity',
+    () async {
+      final library = await SqliteLibraryGateway.open(catalog);
+      addTearDown(library.close);
+      final stamp = DateTime.utc(2025);
+      await song.writeAsBytes(silentWav(seconds: 1, sampleRate: 16000));
+      await song.setLastModified(stamp);
+      await library.importFolder(root.path);
+      final before = (await waitForScan(library)).tracks.single;
+      final replacement = await File(p.join(scratch.path, 'replacement.wav'))
+          .writeAsBytes(silentWav(seconds: 2, sampleRate: 8000));
+      await replacement.setLastModified(stamp);
+      expect(await replacement.length(), await song.length());
+      expect(await replacement.lastModified(), await song.lastModified());
+      await replacement.rename(song.path);
+      await library.importFolder(root.path);
+      final after = (await waitForScan(library)).tracks.single;
+      expect(before.durationMs, 1000);
+      expect(after.durationMs, 2000);
+      expect(after.id, before.id);
+      expect(after.identity!.key, before.identity!.key);
+      expect(after.identity!.fileKey, isNot(before.identity!.fileKey));
+    },
+  );
+
+  test('links protect only their former subtree while sibling deletions are reconciled', () async {
+    final library = await SqliteLibraryGateway.open(catalog);
+    addTearDown(library.close);
+    final album = await Directory(p.join(root.path, 'album%_')).create();
+    final child = await song.rename(p.join(album.path, 'first.wav'));
+    final sibling = await File(p.join(root.path, 'album%_other.wav'))
+        .writeAsBytes(shortWav());
+    await library.importFolder(root.path);
+    expect((await waitForScan(library)).tracks, hasLength(2));
+    final away = await album.rename(p.join(scratch.path, 'away'));
+    await Link(album.path).create(away.path);
+    await Link(p.join(root.path, 'notes.txt'))
+        .create(p.join(scratch.path, 'absent.txt'));
+    await sibling.delete();
+    await library.importFolder(root.path);
+    final scan = await waitForScan(library);
+    expect(scan.sources.single.missingCount, 1);
+    expect(scan.tracks.singleWhere((t) => t.missing).path, sibling.path);
+    expect(
+      scan.tracks.singleWhere((t) => t.path == child.path).missing,
+      isFalse,
+    );
+    expect(
+      (await library.scanIssues(scan.sources.single.id)).items.single.path,
+      album.path,
+    );
+    await library.cleanMissing(scan.sources.single.id);
+    expect((await library.snapshot()).tracks.single.path, child.path);
+    expect(await Link(album.path).target(), away.path);
+  }, skip: Platform.isWindows);
+
+  test('a full Linux watch budget schedules reconciliation and is released on close', () async {
+    final child = await Directory(p.join(root.path, 'album')).create();
+    final watches = SourceWatches(catalog, limit: 1, retry: Duration.zero);
+    final reconcile = Completer<String?>();
+    final subscription = watches.watch(root.path).listen((hint) {
+      if (!reconcile.isCompleted) reconcile.complete(hint);
+    });
+    try {
+      final scan = watches.begin(root.path)!;
+      scan.observe(root.path);
+      scan.observe(child.path);
+      scan.finish();
+      expect(
+        await reconcile.future.timeout(const Duration(seconds: 3)),
+        isNull,
+      );
+    } finally {
+      await subscription.cancel();
+    }
+    expect(watches.begin(root.path), isNull);
+    final added = watches
+        .watch(child.path)
+        .first
+        .timeout(const Duration(seconds: 3));
+    final file = await File(p.join(child.path, 'song.wav'))
+        .writeAsBytes(shortWav());
+    expect(await added, file.path);
+  }, skip: !Platform.isLinux);
+
+  test('Linux watches existing and renamed album folders and newly created descendants', () async {
+    final album = await Directory(p.join(root.path, 'album')).create();
+    await song.rename(p.join(album.path, 'first.wav'));
+    final controller = LibraryController(
+      () => SqliteLibraryGateway.open(catalog),
+    );
+    try {
+      await controller.initialize();
+      await controller.importFolder(root.path);
+      await _until(controller, (s) => s.total == 1 && !s.scanning);
+      final added = await File(p.join(album.path, 'added.wav'))
+          .writeAsBytes(shortWav());
+      final first = await _until(controller, (s) => s.total == 2);
+      final id = first.tracks.singleWhere((t) => t.path == added.path).id;
+      final renamed = await album.rename(p.join(root.path, 'renamed'));
+      await _until(
+        controller,
+        (s) => s.tracks.any(
+          (t) => t.id == id && t.path == p.join(renamed.path, 'added.wav'),
+        ),
+      );
+      final child = await Directory(p.join(renamed.path, 'disc')).create();
+      final newest = await File(p.join(child.path, 'inside.wav'))
+          .writeAsBytes(shortWav());
+      await _until(controller, (s) => s.total == 3);
+      await newest.delete();
+      await _until(
+        controller,
+        (s) => s.tracks.any((t) => t.path == newest.path && t.missing),
+      );
+    } finally {
+      await controller.retire();
+      controller.dispose();
+    }
+  }, skip: !Platform.isLinux);
 
   test(
     'watch preserves moves and retains a missing song until explicit cleanup',

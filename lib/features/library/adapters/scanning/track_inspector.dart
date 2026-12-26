@@ -9,10 +9,11 @@ import '../../../../audio/artwork_preview.dart';
 import '../../../../audio/audio_metadata_reader.dart';
 import '../../../../audio/ima_wave.dart';
 import '../../../../audio/inspected_audio.dart';
-import '../../../../audio/local_file_key.dart';
+import '../../../../audio/local_file_access.dart';
 import '../../application/library_failure.dart';
 import '../../domain/library_snapshot.dart';
 import 'library_artwork_cache.dart';
+import '../catalog/catalog_file.dart';
 import '../catalog/source_catalog.dart';
 
 class TrackInspector {
@@ -37,16 +38,14 @@ class TrackInspector {
     bool force = false,
     bool committed = false,
     bool requirePlayable = false,
+    CatalogFile? snapshot,
   }) async {
     // Once a tag replacement has completed, finish indexing that file even
     // when a cancellation request arrives. Stop before the next one.
     bool interrupted() => !committed && stopping();
-    final stat = await File(path).stat();
-    if (stat.type != FileSystemEntityType.file) {
-      throw LibraryFailure.unavailable;
-    }
+    final stat = snapshot ?? CatalogFile.read(path);
     final previous = db.select(
-      'SELECT id,size,modified,artwork,artwork_revision,duration_measured FROM tracks WHERE path_key=?',
+      'SELECT id,size,modified,file_key,birth_ns,modified_ns,artwork,artwork_revision,duration_measured FROM tracks WHERE path_key=?',
       [catalog.key(path)],
     );
     final previousArtwork = previous.isEmpty
@@ -64,8 +63,7 @@ class TrackInspector {
         needsArtwork ||
         (previous.first['duration_measured'] == null &&
             (extension == '.mp3' || extension == '.wav')) ||
-        previous.first['size'] != stat.size ||
-        previous.first['modified'] != stat.modified.millisecondsSinceEpoch ||
+        !stat.matches(previous.first) ||
         db.select(
           'SELECT 1 FROM issues WHERE source_id=? AND path_key=? LIMIT 1',
           [source, catalog.key(path)],
@@ -99,37 +97,43 @@ class TrackInspector {
           if ((measured - duration).abs() > 2000) duration = measured;
         }
       }
-      final after = await File(path).stat();
-      if (after.size != stat.size || after.modified != stat.modified) {
-        throw LibraryFailure.changed;
+      void verify() {
+        if (!isLocalReadablePath(path) || !stat.unchangedAt(path)) {
+          throw LibraryFailure.changed;
+        }
       }
+
+      // A replacement at a known path keeps its catalog ID. Its new file key
+      // may still belong to an unrelated missing song in the same catalog.
+      final recycled =
+          previous.isEmpty || previous.first['file_key'] == stat.key
+          ? null
+          : catalog
+                .matchFile(stat, excluding: previous.first['id'] as int)
+                .reused;
+
       if (!check.playable) {
+        verify();
         return () {
           if (source == null) {
+            if (recycled != null) catalog.retireFileKey(recycled);
             db.execute(
-              'UPDATE tracks SET detached_unplayable=1,missing=0,size=?,modified=? WHERE path_key=? AND source_id IS NULL',
+              'UPDATE tracks SET detached_unplayable=1,missing=0,size=?,modified=?,file_key=?,birth_ns=?,modified_ns=? WHERE path_key=? AND source_id IS NULL',
               [
                 stat.size,
-                stat.modified.millisecondsSinceEpoch,
+                stat.modified,
+                stat.key,
+                stat.birthNs,
+                stat.modifiedNs,
                 catalog.key(path),
               ],
             );
             return;
           }
-          catalog.issue(source, path, ScanIssueKind.unplayable);
+          catalog.issue(source, path, ScanIssueKind.unplayable, file: stat);
           db.execute(
             'UPDATE tracks SET detached_unplayable=1,missing=0 WHERE path_key=? AND source_id IS NULL',
             [catalog.key(path)],
-          );
-          // Row retries and startup review can also confirm a decode error.
-          db.execute(
-            'UPDATE issues SET size=?,modified=? WHERE source_id=? AND path_key=?',
-            [
-              stat.size,
-              stat.modified.millisecondsSinceEpoch,
-              source,
-              catalog.key(path),
-            ],
           );
         };
       }
@@ -151,29 +155,32 @@ class TrackInspector {
         if (preview == null) {
           artworkFailed = true;
         } else {
+          final digest = sha256.convert(preview).toString();
           final stored = await artworkCache.store(
-            '$trackId-${stat.modified.millisecondsSinceEpoch}-${stat.size}.cover',
+            '$trackId-$digest.cover',
             preview,
             interrupted,
           );
           if (interrupted()) return null;
           art = stored.path;
-          if (art != null) artworkKey = sha256.convert(preview).toString();
+          if (art != null) artworkKey = digest;
           artworkFailed = stored.failed;
         }
       }
-      final fileKey = localFileKey(path);
+      verify();
       return () {
+        if (recycled != null) catalog.retireFileKey(recycled);
         db.execute('DELETE FROM issues WHERE source_id=? AND path_key=?', [
           source,
           catalog.key(path),
         ]);
         db.execute(
           '''INSERT INTO tracks(id,source_id,path,path_key,title,artist,album,genre,duration_ms,duration_measured,size,modified,artwork,artwork_revision,
-                album_artist,disc_number,track_number,file_key,artwork_key) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                album_artist,disc_number,track_number,file_key,artwork_key,birth_ns,modified_ns) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 ON CONFLICT(path_key) DO UPDATE SET source_id=COALESCE(excluded.source_id,tracks.source_id),
                 path=excluded.path,title=excluded.title,artist=excluded.artist,album=excluded.album,genre=excluded.genre,duration_ms=excluded.duration_ms,duration_measured=excluded.duration_measured,size=excluded.size,modified=excluded.modified,artwork=excluded.artwork,artwork_revision=excluded.artwork_revision,
-                album_artist=excluded.album_artist,disc_number=excluded.disc_number,track_number=excluded.track_number,file_key=excluded.file_key,artwork_key=excluded.artwork_key,missing=0,detached_unplayable=0''',
+                album_artist=excluded.album_artist,disc_number=excluded.disc_number,track_number=excluded.track_number,file_key=excluded.file_key,artwork_key=excluded.artwork_key,
+                birth_ns=excluded.birth_ns,modified_ns=excluded.modified_ns,missing=0,detached_unplayable=0''',
           [
             trackId,
             source,
@@ -186,7 +193,7 @@ class TrackInspector {
             duration,
             measuredDuration ? 1 : 0,
             stat.size,
-            stat.modified.millisecondsSinceEpoch,
+            stat.modified,
             art,
             artworkFailed || audio.warnings.isNotEmpty
                 ? 0
@@ -194,12 +201,14 @@ class TrackInspector {
             audio.albumArtist,
             audio.discNumber,
             audio.trackNumber,
-            fileKey,
+            stat.key,
             artworkKey,
+            stat.birthNs,
+            stat.modifiedNs,
           ],
         );
         if (source != null && (audio.warnings.isNotEmpty || artworkFailed)) {
-          catalog.issue(source, path, ScanIssueKind.metadata);
+          catalog.issue(source, path, ScanIssueKind.metadata, file: stat);
         }
       };
     }

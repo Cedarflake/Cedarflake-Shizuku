@@ -10,13 +10,16 @@ import '../../../../audio/local_file_access.dart';
 import '../../application/listening/listening_controller.dart';
 import '../../domain/listening_details.dart';
 import '../../domain/playback_state.dart';
+import 'local_playback_file.dart';
 
 class LocalListeningDetailsReader implements ListeningDetailsReader {
   const LocalListeningDetailsReader();
 
   @override
-  Future<ListeningDetails> read(PlaybackTrack track) =>
-      Isolate.run(() => _read(track.path), debugName: 'listening-details');
+  Future<ListeningDetails> read(PlaybackTrack track) => Isolate.run(
+    () => _read(track.path, track.identity?.fileKey),
+    debugName: 'listening-details',
+  );
 }
 
 const _maxLyricsBytes = 256 * 1024;
@@ -25,15 +28,18 @@ const _maxExpandedLyricsLines = 5000;
 const _maxLayoutCharacters = 256 * 1024;
 final _lrcTimeTag = RegExp(r'\[(\d{1,}):(\d{2})(?:[.:](\d{1,}))?\]');
 
-ListeningDetails _read(String path) {
+ListeningDetails _read(String path, String? expectedKey) {
+  try {
+    inspectPlaybackFile(path, expectedKey: expectedKey);
+  } on FileSystemException {
+    return const ListeningDetails(lyricsUnavailable: true);
+  } on FormatException {
+    return const ListeningDetails(lyricsUnavailable: true);
+  }
   InspectedAudio? audio;
   var unavailable = false;
   try {
-    if (isLocalReadableEntry(path)) {
-      audio = const DartAudioMetadataReader().read(path);
-    } else {
-      unavailable = true;
-    }
+    audio = const DartAudioMetadataReader().read(path);
   } catch (_) {
     unavailable = true;
   }
@@ -41,7 +47,7 @@ ListeningDetails _read(String path) {
   final sidecar = File(p.setExtension(path, '.lrc'));
   try {
     if (sidecar.existsSync()) {
-      if (!isLocalReadableEntry(sidecar.path)) {
+      if (!isLocalReadablePath(sidecar.path)) {
         unavailable = true;
       } else {
         final file = sidecar.openSync();

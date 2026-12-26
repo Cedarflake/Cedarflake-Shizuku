@@ -62,7 +62,8 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
       _bpm = _tempos.removeFirst().bpm;
     }
     _wave.value = _motion.advance(
-      seconds: seconds * widget.rate,
+      // Clamp wall-clock gaps before scaling to media time.
+      seconds: math.min(seconds, 1 / 30) * widget.rate,
       visibleWidth: _visibleWaveWidth,
       features: _signalAge <= 0.5 ? _features : null,
       accent: _signalAge <= 0.5 ? _pendingAccent : null,

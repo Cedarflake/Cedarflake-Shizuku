@@ -8,30 +8,11 @@ import '../../../../audio/local_file_access.dart';
 import '../../../../audio/local_file_key.dart';
 import '../../application/library_failure.dart';
 import '../../domain/library_snapshot.dart';
+import '../catalog/catalog_file.dart';
 import '../catalog/library_schema.dart';
 import '../catalog/source_catalog.dart';
+import 'source_watches.dart';
 import 'track_inspector.dart';
-
-Stream<String?> watchSource(String root, String dataDirectory) =>
-    Directory(root)
-        .watch(recursive: true)
-        .where((event) {
-          // A source may include the app's own catalog and cache.
-          if (p.equals(dataDirectory, event.path) ||
-              p.isWithin(dataDirectory, event.path)) {
-            return false;
-          }
-          return event is! FileSystemModifyEvent || isAudioPath(event.path);
-        })
-        .map((event) {
-          if (event is FileSystemDeleteEvent ||
-              event is FileSystemMoveEvent ||
-              event.isDirectory ||
-              !isAudioPath(event.path)) {
-            return null;
-          }
-          return event.path;
-        });
 
 enum _ScanMode { manual, reconcile, changes, retry }
 
@@ -47,7 +28,6 @@ class SourceScan {
   Database get db => catalog.db;
   String key(String path) => catalog.key(path);
   bool changed = false;
-  bool _complete = true;
 
   void _prepare(int source, String root) {
     if (!catalog.available(source, root)) {
@@ -74,6 +54,7 @@ class SourceScan {
     String root, {
     required bool background,
     Set<String>? paths,
+    SourceWatches? watches,
   }) async {
     _prepare(source, root);
     var resumed = false;
@@ -106,16 +87,17 @@ class SourceScan {
         : paths == null
         ? _ScanMode.reconcile
         : _ScanMode.changes;
-    await _drain(source, root, mode);
+    final directories = paths == null && !resumed ? watches?.begin(root) : null;
+    await _drain(source, root, mode, directories: directories);
     if (stopping()) return;
+    directories?.finish();
     if (resumed) {
       // Files added under a retired directory during a pause were not watched.
       // Reconcile the complete source before publishing scan completion.
-      _complete = true;
-      await run(source, root, background: true);
+      await run(source, root, background: true, watches: watches);
       return;
     }
-    if (_complete && paths == null) {
+    if (paths == null) {
       catalogTransaction(db, () {
         db.execute(
           '''
@@ -138,6 +120,31 @@ class SourceScan {
           db.execute('DELETE FROM work WHERE source_id=?', [source]);
         }
       });
+    }
+  }
+
+  // Protect only the entry we could not inspect and its descendants. The
+  // separator range uses SQLite's binary path indexes and treats %, _ and
+  // bracket characters in real folder names literally.
+  void _preserve(int source, String path, {bool link = false}) {
+    final exact = key(path);
+    final prefix = '$exact${p.separator}';
+    final end = '$exact${String.fromCharCode(p.separator.codeUnitAt(0) + 1)}';
+    for (final table in ['tracks', 'issues']) {
+      db.execute(
+        '''
+        INSERT OR IGNORE INTO seen SELECT path_key FROM $table
+        WHERE source_id=? AND (path_key=? OR (path_key>=? AND path_key<?))
+        ''',
+        [source, exact, prefix, end],
+      );
+      if (link && table == 'tracks' && db.updatedRows > 0) {
+        db.execute(
+          "INSERT OR IGNORE INTO issues(source_id,path,path_key,code) VALUES(?,?,?,'skipped')",
+          [source, path, exact],
+        );
+        if (db.updatedRows > 0) changed = true;
+      }
     }
   }
 
@@ -171,9 +178,15 @@ class SourceScan {
         as int;
   }
 
-  Future<void> _drain(int source, String root, _ScanMode mode) async {
+  Future<void> _drain(
+    int source,
+    String root,
+    _ScanMode mode, {
+    DirectoryWatches? directories,
+  }) async {
     final background = mode != _ScanMode.manual;
     final retry = mode == _ScanMode.retry;
+    final full = !background || mode == _ScanMode.reconcile;
     final table = background ? 'pending' : 'work';
     final pulse = Stopwatch()..start();
     while (!stopping()) {
@@ -191,6 +204,7 @@ class SourceScan {
                 [source, key(path)],
               ).isNotEmpty);
       var directory = queue.first['kind'] == 'directory';
+      var incomplete = false;
       void Function()? publish;
       try {
         if (recorded && !p.isWithin(root, path)) {
@@ -204,11 +218,12 @@ class SourceScan {
           if (stopping()) break;
         }
         if (!readable) {
-          if (directory) _complete = false;
+          incomplete = directory;
           if (!recorded) {
             publish = () => catalog.issue(source, path, ScanIssueKind.skipped);
           }
         } else if (directory) {
+          directories?.observe(path);
           await for (final entry in Directory(path).list(followLinks: false)) {
             if (stopping()) break;
             if (entry is Directory ||
@@ -218,8 +233,8 @@ class SourceScan {
                 entry.path,
                 entry is Directory ? 'directory' : 'file',
               ]);
-            } else if (entry is Link) {
-              _complete = false;
+            } else if (entry is Link && full) {
+              _preserve(source, entry.path, link: true);
             }
             if (!background) progress();
           }
@@ -247,7 +262,7 @@ class SourceScan {
           throw LibraryFailure.unavailable;
         }
         if (path == root && !retry) rethrow;
-        if (directory) _complete = false;
+        incomplete = directory;
         if (!recorded) {
           publish = () => catalog.issue(source, path, ScanIssueKind.inspection);
         }
@@ -256,7 +271,8 @@ class SourceScan {
       if (retry && publish != null && !catalog.available(source, root)) {
         throw LibraryFailure.unavailable;
       }
-      if (!background || mode == _ScanMode.reconcile) {
+      if (full) {
+        if (incomplete) _preserve(source, path);
         db.execute('INSERT OR IGNORE INTO seen VALUES(?)', [key(path)]);
       }
       void retire() {
@@ -276,7 +292,7 @@ class SourceScan {
         retire();
       } else {
         catalogTransaction(db, retire);
-        if (publish != null && (!directory || !_complete)) changed = true;
+        if (publish != null && (!directory || incomplete)) changed = true;
       }
       if (!background) progress();
       if (!background || pulse.elapsedMilliseconds >= 8) {
@@ -298,31 +314,30 @@ class SourceScan {
   ) async {
     final retry = mode == _ScanMode.retry;
     final pathKey = key(path);
-    final stat = await File(path).stat();
-    if (stat.type != FileSystemEntityType.file) {
-      throw LibraryFailure.changed;
-    }
+    final stat = CatalogFile.read(path);
     if (stopping()) return null;
-    final modified = stat.modified.millisecondsSinceEpoch;
     final issue = db.select(
-      'SELECT code,size,modified FROM issues WHERE source_id=? AND path_key=?',
+      'SELECT code,size,modified,file_key,birth_ns,modified_ns FROM issues WHERE source_id=? AND path_key=?',
       [source, pathKey],
     ).firstOrNull;
-    final sameIssue =
-        issue != null &&
-        issue['size'] == stat.size &&
-        issue['modified'] == modified;
+    final sameIssue = issue != null && stat.matches(issue);
     if (sameIssue && issue['code'] == 'dismissed') return null;
+    final legacyDismissal =
+        issue != null &&
+        issue['code'] == 'dismissed' &&
+        issue['file_key'] == null &&
+        issue['size'] == stat.size &&
+        issue['modified'] == stat.modified;
     const lookup =
-        'SELECT path,missing,size,modified,file_key,source_id FROM tracks WHERE path_key=?';
-    var track = db.select(lookup, [pathKey]).firstOrNull;
+        'SELECT path,missing,size,modified,file_key,birth_ns,modified_ns,source_id FROM tracks WHERE path_key=?';
+    final track = db.select(lookup, [pathKey]).firstOrNull;
+    Row? reused;
     if (!retry && track == null) {
-      final old = catalog.movedSong(localFileKey(path));
-      if (old != null) {
-        catalogTransaction(db, () => catalog.adoptMove(source, path, old));
-        changed = true;
-        track = db.select(lookup, [pathKey]).single;
+      final match = catalog.matchFile(stat);
+      if (match.moved case final old?) {
+        return () => catalog.adoptMove(source, path, old);
       }
+      reused = match.reused;
     }
     final adopting = track != null && track['source_id'] == null;
     if (!retry &&
@@ -349,8 +364,7 @@ class SourceScan {
     if (automatic && !adopting) {
       if (issue == null &&
           track != null &&
-          track['size'] == stat.size &&
-          track['modified'] == modified &&
+          stat.matches(track) &&
           track['file_key'] != null) {
         return null;
       }
@@ -358,15 +372,24 @@ class SourceScan {
     final publish = await inspector.prepare(
       source,
       path,
+      snapshot: stat,
       force: adopting || track != null && track['file_key'] == null,
     );
-    if (publish == null) return null;
+    final previous = reused;
+    if (publish == null || (previous == null && !legacyDismissal)) {
+      return publish;
+    }
     return () {
+      if (previous != null) catalog.retireFileKey(previous);
       publish();
-      db.execute(
-        'UPDATE issues SET size=?,modified=? WHERE source_id=? AND path_key=?',
-        [stat.size, modified, source, pathKey],
-      );
+      if (legacyDismissal) {
+        // The old catalog could not distinguish an equal-size replacement.
+        // Preserve the dismissal only if the new probe also rejected it.
+        db.execute(
+          "UPDATE issues SET code='dismissed' WHERE source_id=? AND path_key=? AND code='unplayable'",
+          [source, pathKey],
+        );
+      }
     };
   }
 }

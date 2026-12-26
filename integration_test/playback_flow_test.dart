@@ -13,11 +13,16 @@ import 'package:cedarflake_shizuku/features/library/adapters/catalog/sqlite_libr
 import 'package:cedarflake_shizuku/features/library/application/library_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/adapters/mpv/mpv_playback_backend.dart';
 import 'package:cedarflake_shizuku/features/playback/adapters/desktop/desktop_output_devices.dart';
+import 'package:cedarflake_shizuku/features/playback/adapters/desktop/desktop_system_media.dart';
+import 'package:cedarflake_shizuku/features/playback/adapters/files/local_listening_details_reader.dart';
+import 'package:cedarflake_shizuku/features/playback/adapters/preferences/native_lyric_offset_store.dart';
 import 'package:cedarflake_shizuku/features/playback/application/ports/playback_backend.dart';
 import 'package:cedarflake_shizuku/features/playback/application/audio/playback_audio.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
+import 'package:cedarflake_shizuku/features/playback/application/listening/listening_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/application/listening/playback_recovery.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_session.dart';
+import 'package:cedarflake_shizuku/features/playback/application/system_media_binding.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,6 +46,64 @@ Future<Directory> _scratch(String prefix) async {
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  if (Platform.isLinux) {
+    testWidgets(
+      'MPRIS reports the live clock and seeks relative to a paused position',
+      (_) async {
+        final dir = await _scratch('shizuku-mpris-');
+        addTearDown(() => dir.delete(recursive: true));
+        final file = await File(p.join(dir.path, 'clock.wav'))
+            .writeAsBytes(silentWav(seconds: 35));
+        final player = PlaybackController(_createBackend, initialVolume: 0);
+        final session = PlaybackSession(player);
+        final listening = ListeningController(
+          player,
+          const LocalListeningDetailsReader(),
+          const NativeLyricOffsetStore(),
+        );
+        final binding = SystemMediaBinding(
+          session,
+          listening,
+          DesktopSystemMedia(),
+        );
+        try {
+          await session.playTrack(
+            PlaybackTrack(path: file.path, title: 'Clock'),
+          );
+          await until(
+            () =>
+                player.snapshot.canSeek &&
+                player.snapshot.position.inMilliseconds > 500,
+          );
+          final before = await _mprisPosition();
+          await Future<void>.delayed(const Duration(milliseconds: 650));
+          expect(await _mprisPosition(), greaterThan(before + 250000));
+          await _mpris('$_mprisPlayer.Pause');
+          await until(() => player.snapshot.phase == PlaybackPhase.paused);
+          final paused = player.snapshot.position;
+          final seeks = player.snapshot.completedSeeks;
+          await _mpris('$_mprisPlayer.Seek', ['15000000']);
+          await until(() => player.snapshot.completedSeeks > seeks);
+          expect(player.snapshot.phase, PlaybackPhase.paused);
+          expect(
+            (player.snapshot.position - paused).inMilliseconds,
+            closeTo(15000, 120),
+          );
+          expect(
+            await _mprisPosition(),
+            closeTo(player.snapshot.position.inMicroseconds, 120000),
+          );
+        } finally {
+          await binding.retire();
+          await listening.retire();
+          listening.dispose();
+          await session.retire();
+          session.dispose();
+          player.dispose();
+        }
+      },
+    );
+  }
   testWidgets(
     'native playback keeps one output across repeated queue entries',
     (tester) async {
@@ -748,6 +811,35 @@ void main() {
     });
     expect(tester.takeException(), isNull);
   });
+}
+
+const _mprisPlayer = 'org.mpris.MediaPlayer2.Player';
+
+Future<String> _mpris(String method, [List<String> args = const []]) async {
+  // Only address this runner, even if a desktop has other media sessions.
+  final result = await Process.run('gdbus', [
+    'call',
+    '--session',
+    '--timeout',
+    '3',
+    '--dest',
+    'org.mpris.MediaPlayer2.Shizuku.instance$pid',
+    '--object-path',
+    '/org/mpris/MediaPlayer2',
+    '--method',
+    method,
+    ...args,
+  ]);
+  if (result.exitCode != 0) throw StateError(result.stderr.toString());
+  return result.stdout.toString();
+}
+
+Future<int> _mprisPosition() async {
+  final response = await _mpris('org.freedesktop.DBus.Properties.Get', [
+    _mprisPlayer,
+    'Position',
+  ]);
+  return int.parse(RegExp(r'int64 (\d+)').firstMatch(response)!.group(1)!);
 }
 
 Future<void> until(bool Function() condition) async {

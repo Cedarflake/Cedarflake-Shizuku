@@ -16,6 +16,38 @@ void main() {
     files = await CatalogFixture.create();
   });
 
+  test('an equal-length replacement with the same time invalidates warnings and dismissals', () async {
+    final library = await files.open();
+    final stamp = DateTime.utc(2025);
+    final audio = shortWav();
+    final paths = [
+      for (final name in ['pending', 'dismissed'])
+        p.join(files.music.path, '$name.wav'),
+    ];
+    for (final path in paths) {
+      final invalid = await File(path)
+          .writeAsBytes(List.filled(audio.length, 0));
+      await invalid.setLastModified(stamp);
+    }
+    final broken = (await files.scan(library)).sources.single;
+    expect(broken.unplayableCount, 2);
+    Future<void> replace(String path) async {
+      final replacement = await File(
+        p.join(files.scratch.path, 'replacement.wav'),
+      ).writeAsBytes(audio);
+      await replacement.setLastModified(stamp);
+      await replacement.rename(path);
+    }
+
+    await replace(paths.first);
+    expect(await library.cleanUnplayable(broken, expectedCount: 2), 1);
+    expect((await files.scan(library)).tracks.single.path, paths.first);
+    await replace(paths.last);
+    final fixed = await files.scan(library);
+    expect(fixed.tracks.map((track) => track.path), unorderedEquals(paths));
+    expect(fixed.sources.single.hasIssues, isFalse);
+  });
+
   test('pending review inspects only flagged files once and keeps broken track IDs for retry', () async {
     final old = File(p.join(files.music.path, 'old.wav'));
     await old.writeAsBytes(shortWav());
@@ -120,6 +152,16 @@ void main() {
         expect(await rejected.readAsBytes(), [4, 5, 6]);
 
         await library.close();
+        // A v6 dismissal predating physical file evidence must survive its
+        // first new probe without reviving the warning.
+        final legacy = sqlite3.open(files.database);
+        try {
+          legacy.execute(
+            "UPDATE issues SET file_key=NULL,birth_ns=NULL,modified_ns=NULL WHERE code='dismissed'",
+          );
+        } finally {
+          legacy.close();
+        }
         library = await SqliteLibraryGateway.open(files.catalog);
         await library.importFolder(files.music.path);
         final rescanned = await waitForScan(library);

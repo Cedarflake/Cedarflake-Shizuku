@@ -24,6 +24,7 @@ class PlaybackLyrics extends StatefulWidget {
     required this.playing,
     required this.canSeek,
     required this.pendingSeek,
+    this.completedSeeks = 0,
     required this.offset,
     required this.onSeek,
     required this.onPlayFrom,
@@ -42,6 +43,7 @@ class PlaybackLyrics extends StatefulWidget {
   final bool playing;
   final bool canSeek;
   final Duration? pendingSeek;
+  final int completedSeeks;
   final Duration offset;
   final bool loading;
   final bool unavailable;
@@ -115,8 +117,9 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
       _loadText();
     } else {
       _controller.timeOffset = widget.offset;
-      if (widget.pendingSeek != null &&
-          widget.pendingSeek != oldWidget.pendingSeek) {
+      if (widget.completedSeeks != oldWidget.completedSeeks ||
+          widget.pendingSeek != null &&
+              widget.pendingSeek != oldWidget.pendingSeek) {
         unawaited(_controller.resumeFollow(animate: false));
       }
     }
@@ -560,20 +563,25 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
                               ),
                         icon: const Icon(Symbols.remove_rounded),
                       ),
-                      SizedBox(
-                        width: MediaQuery.textScalerOf(context).scale(132),
-                        child: Semantics(
-                          label: _offsetLabel(strings, offset),
-                          excludeSemantics: true,
-                          child: Text(
-                            '${_offsetSeconds(offset)} ${strings.secondsUnit}',
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.headlineSmall
-                                ?.copyWith(
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
+                      Flexible(
+                        child: SizedBox(
+                          width: MediaQuery.textScalerOf(context).scale(132),
+                          child: Semantics(
+                            label: _offsetLabel(strings, offset),
+                            excludeSemantics: true,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                '${_offsetSeconds(offset)} ${strings.secondsUnit}',
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.headlineSmall
+                                    ?.copyWith(
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                              ),
+                            ),
                           ),
                         ),
                       ),

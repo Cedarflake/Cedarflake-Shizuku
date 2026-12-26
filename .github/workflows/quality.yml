@@ -144,15 +144,21 @@ jobs:
           version=$(awk '/^version:/{print $2}' pubspec.yaml)
           flutter build ${{ matrix.target }} --release --no-pub \
             --build-name="${version%%[-+]*}" --build-number="${version##*+}"
-      - name: Check native audio, local media and tag updates
+      - name: Check native audio, catalog synchronization and local file updates
         run: |
           flutter test --no-pub -j 1 -r expanded \
             test/audio/dart_audio_metadata_reader_test.dart \
             third_party/mpv_audio_kit/test \
+            test/features/playback/adapters/mpv_playback_backend_test.dart \
             test/features/playback/adapters/mpv_tempo_analyzer_test.dart \
             test/features/playback/adapters/playback_mixer_test.dart \
             test/features/playback/adapters/mpv_mix_stream_test.dart \
+            test/features/library/adapters/catalog_artwork_test.dart \
+            test/features/library/adapters/catalog_membership_test.dart \
             test/features/library/adapters/playlist_import_test.dart \
+            test/features/library/adapters/scan_issue_recovery_test.dart \
+            test/features/library/application/library_synchronization_test.dart \
+            test/features/library/presentation/collection_playback_test.dart \
             test/features/tags/adapters/local_tag_editor_test.dart
       - name: Run desktop playback and restore with timed null output
         shell: bash

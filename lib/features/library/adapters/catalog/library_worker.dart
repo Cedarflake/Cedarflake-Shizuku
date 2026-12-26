@@ -21,7 +21,7 @@ import 'personal_catalog.dart';
 import 'playback_catalog.dart';
 import 'playlist_import.dart';
 import 'source_catalog.dart';
-import '../scanning/source_scan.dart';
+import '../scanning/source_watches.dart';
 
 void runLibraryWorker((SendPort, String) arguments) {
   final (reply, directory) = arguments;
@@ -54,6 +54,7 @@ class _LibraryWorker {
   final _commands = ReceivePort();
   final _clock = Stopwatch()..start();
   LibrarySynchronization? _sync;
+  late final _watches = SourceWatches(directory);
   Timer? _detachedTimer;
   int _detachedCursor = 0;
   CatalogJob? _active;
@@ -101,7 +102,7 @@ class _LibraryWorker {
       case CatalogControl.watch:
         if (_sync == null) {
           _sync = LibrarySynchronization(
-            watch: (root) => watchSource(root, directory),
+            watch: _watches.watch,
             available: (source) => catalog.available(source.id, source.path),
             tryStart: _synchronize,
           );
@@ -309,7 +310,7 @@ class _LibraryWorker {
     // The scan publishes its terminal state after detection and cancellation.
     unawaited(
       _run<void>(
-        (job) => job.scan(source, paths: paths),
+        (job) => job.scan(source, paths: paths, watches: _watches),
         backgroundSource: background ? source.id : null,
       ).then<void>((_) => _updateWatches()).catchError((Object error) async {
         // An ordinary scan error is already recorded by the job. Failure to

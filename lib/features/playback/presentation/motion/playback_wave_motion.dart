@@ -112,7 +112,8 @@ class PlaybackWaveMotion {
     PlaybackPhrasing? phrasing,
   }) {
     if (!seconds.isFinite || seconds <= 0) return _state;
-    final dt = math.min(seconds, 1 / 30);
+    // A 30 Hz frame at 2x legitimately spans 1/15 second of music.
+    final dt = math.min(seconds, 1 / 15);
     _time += dt;
     final source = features;
     final target = source == null
@@ -136,7 +137,7 @@ class PlaybackWaveMotion {
 
     _kick.advance(
       position: position,
-      seconds: seconds,
+      seconds: dt,
       speed: _travelSpeed,
       kicks: kicks,
     );

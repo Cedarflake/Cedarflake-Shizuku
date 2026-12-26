@@ -1,8 +1,16 @@
 import 'dart:async';
 
 import 'package:cedarflake_shizuku/features/playback/application/ports/playback_backend.dart';
+import 'package:cedarflake_shizuku/features/playback/application/ports/wave_output.dart';
 import 'package:cedarflake_shizuku/features/playback/application/audio/playback_audio.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
+
+class FakeOutputDevices implements OutputDeviceSource {
+  final events = StreamController<OutputDevices>(sync: true);
+
+  @override
+  Stream<OutputDevices> watchDevices() => events.stream;
+}
 
 class FakePlaybackBackend implements PlaybackBackend {
   final events = StreamController<PlaybackUpdate>.broadcast(sync: true);

@@ -4,6 +4,7 @@ import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 
 import '../../../support/fake_playback_backend.dart';
 import '../../../support/player_fixture.dart';
@@ -12,19 +13,16 @@ void main() {
   testWidgets(
     'folder playback, album order and search each build the displayed collection',
     (tester) async {
-      const catalog = LibrarySnapshot(
+      final root = p.absolute('Music');
+      final catalog = LibrarySnapshot(
         sources: [
-          SourceSummary(
-            id: 1,
-            path: r'C:\Music',
-            state: SourceScanState.complete,
-          ),
+          SourceSummary(id: 1, path: root, state: SourceScanState.complete),
         ],
         tracks: [
           TrackSummary(
             id: 1,
             sourceId: 1,
-            path: r'C:\Music\A.flac',
+            path: p.join(root, 'A.flac'),
             title: 'Air',
             artist: 'Mina',
             album: 'North',
@@ -33,7 +31,7 @@ void main() {
           TrackSummary(
             id: 2,
             sourceId: 1,
-            path: r'C:\Music\CD\B.flac',
+            path: p.join(root, 'CD', 'B.flac'),
             title: 'Bird',
             artist: 'Mina',
             album: 'North',
@@ -42,7 +40,7 @@ void main() {
           TrackSummary(
             id: 3,
             sourceId: 1,
-            path: r'C:\Music\C.flac',
+            path: p.join(root, 'C.flac'),
             title: 'Cold',
             artist: 'Ren',
             album: 'North',
@@ -51,7 +49,7 @@ void main() {
           TrackSummary(
             id: 4,
             sourceId: 1,
-            path: r'C:\Music\D.flac',
+            path: p.join(root, 'D.flac'),
             title: 'Dusk',
             artist: 'Mina',
             album: 'North',

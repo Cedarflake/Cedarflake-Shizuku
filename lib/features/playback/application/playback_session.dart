@@ -46,7 +46,7 @@ class PlaybackSession extends ChangeNotifier {
   QueueSnapshot _snapshot = const QueueSnapshot();
   QueueEntry? _active;
   ({QueueEntry entry, int? historyLimit})? _manualNext;
-  bool _replacingOrder = false;
+  ({bool temporary, String? origin})? _previousOrder;
   int? _lastVisitedId;
   int? _retryId;
   int _detachedNextIndex = 0;
@@ -84,7 +84,7 @@ class PlaybackSession extends ChangeNotifier {
 
   PlaybackCheckpoint? checkpoint() {
     // Mode changes or a pending collection read cannot replace an unread queue.
-    if (_temporary || _replacingOrder || isRetiring || !_hasQueueState) {
+    if (_temporary || _previousOrder != null || isRetiring || !_hasQueueState) {
       return null;
     }
     final state = playback.snapshot;
@@ -154,6 +154,7 @@ class PlaybackSession extends ChangeNotifier {
     if (isRetiring) return Future<void>.value();
     if (_resuming &&
         _active != null &&
+        !playback.snapshot.playWhenReady &&
         playback.snapshot.phase == PlaybackPhase.paused) {
       return _select(_active!, resume: true);
     }
@@ -218,8 +219,7 @@ class PlaybackSession extends ChangeNotifier {
       if (index < 0) throw QueueFailure.load;
       _retryCollection = null;
       if (shuffle != null) _shuffleChoice = shuffle;
-      _replace(tracks);
-      _origin = origin;
+      _replace(tracks, origin: origin);
       if (shuffle == true) {
         // Include every song in the draw, even entries before the starting track.
         _entries.shuffle(_random);
@@ -243,7 +243,6 @@ class PlaybackSession extends ChangeNotifier {
   Future<void> playTrack(PlaybackTrack track, {bool temporary = false}) {
     if (isRetiring) return Future<void>.value();
     _cancelLoad();
-    _origin = null;
     _replace([track], temporary: temporary);
     return _select(_entries.single);
   }
@@ -299,7 +298,9 @@ class PlaybackSession extends ChangeNotifier {
     if (entry == null) return Future<void>.value();
     _failed.clear();
     _failedView = const {};
-    return _select(entry, resume: _resuming && entry.id == _active?.id);
+    final keepPosition =
+        _resuming || playback.snapshot.failure == PlaybackFailure.output;
+    return _select(entry, resume: keepPosition && entry.id == _active?.id);
   }
 
   /// Update all occurrences, including a song removed from the queue that is
@@ -443,19 +444,27 @@ class PlaybackSession extends ChangeNotifier {
     _publish();
   }
 
-  void _replace(List<PlaybackTrack> tracks, {bool temporary = false}) {
+  void _replace(
+    List<PlaybackTrack> tracks, {
+    bool temporary = false,
+    String? origin,
+  }) {
     _hasQueueState = true;
+    if (!playback.canTransition) _active = null;
+    // A second replacement before handoff still has the same audible source.
+    if (_active == null) {
+      _previousOrder = null;
+    } else {
+      _previousOrder ??= (temporary: _temporary, origin: _origin);
+    }
     _temporary = temporary;
+    _origin = origin;
     _entries
       ..clear()
       ..addAll(tracks.map((track) => QueueEntry(id: _nextId++, track: track)));
     _baseOrder
       ..clear()
       ..addAll(_entries.map((entry) => entry.id));
-    if (!playback.canTransition) _active = null;
-    // Until the new selection is audible the cursor still belongs to the old
-    // order, possibly to a temporary file opened outside the library.
-    _replacingOrder = _active != null;
     _manualNext = null;
     _history.clear();
     _priority.clear();
@@ -515,7 +524,7 @@ class PlaybackSession extends ChangeNotifier {
       return Future.value();
     }
     _commitPrevious(historyLimit);
-    _replacingOrder = false;
+    _previousOrder = null;
     _active = entry;
     _visited = false;
     _terminalHandled = false;
@@ -695,7 +704,16 @@ class PlaybackSession extends ChangeNotifier {
   }
 
   void _changedOrder() {
-    if (_entries.isEmpty) _exhausted = false;
+    if (_entries.isEmpty) {
+      _exhausted = false;
+      // No successor can commit a cleared replacement. Keep the audible
+      // song detached, without persisting either side of a temporary play.
+      if (_previousOrder case final old?) {
+        _origin = old.origin;
+        _temporary = _temporary || old.temporary;
+        _previousOrder = null;
+      }
+    }
     _reindex();
     _publish();
     _observePlayback();
@@ -777,7 +795,7 @@ class PlaybackSession extends ChangeNotifier {
     if (index == null) return;
     _commitPrevious(_manualNext?.historyLimit);
     _manualNext = null;
-    _replacingOrder = false;
+    _previousOrder = null;
     final completed = PlaybackSnapshot(
       track: previous.track,
       duration: previous.duration,

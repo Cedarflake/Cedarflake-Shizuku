@@ -17,6 +17,10 @@ final class _FileInfo extends Struct {
   external int links;
   @Int64()
   external int mode;
+  @Int64()
+  external int birthNs;
+  @Int64()
+  external int modifiedNs;
 }
 
 @Native<Int32 Function(Pointer<Utf8>, Int32, Pointer<_FileInfo>)>(
@@ -48,6 +52,8 @@ typedef PosixFileInfo = ({
   int changedNs,
   int links,
   int mode,
+  int? birthNs,
+  int modifiedNs,
 });
 
 PosixFileInfo? posixFileInfo(String path, {int fd = -1}) => using((arena) {
@@ -64,6 +70,8 @@ PosixFileInfo? posixFileInfo(String path, {int fd = -1}) => using((arena) {
     changedNs: value.changedNs,
     links: value.links,
     mode: value.mode,
+    birthNs: value.birthNs > 0 ? value.birthNs : null,
+    modifiedNs: value.modifiedNs,
   );
 });
 

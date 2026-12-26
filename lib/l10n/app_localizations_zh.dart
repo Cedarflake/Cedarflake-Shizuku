@@ -174,6 +174,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get outputDisconnected => '已断开';
 
   @override
+  String get outputUnidentified => '无法识别系统当前的输出设备，手动选择设备后可校准波浪';
+
+  @override
   String outputFallback(String name) {
     return '暂时跟随系统 · $name';
   }

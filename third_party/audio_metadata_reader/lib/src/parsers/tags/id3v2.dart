@@ -492,8 +492,9 @@ class ID3v2Parser extends TagParser<Mp3Metadata> {
           metadata.customMetadata[frame.description] = frame.information;
         },
       "USLT" => () {
-          final content = buffer.read(size);
-          metadata.lyric = getUnsynchronisedLyric(content);
+          final lyrics = _readLyrics(buffer.read(size));
+          metadata.lyric = lyrics?.text;
+          metadata.lyricDescription = lyrics?.description;
         },
       "TSSE" => () {
           final content = buffer.read(size);
@@ -598,72 +599,63 @@ class ID3v2Parser extends TagParser<Mp3Metadata> {
     );
   }
 
-  String getUnsynchronisedLyric(Uint8List content) {
-    int offset = 1;
-
-    final reader = ByteData.sublistView(content);
-    final encoding = reader.getInt8(0);
-
-    // skip language
-    offset += 3;
-
-    final description = [reader.getInt8(offset)];
-
-    while (description.last != 0) {
-      description.add(reader.getInt8(offset));
-      offset++;
+  ({String description, String text})? _readLyrics(Uint8List content) {
+    // The descriptor is terminated in the frame's encoding. An ASCII byte
+    // inside a UTF-16 code unit must not shift the start of the lyrics.
+    if (content.length < 5 || content[0] > 3) return null;
+    final encoding = content[0];
+    final width = encoding == 1 || encoding == 2 ? 2 : 1;
+    if ((content.length - 4) % width != 0) return null;
+    final data = ByteData.sublistView(content);
+    int unit(int i) => width == 1 ? content[i] : data.getUint16(i);
+    var end = 4;
+    while (end < content.length && unit(end) != 0) {
+      end += width;
     }
+    if (end == content.length) return null;
 
-    if (encoding == 1 || encoding == 2) {
-      while (offset < reader.lengthInBytes && reader.getInt8(offset) == 0) {
-        offset++;
+    Endian? order = encoding == 2 ? Endian.big : null;
+    String decode(int from, int to) {
+      if (from == to) return '';
+      if (encoding == 0) return latin1Decoder.convert(content, from, to);
+      if (encoding == 3) return utf8Decoder.convert(content, from, to);
+      if (encoding == 1) {
+        final bom = data.getUint16(from);
+        if (bom == 0xfeff || bom == 0xfffe) {
+          order = bom == 0xfeff ? Endian.big : Endian.little;
+          from += 2;
+        }
+        if (order == null) throw const FormatException('Missing USLT BOM');
       }
+      final units = Uint16List((to - from) ~/ 2);
+      for (var i = 0; i < units.length; i++) {
+        units[i] = data.getUint16(from + 2 * i, order!);
+      }
+      final text = String.fromCharCodes(units);
+      if (text.runes.any((c) => c >= 0xd800 && c <= 0xdfff)) {
+        throw const FormatException('Invalid USLT surrogate');
+      }
+      return text;
     }
 
-    final rest = reader.buffer.asUint8List(offset);
-
-    switch (encoding) {
-      case 0:
-        final nullCharacterPosition = rest.indexOf(0, 1);
-        final informationBytes = rest.sublist(
-            1, (nullCharacterPosition >= 0) ? nullCharacterPosition : null);
-        return latin1Decoder.convert(informationBytes);
-      case 1:
-        if (encoding == 1 || encoding == 2) {
-          // Check if rest length is sufficient and properly handle ending
-          if (rest.length >= 2 &&
-              rest[rest.length - 1] == 0 &&
-              rest[rest.length - 2] == 0) {
-            return utf16Decoder.decodeUtf16Le(rest, 0, rest.length - 2);
-          }
-          return utf16Decoder.decodeUtf16Le(rest);
-        }
-        return utf16Decoder.decodeUtf16Le(rest);
-      case 2:
-        int nullCharacterPosition = 1;
-        bool zeroFound = false;
-        while (nullCharacterPosition < rest.length) {
-          if (rest[nullCharacterPosition] == 0) {
-            if (zeroFound) {
-              break;
-            }
-            zeroFound = true;
-          }
-          nullCharacterPosition++;
-        }
-
-        final informationBytes = rest.sublist(
-            1, (nullCharacterPosition >= 0) ? nullCharacterPosition : null);
-        return utf16Decoder.decodeUtf16Le(informationBytes);
-      case 3:
-        final nullCharacterPosition = rest.indexOf(0, 1);
-        final informationBytes = rest.sublist(
-            1, (nullCharacterPosition >= 0) ? nullCharacterPosition : null);
-        return utf8Decoder.convert(informationBytes);
+    final start = end + width;
+    var limit = content.length;
+    while (limit > start && unit(limit - width) == 0) {
+      limit -= width;
     }
-
-    return "";
+    try {
+      final description = decode(4, end);
+      final text = decode(start, limit);
+      if (text.contains('\x00')) return null;
+      return (description: description, text: text);
+    } on FormatException {
+      // Leave an ambiguous frame opaque so unrelated tags remain readable.
+      return null;
+    }
   }
+
+  String getUnsynchronisedLyric(Uint8List content) =>
+      _readLyrics(content)?.text ?? '';
 
   int? _parseYear(String year) {
     if (year.contains("-")) {

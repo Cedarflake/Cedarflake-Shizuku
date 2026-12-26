@@ -13,7 +13,8 @@ void main() {
   test(
     'native decoding detects tempo and invalidates replaced-file estimates',
     () async {
-      final root = await Directory.systemTemp.createTemp('shizuku-tempo-test-');
+      final temp = await Directory.systemTemp.createTemp('shizuku-tempo-test-');
+      final root = Directory(await temp.resolveSymbolicLinks());
       final scratch = await Directory('${root.path}/analysis').create();
       final source = File('${root.path}/pulse.wav');
       var allowed = false;
@@ -53,7 +54,8 @@ void main() {
   );
 
   test('silence, unreadable input and cancellation recover without artifacts', () async {
-    final root = await Directory.systemTemp.createTemp('shizuku-tempo-test-');
+    final temp = await Directory.systemTemp.createTemp('shizuku-tempo-test-');
+    final root = Directory(await temp.resolveSymbolicLinks());
     final scratch = await Directory('${root.path}/analysis').create();
     final source = File('${root.path}/silent.wav');
     final analyzer = MpvTempoAnalyzer(temporaryDirectory: scratch);

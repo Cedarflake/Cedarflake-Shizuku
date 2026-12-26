@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cedarflake_shizuku/features/playback/application/ports/playback_backend.dart';
+import 'package:cedarflake_shizuku/features/playback/application/ports/wave_output.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_dynamics.dart';
@@ -543,6 +544,24 @@ void main() {
     controller.dispose();
   });
 
+  test('device cancellation failure still retires the player once', () async {
+    final devices = _FailingDevices();
+    final backend = FakePlaybackBackend();
+    final controller = PlaybackController(
+      () async => backend,
+      devices: devices,
+    );
+    devices.events.add((defaultId: null, devices: []));
+    await controller.playTrack(track(1));
+    await expectLater(controller.retire(), throwsStateError);
+    expect(backend.closed, isTrue);
+    await controller.retire();
+    expect(backend.closeCalls, 1);
+    expect(devices.events.hasListener, isFalse);
+    await devices.events.close();
+    controller.dispose();
+  });
+
   test('failed shutdown retains ownership and can retry', () async {
     final backend = FakePlaybackBackend()
       ..onClose = () async {
@@ -576,6 +595,15 @@ void main() {
       controller.dispose();
     },
   );
+}
+
+class _FailingDevices implements OutputDeviceSource {
+  final events = StreamController<OutputDevices>(
+    onCancel: () async => throw StateError('device watch stopped'),
+  );
+
+  @override
+  Stream<OutputDevices> watchDevices() => events.stream;
 }
 
 class _DynamicsBackend extends FakePlaybackBackend

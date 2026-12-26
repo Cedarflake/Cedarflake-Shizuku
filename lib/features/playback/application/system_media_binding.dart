@@ -25,6 +25,11 @@ final class SystemMediaSeek extends SystemMediaCommand {
   final Duration position;
 }
 
+final class SystemMediaSeekBy extends SystemMediaCommand {
+  const SystemMediaSeekBy(this.offset);
+  final Duration offset;
+}
+
 final class SystemMediaRate extends SystemMediaCommand {
   const SystemMediaRate(this.rate);
   final double rate;
@@ -40,6 +45,8 @@ typedef SystemMediaState = ({
   Duration duration,
   double rate,
   bool playing,
+  bool actualPlaying,
+  bool seek,
   bool buffering,
   bool seekable,
   bool hasPrevious,
@@ -71,6 +78,7 @@ class SystemMediaBinding {
   final ListeningController _listening;
   final SystemMedia _media;
   Record? _last;
+  int _publishedSeeks = 0;
   Future<void>? _work;
   Future<void>? _retirement;
   Timer? _retry;
@@ -136,6 +144,7 @@ class SystemMediaBinding {
       state.duration,
       state.rate,
       state.pendingSeek,
+      state.completedSeeks,
       state.playWhenReady ? position.inSeconds ~/ 5 : position.inMicroseconds,
     );
     if (key == _last) return;
@@ -153,6 +162,13 @@ class SystemMediaBinding {
             ? state.duration
             : track.measuredDuration ?? Duration.zero,
         playing: state.playWhenReady,
+        actualPlaying:
+            state.phase == PlaybackPhase.playing &&
+            !state.buffering &&
+            state.pendingSeek == null,
+        seek:
+            state.completedSeeks != _publishedSeeks &&
+            state.pendingSeek == null,
         buffering: state.phase == PlaybackPhase.loading || state.buffering,
         seekable: state.canSeek,
         hasPrevious: _session.canPrevious,
@@ -166,6 +182,7 @@ class SystemMediaBinding {
           !_session.isRetiring &&
           identical(_session.playback.snapshot.track, track),
     );
+    if (state.pendingSeek == null) _publishedSeeks = state.completedSeeks;
   }
 
   void _dispatch(SystemMediaCommand command) {
@@ -179,6 +196,8 @@ class SystemMediaBinding {
         unawaited(_session.previous());
       case SystemMediaSeek(:final position):
         unawaited(_session.playback.seek(position));
+      case SystemMediaSeekBy(:final offset):
+        unawaited(_session.playback.seekBy(offset));
       case SystemMediaRate(:final rate):
         _session.playback.audio.setRate(rate);
       case SystemMediaAction.play:

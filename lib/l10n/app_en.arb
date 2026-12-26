@@ -80,6 +80,7 @@
   "audioOutputDevice": "Output device",
   "outputAutomatic": "Follow system",
   "outputDisconnected": "Disconnected",
+  "outputUnidentified": "System output unknown. Select a device to calibrate wave sync.",
   "outputFallback": "Using system output · {name}",
   "outputReconnect": "Use system output while disconnected and switch back on reconnect",
   "crossfadeTitle": "Crossfade",

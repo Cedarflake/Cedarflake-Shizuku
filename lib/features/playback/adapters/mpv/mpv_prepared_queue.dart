@@ -1,14 +1,12 @@
 import 'dart:async';
-import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
 
-import '../../../../audio/ima_wave.dart';
-import '../../../../audio/local_file_access.dart';
 import '../../application/ports/playback_backend.dart';
 import '../../domain/playback_state.dart';
 import '../files/local_audio_resources.dart';
+import '../files/local_playback_file.dart';
 
 /// Mirrors only the next occurrence selected by PlaybackSession. The native
 /// playlist never owns shuffle, repeat, history or recovery policy.
@@ -82,10 +80,6 @@ class MpvPreparedQueue {
     _prune = false;
   }
 
-  // Keep the native player and callbacks out of the isolate's capture scope.
-  static Future<bool> _isReadable(String path) =>
-      Isolate.run(() => isLocalReadablePath(path));
-
   Future<void> _sync(int revision, PlaybackSuccessor? next) async {
     bool stale() => _closed || revision != _revision || crossing || _seeking;
     if (_prune) await _clear();
@@ -95,9 +89,10 @@ class MpvPreparedQueue {
         !canPrepareAudio()) {
       return;
     }
-    final path = next.track.path;
-    if (!await _isReadable(path) || stale()) return;
-    final uri = await localPlaybackUri(path);
+    final uri = await localPlaybackUri(
+      next.track.path,
+      expectedKey: next.track.identity?.fileKey,
+    );
     if (stale()) return;
     if (!_prefetch) {
       if (_player.state.settings.gapless != mpv.Gapless.weak) {

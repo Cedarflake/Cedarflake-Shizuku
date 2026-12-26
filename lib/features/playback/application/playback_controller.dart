@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../domain/playback_state.dart';
 import '../domain/playback_dynamics.dart';
 import 'ports/playback_backend.dart';
+import 'audio/output_recovery.dart';
 import 'audio/playback_audio.dart';
 import 'audio/playback_volume.dart';
 import 'ports/wave_output.dart';
@@ -25,6 +26,8 @@ class PlaybackController extends ChangeNotifier {
   }
 
   final PlaybackAudio audio;
+  final _route = OutputRecovery();
+  Future<bool>? _replacement;
   PlaybackOptions? _appliedOptions;
   bool _parkedAtEnd = false;
   PlaybackSuccessor? _successor;
@@ -77,6 +80,7 @@ class PlaybackController extends ChangeNotifier {
 
   void _audioChanged() {
     if (_inactive) return;
+    _route.observe(audio.outputId.value);
     _notify();
     unawaited(_schedule());
   }
@@ -124,6 +128,9 @@ class PlaybackController extends ChangeNotifier {
   int _generation = 0;
   int _loadedGeneration = -1;
   int _seekRevision = 0;
+  int _retainedRevision = -1;
+  Duration? get _userSeek => _retainedRevision == _seekRevision ? null : _seek;
+  int _completedSeeks = 0;
   Future<void>? _work;
   Future<void>? _retirement;
   bool _retiring = false;
@@ -140,7 +147,8 @@ class PlaybackController extends ChangeNotifier {
     buffering: _buffering,
     playWhenReady: _wantPlaying,
     seekable: _seekable,
-    pendingSeek: _seek,
+    pendingSeek: _userSeek,
+    completedSeeks: _completedSeeks,
     failure: _failure,
   );
 
@@ -176,23 +184,28 @@ class PlaybackController extends ChangeNotifier {
 
   Future<void> playTrack(PlaybackTrack track, {bool resume = false}) {
     if (_inactive) return Future<void>.value();
+    _route.cancel();
+    _replacement = null;
     final start =
         resume && (_duration == Duration.zero || _position < _duration)
         ? _position
         : Duration.zero;
+    final sameDeferredTrack = _deferred && resume && identical(track, _track);
     _deferred = false;
     _generation++;
-    _successor = null;
-    _advance = null;
-    _decline = null;
-    _following = null;
+    if (!sameDeferredTrack) {
+      _successor = null;
+      _advance = null;
+      _decline = null;
+      _following = null;
+    }
     _track = track;
     _phase = PlaybackPhase.loading;
     _failure = null;
     _position = start;
     if (!resume) _duration = Duration.zero;
     _seek = start > Duration.zero ? start : null;
-    _seekRevision++;
+    _retainedRevision = ++_seekRevision;
     _seekable = false;
     _buffering = false;
     _wantPlaying = true;
@@ -213,6 +226,7 @@ class PlaybackController extends ChangeNotifier {
       _wantPlaying = true;
     } else {
       _wantPlaying = !_wantPlaying;
+      if (!_wantPlaying) _route.cancel();
     }
     _notify();
     return _schedule();
@@ -226,6 +240,7 @@ class PlaybackController extends ChangeNotifier {
       // Keep a paused endpoint local until replay or another seek.
       _position = _duration;
       _phase = PlaybackPhase.paused;
+      _completedSeeks++;
       _completed = false;
       _seek = null;
       _seekRevision++;
@@ -238,6 +253,7 @@ class PlaybackController extends ChangeNotifier {
     if (_deferred) {
       _position = _seek!;
       _seek = null;
+      _completedSeeks++;
     }
     _seekRevision++;
     _notify();
@@ -258,8 +274,22 @@ class PlaybackController extends ChangeNotifier {
     return setVolume(_volume > 0 ? 0 : _volumeSettings.unmutedLevel);
   }
 
-  Future<void> retry() =>
-      _track != null && !_inactive ? playTrack(_track!) : Future<void>.value();
+  Future<void> retry() => _track != null && !_inactive
+      ? playTrack(_track!, resume: _failure == PlaybackFailure.output)
+      : Future<void>.value();
+
+  void _retainPosition() {
+    // Reopening an output must not look like a user seek to the queue.
+    if (_seek != null) return;
+    _seek = _position;
+    _retainedRevision = ++_seekRevision;
+  }
+
+  void _settlePosition(Duration destination) {
+    if (_userSeek != null) _completedSeeks++;
+    _position = destination;
+    _seek = null;
+  }
 
   Future<void> _schedule() {
     if (_deferred) return Future<void>.value();
@@ -280,6 +310,22 @@ class PlaybackController extends ChangeNotifier {
           if (_loadedGeneration != generation) {
             await _release();
             if (_inactive || generation != _generation) continue;
+            if (_replacement case final pending?) {
+              final replaced = await pending;
+              if (_inactive || generation != _generation) continue;
+              _replacement = null;
+              if (!_wantPlaying) {
+                _settlePosition(_seek ?? _position);
+                _deferred = true;
+                _buffering = false;
+                break;
+              }
+              if (!replaced || audio.outputId.value == null) {
+                _settlePosition(_seek ?? _position);
+                _fail(PlaybackFailure.output);
+                break;
+              }
+            }
             final backend = await _create();
             _backend = backend;
             if (_inactive || generation != _generation) continue;
@@ -328,6 +374,7 @@ class PlaybackController extends ChangeNotifier {
             if (audio.output case final output?) await output.ready;
             if (_inactive || generation != _generation) continue;
             final options = audio.options;
+            _route.bind(options.effectiveId);
             await backend.configure(options);
             if (_inactive || generation != _generation) continue;
             if (_failure != null) break;
@@ -339,8 +386,7 @@ class PlaybackController extends ChangeNotifier {
             if (_inactive || generation != _generation) continue;
             if (_failure != null) break;
             if (revision == _seekRevision && _seek != null) {
-              _position = _clampPosition(start);
-              _seek = null;
+              _settlePosition(_clampPosition(start));
             }
             _loadedGeneration = generation;
             _updateReadyPhase();
@@ -356,8 +402,7 @@ class PlaybackController extends ChangeNotifier {
               // a fresh mixer on a parked file would leave it without a source.
               _appliedOptions = options;
             } else {
-              _seek ??= _position;
-              _seekRevision++;
+              _retainPosition();
               _generation++;
               continue;
             }
@@ -385,8 +430,7 @@ class PlaybackController extends ChangeNotifier {
             if (_failure != null) break;
             // Never start output at a superseded seek target.
             if (revision != _seekRevision) continue;
-            _position = destination;
-            _seek = null;
+            _settlePosition(destination);
             _updateReadyPhase();
           }
           if (_appliedPlaying != _wantPlaying) {
@@ -425,6 +469,7 @@ class PlaybackController extends ChangeNotifier {
       }
     } finally {
       if (!_inactive &&
+          !_deferred &&
           _failure == null &&
           _track != null &&
           (_loadedGeneration != _generation ||
@@ -510,6 +555,26 @@ class PlaybackController extends ChangeNotifier {
   }
 
   void _fail(PlaybackFailure failure) {
+    final canRecover =
+        failure == PlaybackFailure.output &&
+        !_completed &&
+        !_releaseFailed &&
+        _loadedGeneration == _generation;
+    final replacement = canRecover
+        ? _route.waitForReplacement(playing: _wantPlaying)
+        : null;
+    if (replacement != null) {
+      // Ignore the retired output's late events, including a spurious EOF.
+      // Keep pause and seek available while discovery catches up.
+      _replacement = replacement;
+      _generation++;
+      _retainPosition();
+      _phase = PlaybackPhase.paused;
+      _buffering = _wantPlaying;
+      _playing = false;
+      _notify();
+      return;
+    }
     _failure = failure;
     _phase = PlaybackPhase.failed;
     _wantPlaying = false;
@@ -520,10 +585,21 @@ class PlaybackController extends ChangeNotifier {
   }
 
   Future<void> _release() async {
-    await _dynamicsSubscription?.cancel();
+    final dynamics = _dynamicsSubscription;
+    final updates = _subscription;
     _dynamicsSubscription = null;
-    await _subscription?.cancel();
     _subscription = null;
+    try {
+      await Future.wait<void>([
+        if (dynamics != null) Future.sync(dynamics.cancel),
+        if (updates != null) Future.sync(updates.cancel),
+      ]);
+    } finally {
+      await _closeBackend();
+    }
+  }
+
+  Future<void> _closeBackend() async {
     try {
       await _backend?.close();
       _backend = null;
@@ -538,6 +614,8 @@ class PlaybackController extends ChangeNotifier {
   Future<void> retire() {
     if (_retirement case final retirement?) return retirement;
     _retiring = true;
+    _route.cancel();
+    _replacement = null;
     audio.removeListener(_audioChanged);
     _volumeSettings.flush();
     _phase = PlaybackPhase.closing;
@@ -549,9 +627,12 @@ class PlaybackController extends ChangeNotifier {
 
   Future<void> _retire() async {
     try {
-      await audio.retire();
-      await _work;
-      await _release();
+      try {
+        await audio.retire();
+      } finally {
+        await _work;
+        await _release();
+      }
     } catch (_) {
       _retirement = null;
       rethrow;

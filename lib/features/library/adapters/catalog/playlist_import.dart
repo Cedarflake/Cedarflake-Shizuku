@@ -8,12 +8,27 @@ import '../../../../audio/local_file_access.dart';
 import '../../../../audio/local_file_key.dart';
 import '../../application/library_failure.dart';
 import '../../domain/personal_library.dart';
+import 'catalog_file.dart';
 import 'catalog_job.dart';
 import 'library_schema.dart';
 import '../files/local_playlist.dart';
 import 'personal_catalog.dart';
+import 'source_catalog.dart';
 
-typedef _Moves = Map<int, ({Row song, String path})>;
+class _Moves {
+  final verified = <int, ({Row song, String path})>{};
+  final reused = <int, ({Row song, String path, CatalogFile file})>{};
+
+  // A playlist can arrive before a watcher. Keep file associations provisional
+  // until the membership commits, and never retire a key for a skipped file.
+  void record(String path, CatalogFile file, FileMatch match) {
+    if (match.moved case final song?) {
+      verified.putIfAbsent(song['id'] as int, () => (song: song, path: path));
+    } else if (match.reused case final song?) {
+      reused[song['id'] as int] = (song: song, path: path, file: file);
+    }
+  }
+}
 
 String? playlistFileKey(String path) {
   final local = localAudioEntry(path);
@@ -32,13 +47,17 @@ extension PlaylistImportJob on CatalogJob {
     try {
       if (!isLocalReadablePath(path)) throw LibraryFailure.unavailable;
       final moves = _Moves();
-      if (_lookup(path) == null) _findMove(path, moves);
+      final snapshot = CatalogFile.read(path);
+      if (_lookup(path) == null) {
+        moves.record(path, snapshot, catalog.matchFile(snapshot));
+      }
       // Unlike a playlist slot, a new like must have a readable, playable file.
       final commit = await inspector.prepare(
         null,
         path,
         force: true,
         requirePlayable: true,
+        snapshot: snapshot,
       );
       if (stopped() || commit == null) throw LibraryFailure.stopped;
       return await _commit(moves, (personal) {
@@ -70,7 +89,7 @@ extension PlaylistImportJob on CatalogJob {
     final db = catalog.db;
     final lookup = db.prepare('SELECT id,file_key FROM tracks WHERE id=?');
     final moves = _Moves();
-    final staged = <String, String?>{};
+    final staged = <String, CatalogFile>{};
     final tracks = <int>[];
     try {
       for (final (index, song) in change.songs.indexed) {
@@ -89,12 +108,13 @@ extension PlaylistImportJob on CatalogJob {
           row = _lookup(path);
           if (row == null) {
             if (!isLocalReadablePath(path)) throw LibraryFailure.unavailable;
-            final key = localFileKey(path);
+            final snapshot = CatalogFile.read(path);
+            final key = snapshot.key;
             if (expected != null && key != expected) {
               throw LibraryFailure.changed;
             }
-            staged[path] = key;
-            row = await _stage(path, moves, requirePlayable: true);
+            staged[path] = snapshot;
+            row = await _stage(path, snapshot, moves, requirePlayable: true);
             if (row == null || row['file_key'] != key) {
               throw LibraryFailure.changed;
             }
@@ -111,7 +131,7 @@ extension PlaylistImportJob on CatalogJob {
         if (i % 32 == 0) await Future<void>.delayed(Duration.zero);
         if (stopped()) throw LibraryFailure.stopped;
         if (!isLocalReadablePath(file.key) ||
-            localFileKey(file.key) != file.value) {
+            !file.value.unchangedAt(file.key)) {
           throw LibraryFailure.changed;
         }
       }
@@ -146,8 +166,7 @@ extension PlaylistImportJob on CatalogJob {
     try {
       final input = readPlaylist(file);
       var skipped = input.skipped, missing = 0, duplicates = input.duplicates;
-      final members = PlaylistMembership();
-      final tracks = <int>[];
+      final selected = <({int id, String? key, bool absent})>[];
       final moves = _Moves();
       for (final (index, path) in input.paths.indexed) {
         if (index % 32 == 0) await Future<void>.delayed(Duration.zero);
@@ -157,13 +176,24 @@ extension PlaylistImportJob on CatalogJob {
           skipped++;
           continue;
         }
-        final id = row['id'] as int;
-        if (!members.add(id, row['file_key'] as String?)) {
+        selected.add((
+          id: row['id'] as int,
+          key: row['file_key'] as String?,
+          absent: row['absent'] == 1,
+        ));
+      }
+      // A later path may reveal that an earlier, missing song's inode has
+      // been reused. Apply that evidence before deciding which entries repeat.
+      final members = PlaylistMembership();
+      final tracks = <int>[];
+      for (final song in selected) {
+        final retired = moves.reused.containsKey(song.id);
+        if (!members.add(song.id, retired ? null : song.key)) {
           duplicates++;
           continue;
         }
-        tracks.add(id);
-        if (row['absent'] == 1) missing++;
+        tracks.add(song.id);
+        if (song.absent || retired) missing++;
       }
       if (stopped()) throw LibraryFailure.stopped;
       if (tracks.isEmpty && skipped > 0) throw LibraryFailure.inspection;
@@ -197,11 +227,11 @@ extension PlaylistImportJob on CatalogJob {
 
   Future<int> _commit(_Moves moves, int Function(PersonalCatalog) save) async {
     final db = catalog.db;
-    final sources = moves.isEmpty
+    final sources = moves.verified.isEmpty
         ? const <Row>[]
         : db.select('SELECT id,path FROM sources');
     final owners = <String, int?>{};
-    for (final (i, move) in moves.values.indexed) {
+    for (final (i, move) in moves.verified.values.indexed) {
       if (i % 32 == 0) await Future<void>.delayed(Duration.zero);
       if (stopped()) throw LibraryFailure.stopped;
       owners.putIfAbsent(
@@ -214,15 +244,27 @@ extension PlaylistImportJob on CatalogJob {
                     .firstOrNull?['id']
                 as int?,
       );
-      if (!isLocalPathAbsent(move.song['path'] as String) ||
+      if (!confirmedAbsent(move.song['path'] as String) ||
           !isLocalReadablePath(move.path) ||
-          localFileKey(move.path) != move.song['file_key']) {
+          !CatalogFile.read(move.path).confirmsMove(move.song)) {
+        throw LibraryFailure.changed;
+      }
+    }
+    for (final (i, replacement) in moves.reused.values.indexed) {
+      if (i % 32 == 0) await Future<void>.delayed(Duration.zero);
+      if (stopped()) throw LibraryFailure.stopped;
+      if (!confirmedAbsent(replacement.song['path'] as String) ||
+          !isLocalReadablePath(replacement.path) ||
+          !replacement.file.unchangedAt(replacement.path)) {
         throw LibraryFailure.changed;
       }
     }
     late final int result;
     catalogTransaction(db, () {
-      for (final move in moves.values) {
+      for (final replacement in moves.reused.values) {
+        catalog.retireFileKey(replacement.song);
+      }
+      for (final move in moves.verified.values) {
         catalog.adoptMove(owners[p.dirname(move.path)], move.path, move.song);
       }
       result = save(PersonalCatalog(db));
@@ -237,7 +279,7 @@ extension PlaylistImportJob on CatalogJob {
     final db = catalog.db;
     final rows = db.select(
       '''
-      SELECT id,path,missing,modified,size FROM tracks
+      SELECT id,path,missing,modified,size,file_key,birth_ns,modified_ns FROM tracks
       WHERE source_id IS NULL AND id>? ORDER BY id LIMIT 128
     ''',
       [cursor],
@@ -250,22 +292,23 @@ extension PlaylistImportJob on CatalogJob {
         final path = row['path'] as String;
         cursor = row['id'] as int;
         try {
-          if (isLocalReadablePath(path)) {
-            final file = await File(path).stat();
-            if (file.type == FileSystemEntityType.file) {
-              if (row['missing'] == 0 &&
-                  row['size'] == file.size &&
-                  row['modified'] == file.modified.millisecondsSinceEpoch) {
-                continue;
-              }
-              final commit = await inspector.prepare(null, path, force: true);
-              if (stopped()) return cursor;
-              if (commit != null) {
-                catalogTransaction(db, commit);
-                changed = true;
-              }
+          if (isLocalReadablePath(path) && await File(path).exists()) {
+            final file = CatalogFile.read(path);
+            if (row['missing'] == 0 && file.matches(row)) {
               continue;
             }
+            final commit = await inspector.prepare(
+              null,
+              path,
+              force: true,
+              snapshot: file,
+            );
+            if (stopped()) return cursor;
+            if (commit != null) {
+              catalogTransaction(db, commit);
+              changed = true;
+            }
+            continue;
           }
         } on FileSystemException {
           // Offline media keeps its identity and membership.
@@ -300,32 +343,32 @@ extension PlaylistImportJob on CatalogJob {
       )
       .firstOrNull;
 
-  Row? _findMove(String path, _Moves moves) {
-    // Personal collections can beat the folder watcher to a rename. Rebind
-    // the old token only when the new membership commits.
-    final old = catalog.movedSong(localFileKey(path));
-    if (old != null) {
-      moves.putIfAbsent(old['id'] as int, () => (song: old, path: path));
-    }
-    return old;
-  }
-
   Future<Row?> _stage(
     String path,
+    CatalogFile snapshot,
     _Moves moves, {
     bool requirePlayable = false,
   }) async {
-    final old = _findMove(path, moves);
-    if (old != null) return old;
+    final match = catalog.matchFile(snapshot);
+    if (match.moved case final old?) {
+      if (requirePlayable && old['absent'] == 1) {
+        throw LibraryFailure.inspection;
+      }
+      moves.record(path, snapshot, match);
+      return old;
+    }
     final commit = await inspector.prepare(
       null,
       path,
       force: true,
       requirePlayable: requirePlayable,
+      snapshot: snapshot,
     );
     if (stopped()) throw LibraryFailure.stopped;
     if (commit != null) catalogTransaction(catalog.db, commit);
-    return _lookup(path);
+    final row = _lookup(path);
+    if (row != null) moves.record(path, snapshot, match);
+    return row;
   }
 
   Future<Row?> _resolve(String path, _Moves moves) async {
@@ -334,7 +377,7 @@ extension PlaylistImportJob on CatalogJob {
     if (existing != null) return existing;
     try {
       if (isLocalReadablePath(path) && await File(path).exists()) {
-        return await _stage(path, moves);
+        return await _stage(path, CatalogFile.read(path), moves);
       }
     } on FileSystemException {
       // Keep the playlist slot so a detached drive can be reconnected.

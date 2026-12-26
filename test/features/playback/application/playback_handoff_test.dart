@@ -57,6 +57,46 @@ void main() {
     },
   );
 
+  test(
+    'rerouting the output keeps the latest manual crossfade destination',
+    () async {
+      const c = PlaybackTrack(path: 'other.wav', title: 'C');
+      const one = (id: 'one', name: 'First', isBluetoothHeadset: false);
+      const two = (id: 'two', name: 'Second', isBluetoothHeadset: false);
+      final source = FakeOutputDevices();
+      final devices = [_Mixed(), _Mixed()];
+      var opened = 0;
+      final player = PlaybackController(
+        () async => devices[opened++],
+        devices: source,
+      );
+      final session = PlaybackSession(player);
+      addTearDown(() async {
+        await session.retire();
+        session.dispose();
+        player.dispose();
+        await source.events.close();
+      });
+      source.events.add((defaultId: one.id, devices: [one]));
+      player.audio.setCrossfade(enabled: true);
+      await session.playCollection(() async => [a, b, c], selected: a);
+      await player.seek(const Duration(seconds: 10));
+      await session.next();
+      await session.next();
+      expect(devices.first.pending?.track, c);
+      devices.first.events.add(
+        const PlaybackUpdate(failure: PlaybackFailure.output),
+      );
+      source.events.add((defaultId: two.id, devices: [two]));
+      await Future<void>.delayed(Duration.zero);
+      expect(devices.last.seeks, [const Duration(seconds: 10)]);
+      expect(devices.last.pending?.track, c);
+      devices.last.advance();
+      expect(session.currentIndex, 2);
+      expect(player.snapshot.track, c);
+    },
+  );
+
   group('mixed handoff', () {
     const c = PlaybackTrack(path: 'other.wav', title: 'C');
     late _Mixed output;
@@ -94,6 +134,44 @@ void main() {
       output.advance();
       expect(player.snapshot.track, a);
       expect(session.canPrevious, isFalse);
+    });
+
+    test(
+      'clearing a replacement preserves the detached audible song',
+      () async {
+        await session.playCollection(
+          () async => [a, b, c],
+          selected: a,
+          origin: 'First',
+        );
+        await session.playCollection(
+          () async => [b, c],
+          selected: b,
+          origin: 'Second',
+        );
+        final stale = output.pending!;
+        expect(session.checkpoint(), isNull);
+        session.clear();
+        output.events.add(PlaybackUpdate(advanced: stale));
+        final saved = session.checkpoint()!;
+        expect(saved.order.entries, isEmpty);
+        expect(saved.cursor.active?.track, a);
+        expect(saved.cursor.origin, 'First');
+        expect(session.canNext, isFalse);
+        await session.playTrack(b);
+        output.advance();
+        session.clear();
+        expect(session.checkpoint()!.cursor.active?.track, b);
+      },
+    );
+
+    test('a cleared replacement never saves an external audition', () async {
+      await session.playTrack(c, temporary: true);
+      await session.playCollection(() async => [a, b], selected: a);
+      await session.playTrack(b);
+      session.remove(session.snapshot.entries.single.id);
+      expect(player.snapshot.track, c);
+      expect(session.checkpoint(), isNull);
     });
 
     test('only the audible queue position is eligible for recovery', () async {

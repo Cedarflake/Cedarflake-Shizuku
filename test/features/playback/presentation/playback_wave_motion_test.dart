@@ -6,6 +6,23 @@ import 'package:cedarflake_shizuku/features/playback/presentation/motion/playbac
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('equal media time moves the wave equally at 30, 60 and 120 Hz', () {
+    double distance(int fps, double rate) {
+      final wave = PlaybackWaveMotion();
+      for (var i = 0; i < fps; i++) {
+        wave.advance(seconds: rate / fps);
+      }
+      return wave.state.distance;
+    }
+
+    final baseline = distance(60, 1);
+    for (final fps in [30, 60, 120]) {
+      for (final rate in [0.5, 1.0, 1.5, 2.0]) {
+        expect(distance(fps, rate), closeTo(baseline * rate, 1e-6));
+      }
+    }
+  });
+
   test('peak selection and perceived impact weight bass differently', () {
     const treble = PlaybackAccent(strength: 1, low: 0, confidence: 1);
     const bass = PlaybackAccent(strength: 0.7, low: 1, confidence: 1);

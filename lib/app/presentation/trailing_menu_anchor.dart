@@ -5,12 +5,12 @@ class TrailingMenuAnchor extends StatelessWidget {
   const TrailingMenuAnchor({
     required this.builder,
     required this.menuChildren,
+    required this.semanticLabel,
     this.controller,
     this.childFocusNode,
     this.gap = 0,
     this.endPadding = 0,
     this.reservedPadding,
-    this.semanticLabel,
     this.style,
     this.onOpen,
     this.onClose,
@@ -24,7 +24,7 @@ class TrailingMenuAnchor extends StatelessWidget {
   final double gap;
   final double endPadding;
   final EdgeInsetsGeometry? reservedPadding;
-  final String? semanticLabel;
+  final String semanticLabel;
   final MenuStyle? style;
   final VoidCallback? onOpen;
   final VoidCallback? onClose;
@@ -59,7 +59,19 @@ class TrailingMenuAnchor extends StatelessWidget {
         ],
         builder: (_, menu, child) => Directionality(
           textDirection: direction,
-          child: Builder(builder: (context) => builder(context, menu, child)),
+          // Hovering the trigger again must not give its tooltip the menu's
+          // first Escape. Keep the name available while the hint is hidden.
+          child: MergeSemantics(
+            child: Semantics(
+              tooltip: menu.isOpen ? semanticLabel : null,
+              child: TooltipVisibility(
+                visible: !menu.isOpen && TooltipVisibility.of(context),
+                child: Builder(
+                  builder: (context) => builder(context, menu, child),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

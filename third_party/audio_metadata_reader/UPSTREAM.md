@@ -19,6 +19,12 @@ The local source modifications are:
 - Apply the same cumulative budget to byte-at-a-time MPEG scanning.
 - Reject seeks and skips outside the file. Skipped audio bytes do not consume allocation budget.
 
+`lib/src/parsers/tags/id3v2.dart` and `lib/src/metadata/mp3_metadata.dart`:
+
+- Read the [USLT descriptor](https://id3.org/id3v2.4.0-frames) and text on their
+  encoding boundaries. Preserve the descriptor for lyric edits. An undecodable
+  frame stays opaque and cannot be overwritten by the editor.
+
 `lib/src/parsers/containers/mp3.dart`:
 
 - Read consecutive ID3 headers through the shared Buffer budget and stop after 128 leading tags.

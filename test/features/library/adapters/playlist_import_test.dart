@@ -22,6 +22,28 @@ void main() {
   PlaylistSong external(File song) =>
       (id: null, path: song.path, expectedFileKey: null);
 
+  test('two new hard links cannot claim a missing favorite or duplicate a playlist entry', () async {
+    final original = await File(p.join(files.music.path, 'original.wav'))
+        .writeAsBytes(shortWav());
+    final first = (await files.scan(library)).tracks.single;
+    await library.changeCollection(SetFavorites([first.id], save: true));
+    final moved = await original.rename(p.join(files.music.path, 'moved.wav'));
+    final alias = p.join(files.music.path, 'alias.wav');
+    final result = await Process.run('ln', [moved.path, alias]);
+    expect(result.exitCode, 0, reason: result.stderr.toString());
+
+    final scan = await files.scan(library);
+    expect(scan.tracks, hasLength(3));
+    expect(scan.tracks.singleWhere((t) => t.missing).id, first.id);
+    expect(scan.personal.liked, {first.id});
+    final input = await File(p.join(files.scratch.path, 'links.m3u8'))
+        .writeAsString([original.path, moved.path, alias].join('\n'));
+    final imported = await library.importPlaylist(input.path);
+    expect(imported.added, 2);
+    expect(imported.unavailable, 1);
+    expect(imported.duplicates, 1);
+  }, skip: Platform.isWindows);
+
   test(
     'case-sensitive volumes keep distinct tracks and ignore symbolic links',
     () async {

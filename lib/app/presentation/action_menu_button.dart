@@ -34,6 +34,7 @@ class _ActionMenuButtonState extends State<ActionMenuButton> {
     child: Align(
       child: TrailingMenuAnchor(
         key: widget.anchorKey,
+        semanticLabel: widget.tooltip,
         gap: 4,
         childFocusNode: _focus,
         controller: widget.controller,

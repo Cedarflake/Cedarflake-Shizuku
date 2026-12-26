@@ -4,6 +4,7 @@ import 'package:cedarflake_shizuku/audio/artwork_preview.dart';
 import 'package:cedarflake_shizuku/features/library/adapters/scanning/library_artwork_cache.dart';
 import 'package:cedarflake_shizuku/features/library/adapters/catalog/sqlite_library_gateway.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
@@ -150,15 +151,15 @@ void main() {
             : files.music;
         final song = await File('test/fixtures/audio_metadata/tagged.flac')
             .copy(p.join(root.path, '星の航路.flac'));
-        final stat = await song.stat();
+        final cover = await File('test/fixtures/audio_metadata/cover.png')
+            .readAsBytes();
+        final digest = sha256.convert(
+          createArtworkPreview(cover, 'image/png')!,
+        );
         final library = await SqliteLibraryGateway.open(files.catalog);
         try {
           final occupied = Directory(
-            p.join(
-              files.catalog,
-              'artwork',
-              '1-${stat.modified.millisecondsSinceEpoch}-${stat.size}.cover.tmp',
-            ),
+            p.join(files.catalog, 'artwork', '1-$digest.cover.tmp'),
           );
           await occupied.create();
           await library.importFolder(root.path);

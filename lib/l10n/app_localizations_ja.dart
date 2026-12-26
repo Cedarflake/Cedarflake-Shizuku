@@ -175,6 +175,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get outputDisconnected => '切断済み';
 
   @override
+  String get outputUnidentified => 'システムの出力先を特定できません。波形を調整するにはデバイスを選択してください。';
+
+  @override
   String outputFallback(String name) {
     return '一時的にシステム既定を使用中 · $name';
   }

@@ -208,6 +208,27 @@ bool pruneUnreferenced(Database db) {
   return db.updatedRows > 0;
 }
 
+// Older v6 readers name their columns explicitly. Leave new evidence nullable
+// so reopening an existing catalog does not guess identities from current disk.
+void _installFileEvidence(Database db) {
+  for (final table in ['tracks', 'issues']) {
+    final columns = db
+        .select('PRAGMA table_info($table)')
+        .map((r) => r['name'])
+        .toSet();
+    for (final column in [
+      'birth_ns',
+      'modified_ns',
+      if (table == 'issues') 'file_key',
+    ]) {
+      if (!columns.contains(column)) {
+        final type = column == 'file_key' ? 'TEXT' : 'INTEGER';
+        db.execute('ALTER TABLE $table ADD COLUMN $column $type');
+      }
+    }
+  }
+}
+
 Database openLibraryDatabase(String path) {
   final db = sqlite3.open(path);
   try {
@@ -223,6 +244,7 @@ Database openLibraryDatabase(String path) {
       ensureSongIdentities(db);
       ensurePlaybackTables(db);
       if (version < 6) _installCollections(db);
+      _installFileEvidence(db);
       pruneUnreferenced(db);
       db.execute(
         "UPDATE sources SET state='interrupted' WHERE state='scanning'",
