@@ -38,6 +38,7 @@ try {
     }
     $mixed = Get-ShizukuQualityScope @($test, 'lib/features/playback/presentation/pages/mini_player.dart')
     if ($mixed.Tests -cnotcontains $test -or $mixed.Tests -cnotcontains 'test/app' -or
+        $mixed.Tests -cnotcontains 'test/architecture' -or
         $mixed.Tests -cnotcontains 'test/features/playback/presentation') {
         throw 'Presentation checks must keep additional changed suites'
     }
