@@ -7,8 +7,8 @@ import 'package:mpv_audio_kit/mpv_audio_kit.dart' show ReplayGain;
 import 'package:mpv_audio_kit/pcm_reader.dart';
 
 import '../../../../audio/ima_wave.dart';
-import '../../../../audio/local_file_access.dart';
 import '../../domain/playback_state.dart';
+import '../files/local_playback_file.dart';
 
 const mixRate = 48000;
 int mixFrames(Duration d) => (d.inMicroseconds * mixRate / 1000000).round();
@@ -31,21 +31,14 @@ final class MixInput {
   final int token;
   final PlaybackTrack track;
   String get path => track.path;
-  late final (DateTime, int) _source;
+  late final PlaybackFileStamp _source;
   late final bool _imaWave;
   ReplayGain _gain;
   int cursor;
   late PcmReader _decoder;
 
-  (DateTime, int) _stamp() {
-    if (isLocalReadablePath(path)) {
-      final file = FileStat.statSync(path);
-      if (file.type == FileSystemEntityType.file) {
-        return (file.modified, file.size);
-      }
-    }
-    throw const FileSystemException('Audio file unavailable');
-  }
+  PlaybackFileStamp _stamp() =>
+      inspectPlaybackFile(path, expectedKey: track.identity?.fileKey);
 
   PcmReader _open() => PcmReader(
     path,
@@ -77,6 +70,8 @@ final class MixInput {
     try {
       if (_stamp() != _source) return;
     } on FileSystemException {
+      return;
+    } on FormatException {
       return;
     }
     close();

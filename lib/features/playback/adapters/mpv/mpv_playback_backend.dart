@@ -3,12 +3,12 @@ import 'dart:io';
 
 import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
 
-import '../../../../audio/ima_wave.dart';
 import '../../application/audio/playback_audio.dart';
 import '../../application/ports/playback_backend.dart';
 import '../../domain/playback_dynamics.dart';
 import '../../domain/playback_state.dart';
 import '../files/local_audio_resources.dart';
+import '../files/local_playback_file.dart';
 import '../mix/mpv_mix_stream.dart';
 import 'mpv_audio_processing.dart';
 import 'mpv_playback_dynamics.dart';
@@ -218,10 +218,6 @@ class MpvPlaybackBackend
     PlaybackTrack track, {
     Duration start = Duration.zero,
   }) async {
-    final path = track.path;
-    if (!await File(path).exists()) {
-      throw const PlaybackBackendException(PlaybackFailure.missingFile);
-    }
     _activeTrack = track;
     if (_mix case final mix?) {
       await _command(() async {
@@ -235,7 +231,17 @@ class MpvPlaybackBackend
     await _command(() async {
       await _player.initialized;
       await _player.setRawProperty('audio-fallback-to-null', 'no');
-      final uri = await localPlaybackUri(path);
+      final String uri;
+      try {
+        uri = await localPlaybackUri(
+          track.path,
+          expectedKey: track.identity?.fileKey,
+        );
+      } on FileSystemException {
+        throw const PlaybackBackendException(PlaybackFailure.missingFile);
+      } on FormatException {
+        throw const PlaybackBackendException(PlaybackFailure.invalidMedia);
+      }
       if (_closing || !canOpenAudio()) {
         throw const PlaybackBackendException(PlaybackFailure.unavailable);
       }

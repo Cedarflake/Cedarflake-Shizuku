@@ -11,7 +11,8 @@ void main() {
   late File audio;
   const reader = LocalListeningDetailsReader();
   setUp(() {
-    directory = Directory.systemTemp.createTempSync('shizuku_listening_');
+    final temp = Directory.systemTemp.createTempSync('shizuku_listening_');
+    directory = Directory(temp.resolveSymbolicLinksSync());
     audio = File('test/fixtures/audio_metadata/tagged.flac')
         .copySync(p.join(directory.path, '音楽.flac'));
   });
