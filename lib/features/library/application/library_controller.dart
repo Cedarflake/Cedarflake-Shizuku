@@ -6,71 +6,71 @@ import '../../../audio/song_identity.dart';
 import '../domain/library_snapshot.dart';
 import '../domain/personal_library.dart';
 import '../domain/personal_lists.dart';
+import '../../tags/application/tag_edit_controller.dart';
 import '../../tags/application/tag_store.dart';
+import 'library_collections.dart';
+import 'library_media.dart';
 import 'personal_files.dart';
 import 'collection_store.dart';
 import 'library_activity.dart';
+import 'library_failure.dart';
 import 'library_gateway.dart';
+import 'library_read_model.dart';
+
+typedef _PlaylistImport = ({
+  Future<PlaylistImport> result,
+  Future<void> Function() stop,
+});
 
 enum SourceCleanup { missing, unplayable }
 
-class LibraryController extends ChangeNotifier {
-  LibraryController(this._open, {this.files});
-  final PersonalFiles? files;
+class LibraryController extends ChangeNotifier implements LibraryReadModel {
+  LibraryController(this._open, {this._files});
+
+  final PersonalFiles? _files;
+  late final collections = LibraryCollections(this, () => _collectionStore);
+  late final LibraryMedia? media = _files == null
+      ? null
+      : LibraryMedia(this, _files);
   PersonalLists? _personal;
+  @override
   PersonalLists get lists => _personal ??= PersonalLists(_snapshot);
   final Future<LibraryGateway> Function() _open;
   final _activity = LibraryActivity();
   LibraryGateway? _gateway;
+  _PlaylistImport? _playlistImport;
 
-  TagStore? get tagStore {
+  TagEditing? get tags {
     final gateway = _gateway;
     if (gateway is! TagStore || blocked || isRetiring) return null;
-    return gateway as TagStore;
+    return TagEditing(gateway as TagStore);
   }
 
-  CollectionStore get collections {
+  CollectionStore? get _collectionStore {
     final gateway = _gateway;
-    if (gateway is! CollectionStore || blocked || _retiring || _disposed) {
-      throw LibraryFailure.unavailable;
+    if (gateway is! CollectionStore || blocked || isRetiring) {
+      return null;
     }
     return gateway as CollectionStore;
   }
 
+  bool get canImportPlaylist =>
+      canMutate && _files != null && _collectionStore != null;
+
   StreamSubscription<void>? _subscription;
   LibrarySnapshot _snapshot = const LibrarySnapshot();
+  @override
   LibrarySnapshot get snapshot => _snapshot;
   Map<int, TrackSummary>? _byId;
   Map<String, TrackSummary>? _byPath;
+  @override
   TrackSummary? trackById(int id) =>
       (_byId ??= {for (final track in snapshot.tracks) track.id: track})[id];
+  @override
   TrackSummary? trackByPath(String path) => (_byPath ??= {
     for (final track in snapshot.tracks)
       SongIdentity.pathKey(track.path): track,
   })[SongIdentity.pathKey(path)];
-
-  /// A playing file can outlive its catalog ID when its last personal
-  /// reference is removed. Never transfer a favorite to a replaced file.
-  ({bool liked, CollectionChange? change}) favoriteForSong(
-    int? id,
-    String path,
-    SongIdentity? identity,
-  ) {
-    final original = id == null ? null : trackById(id);
-    final track = original ?? trackByPath(path);
-    final replaced = identity?.replacedBy(track?.identity?.fileKey) ?? false;
-    final liked =
-        track != null &&
-        !replaced &&
-        snapshot.personal.liked.contains(track.id);
-    if (replaced || blocked || isRetiring || loading) {
-      return (liked: liked, change: null);
-    }
-    final change = track == null
-        ? FavoriteFile(path, expectedFileKey: identity?.fileKey)
-        : SetFavorites([track.id], save: !liked);
-    return (liked: liked, change: change);
-  }
 
   bool _disposed = false;
   bool _retiring = false;
@@ -80,13 +80,16 @@ class LibraryController extends ChangeNotifier {
   Future<void>? _retirement;
 
   LibraryFailure? get failure => _activity.failure;
+  @override
   bool get blocked => switch (failure) {
     LibraryFailure.storage ||
     LibraryFailure.inUse ||
     LibraryFailure.schema => true,
     _ => false,
   };
+  @override
   bool get loading => _loading;
+  @override
   bool get isRetiring => _retiring;
   bool get stopping => _activity.stopping;
   bool get importing => _activity.work == LibraryWork.importing;
@@ -98,7 +101,7 @@ class LibraryController extends ChangeNotifier {
       _gateway != null &&
       _activity.work == LibraryWork.idle;
   bool get canMutate => isReady && !snapshot.scanning && !stopping;
-  ScanProgress? get progress => _retiring ? null : _activity.progress;
+  LibraryProgress? get progress => _retiring ? null : _activity.progress;
   bool get dismissResult =>
       _retiring ||
       progress != null ||
@@ -233,6 +236,34 @@ class LibraryController extends ChangeNotifier {
     }
   }
 
+  Future<void> importPlaylist() async {
+    final store = _collectionStore;
+    final files = _files;
+    if (!canMutate || files == null || store == null) return;
+    _activity.begin(LibraryWork.choosingPlaylist);
+    _notify();
+    try {
+      final path = await files.choosePlaylist();
+      if (path == null || isRetiring || !identical(store, _collectionStore)) {
+        return;
+      }
+      _activity.work = LibraryWork.importingPlaylist;
+      final operation = store.importPlaylist(path);
+      _playlistImport = (result: operation, stop: store.stopPlaylistImport);
+      _notify();
+      final result = await operation;
+      if (!isRetiring) _activity.imported(result);
+    } catch (error) {
+      if (!isRetiring && error != LibraryFailure.stopped) {
+        _activity.importFailed(LibraryFailure.from(error));
+      }
+    } finally {
+      _playlistImport = null;
+      _activity.stopping = false;
+      _finish();
+    }
+  }
+
   Future<void> importFolder(String path) => _write(
     LibraryWork.importing,
     (gateway) => gateway.importFolder(path),
@@ -359,6 +390,19 @@ class LibraryController extends ChangeNotifier {
     if (stopping || _disposed || _retiring || progress == null) return;
     _activity.stopping = true;
     _notify();
+    if (_playlistImport case final current?) {
+      // Only the import result settles the job. The stop acknowledgement
+      // can arrive before or after it, even after a later command started.
+      try {
+        await current.stop();
+      } catch (_) {
+        if (identical(current.result, _playlistImport?.result)) {
+          _activity.stopping = false;
+          _notify();
+        }
+      }
+      return;
+    }
     try {
       await _gateway?.stop();
       await refresh();

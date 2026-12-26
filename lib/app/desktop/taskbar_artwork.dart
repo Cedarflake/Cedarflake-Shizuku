@@ -7,8 +7,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../audio/artwork_preview.dart';
 import '../../audio/local_exchange.dart';
-import '../../features/library/adapters/library_artwork_preview.dart';
 
 enum TaskbarIcon {
   previous(Symbols.skip_previous_rounded),
@@ -86,9 +86,7 @@ typedef TaskbarCover = ({String? path, Uint8List? embedded});
 Future<String?> taskbarCover(TaskbarCover source) => Isolate.run(() {
   if (source.path case final path?) {
     try {
-      return base64Encode(
-        readLocalBytes(path, limit: libraryArtworkPreviewMaxBytes),
-      );
+      return base64Encode(readLocalBytes(path, limit: artworkPreviewMaxBytes));
     } on FileSystemException {
       // A cache entry may have been evicted since the track was queued.
     } on FormatException {
@@ -97,7 +95,7 @@ Future<String?> taskbarCover(TaskbarCover source) => Isolate.run(() {
   }
   final bytes = source.embedded;
   if (bytes == null || bytes.isEmpty) return null;
-  final preview = createLibraryArtworkPreview(
+  final preview = createArtworkPreview(
     bytes,
     bytes.first == 0x89 ? 'image/png' : 'image/jpeg',
   );

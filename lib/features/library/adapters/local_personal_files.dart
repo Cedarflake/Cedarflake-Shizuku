@@ -4,10 +4,10 @@ import 'dart:typed_data';
 import 'package:file_selector/file_selector.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../audio/artwork_preview.dart';
 import '../../../audio/local_exchange.dart';
 import '../application/personal_files.dart';
 import '../domain/library_snapshot.dart';
-import 'library_artwork_preview.dart';
 import 'local_playlist.dart';
 import 'local_song_file_reader.dart';
 
@@ -62,7 +62,7 @@ class LocalPersonalFiles implements PersonalFiles {
     final path = file.path;
     return Isolate.run(() {
       final bytes = readLocalBytes(path, limit: 8 * 1024 * 1024);
-      if (createLibraryArtworkPreview(
+      if (createArtworkPreview(
             bytes,
             bytes.firstOrNull == 0x89 ? 'image/png' : 'image/jpeg',
           ) ==
@@ -84,7 +84,7 @@ class LocalPersonalFiles implements PersonalFiles {
     final preview = track.artworkPath;
     if (preview == null) throw const FormatException('Artwork unavailable');
     return Isolate.run(
-      () => readLocalBytes(preview, limit: libraryArtworkPreviewMaxBytes),
+      () => readLocalBytes(preview, limit: artworkPreviewMaxBytes),
     );
   }
 

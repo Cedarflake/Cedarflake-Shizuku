@@ -137,9 +137,7 @@ class SongSelectionState extends State<SongSelection> {
     final actions = SongActions.of(context);
     final songs = selected;
     final complete = songs.length == widget.tracks.length;
-    final liked = songs.every(
-      (track) => actions.library.snapshot.personal.liked.contains(track.id),
-    );
+    final liked = actions.library.collections.saved(songs);
     final s = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;

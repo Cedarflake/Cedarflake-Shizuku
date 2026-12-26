@@ -14,6 +14,7 @@ import '../../tags/application/tag_store.dart';
 import '../../tags/domain/song_tags.dart';
 import '../../tags/domain/tag_update.dart';
 import '../application/collection_store.dart';
+import '../application/library_failure.dart';
 import '../application/library_gateway.dart';
 import '../domain/personal_library.dart';
 import '../domain/library_snapshot.dart';
@@ -196,8 +197,15 @@ class SqliteLibraryGateway
       _call(ReadPlaylistCover(id, revision));
 
   @override
+  Future<String?> playlistFileKey(String path) =>
+      _call(ReadPlaylistFileKey(path));
+
+  @override
   Future<PlaylistImport> importPlaylist(String path) =>
       _call(ImportPlaylist(path));
+
+  @override
+  Future<void> stopPlaylistImport() => _call(CatalogControl.stopPlaylistImport);
 
   @override
   Stream<void> get changes => _changes.stream;

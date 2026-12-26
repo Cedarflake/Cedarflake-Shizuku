@@ -30,7 +30,7 @@ class AppBrowser extends StatefulWidget {
     required this.selectFolder,
     this.playCollection,
     this.playingSong,
-    this.sortStore,
+    this.createBrowser,
     this.session,
     this.enqueue,
     this.supportingPanel,
@@ -46,7 +46,7 @@ class AppBrowser extends StatefulWidget {
   final ThemeController? theme;
   final Future<String?> Function() selectFolder;
   final ValueChanged<LibrarySelection>? playCollection;
-  final LibrarySortStore? sortStore;
+  final LibraryBrowserFactory? createBrowser;
   final Widget? footer;
   final Widget? supportingPanel;
   final VoidCallback? onCloseSupportingPanel;
@@ -95,10 +95,9 @@ class _AppBrowserState extends State<AppBrowser>
   bool _picking = false;
   final _importFocus = FocusNode();
   final _menuFocus = FocusNode();
-  late final LibraryBrowser _browser = LibraryBrowser(
-    widget.library,
-    widget.sortStore,
-  );
+  late final _browser =
+      widget.createBrowser?.call(widget.library) ??
+      LibraryBrowser(widget.library, null);
   late final _search = TextEditingController()..addListener(_updateSearch);
 
   late AppNavigationLayout _navigation;
@@ -316,7 +315,7 @@ class _AppBrowserState extends State<AppBrowser>
     play: widget.playCollection,
     enqueue: widget.enqueue,
     addToPlaylist: choosePlaylist,
-    edit: widget.library.tagStore == null ? null : SongInformation.editSelected,
+    edit: widget.library.tags == null ? null : SongInformation.editSelected,
     child: ListenableBuilder(
       listenable: _browser,
       child: LibraryPage(

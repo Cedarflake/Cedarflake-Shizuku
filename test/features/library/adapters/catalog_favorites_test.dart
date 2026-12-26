@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:cedarflake_shizuku/features/library/adapters/sqlite_library_gateway.dart';
-import 'package:cedarflake_shizuku/features/library/application/library_gateway.dart';
+import 'package:cedarflake_shizuku/features/library/application/library_failure.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_browse.dart';
 import 'package:cedarflake_shizuku/features/library/domain/personal_lists.dart';
 import 'package:cedarflake_shizuku/features/library/domain/personal_library.dart';

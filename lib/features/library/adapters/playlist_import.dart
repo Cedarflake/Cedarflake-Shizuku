@@ -6,7 +6,7 @@ import 'package:sqlite3/sqlite3.dart';
 import '../../../audio/inspected_audio.dart';
 import '../../../audio/local_file_access.dart';
 import '../../../audio/local_file_key.dart';
-import '../application/library_gateway.dart';
+import '../application/library_failure.dart';
 import '../domain/personal_library.dart';
 import 'catalog_job.dart';
 import 'library_schema.dart';
@@ -14,6 +14,16 @@ import 'local_playlist.dart';
 import 'personal_catalog.dart';
 
 typedef _Moves = Map<int, ({Row song, String path})>;
+
+String? playlistFileKey(String path) {
+  final local = localAudioEntry(path);
+  if (local == null) return null;
+  try {
+    return isLocalReadablePath(local) ? localFileKey(local) : null;
+  } on FileSystemException {
+    return null;
+  }
+}
 
 extension PlaylistImportJob on CatalogJob {
   Future<int> favoriteFile(FavoriteFile file) async {
@@ -136,7 +146,7 @@ extension PlaylistImportJob on CatalogJob {
     try {
       final input = readPlaylist(file);
       var skipped = input.skipped, missing = 0, duplicates = input.duplicates;
-      final files = <String>{};
+      final members = PlaylistMembership();
       final tracks = <int>[];
       final moves = _Moves();
       for (final (index, path) in input.paths.indexed) {
@@ -147,12 +157,12 @@ extension PlaylistImportJob on CatalogJob {
           skipped++;
           continue;
         }
-        final key = row['file_key'] as String?;
-        if (key != null && !files.add(key)) {
+        final id = row['id'] as int;
+        if (!members.add(id, row['file_key'] as String?)) {
           duplicates++;
           continue;
         }
-        tracks.add(row['id'] as int);
+        tracks.add(id);
         if (row['absent'] == 1) missing++;
       }
       if (stopped()) throw LibraryFailure.stopped;

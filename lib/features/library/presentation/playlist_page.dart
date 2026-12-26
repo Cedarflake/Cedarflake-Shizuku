@@ -10,30 +10,12 @@ import 'collection_artwork.dart';
 import 'collection_route.dart';
 import 'collection_tile.dart';
 import 'library_empty_state.dart';
-import 'playlist_actions.dart';
 import 'playlist_editor.dart';
 import 'playlist_detail.dart';
 import 'song_actions.dart';
 
-class PlaylistPage extends StatefulWidget {
+class PlaylistPage extends StatelessWidget {
   const PlaylistPage({super.key});
-
-  @override
-  State<PlaylistPage> createState() => _PlaylistPageState();
-}
-
-class _PlaylistPageState extends State<PlaylistPage> {
-  bool _importing = false;
-
-  Future<void> _import() async {
-    if (_importing) return;
-    setState(() => _importing = true);
-    try {
-      await importPlaylist(context);
-    } finally {
-      if (mounted) setState(() => _importing = false);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -52,7 +34,9 @@ class _PlaylistPageState extends State<PlaylistPage> {
               builder: (context, box) {
                 final full = box.maxWidth >= scale.scale(490);
                 void add() => editPlaylist(context, library);
-                final load = _importing || !library.canMutate ? null : _import;
+                final load = library.canImportPlaylist
+                    ? library.importPlaylist
+                    : null;
                 return Row(
                   children: [
                     Expanded(

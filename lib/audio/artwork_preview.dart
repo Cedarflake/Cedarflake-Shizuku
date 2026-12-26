@@ -3,11 +3,10 @@ import 'dart:typed_data';
 
 import 'package:image/image.dart' as image;
 
-const libraryArtworkRevision = 1;
-const libraryArtworkPreviewMaxBytes = 256 * 1024;
+const artworkPreviewMaxBytes = 256 * 1024;
 const _maxPixels = 16 * 1024 * 1024;
 
-Uint8List? createLibraryArtworkPreview(Uint8List bytes, String? mimeType) {
+Uint8List? createArtworkPreview(Uint8List bytes, String? mimeType) {
   if (bytes.isEmpty || bytes.length > 8 * 1024 * 1024) return null;
   try {
     final image.Decoder decoder;
@@ -59,7 +58,7 @@ Uint8List? createLibraryArtworkPreview(Uint8List bytes, String? mimeType) {
       final encoded = preview.hasAlpha
           ? image.encodePng(preview, singleFrame: true, level: 3)
           : image.encodeJpg(preview, quality: 85);
-      if (encoded.length <= libraryArtworkPreviewMaxBytes) return encoded;
+      if (encoded.length <= artworkPreviewMaxBytes) return encoded;
     }
   } on image.ImageException {
     return null;

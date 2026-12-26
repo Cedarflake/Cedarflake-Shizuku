@@ -9,6 +9,7 @@ import 'package:file_selector/file_selector.dart';
 
 import '../../features/library/adapters/local_song_file_reader.dart';
 import '../../features/library/adapters/native_library_sort_store.dart';
+import '../../features/library/application/library_browser.dart';
 import '../../features/playback/adapters/mpv_playback_backend.dart';
 import '../../features/playback/application/playback_controller.dart';
 import '../../features/playback/application/listening_controller.dart';
@@ -293,7 +294,8 @@ class _ApplicationHostState extends State<_ApplicationHost> {
               readSongFile: readLocalSongFile,
               explorer: openInExplorer,
               theme: _theme,
-              sortStore: const NativeLibrarySortStore(),
+              createBrowser: (library) =>
+                  LibraryBrowser(library, const NativeLibrarySortStore()),
               accentColor: _accentColor,
               library: _music.library,
               session: _music.session,

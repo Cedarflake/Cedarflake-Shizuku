@@ -21,6 +21,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_playback_backend.dart';
 import 'fake_window_backend.dart';
+import 'playlist_fixture.dart';
 
 Future<PlaybackController> pumpPlayer(
   WidgetTester tester,
@@ -82,47 +83,23 @@ Future<PlaybackController> pumpPlayer(
   return playback;
 }
 
-class PlayerCatalog implements LibraryGateway {
-  PlayerCatalog(this.trackCount, this.catalog);
-  final LibrarySnapshot? catalog;
-  final int trackCount;
-
-  @override
-  Future<int?> reviewIssues() async => null;
-  @override
-  Future<void> retryTrack(int id) async {}
-  @override
-  Future<int> retryScanIssues(SourceSummary source, {String? path}) async => 0;
-
-  @override
-  Future<ScanIssuePage> scanIssues(int sourceId, {int page = 0}) async =>
-      const ScanIssuePage.empty();
-
-  @override
-  Stream<void> get changes => const Stream.empty();
-  @override
-  Future<LibrarySnapshot> snapshot() async =>
-      catalog ??
-      LibrarySnapshot(
-        tracks: List.generate(
-          trackCount,
-          (id) => TrackSummary(
-            id: id,
-            sourceId: 1,
-            path: 'track-$id.flac',
-            title: '星の航路 — 長い原曲名が途中で切れても操作できる $id',
-            artist: 'Shizuku Fixture',
-          ),
-        ),
+class PlayerCatalog extends PlaylistCatalogFixture {
+  PlayerCatalog(int trackCount, LibrarySnapshot? catalog)
+    : super(
+        catalog ??
+            LibrarySnapshot(
+              tracks: List.generate(
+                trackCount,
+                (id) => TrackSummary(
+                  id: id,
+                  sourceId: 1,
+                  path: 'track-$id.flac',
+                  title: '星の航路 — 長い原曲名が途中で切れても操作できる $id',
+                  artist: 'Shizuku Fixture',
+                ),
+              ),
+            ),
       );
-  @override
-  Future<void> importFolder(String path) async {}
-  @override
-  Future<void> removeSource(int sourceId) async {}
-  @override
-  Future<void> stop() async {}
-  @override
-  Future<void> close() async {}
 }
 
 Future<void> finishTransitions(WidgetTester tester) async {

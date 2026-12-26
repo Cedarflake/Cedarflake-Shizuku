@@ -37,7 +37,7 @@ class ShizukuApp extends StatelessWidget {
     required this.explorer,
     required this.readSongFile,
     this.library,
-    this.sortStore,
+    this.createBrowser,
     this.selectFolder,
     this.session,
     this.listening,
@@ -56,7 +56,7 @@ class ShizukuApp extends StatelessWidget {
   final ReadSongFile readSongFile;
   final bool nativeRegions;
   final LibraryController? library;
-  final LibrarySortStore? sortStore;
+  final LibraryBrowserFactory? createBrowser;
   final Future<String?> Function()? selectFolder;
   final PlaybackSession? session;
   final ListeningController? listening;
@@ -115,7 +115,7 @@ class ShizukuApp extends StatelessWidget {
       window: window,
       nativeRegions: nativeRegions,
       library: library,
-      sortStore: sortStore,
+      createBrowser: createBrowser,
       selectFolder: selectFolder,
       session: session,
       listening: listening,
@@ -130,7 +130,7 @@ class _ApplicationShell extends StatelessWidget {
     required this.window,
     required this.nativeRegions,
     this.library,
-    this.sortStore,
+    this.createBrowser,
     this.selectFolder,
     this.session,
     this.listening,
@@ -140,7 +140,7 @@ class _ApplicationShell extends StatelessWidget {
   final WindowController window;
   final bool nativeRegions;
   final LibraryController? library;
-  final LibrarySortStore? sortStore;
+  final LibraryBrowserFactory? createBrowser;
   final Future<String?> Function()? selectFolder;
   final PlaybackSession? session;
   final ListeningController? listening;
@@ -191,7 +191,7 @@ class _ApplicationShell extends StatelessWidget {
         null => null,
         final track => (id: track.id, path: track.path),
       },
-      sortStore: sortStore,
+      createBrowser: createBrowser,
       theme: theme,
       selectFolder: selectFolder!,
       footer: footer,

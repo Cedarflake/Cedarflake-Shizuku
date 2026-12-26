@@ -5,14 +5,14 @@ import 'package:mpv_audio_kit/library_probe.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
+import '../../../audio/artwork_preview.dart';
 import '../../../audio/audio_metadata_reader.dart';
 import '../../../audio/ima_wave.dart';
 import '../../../audio/inspected_audio.dart';
 import '../../../audio/local_file_key.dart';
-import '../application/library_gateway.dart';
+import '../application/library_failure.dart';
 import '../domain/library_snapshot.dart';
 import 'library_artwork_cache.dart';
-import 'library_artwork_preview.dart';
 import 'source_catalog.dart';
 
 class TrackInspector {
@@ -145,10 +145,7 @@ class TrackInspector {
       var artworkFailed = false;
       if (audio.artworkData case final bytes?) {
         if (interrupted()) return null;
-        final preview = createLibraryArtworkPreview(
-          bytes,
-          audio.artworkMimeType,
-        );
+        final preview = createArtworkPreview(bytes, audio.artworkMimeType);
         await Future<void>.delayed(Duration.zero);
         if (interrupted()) return null;
         if (preview == null) {

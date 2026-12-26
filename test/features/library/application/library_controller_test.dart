@@ -1,13 +1,136 @@
 import 'dart:async';
 
+import 'package:cedarflake_shizuku/features/library/application/library_activity.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_browser.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_controller.dart';
+import 'package:cedarflake_shizuku/features/library/application/library_failure.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_gateway.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_browse.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
+import 'package:cedarflake_shizuku/features/library/domain/personal_library.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/playlist_fixture.dart';
+
 void main() {
+  test('the playing favorite waits for the initial catalog snapshot', () async {
+    final store = PlaylistCatalogFixture();
+    final library = LibraryController(() async => store);
+    addTearDown(() async {
+      await library.retire();
+      library.dispose();
+    });
+    var checked = false;
+    library.addListener(() {
+      if (!library.loading || store.reads == 0) return;
+      checked = true;
+      expect(
+        library.collections.favoriteForSong(null, 'song.wav', null).change,
+        isNull,
+      );
+    });
+    await library.initialize();
+    expect(checked, isTrue);
+    await library.collections.favoriteForSong(null, 'song.wav', null).change!();
+    expect(store.changesRequested.single, isA<FavoriteFile>());
+  });
+
+  test(
+    'automatic track retry cannot consume a pending playlist result',
+    () async {
+      final store = PlaylistCatalogFixture();
+      final library = LibraryController(
+        () async => store,
+        files: PlaylistFilesFixture(),
+      );
+      addTearDown(() async {
+        await library.retire();
+        library.dispose();
+      });
+      await library.initialize();
+      final importing = library.importPlaylist();
+      await Future<void>.delayed(Duration.zero);
+      Future<TrackSummary?>? retry;
+      void retryWhenReady() {
+        if (!library.canMutate) return;
+        library.removeListener(retryWhenReady);
+        retry = library.retryTrack(42);
+      }
+
+      library.addListener(retryWhenReady);
+      store.imports.single.complete((
+        playlistId: 8,
+        added: 1,
+        unavailable: 0,
+        skipped: 0,
+        duplicates: 0,
+      ));
+      await importing;
+      expect(retry, isNotNull);
+      await retry;
+      expect((library.takeNotice() as PlaylistImported).result.playlistId, 8);
+      expect(library.takeNotice(), isNull);
+    },
+  );
+
+  test(
+    'a cancelled choice or a late file after retirement never starts an import',
+    () async {
+      final store = PlaylistCatalogFixture();
+      final files = PlaylistFilesFixture()..prompt = Completer<String?>();
+      final library = LibraryController(() async => store, files: files);
+      addTearDown(library.dispose);
+      await library.initialize();
+      final first = library.importPlaylist();
+      await library.importPlaylist();
+      expect(files.choices, 1);
+      expect(library.progress, isNull);
+      files.prompt!.complete(null);
+      await first;
+      expect(library.canImportPlaylist, isTrue);
+      files.prompt = Completer<String?>();
+      final second = library.importPlaylist();
+      await library.retire();
+      files.prompt!.complete('late.m3u8');
+      await second;
+      expect(store.imports, isEmpty);
+      expect(library.canImportPlaylist, isFalse);
+    },
+  );
+
+  test(
+    'a late stop response cannot settle a subsequent playlist import',
+    () async {
+      final store = PlaylistCatalogFixture()..stopping = Completer<void>();
+      final library = LibraryController(
+        () async => store,
+        files: PlaylistFilesFixture(),
+      );
+      addTearDown(() async {
+        await library.retire();
+        library.dispose();
+      });
+      await library.initialize();
+      final first = library.importPlaylist();
+      await Future<void>.delayed(Duration.zero);
+      final stop = library.stop();
+      store.imports.first.completeError(LibraryFailure.stopped);
+      await first;
+      final second = library.importPlaylist();
+      await Future<void>.delayed(Duration.zero);
+      expect(store.imports, hasLength(2));
+      store.stopping!.completeError(LibraryFailure.unavailable);
+      await stop;
+      expect(library.canMutate, isFalse);
+      expect(library.takeNotice(), isNull);
+      store.imports.last.completeError(LibraryFailure.inspection);
+      await second;
+      expect(library.canImportPlaylist, isTrue);
+      expect(library.takeNotice(), isA<PlaylistImportFailed>());
+      expect(library.takeNotice(), isNull);
+    },
+  );
+
   test('revisiting albums respects sorting and a refreshed catalog', () async {
     TrackSummary song(int id, String album, int number) => TrackSummary(
       id: id,

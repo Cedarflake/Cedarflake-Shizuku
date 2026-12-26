@@ -6,7 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
 import '../../tags/domain/tag_update.dart';
-import '../application/library_gateway.dart';
+import '../application/library_failure.dart';
 import '../application/library_synchronization.dart';
 import '../domain/library_snapshot.dart';
 import '../domain/personal_library.dart';
@@ -58,7 +58,7 @@ class _LibraryWorker {
   int _detachedCursor = 0;
   CatalogJob? _active;
   bool _closing = false;
-  bool _writingTags = false;
+  CatalogMutation<Object?>? _foreground;
   // A checkpoint can arrive between two files in a batch, before the UI
   // has refreshed its queue. Only this worker's verified edits may rebind it.
   final _tagReplacements = <int, EditedFile>{};
@@ -117,6 +117,8 @@ class _LibraryWorker {
           reader.invalidateHistory();
           _publish(tracksChanged: false);
         }
+      case ReadPlaylistFileKey():
+        return playlistFileKey(command.path);
       case ReadPlaylistCover():
         return PersonalCatalog(catalog.db).cover(command.id, command.revision);
       case ReadPlayback():
@@ -139,31 +141,34 @@ class _LibraryWorker {
       case ReadIssues():
         return reader.issues(command.source, command.page);
       case CatalogControl.stop:
-        _stopGeneration++;
-        await _active?.cancel();
-      case CatalogControl.stopTags:
-        if (_writingTags) {
-          _stopGeneration++;
-          await _active?.cancel();
+        if (_foreground is! ImportPlaylist && _foreground is! WriteTags) {
+          await _stopJob();
         }
+      case CatalogControl.stopPlaylistImport:
+        if (_foreground is ImportPlaylist) await _stopJob();
+      case CatalogControl.stopTags:
+        if (_foreground is WriteTags) await _stopJob();
       case CatalogControl.close:
         await _close();
-      case WriteTags():
-        if (_writingTags) throw LibraryFailure.busy;
-        _writingTags = true;
+      case CatalogMutation():
+        if (_foreground != null) throw LibraryFailure.busy;
+        _foreground = command;
         try {
           return await _mutate(command);
         } finally {
-          _writingTags = false;
+          _foreground = null;
         }
-      case CatalogMutation():
-        return _mutate(command);
     }
     return null;
   }
 
+  Future<void> _stopJob() async {
+    _stopGeneration++;
+    await _active?.cancel();
+  }
+
   void _checkDetached() {
-    if (_active != null || _closing) return;
+    if (_foreground != null || _active != null || _closing) return;
     unawaited(
       _run((job) => job.checkDetached(_detachedCursor), backgroundSource: -1)
           .then<void>((cursor) => _detachedCursor = cursor)
@@ -283,7 +288,7 @@ class _LibraryWorker {
   }
 
   bool _synchronize(int id, Set<String>? paths) {
-    if (_active != null || _closing) return false;
+    if (_foreground != null || _active != null || _closing) return false;
     final source = catalog.synchronizationTarget(id);
     if (source != null) {
       _startScan(

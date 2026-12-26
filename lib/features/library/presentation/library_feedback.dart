@@ -4,7 +4,7 @@ import '../../../app/presentation/app_notifications.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/library_activity.dart';
 import '../application/library_controller.dart';
-import '../application/library_gateway.dart';
+import '../application/library_failure.dart';
 import '../domain/library_snapshot.dart';
 import 'scan_issues_dialog.dart';
 
@@ -78,7 +78,7 @@ class _LibraryFeedbackState extends State<LibraryFeedback> {
           hitTestBehavior: HitTestBehavior.deferToChild,
           dismissDirection: DismissDirection.none,
           persist: true,
-          content: _ScanProgress(controller: widget.controller),
+          content: _LibraryProgress(controller: widget.controller),
         ),
         kind: AppNoticeKind.ongoing,
       );
@@ -128,6 +128,30 @@ class _LibraryFeedbackState extends State<LibraryFeedback> {
           ),
         );
       }
+      return;
+    }
+    if (notice case PlaylistImported(:final result)) {
+      final s = AppLocalizations.of(context);
+      final status = [
+        s.playlistImported(result.added),
+        if (result.unavailable > 0) s.playlistUnavailable(result.unavailable),
+        if (result.duplicates > 0) s.playlistRepeated(result.duplicates),
+        if (result.skipped > 0) s.playlistSkipped(result.skipped),
+      ];
+      _result = notifications.show(SnackBar(content: Text(status.join(' · '))));
+      return;
+    }
+    if (notice case PlaylistImportFailed(:final failure)) {
+      final s = AppLocalizations.of(context);
+      _result = notifications.show(
+        SnackBar(
+          content: Text(
+            failure == LibraryFailure.busy
+                ? s.libraryBusy
+                : s.playlistImportError,
+          ),
+        ),
+      );
       return;
     }
     if (notice case ReviewFinished(:final recovered)) {
@@ -186,8 +210,8 @@ class _LibraryFeedbackState extends State<LibraryFeedback> {
   }
 }
 
-class _ScanProgress extends StatelessWidget {
-  const _ScanProgress({required this.controller});
+class _LibraryProgress extends StatelessWidget {
+  const _LibraryProgress({required this.controller});
   final LibraryController controller;
 
   @override
@@ -201,9 +225,11 @@ class _ScanProgress extends StatelessWidget {
         children: [
           Expanded(
             child: Text(switch (progress.phase) {
-              ScanPhase.stopping => strings.stoppingScan,
-              ScanPhase.reviewing => strings.reviewingIssues(progress.count),
-              ScanPhase.scanning => strings.scanningFiles(progress.count),
+              LibraryPhase.importingPlaylist => strings.playlistImporting,
+              LibraryPhase.stoppingPlaylist => strings.stoppingPlaylistImport,
+              LibraryPhase.stopping => strings.stoppingScan,
+              LibraryPhase.reviewing => strings.reviewingIssues(progress.count),
+              LibraryPhase.scanning => strings.scanningFiles(progress.count),
             }),
           ),
           const SizedBox(width: 12),

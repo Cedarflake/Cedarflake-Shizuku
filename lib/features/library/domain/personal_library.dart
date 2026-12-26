@@ -60,6 +60,24 @@ final class FavoriteFile extends CollectionChange {
 
 typedef PlaylistSong = ({int? id, String path, String? expectedFileKey});
 
+/// A known physical file can have more than one catalog path. Offline songs
+/// without a file key still have independent, stable catalog identifiers.
+class PlaylistMembership {
+  final _ids = <int>{};
+  final _files = <String>{};
+
+  bool contains(int? id, String? fileKey) =>
+      (id != null && _ids.contains(id)) ||
+      (fileKey != null && _files.contains(fileKey));
+
+  bool add(int? id, String? fileKey) {
+    if (contains(id, fileKey)) return false;
+    if (id != null) _ids.add(id);
+    if (fileKey != null) _files.add(fileKey);
+    return true;
+  }
+}
+
 final class SaveQueueToPlaylist extends CollectionChange {
   const SaveQueueToPlaylist.create(this.songs, PlaylistDraft this.draft)
     : playlistId = null;

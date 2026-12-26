@@ -5,26 +5,22 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/dialog_section.dart';
 import '../../../l10n/app_localizations.dart';
+import '../application/library_collections.dart';
 import '../application/library_controller.dart';
-import '../application/library_gateway.dart';
-import '../domain/library_snapshot.dart';
+import '../application/library_failure.dart';
 import '../domain/personal_library.dart';
+import 'album_picker.dart';
 import 'collection_artwork.dart';
 
 Future<int?> editPlaylist(
   BuildContext context,
   LibraryController library, {
   Playlist? playlist,
-  List<TrackSummary> initial = const [],
-  List<PlaylistSong>? queue,
+  PlaylistSelection initial = const PlaylistSelection.tracks([]),
 }) => showDialog<int>(
   context: context,
-  builder: (context) => _PlaylistEditor(
-    library: library,
-    playlist: playlist,
-    initial: initial,
-    queue: queue,
-  ),
+  builder: (context) =>
+      _PlaylistEditor(library: library, playlist: playlist, initial: initial),
 );
 
 class _PlaylistEditor extends StatefulWidget {
@@ -32,12 +28,10 @@ class _PlaylistEditor extends StatefulWidget {
     required this.library,
     required this.playlist,
     required this.initial,
-    required this.queue,
-  }) : assert(playlist == null || queue == null);
+  });
   final LibraryController library;
   final Playlist? playlist;
-  final List<TrackSummary> initial;
-  final List<PlaylistSong>? queue;
+  final PlaylistSelection initial;
   @override
   State<_PlaylistEditor> createState() => _PlaylistEditorState();
 }
@@ -50,7 +44,7 @@ class _PlaylistEditorState extends State<_PlaylistEditor> {
     text: widget.playlist?.description,
   );
   late final _songs = widget.playlist == null
-      ? widget.initial
+      ? widget.initial.tracks
       : widget.library.lists.ordered(widget.playlist!.trackIds);
   bool _pick = false;
   bool _busy = false;
@@ -75,7 +69,7 @@ class _PlaylistEditorState extends State<_PlaylistEditor> {
 
   Future<void> _local() async {
     try {
-      final bytes = await widget.library.files?.chooseCover();
+      final bytes = await widget.library.media?.chooseCover();
       if (mounted && bytes != null) _selected(bytes);
     } catch (_) {
       if (mounted) setState(() => _error = _PlaylistError.cover);
@@ -95,15 +89,10 @@ class _PlaylistEditorState extends State<_PlaylistEditor> {
         cover: _cover,
         resetCover: _reset,
       );
-      final queue = widget.queue;
-      final id = await widget.library.collections.changeCollection(
-        queue == null
-            ? SavePlaylist(
-                draft,
-                original: widget.playlist,
-                initial: [for (final song in widget.initial) song.id],
-              )
-            : SaveQueueToPlaylist.create(queue, draft),
+      final id = await widget.library.collections.savePlaylist(
+        draft,
+        original: widget.playlist,
+        initial: widget.initial,
       );
       if (mounted) Navigator.of(context).pop(id);
     } catch (error) {
@@ -130,7 +119,7 @@ class _PlaylistEditorState extends State<_PlaylistEditor> {
     final title = widget.playlist == null ? s.newPlaylist : s.editPlaylist;
     final custom =
         _cover != null || (!_reset && widget.playlist?.customCover == true);
-    final canPick = widget.library.files != null;
+    final canPick = widget.library.media != null;
     final compact =
         MediaQuery.sizeOf(context).width < 600 ||
         MediaQuery.textScalerOf(context).scale(14) > 19;

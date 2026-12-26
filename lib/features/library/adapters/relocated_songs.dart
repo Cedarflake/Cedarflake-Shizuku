@@ -1,6 +1,6 @@
 import 'package:sqlite3/sqlite3.dart';
 
-import '../application/library_gateway.dart';
+import '../application/library_failure.dart';
 
 /// A playlist may already point to the destination of an explicitly rebound
 /// folder. Run inside the relocation transaction, before rewriting paths.

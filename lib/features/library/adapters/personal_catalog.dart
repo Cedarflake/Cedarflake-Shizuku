@@ -2,10 +2,10 @@ import 'dart:typed_data';
 
 import 'package:sqlite3/sqlite3.dart';
 
-import '../application/library_gateway.dart';
+import '../../../audio/artwork_preview.dart';
+import '../application/library_failure.dart';
 import '../domain/library_browse.dart';
 import '../domain/personal_library.dart';
-import 'library_artwork_preview.dart';
 import 'library_schema.dart';
 
 class PersonalCatalog {
@@ -97,7 +97,7 @@ class PersonalCatalog {
     if (draft.name.trim().isEmpty) throw LibraryFailure.operation;
     final bytes = draft.cover;
     if (bytes == null) return null;
-    final cover = createLibraryArtworkPreview(
+    final cover = createArtworkPreview(
       bytes,
       bytes.firstOrNull == 0x89 ? 'image/png' : 'image/jpeg',
     );
@@ -231,8 +231,7 @@ class PersonalCatalog {
       throw LibraryFailure.changed;
     }
     final existing = _ids(list);
-    final seen = existing.toSet();
-    final files = <String>{};
+    final members = PlaylistMembership();
     final lookup = db.prepare('SELECT file_key FROM tracks WHERE id=?');
     final added = <int>[];
     try {
@@ -243,12 +242,12 @@ class PersonalCatalog {
       }
 
       for (final id in existing) {
-        if (fileKey(id) case final key?) files.add(key);
+        members.add(id, fileKey(id));
       }
       for (final id in tracks) {
-        if (!seen.add(id)) continue;
-        final key = fileKey(id);
-        if (key == null || files.add(key)) added.add(id);
+        if (!members.contains(id, null) && members.add(id, fileKey(id))) {
+          added.add(id);
+        }
       }
     } finally {
       lookup.close();

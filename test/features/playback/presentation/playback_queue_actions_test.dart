@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:cedarflake_shizuku/app/presentation/shizuku_app.dart';
-import 'package:cedarflake_shizuku/features/library/application/collection_store.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
 import 'package:cedarflake_shizuku/features/library/domain/personal_library.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_backend.dart';
@@ -323,7 +322,7 @@ void main() {
   });
 }
 
-class _PlaylistGateway extends PlayerCatalog implements CollectionStore {
+class _PlaylistGateway extends PlayerCatalog {
   _PlaylistGateway()
     : super(
         0,
@@ -353,10 +352,4 @@ class _PlaylistGateway extends PlayerCatalog implements CollectionStore {
     saved.add(change as SaveQueueToPlaylist);
     return change.songs.length;
   }
-
-  @override
-  Future<Uint8List?> playlistCover(int id, int revision) async => null;
-  @override
-  Future<PlaylistImport> importPlaylist(String path) =>
-      throw UnimplementedError();
 }

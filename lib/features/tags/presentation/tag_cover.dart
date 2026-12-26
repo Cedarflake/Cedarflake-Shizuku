@@ -29,7 +29,7 @@ class TagCover extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
     final draft = editor.draft!;
-    final canPick = library.files != null;
+    final canPick = library.media != null;
     final bytes = draft.coverChanged
         ? draft.artwork
         : draft.batch

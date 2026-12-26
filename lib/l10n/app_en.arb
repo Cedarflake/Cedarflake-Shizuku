@@ -411,6 +411,8 @@
   "exportPlaylist": "Export playlist",
   "playlistExported": "Playlist exported",
   "relativePaths": "Use relative paths",
+  "stoppingPlaylistImport": "Stopping playlist import…",
+  "libraryBusy": "The library is busy. Try again in a moment.",
   "playlistImporting": "Importing playlist…",
   "playlistImportError": "Couldn’t import playlist. Check the file.",
   "playlistExportError": "Couldn’t export playlist. Choose another location.",

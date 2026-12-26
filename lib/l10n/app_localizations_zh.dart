@@ -1241,6 +1241,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get relativePaths => '使用相对路径';
 
   @override
+  String get stoppingPlaylistImport => '正在停止导入歌单';
+
+  @override
+  String get libraryBusy => '音乐库正在处理其他操作，请稍后重试';
+
+  @override
   String get playlistImporting => '正在导入歌单';
 
   @override

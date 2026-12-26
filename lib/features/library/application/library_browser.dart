@@ -5,12 +5,12 @@ import 'package:path/path.dart' as p;
 
 import '../domain/library_browse.dart';
 import '../domain/library_snapshot.dart';
-import 'library_controller.dart';
+import 'library_read_model.dart';
+import 'library_sort_store.dart';
 
-abstract interface class LibrarySortStore {
-  LibrarySort? load(LibrarySection section);
-  bool save(LibrarySection section, LibrarySort sort);
-}
+typedef LibraryBrowserFactory = LibraryBrowser Function(
+  LibraryReadModel library,
+);
 
 enum BrowseDestination {
   home,
@@ -45,7 +45,7 @@ class LibraryBrowser extends ChangeNotifier {
     _refresh();
   }
 
-  final LibraryController _library;
+  final LibraryReadModel _library;
   final LibrarySortStore? _preferences;
   late LibrarySnapshot _catalog;
   final _orders = <LibrarySection, LibrarySort>{};

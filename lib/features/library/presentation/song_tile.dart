@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:material_symbols_icons/symbols.dart';
@@ -6,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/action_menu_button.dart';
 import '../../../app/presentation/app_notifications.dart';
+import '../../../app/presentation/artwork_provider.dart';
 import '../../../app/presentation/explorer_actions.dart';
 import '../../../app/presentation/song_information.dart';
 import '../../../l10n/app_localizations.dart';
@@ -377,9 +377,8 @@ class _ArtworkChoice extends StatelessWidget {
       borderRadius: BorderRadius.circular(10),
       child: path == null
           ? fallback
-          : Image.file(
-              File(path),
-              cacheWidth: 104,
+          : Image(
+              image: ResizeImage.resizeIfNeeded(104, null, artworkFile(path)),
               fit: BoxFit.cover,
               errorBuilder: (_, _, _) => fallback,
             ),

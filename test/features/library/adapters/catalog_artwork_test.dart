@@ -1,6 +1,7 @@
 import 'dart:io';
 
-import 'package:cedarflake_shizuku/features/library/adapters/library_artwork_preview.dart';
+import 'package:cedarflake_shizuku/audio/artwork_preview.dart';
+import 'package:cedarflake_shizuku/features/library/adapters/library_artwork_cache.dart';
 import 'package:cedarflake_shizuku/features/library/adapters/sqlite_library_gateway.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -86,7 +87,7 @@ void main() {
         expect(await File(covered.artworkPath!).exists(), isTrue);
         expect(
           await File(covered.artworkPath!).length(),
-          lessThanOrEqualTo(libraryArtworkPreviewMaxBytes),
+          lessThanOrEqualTo(artworkPreviewMaxBytes),
         );
       }
       expect(await song.readAsBytes(), original);

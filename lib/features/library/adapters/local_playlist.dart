@@ -6,7 +6,7 @@ import 'package:path/path.dart' as p;
 import '../../../audio/audio_file.dart';
 import '../../../audio/local_exchange.dart';
 import '../../../audio/song_identity.dart';
-import '../application/library_gateway.dart';
+import '../application/library_failure.dart';
 
 const _extensions = {'.m3u', '.m3u8'};
 const _maxBytes = 16 * 1024 * 1024;

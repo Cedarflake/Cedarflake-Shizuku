@@ -6,10 +6,9 @@ import '../../../app/presentation/app_notifications.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../playback/application/playback_controller.dart';
 import '../application/library_controller.dart';
-import '../application/library_gateway.dart';
+import '../application/library_failure.dart';
 import '../domain/library_browse.dart';
 import '../domain/library_snapshot.dart';
-import '../domain/personal_library.dart';
 
 typedef EnqueueSongs = void Function(
   List<TrackSummary> tracks, {
@@ -87,24 +86,26 @@ class SongActions extends InheritedWidget {
           current!.id == null &&
           p.equals(current!.path, track.path);
 
-  Future<int?> change(BuildContext context, CollectionChange change) =>
+  Future<int?> change(BuildContext context, Future<int> Function() change) =>
       applyChange(context, library, change);
 
   static Future<int?> applyChange(
     BuildContext context,
     LibraryController library,
-    CollectionChange change,
-  ) async {
+    Future<int> Function() change, {
+    bool favorite = false,
+  }) async {
     final notices = AppNotifications.of(context);
     final strings = AppLocalizations.of(context);
     try {
-      final result = await library.collections.changeCollection(change);
-      return result;
+      return await change();
     } catch (error) {
       if (notices.mounted && !library.isRetiring) {
         final message = error == LibraryFailure.changed
             ? strings.listChanged
-            : change is SetFavorites || change is FavoriteFile
+            : error == LibraryFailure.busy
+            ? strings.libraryBusy
+            : favorite
             ? strings.collectionError
             : strings.playlistError;
         notices.show(SnackBar(content: Text(message)));
@@ -118,12 +119,11 @@ class SongActions extends InheritedWidget {
     List<TrackSummary> tracks, {
     bool album = false,
   }) {
-    final data = library.snapshot.personal;
-    final saved = album ? data.savedAlbumTracks : data.liked;
-    final ids = tracks.map((t) => t.id).toList();
-    change(
+    applyChange(
       context,
-      SetFavorites(ids, save: !ids.every(saved.contains), album: album),
+      library,
+      () => library.collections.toggleFavorites(tracks, album: album),
+      favorite: true,
     );
   }
 
@@ -135,9 +135,7 @@ class SongActions extends InheritedWidget {
   }) {
     final s = AppLocalizations.of(context);
     final canPlay = enqueue != null && tracks.any((track) => track.playable);
-    final liked = tracks.every(
-      (track) => library.snapshot.personal.liked.contains(track.id),
-    );
+    final liked = library.collections.saved(tracks);
     return [
       if (canPlay) ...[
         MenuItemButton(

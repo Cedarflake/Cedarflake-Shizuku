@@ -49,8 +49,11 @@ class _PlaylistDetailState extends State<PlaylistDetail> {
     if (_pending != null) return;
     final list = widget.playlist;
     setState(() => _pending = order);
-    final result = await SongActions.of(context)
-        .change(context, ArrangePlaylist(list, order));
+    final actions = SongActions.of(context);
+    final result = await actions.change(
+      context,
+      () => actions.library.collections.arrangePlaylist(list, order),
+    );
     if (mounted && result == null && _pending == order) {
       setState(() => _pending = null);
     }

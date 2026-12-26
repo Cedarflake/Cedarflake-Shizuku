@@ -12,11 +12,29 @@ import 'tag_store.dart';
 
 typedef TagsChanged = Future<void> Function(Map<int, EditedFile> edited);
 
+class TagEditing {
+  const TagEditing(this._store);
+  final TagStore _store;
+
+  Future<TagDocument> read(TrackSummary track, {bool batch = false}) async {
+    if (!track.playable) throw TagFailure.unavailable;
+    if (track.identity?.fileKey == null) throw TagFailure.unsupported;
+    final doc = await _store.readTags(track.path, includeArtwork: !batch);
+    if (doc.path != track.path || doc.fileKey != track.identity?.fileKey) {
+      throw TagFailure.changed;
+    }
+    return batch ? doc.compact() : doc;
+  }
+
+  TagEditController start(List<TrackSummary> songs, TagsChanged onChanged) =>
+      TagEditController._(this, songs, onChanged);
+}
+
 class TagEditController extends ChangeNotifier {
-  TagEditController(this.store, List<TrackSummary> songs, this.onChanged)
+  TagEditController._(this._editing, List<TrackSummary> songs, this.onChanged)
     : tracks = List.unmodifiable(songs);
 
-  final TagStore store;
+  final TagEditing _editing;
   final List<TrackSummary> tracks;
   final TagsChanged onChanged;
   final _unavailable = <int, TagFailure>{};
@@ -52,20 +70,6 @@ class TagEditController extends ChangeNotifier {
   TagFailure? failure(int index) => _unavailable[index] ?? _failures[index];
   bool needsRefresh(int index) => _stale.contains(index);
 
-  static Future<TagDocument> read(
-    TagStore store,
-    TrackSummary track, {
-    required bool batch,
-  }) async {
-    if (!track.playable) throw TagFailure.unavailable;
-    if (track.identity?.fileKey == null) throw TagFailure.unsupported;
-    final doc = await store.readTags(track.path, includeArtwork: !batch);
-    if (doc.path != track.path || doc.fileKey != track.identity?.fileKey) {
-      throw TagFailure.changed;
-    }
-    return batch ? doc.compact() : doc;
-  }
-
   Future<void> open({TagDocument? initial}) async {
     if (_disposed || busy || _draft != null) return;
     _loading = true;
@@ -83,7 +87,7 @@ class TagEditController extends ChangeNotifier {
       try {
         final doc = tracks.length == 1 && initial != null
             ? initial
-            : await read(store, track, batch: tracks.length > 1);
+            : await _editing.read(track, batch: tracks.length > 1);
         if (doc.fileKey != track.identity?.fileKey || doc.path != track.path) {
           throw TagFailure.changed;
         }
@@ -142,7 +146,7 @@ class TagEditController extends ChangeNotifier {
     _total = edits.length;
     notifyListeners();
     try {
-      final result = await store.writeTags(
+      final result = await _editing._store.writeTags(
         edits,
         progress: (n) {
           if (_disposed || !_saving) return;
@@ -187,7 +191,7 @@ class TagEditController extends ChangeNotifier {
     _stopping = true;
     if (!_disposed) notifyListeners();
     try {
-      await store.stopTagWrite();
+      await _editing._store.stopTagWrite();
     } catch (_) {
       // The active call owns terminal state, including a closing catalog.
     }

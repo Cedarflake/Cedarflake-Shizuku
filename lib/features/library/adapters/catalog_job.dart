@@ -8,7 +8,7 @@ import '../../../audio/audio_file.dart';
 import '../../../audio/dart_audio_metadata_reader.dart';
 import '../../../audio/inspected_audio.dart';
 import '../../../audio/local_file_access.dart';
-import '../application/library_gateway.dart';
+import '../application/library_failure.dart';
 import '../domain/library_snapshot.dart';
 import 'library_artwork_cache.dart';
 import 'library_schema.dart';

@@ -1243,6 +1243,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get relativePaths => '相対パスを使用';
 
   @override
+  String get stoppingPlaylistImport => 'プレイリストの読み込みを停止しています';
+
+  @override
+  String get libraryBusy => 'ライブラリで別の処理が進行中です。しばらくしてからもう一度お試しください。';
+
+  @override
   String get playlistImporting => 'プレイリストを読み込み中';
 
   @override

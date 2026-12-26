@@ -1,6 +1,5 @@
 import 'package:cedarflake_shizuku/app/bootstrap/library_session.dart';
 import 'package:cedarflake_shizuku/app/library_playback.dart';
-import 'package:cedarflake_shizuku/features/library/domain/personal_library.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_backend.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
@@ -28,9 +27,9 @@ void main() {
     final first = create();
     try {
       await first.library.initialize();
-      await first.library.collections.changeCollection(
-        FavoriteFile(source.path),
-      );
+      await first.library.collections
+          .favoriteForSong(null, source.path, null)
+          .change!();
       await first.library.refresh();
       final song = libraryPlaybackTrack(first.library.snapshot.tracks.single);
       await first.session.playTrack(song);

@@ -1,7 +1,7 @@
 import 'package:sqlite3/sqlite3.dart';
 
 import '../../../audio/song_identity.dart';
-import '../application/library_gateway.dart';
+import '../application/library_failure.dart';
 
 const librarySchemaVersion = 6;
 

@@ -30,11 +30,7 @@ class CollectionActions extends StatelessWidget {
     final actions = SongActions.of(context);
     final wide = availableWidth >= MediaQuery.textScalerOf(context).scale(650);
     final saved =
-        album &&
-        tracks.isNotEmpty &&
-        actions.library.snapshot.personal.savedAlbumTracks.contains(
-          tracks.first.id,
-        );
+        album && actions.library.collections.saved(tracks, album: true);
     final ordered = select(shuffle: false);
     VoidCallback? play(LibrarySelection? selection) {
       return onPlay == null || selection == null

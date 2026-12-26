@@ -6,6 +6,8 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../../../audio/local_file_access.dart';
 
+const libraryArtworkRevision = 1;
+
 class LibraryArtworkCache {
   LibraryArtworkCache(
     this._database,

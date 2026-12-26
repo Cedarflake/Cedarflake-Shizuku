@@ -25,7 +25,7 @@ class PlayingSongFavorite extends StatelessWidget {
     builder: (context, _) {
       final song = playback.snapshot.track;
       if (song == null) return const SizedBox.shrink();
-      final favorite = library.favoriteForSong(
+      final favorite = library.collections.favoriteForSong(
         song.id,
         song.path,
         song.identity,
@@ -40,7 +40,12 @@ class PlayingSongFavorite extends StatelessWidget {
             ? null
             : () {
                 if (!identical(playback.snapshot.track, song)) return;
-                SongActions.applyChange(context, library, change);
+                SongActions.applyChange(
+                  context,
+                  library,
+                  change,
+                  favorite: true,
+                );
               },
       );
     },

@@ -20,6 +20,7 @@ sealed class CatalogCommand<T> {
 enum CatalogControl implements CatalogCommand<void> {
   watch,
   stop,
+  stopPlaylistImport,
   stopTags,
   close,
 }
@@ -27,6 +28,11 @@ enum CatalogControl implements CatalogCommand<void> {
 final class RecordListening extends CatalogCommand<void> {
   const RecordListening(this.event);
   final ListeningEvent event;
+}
+
+final class ReadPlaylistFileKey extends CatalogCommand<String?> {
+  const ReadPlaylistFileKey(this.path);
+  final String path;
 }
 
 final class ReadPlaylistCover extends CatalogCommand<Uint8List?> {

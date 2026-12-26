@@ -1,20 +1,29 @@
 import 'package:path/path.dart' as p;
 
 import '../domain/library_snapshot.dart';
-import 'library_gateway.dart';
+import '../domain/personal_library.dart';
+import 'library_failure.dart';
 
 enum LibraryWork {
   idle,
   importing,
+  choosingPlaylist,
+  importingPlaylist,
   reviewing,
   editingSource,
   retryingTrack,
   retryingIssues,
 }
 
-enum ScanPhase { scanning, reviewing, stopping }
+enum LibraryPhase {
+  scanning,
+  reviewing,
+  stopping,
+  importingPlaylist,
+  stoppingPlaylist,
+}
 
-typedef ScanProgress = ({ScanPhase phase, int count});
+typedef LibraryProgress = ({LibraryPhase phase, int count});
 
 sealed class LibraryNotice {
   const LibraryNotice();
@@ -30,6 +39,16 @@ final class ReviewFinished extends LibraryNotice {
   final int recovered;
 }
 
+final class PlaylistImported extends LibraryNotice {
+  const PlaylistImported(this.result);
+  final PlaylistImport result;
+}
+
+final class PlaylistImportFailed extends LibraryNotice {
+  const PlaylistImportFailed(this.failure);
+  final LibraryFailure failure;
+}
+
 final class LibraryProblem extends LibraryNotice {
   const LibraryProblem(this.failure);
   final LibraryFailure failure;
@@ -41,7 +60,7 @@ final class LibraryProblem extends LibraryNotice {
 class LibraryActivity {
   LibraryWork work = LibraryWork.idle;
   bool stopping = false;
-  ScanProgress? progress;
+  LibraryProgress? progress;
   LibraryFailure? failure;
   LibraryNotice? _notice;
   int? _sourceId;
@@ -51,7 +70,9 @@ class LibraryActivity {
     assert(work == LibraryWork.idle);
     work = operation;
     failure = null;
-    _notice = null;
+    // A playback failure can trigger a retry in the same notification that
+    // completes the import, before the UI has consumed its result.
+    if (operation != LibraryWork.retryingTrack) _notice = null;
     _sourceId = sourceId;
     _path = path;
   }
@@ -65,6 +86,10 @@ class LibraryActivity {
 
   void recovered(int count) => _notice = ReviewFinished(count);
 
+  void imported(PlaylistImport result) => _notice = PlaylistImported(result);
+  void importFailed(LibraryFailure error) =>
+      _notice = PlaylistImportFailed(error);
+
   LibraryNotice? takeNotice() {
     final result = _notice;
     _notice = null;
@@ -72,6 +97,15 @@ class LibraryActivity {
   }
 
   void update(LibrarySnapshot snapshot) {
+    if (work == LibraryWork.importingPlaylist) {
+      progress = (
+        phase: stopping
+            ? LibraryPhase.stoppingPlaylist
+            : LibraryPhase.importingPlaylist,
+        count: 0,
+      );
+      return;
+    }
     final source = snapshot.sources
         .where((s) => s.state == SourceScanState.scanning)
         .firstOrNull;
@@ -81,11 +115,14 @@ class LibraryActivity {
     }
     if (source != null) _sourceId = source.id;
     if (stopping) {
-      progress = (phase: ScanPhase.stopping, count: 0);
+      progress = (phase: LibraryPhase.stopping, count: 0);
     } else if (work == LibraryWork.reviewing) {
-      progress = (phase: ScanPhase.reviewing, count: snapshot.pendingReviews);
+      progress = (
+        phase: LibraryPhase.reviewing,
+        count: snapshot.pendingReviews,
+      );
     } else if (source != null || work == LibraryWork.importing) {
-      progress = (phase: ScanPhase.scanning, count: source?.visited ?? 0);
+      progress = (phase: LibraryPhase.scanning, count: source?.visited ?? 0);
     } else {
       progress = null;
       if (_sourceId == null && _path == null) return;

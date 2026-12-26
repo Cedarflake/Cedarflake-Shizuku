@@ -9,7 +9,7 @@ import '../../../app/presentation/shizuku_scroll_behavior.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/library_browser.dart';
 import '../application/library_controller.dart';
-import '../application/library_gateway.dart';
+import '../application/library_failure.dart';
 import '../domain/library_browse.dart';
 import '../domain/library_snapshot.dart';
 import 'browse_motion.dart';

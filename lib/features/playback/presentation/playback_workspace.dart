@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/app_notifications.dart';
+import '../../../app/presentation/artwork_provider.dart';
 import '../../../app/presentation/track_list_locator.dart';
 import '../../../app/window/player_window.dart';
 import '../../settings/presentation/appearance_scope.dart';
@@ -20,7 +21,6 @@ import 'playback_feedback.dart';
 import 'playback_queue_panel.dart';
 import 'player_chrome.dart';
 import 'player_form_motion.dart';
-import 'track_artwork.dart';
 
 class PlaybackWorkspace extends StatefulWidget {
   const PlaybackWorkspace({
@@ -125,7 +125,7 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
 
   void _updateArtwork() => _artworkColors.select(
     _coverColor
-        ? trackArtworkProvider(
+        ? artworkProvider(
             path: widget.session.playback.snapshot.track?.artworkPath,
             bytes: widget.listening?.details.artwork,
           )

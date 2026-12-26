@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:cedarflake_shizuku/features/library/adapters/local_playlist.dart';
 import 'package:cedarflake_shizuku/features/library/adapters/sqlite_library_gateway.dart';
-import 'package:cedarflake_shizuku/features/library/application/library_gateway.dart';
+import 'package:cedarflake_shizuku/features/library/application/library_failure.dart';
 import 'package:cedarflake_shizuku/features/library/domain/personal_library.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -56,6 +56,14 @@ void main() {
       expectedFileKey: track.identity!.fileKey,
     );
     final other = await file.copy(p.join(files.scratch.path, 'same.wav'));
+    final key = await library.playlistFileKey(other.path);
+    expect(key, isNotNull);
+    expect(key, isNot(indexed.expectedFileKey));
+    expect(
+      await library.playlistFileKey('https://example.invalid/song.wav'),
+      isNull,
+    );
+    expect((await library.snapshot()).tracks, hasLength(1));
     final extra = await file.copy(p.join(files.scratch.path, 'extra.wav'));
     await file.copy(p.join(files.scratch.path, 'unrelated.wav'));
     await file.delete();
@@ -200,7 +208,7 @@ void main() {
         library.importPlaylist(file.path),
         throwsA(LibraryFailure.stopped),
       );
-      await library.stop();
+      await library.stopPlaylistImport();
       await importing;
       expect((await library.snapshot()).personal.playlists, isEmpty);
       final db = sqlite3.open(files.database);

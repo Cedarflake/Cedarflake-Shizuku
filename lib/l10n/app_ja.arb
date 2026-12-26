@@ -383,6 +383,8 @@
   "exportPlaylist": "プレイリストを書き出す",
   "playlistExported": "プレイリストを書き出しました",
   "relativePaths": "相対パスを使用",
+  "stoppingPlaylistImport": "プレイリストの読み込みを停止しています",
+  "libraryBusy": "ライブラリで別の処理が進行中です。しばらくしてからもう一度お試しください。",
   "playlistImporting": "プレイリストを読み込み中",
   "playlistImportError": "プレイリストを読み込めません。ファイルを確認してください",
   "playlistExportError": "プレイリストを書き出せません。保存先を選び直してください",

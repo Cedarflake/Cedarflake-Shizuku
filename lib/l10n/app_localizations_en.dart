@@ -1366,6 +1366,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get relativePaths => 'Use relative paths';
 
   @override
+  String get stoppingPlaylistImport => 'Stopping playlist import…';
+
+  @override
+  String get libraryBusy => 'The library is busy. Try again in a moment.';
+
+  @override
   String get playlistImporting => 'Importing playlist…';
 
   @override

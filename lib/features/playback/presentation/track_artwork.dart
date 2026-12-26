@@ -1,11 +1,11 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/presentation/artwork_provider.dart';
 import 'track_change_transition.dart';
 
 class TrackArtwork extends StatefulWidget {
@@ -108,10 +108,7 @@ class _TrackArtworkState extends State<TrackArtwork> {
   }
 
   void _select() {
-    final provider = trackArtworkProvider(
-      path: widget.path,
-      bytes: widget.bytes,
-    );
+    final provider = artworkProvider(path: widget.path, bytes: widget.bytes);
     final pixels =
         ((widget.decodeSize ?? widget.size) *
                 MediaQuery.devicePixelRatioOf(context))
@@ -135,7 +132,7 @@ class _TrackArtworkState extends State<TrackArtwork> {
     _resolve(
       provider,
       fallback: widget.bytes != null && widget.path != null
-          ? FileImage(File(widget.path!))
+          ? artworkFile(widget.path!)
           : null,
     );
   }
@@ -281,10 +278,3 @@ class _CoverImage extends ImageProvider<_CoverKey> {
   @override
   int get hashCode => Object.hash(source, pixels);
 }
-
-ImageProvider? trackArtworkProvider({String? path, Uint8List? bytes}) =>
-    bytes != null
-    ? MemoryImage(bytes)
-    : path != null
-    ? FileImage(File(path))
-    : null;

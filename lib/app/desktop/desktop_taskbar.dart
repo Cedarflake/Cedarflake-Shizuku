@@ -134,7 +134,7 @@ final class DesktopTaskbar with WidgetsBindingObserver {
     }
 
     final strings = lookupAppLocalizations(_locale.value);
-    final favorite = _library.favoriteForSong(
+    final favorite = _library.collections.favoriteForSong(
       song.id,
       song.path,
       song.identity,
@@ -236,7 +236,7 @@ final class DesktopTaskbar with WidgetsBindingObserver {
   Future<void> _toggleFavorite() async {
     final song = _track;
     if (song == null) return;
-    final change = _library
+    final change = _library.collections
         .favoriteForSong(song.id, song.path, song.identity)
         .change;
     if (change == null || _saving != null) return;
@@ -244,7 +244,7 @@ final class DesktopTaskbar with WidgetsBindingObserver {
     _failed = null;
     _refresh();
     try {
-      await _library.collections.changeCollection(change);
+      await change();
     } catch (error) {
       if (identical(song, _track)) _failed = song;
       debugPrint('Taskbar favorite unavailable: $error');

@@ -4,7 +4,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
 import '../../../audio/local_file_access.dart';
-import '../application/library_gateway.dart';
+import '../application/library_failure.dart';
 import 'library_schema.dart';
 import 'source_catalog.dart';
 
