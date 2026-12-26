@@ -61,11 +61,9 @@ class LibraryController extends ChangeNotifier implements LibraryReadModel {
   LibrarySnapshot _snapshot = const LibrarySnapshot();
   @override
   LibrarySnapshot get snapshot => _snapshot;
-  Map<int, TrackSummary>? _byId;
   Map<String, TrackSummary>? _byPath;
   @override
-  TrackSummary? trackById(int id) =>
-      (_byId ??= {for (final track in snapshot.tracks) track.id: track})[id];
+  TrackSummary? trackById(int id) => lists.trackById(id);
   @override
   TrackSummary? trackByPath(String path) => (_byPath ??= {
     for (final track in snapshot.tracks)
@@ -152,15 +150,8 @@ class LibraryController extends ChangeNotifier implements LibraryReadModel {
     try {
       final value = await gateway.snapshot();
       if (!current()) return;
-      if (!identical(_snapshot.tracks, value.tracks)) {
-        _byId = null;
-        _byPath = null;
-      }
-      if (!identical(_snapshot.tracks, value.tracks) ||
-          !identical(_snapshot.history, value.history) ||
-          !identical(_snapshot.personal, value.personal)) {
-        _personal = null;
-      }
+      if (!identical(_snapshot.tracks, value.tracks)) _byPath = null;
+      _personal = _personal?.refresh(value);
       _snapshot = value;
       _activity.failure = null;
     } catch (error) {

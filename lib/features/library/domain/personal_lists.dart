@@ -2,16 +2,38 @@ import 'library_browse.dart';
 import 'library_snapshot.dart';
 import 'personal_library.dart';
 
-/// Each projection is evaluated at most once for a catalog revision. Reading
-/// recent activity never changes the order captured in a playback selection.
-class PersonalLists {
-  PersonalLists(this.snapshot);
-  final LibrarySnapshot snapshot;
+// History and collection updates can arrive while the same catalog is playing.
+// Share only track-derived data, without retaining previous snapshots.
+class _CatalogTracks {
+  _CatalogTracks(this.tracks);
+  final List<TrackSummary> tracks;
 
-  late final _tracks = {for (final track in snapshot.tracks) track.id: track};
+  late final byId = {for (final track in tracks) track.id: track};
+  // AUTOINCREMENT IDs retain the import order across scans and file moves.
+  late final added = tracks.toList()..sort((a, b) => b.id.compareTo(a.id));
+  late final newestAlbums = PersonalLists._groups(added);
+}
+
+/// Reading recent activity never changes the order captured in a playback selection.
+class PersonalLists {
+  PersonalLists(this.snapshot) : _catalog = _CatalogTracks(snapshot.tracks);
+  PersonalLists._(this.snapshot, this._catalog);
+  final LibrarySnapshot snapshot;
+  final _CatalogTracks _catalog;
+
+  PersonalLists refresh(LibrarySnapshot next) {
+    if (!identical(snapshot.tracks, next.tracks)) return PersonalLists(next);
+    if (identical(snapshot.history, next.history) &&
+        identical(snapshot.personal, next.personal)) {
+      return this;
+    }
+    return PersonalLists._(next, _catalog);
+  }
+
+  TrackSummary? trackById(int id) => _catalog.byId[id];
 
   List<TrackSummary> ordered(Iterable<int> ids) => [
-    for (final id in ids) ?_tracks[id],
+    for (final id in ids) ?trackById(id),
   ];
 
   late final liked = ordered(snapshot.personal.liked);
@@ -27,11 +49,8 @@ class PersonalLists {
         ),
       );
 
-  // AUTOINCREMENT IDs retain the import order across scans and file moves.
-  late final added = snapshot.tracks.toList()
-    ..sort((a, b) => b.id.compareTo(a.id));
-
-  late final newestAlbums = _groups(added);
+  List<TrackSummary> get added => _catalog.added;
+  List<LibraryGroup> get newestAlbums => _catalog.newestAlbums;
   late final savedAlbums = _groups(ordered(snapshot.personal.savedAlbumTracks));
 
   static CollectionKey albumOf(TrackSummary track) =>
@@ -70,7 +89,7 @@ class PersonalLists {
   }
 
   List<TrackSummary> playlistArt(Playlist playlist) => covers(
-    playlist.trackIds.map((id) => _tracks[id]).whereType<TrackSummary>(),
+    playlist.trackIds.map(trackById).whereType<TrackSummary>(),
     limit: 4,
   );
 }
