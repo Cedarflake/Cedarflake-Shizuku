@@ -76,6 +76,7 @@ class PlaybackSnapshot {
     this.playWhenReady = false,
     this.seekable = false,
     this.pendingSeek,
+    this.completedSeeks = 0,
     this.failure,
   });
 
@@ -90,6 +91,8 @@ class PlaybackSnapshot {
   final bool playWhenReady;
   final bool seekable;
   final Duration? pendingSeek;
+  // A deferred or very fast seek can finish between two UI publications.
+  final int completedSeeks;
   final PlaybackFailure? failure;
 
   bool get canControl =>

@@ -269,6 +269,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
             playing: state.phase == PlaybackPhase.playing,
             canSeek: state.canSeek,
             pendingSeek: state.pendingSeek,
+            completedSeeks: state.completedSeeks,
             offset: listening?.offset ?? Duration.zero,
             loading: listening?.loading ?? false,
             unavailable: details?.lyricsUnavailable ?? false,

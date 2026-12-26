@@ -57,6 +57,8 @@ class DesktopSystemMedia implements SystemMedia {
     );
     final playback = mpv.MediaSessionPlaybackSnapshot(
       playing: state.playing,
+      actualPlaying: state.actualPlaying,
+      seek: state.seek,
       position: state.position,
       rate: state.rate,
       seekable: state.seekable,
@@ -120,6 +122,7 @@ SystemMediaCommand? _translate(
   mpv.MediaSessionCommandPrevious() => SystemMediaAction.previous,
   mpv.MediaSessionCommandSetPlaybackRate(:final rate) => SystemMediaRate(rate),
   mpv.MediaSessionCommandSeekTo(:final position) => SystemMediaSeek(position),
+  mpv.MediaSessionCommandSeekBy(:final offset) => SystemMediaSeekBy(offset),
   _ => null,
 };
 

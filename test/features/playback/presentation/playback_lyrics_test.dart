@@ -8,6 +8,61 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets('a seek completed between frames resumes lyric following', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_host(text: _timedLyrics));
+    await tester.pumpAndSettle();
+    final view = find.byType(LyricView);
+    await tester.sendEventToBinding(
+      PointerScrollEvent(
+        kind: PointerDeviceKind.mouse,
+        position: tester.getCenter(view),
+        scrollDelta: const Offset(0, 120),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final manual = find.byKey(const ValueKey('lyrics-return'));
+    expect(manual, findsOneWidget);
+    await tester.pumpWidget(
+      _host(
+        text: _timedLyrics,
+        position: const Duration(seconds: 13),
+        completedSeeks: 1,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<LyricView>(view).controller.activeLineIndex, 13);
+    expect(manual, findsNothing);
+  });
+
+  testWidgets('both lyric offset controls remain usable at double text size', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final offsets = <Duration>[];
+    await tester.pumpWidget(
+      _host(text: _timedLyrics, onOffsetChanged: offsets.add),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('lyrics-offset')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('lyrics-earlier')).hitTestable(),
+    );
+    await tester.pumpAndSettle();
+    final strings = AppLocalizations.of(
+      tester.element(find.byType(PlaybackLyrics)),
+    );
+    await tester.tap(find.byTooltip(strings.lyricsLater).hitTestable());
+    await tester.pumpAndSettle();
+    expect(offsets, [const Duration(milliseconds: 100), Duration.zero]);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+  });
+
   testWidgets(
     'keyboard selection seeks on the offset-adjusted player timeline',
     (tester) async {
@@ -325,6 +380,7 @@ Widget _host({
   required String? text,
   String trackKey = 'first',
   Duration position = const Duration(seconds: 2),
+  int completedSeeks = 0,
   Duration offset = Duration.zero,
   bool enabled = true,
   bool disableAnimations = true,
@@ -359,6 +415,7 @@ Widget _host({
                 playing: false,
                 canSeek: true,
                 pendingSeek: null,
+                completedSeeks: completedSeeks,
                 offset: offset,
                 lineAnchorY: lineAnchorY,
                 onSeek: onSeek ?? (_) {},

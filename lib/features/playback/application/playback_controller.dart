@@ -124,6 +124,7 @@ class PlaybackController extends ChangeNotifier {
   int _generation = 0;
   int _loadedGeneration = -1;
   int _seekRevision = 0;
+  int _completedSeeks = 0;
   Future<void>? _work;
   Future<void>? _retirement;
   bool _retiring = false;
@@ -141,6 +142,7 @@ class PlaybackController extends ChangeNotifier {
     playWhenReady: _wantPlaying,
     seekable: _seekable,
     pendingSeek: _seek,
+    completedSeeks: _completedSeeks,
     failure: _failure,
   );
 
@@ -226,6 +228,7 @@ class PlaybackController extends ChangeNotifier {
       // Keep a paused endpoint local until replay or another seek.
       _position = _duration;
       _phase = PlaybackPhase.paused;
+      _completedSeeks++;
       _completed = false;
       _seek = null;
       _seekRevision++;
@@ -238,6 +241,7 @@ class PlaybackController extends ChangeNotifier {
     if (_deferred) {
       _position = _seek!;
       _seek = null;
+      _completedSeeks++;
     }
     _seekRevision++;
     _notify();
@@ -387,6 +391,7 @@ class PlaybackController extends ChangeNotifier {
             if (revision != _seekRevision) continue;
             _position = destination;
             _seek = null;
+            _completedSeeks++;
             _updateReadyPhase();
           }
           if (_appliedPlaying != _wantPlaying) {
