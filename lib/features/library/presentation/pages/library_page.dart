@@ -121,9 +121,11 @@ class _LibraryPageState extends State<LibraryPage> {
             browser.section,
             browser.text,
             browser.searchType,
+            browser.searching ? browser.searchScope?.key : null,
             browser.current?.key,
           ),
-          tracks: browser.loading ? const [] : browser.results.songs,
+          tracks: browser.failed ? const [] : browser.results.songs,
+          loading: browser.loading,
           builder: (selection, toolbar) => Padding(
             padding: const EdgeInsets.only(bottom: 20),
             child: Column(

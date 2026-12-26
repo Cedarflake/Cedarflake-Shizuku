@@ -43,6 +43,13 @@ The default behavior for upstream Player calls is preserved. Shizuku owns a sing
 subscription across backend replacements and paused restoration. Player.setMediaSession
 also executes transport commands, which would duplicate application-level handling.
 
+On Windows, `windows/media_session_smtc.cpp` and `windows/media_session_smtc.h`
+keep timeline updates on the platform thread and skip six unchanged control
+writes on playback updates. Enable, configuration and metadata updates still
+publish all controls. A failed publication forces the next update to resend
+them. The desktop integration test checks the control count across a seek.
+Retire this patch when upstream handles timeline updates and retries equivalently.
+
 ## Seekable IMA ADPCM WAV
 
 Linux and macOS use FFmpeg's IMA WAV decoder added in r29. The metadata

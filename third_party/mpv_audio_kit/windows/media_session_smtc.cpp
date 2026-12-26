@@ -283,9 +283,7 @@ void SmtcController::PublishMetadata() {
   du.Update();  // commits the DisplayUpdater changes to the OS.
 }
 
-void SmtcController::PublishPlayback() {
-  if (!enabled_) return;
-
+void SmtcController::PublishControls() {
   // Intent axis: the OS button binds to `playing`, stable across seeks.
   // While buffering, report `Changing` so the SMTC shows a transitional state
   // instead of a stale play/pause icon.
@@ -303,6 +301,15 @@ void SmtcController::PublishPlayback() {
   const auto& acts = config_.actions;
   smtc_.IsNextEnabled(acts.count("next") > 0 && playback_.has_next);
   smtc_.IsPreviousEnabled(acts.count("previous") > 0 && playback_.has_previous);
+  ++control_publish_count_;
+}
+
+void SmtcController::PublishPlayback(bool timeline_only) {
+  if (!enabled_) return;
+  // WinRT can throw after a partial update. Retry the full snapshot until
+  // both the controls and the timeline have reached the shell.
+  playback_published_ = false;
+  if (!timeline_only) PublishControls();
 
   const int64_t dur = metadata_.duration_ms.value_or(0);
   const bool can_scrub =
@@ -322,10 +329,12 @@ void SmtcController::PublishPlayback() {
   if (dur > 0 && pos > dur) pos = dur;
   tl.Position(Ms(pos));
   smtc_.UpdateTimelineProperties(tl);
+  playback_published_ = true;
 }
 
 void SmtcController::Enable(const SmtcConfig& config, SmtcMetadata metadata,
                             const SmtcPlayback& playback) {
+  playback_published_ = false;
   config_ = config;
   // A session that starts has no thumbnail yet: Disable cleared it.
   artwork_changed_ = true;
@@ -347,6 +356,7 @@ void SmtcController::Enable(const SmtcConfig& config, SmtcMetadata metadata,
 }
 
 void SmtcController::UpdateConfig(const SmtcConfig& config) {
+  playback_published_ = false;
   config_ = config;
   ff_ms_ = config.fast_forward_ms;
   rw_ms_ = config.rewind_ms;
@@ -359,6 +369,7 @@ void SmtcController::UpdateConfig(const SmtcConfig& config) {
 }
 
 void SmtcController::UpdateMetadata(SmtcMetadata metadata) {
+  playback_published_ = false;
   // Compared with the cover already held, then moved in: one copy of the
   // cover lives here, not a second one as a cache key. The flag stays up
   // until a thumbnail is made of it (PublishMetadata).
@@ -373,12 +384,21 @@ void SmtcController::UpdateMetadata(SmtcMetadata metadata) {
 }
 
 void SmtcController::UpdatePlayback(const SmtcPlayback& playback) {
+  // Position and seekability are both applied by UpdateTimelineProperties.
+  const bool timeline_only =
+      playback_published_ && playback.playing == playback_.playing &&
+      playback.buffering == playback_.buffering &&
+      playback.rate == playback_.rate &&
+      playback.has_next == playback_.has_next &&
+      playback.has_previous == playback_.has_previous &&
+      playback.loop == playback_.loop && playback.shuffle == playback_.shuffle;
   playback_ = playback;
-  if (enabled_) PublishPlayback();
+  if (enabled_) PublishPlayback(timeline_only);
   ++publish_count_;
 }
 
 void SmtcController::Disable() {
+  playback_published_ = false;
   enabled_ = false;
   if (created_) {
     smtc_.PlaybackStatus(wm::MediaPlaybackStatus::Stopped);
@@ -410,6 +430,8 @@ flutter::EncodableValue SmtcController::DebugState() const {
   flutter::EncodableMap m{
       {flutter::EncodableValue("publishCount"),
        flutter::EncodableValue(publish_count_)},
+      {flutter::EncodableValue("smtcControlUpdates"),
+       flutter::EncodableValue(control_publish_count_)},
       {flutter::EncodableValue("playbackState"), flutter::EncodableValue(state)},
       {flutter::EncodableValue("title"),
        active ? Str(metadata_.title) : flutter::EncodableValue()},

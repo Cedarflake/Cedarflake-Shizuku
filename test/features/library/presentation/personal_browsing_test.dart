@@ -2,10 +2,12 @@ import 'package:cedarflake_shizuku/app/presentation/shizuku_app.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
 import 'package:cedarflake_shizuku/features/library/domain/personal_library.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/browser_fixture.dart';
 import '../../../support/fake_playback_backend.dart';
 import '../../../support/player_fixture.dart'
     show finishPlayback, finishTransitions, pumpPlayer;
@@ -73,6 +75,89 @@ Future<List<FakePlaybackBackend>> _pump(WidgetTester tester, Size size) async {
 }
 
 void main() {
+  testWidgets('first history entry leaves Escape with the open search menu', (
+    tester,
+  ) async {
+    final catalog = browserSnapshot(SourceScanState.complete);
+    final gateway = BrowserGateway(catalog);
+    final library = await pumpLibrary(tester, gateway);
+    await tester.tap(_item('home-destination'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      _item('library-search-menu'),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    final choice = _item('search-songs').hitTestable();
+    expect(choice, findsOneWidget);
+
+    final id = catalog.tracks.single.id;
+    gateway.value = LibrarySnapshot(
+      sources: catalog.sources,
+      tracks: catalog.tracks,
+      history: {id: (lastPlayed: 100, plays: 1)},
+    );
+    await library.refresh();
+    await tester.pumpAndSettle();
+    expect(_item('track-$id'), findsOneWidget);
+    expect(choice, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(choice, findsNothing);
+  });
+
+  testWidgets(
+    'refreshing a search suspends actions and retains surviving selections',
+    (tester) async {
+      final tracks = [
+        for (var id = 1; id <= 512; id++)
+          TrackSummary(
+            id: id,
+            sourceId: 1,
+            path: '/songs/$id.wav',
+            title: 'Tone ${id.toString().padLeft(3, '0')}',
+          ),
+      ];
+      final gateway = BrowserGateway(
+        LibrarySnapshot(tracks: tracks.sublist(0, 4)),
+      );
+      final library = await pumpLibrary(tester, gateway);
+      await tester.enterText(find.byType(EditableText), 'Tone');
+      await tester.pumpAndSettle();
+      final first = _item('track-choice-1');
+      final s = AppLocalizations.of(tester.element(first));
+      await tester.tap(_item('track-choice-2'));
+      await tester.pumpAndSettle();
+      await tester.tap(first);
+      await tester.pumpAndSettle();
+      expect(find.text(s.songsSelected(2)), findsOneWidget);
+
+      // Supersede a worker query before it publishes its result.
+      gateway.value = LibrarySnapshot(tracks: tracks);
+      await library.refresh();
+      await tester.pump();
+      expect(first, findsOneWidget);
+      expect(first.hitTestable(), findsNothing);
+      expect(_item('library-search-menu').hitTestable(), findsOneWidget);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+
+      gateway.value = LibrarySnapshot(
+        tracks: [tracks[0], tracks[2], tracks[3]],
+      );
+      await library.refresh();
+      await tester.pumpAndSettle();
+      expect(first.hitTestable(), findsOneWidget);
+      expect(find.text(s.songsSelected(1)), findsOneWidget);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.tap(_item('track-4'));
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(find.text(s.songsSelected(3)), findsOneWidget);
+    },
+  );
+
   testWidgets(
     'artwork and keyboard selection play next in visible order, skipping unavailable songs',
     (tester) async {

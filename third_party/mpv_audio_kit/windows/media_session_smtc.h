@@ -55,8 +55,8 @@ struct SmtcPlayback {
 };
 
 // Owns the MediaPlayer-hosted SystemMediaTransportControls and renders the
-// Dart-side media-session state to the OS. Stateless renderer: each Update*
-// replaces the cached snapshot and re-publishes.
+// Dart-side media-session state to the OS. Position updates always refresh
+// the timeline and can reuse controls from a successful publication.
 //
 // The SMTC is obtained via the MediaPlayer shim (no HWND) with the automatic
 // CommandManager disabled, so we drive it manually. SMTC objects are agile,
@@ -90,7 +90,8 @@ class SmtcController {
   void EnsureCreated();
   void ConfigureButtons();
   void PublishMetadata();
-  void PublishPlayback();
+  void PublishControls();
+  void PublishPlayback(bool timeline_only = false);
   void Emit(const std::string& type);
   void OnButton(winrt::Windows::Media::SystemMediaTransportControlsButton button);
 
@@ -109,6 +110,8 @@ class SmtcController {
   bool created_ = false;
   bool enabled_ = false;
   int64_t publish_count_ = 0;
+  int64_t control_publish_count_ = 0;
+  bool playback_published_ = false;
 
   // Seek intervals are read on WinRT pool threads (button handlers) while the
   // platform thread mutates config_ — keep them as atomics to avoid a race.

@@ -16,14 +16,17 @@ typedef SelectionBuilder = Widget Function(
 /// Selection belongs to the visible order, not to mounted sliver children.
 class SongSelection extends StatefulWidget {
   const SongSelection({
-    required this.tracks,
+    required List<TrackSummary> tracks,
     required this.builder,
+    this.loading = false,
     this.remove,
     this.inlineToolbar = false,
     this.scope,
     super.key,
-  });
+  }) : tracks = loading ? const [] : tracks;
 
+  // Pending rows are paint only. Never expose them to selection actions.
+  final bool loading;
   final List<TrackSummary> tracks;
   final SelectionBuilder builder;
   final bool inlineToolbar;
@@ -39,7 +42,7 @@ class SongSelectionState extends State<SongSelection> {
   final _focus = FocusNode();
   final _ids = <int>{};
   int? _anchor;
-  bool get active => _ids.isNotEmpty;
+  bool get active => !widget.loading && _ids.isNotEmpty;
   int get count => _ids.length;
   ValueChanged<List<TrackSummary>>? get remove => widget.remove;
   bool contains(int id) => _ids.contains(id);
@@ -52,6 +55,11 @@ class SongSelectionState extends State<SongSelection> {
   @override
   void didUpdateWidget(SongSelection oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.loading && widget.scope == oldWidget.scope) {
+      // Reconcile IDs and the range anchor once the new order arrives.
+      _ordered = null;
+      return;
+    }
     if (widget.scope != oldWidget.scope || widget.tracks.isEmpty) {
       _ids.clear();
       _ordered = null;
@@ -86,6 +94,7 @@ class SongSelectionState extends State<SongSelection> {
   }
 
   void choose(int index, {VoidCallback? play, bool artwork = false}) {
+    if (widget.loading) return;
     final keys = HardwareKeyboard.instance;
     final ctrl = keys.isControlPressed || keys.isMetaPressed;
     final shift = keys.isShiftPressed;
@@ -127,7 +136,12 @@ class SongSelectionState extends State<SongSelection> {
       child: Focus(
         focusNode: _focus,
         skipTraversal: true,
-        autofocus: widget.tracks.isNotEmpty,
+        // A background refresh can populate an empty nested route while
+        // the search field or its menu owns focus outside that navigator.
+        autofocus:
+            widget.tracks.isNotEmpty &&
+            (_focus.context == null ||
+                Navigator.of(context).focusNode.hasFocus),
         child: widget.builder(this, active ? _toolbar(context) : null),
       ),
     );

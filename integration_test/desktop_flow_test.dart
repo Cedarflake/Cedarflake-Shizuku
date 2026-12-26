@@ -316,6 +316,19 @@ void main() {
     expect(player.snapshot.phase, PlaybackPhase.paused);
     expect(opened, 0);
 
+    // A seek on a restored session only changes the SMTC timeline.
+    final beforeSeek = await system();
+    expect(beforeSeek['smtcControlUpdates'], greaterThan(0));
+    await player.seek(const Duration(seconds: 17));
+    await tester.pumpAndSettle();
+    final afterSeek = await system();
+    expect(afterSeek['positionMs'], 17000);
+    expect(
+      afterSeek['publishCount'],
+      greaterThan(beforeSeek['publishCount'] as int),
+    );
+    expect(afterSeek['smtcControlUpdates'], beforeSeek['smtcControlUpdates']);
+
     // Exercise the platform handler with the slots accepted by Explorer.
     Future<void> click(int index) async {
       final response = await tester.binding.defaultBinaryMessenger

@@ -173,6 +173,37 @@ void main() {
     expect(browser.results.songs.single.id, 4);
   });
 
+  test('history refresh reuses albums until the catalog changes', () async {
+    final tracks = _collection(2, firstId: 1).tracks;
+    final gateway = _Gateway()
+      ..onSnapshot = () async => LibrarySnapshot(tracks: tracks);
+    final controller = LibraryController(() async => gateway);
+    addTearDown(() async {
+      await controller.retire();
+      controller.dispose();
+    });
+    await controller.initialize();
+    final original = controller.lists;
+    final albums = original.newestAlbums;
+    expect(original.recent, isEmpty);
+    expect(controller.trackById(1), tracks.first);
+
+    gateway.onSnapshot = () async => LibrarySnapshot(
+      tracks: tracks,
+      history: const {1: (lastPlayed: 100, plays: 1)},
+    );
+    await controller.refresh();
+    expect(controller.lists.recent, [tracks.first]);
+    expect(original.recent, isEmpty);
+    expect(controller.lists.newestAlbums, same(albums));
+
+    gateway.onSnapshot = () async => _collection(1, firstId: 3);
+    await controller.refresh();
+    expect(controller.trackById(1), isNull);
+    expect(controller.lists.newestAlbums.single.count, 1);
+    expect(controller.lists.added.single.id, 3);
+  });
+
   test('a stale refresh cannot replace the latest collection', () async {
     final gateway = _Gateway();
     final controller = LibraryController(() async => gateway);
