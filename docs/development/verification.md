@@ -133,6 +133,25 @@ Use a process-local scratch data directory for instance isolation. The full run 
 an interactive shell with a tray and an available output device. Keep application volume at
 zero. Check audible output and headset behavior separately when required.
 
+### Architecture checks
+
+Run the [dependency suite](../../test/architecture/dependency_boundaries_test.dart) after
+changing layer dependencies, public application operations or source layout.
+
+```powershell
+fvm flutter test --no-pub -j 1 test/architecture/dependency_boundaries_test.dart
+```
+
+The suite parses Dart directives under `lib`, including relative and package paths, conditional
+branches, exports and parts. It checks [dependency direction](../architecture/0001-flutter-application-boundaries.md#dependency-direction)
+and reports cycles, excluding the generated localization imports from cycle detection.
+It also checks explicit public field and return types on concrete application classes for
+exposed storage and engine ports. Review inferred types, aliases and behavior at the call site.
+When changing a rule, include an example that fails if the rule stops working.
+
+For source moves, compare resolved destinations and executable changes separately. Exercise
+the affected workflows, including cancellation, navigation and resource cleanup where applicable.
+
 ### Hosted Quality checks
 
 [Quality](../../.github/workflows/quality.yml) checks pushes to `main` and pull requests.
@@ -147,7 +166,7 @@ also checks whitespace and changed Markdown, including the release notes size li
 | Change | Additional checks |
 | --- | --- |
 | Root guides, legal documents, Markdown and images under `docs/` | No Flutter or packaging jobs |
-| App or feature presentation, localization | Windows formatting, analysis, app tests and feature presentation suites |
+| App or feature presentation, localization | Windows formatting, analysis, architecture checks, app tests and feature presentation suites |
 | Individual host tests | Windows formatting, analysis and the changed suites. Shared helpers, fixtures or deleted suites select both host test roots |
 | A desktop runner or the corresponding native mpv plugin | Full checks for that platform |
 | Shared code, dependencies, integration tests, workflows, unknown paths or no usable diff | All three desktop platforms |

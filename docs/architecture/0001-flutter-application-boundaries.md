@@ -35,9 +35,27 @@ Use `lib/app/bootstrap` for production assembly and
 Keep a feature's public domain/application contracts explicit and its adapters private.
 Shared presentation primitives remain independent of feature policy.
 
-Within presentation, separate pages and feature widgets when those responsibilities have real
-content. Application services belong to their feature's application layer; concrete external
-services belong to adapters. Keep common visual primitives in `lib/app/presentation`.
+### Dependency direction
+
+The entrypoint delegates to bootstrap. Only bootstrap and a feature's own adapters may import
+that feature's concrete adapters. When two adapters need the same operation, give it a shared
+owner with no feature dependencies. For example, the catalog and the Windows taskbar both use
+[bounded artwork previews](../../lib/audio/artwork_preview.dart). The catalog owns its cache
+revision. Flutter's [artwork provider](../../lib/app/presentation/artwork_provider.dart) turns
+existing bytes or a preview path into an image source for the requested display size.
+
+Domain code depends on product values, pure libraries and shared audio values. Application code
+may use other application contracts, Flutter foundation for observable state and isolates for
+bounded work. Views depend on application queries, commands and domain values. They never
+import storage ports or obtain them through public controller fields, getters or results.
+The same rules apply to conditional imports, exports and library parts.
+
+Keep shared visual primitives independent of feature policy. The app shell composes feature
+views and injects the corresponding operations. See the [repository layout](../development/repository-layout.md)
+for directory ownership and the [architecture checks](../development/verification.md#architecture-checks)
+for enforcement.
+
+### Workflow and resource ownership
 
 Application constructors receive external capabilities through contracts. Concrete selection stays
 in composition. Every player, worker, subscription and storage connection has one close/dispose
@@ -51,9 +69,17 @@ window, activation and platform media lifetimes.
 
 Place abstractions at credible external or replaceable boundaries such as playback, persistence,
 filesystem access and Windows integration. Ordinary internal functions can be called directly.
-Widgets use application operations and state; they do not scan folders, issue SQL or own the
-playback backend. Run expensive media/library work outside the UI isolate, with bounded work,
-cancellation and explicit result ownership.
+The owner of a task that survives navigation retains its progress, cancellation authority and
+terminal result. A rebuilt view observes the same task. A late response cannot settle its
+successor. Keep view-local focus, draft inputs and animation in presentation. Run expensive
+media and library work outside the UI isolate.
+
+[LibraryReadModel](../../lib/features/library/application/library_read_model.dart) gives browsing,
+collection commands and media exchange access to the same catalog snapshot and indexes.
+The [collection operations](../../lib/features/library/application/collections/library_collections.dart)
+resolve favorites and playlist selections for both the player and desktop controls.
+[TagEditing](../../lib/features/tags/application/tag_edit_controller.dart) validates the selected
+recording and starts an edit session. The view disposes that session when its editor closes.
 
 For scanning and synchronization, adapt Ame's implemented workflows and regression scenarios to
 Dart. Music-specific inspection, identities, relationships and persistence remain Shizuku-owned.

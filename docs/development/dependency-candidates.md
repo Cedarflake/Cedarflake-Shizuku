@@ -45,6 +45,14 @@ References: [DWM read](https://learn.microsoft.com/en-us/windows/win32/api/dwmap
 [change event](https://learn.microsoft.com/en-us/windows/win32/dwm/wm-dwmcolorizationcolorchanged),
 and [plugin builder](https://github.com/material-foundation/flutter-packages/blob/main/packages/dynamic_color/lib/src/dynamic_color_builder.dart).
 
+## Verification tools
+
+The [architecture suite](verification.md#architecture-checks) uses the Dart team's
+`analyzer` 14.8.0 (BSD-3-Clause) as a development dependency. Its syntax tree preserves
+directive locations and conditional branches. A parse error fails the check. No parser runs
+in the player. Recheck the examples and the production source tree when changing the SDK
+or parser version.
+
 ## Stage reuse map
 
 | Stage | Capability | Reuse first | Application work or stage-specific check |

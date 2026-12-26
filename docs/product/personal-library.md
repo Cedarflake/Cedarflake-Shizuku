@@ -60,14 +60,17 @@ Preserve visible ordering across multi-song actions regardless of selection orde
   and show only the icons.
 - Album details from Home and Favorites share the playlist header. Scrolling collapses it
   from 128 to 64 dp while keeping playback actions available.
-- Playlists has a cover grid. Drag to reorder tracks in a playlist. Reject duplicate references to
-  the same file within a playlist. Equal titles alone do not establish a duplicate.
+- Playlists has a cover grid. Drag to reorder tracks in a playlist. When adding one song,
+  mark playlists that already contain the file and disable those choices. This includes
+  hard links when the filesystem identifies the same file. Independent copies can share a title.
 - Add the entire queue in displayed order from its header or one song from its menu.
   Keep the first occurrence of each file. On confirmation, include external songs in
   the library without importing their parent folders. Cancelling leaves the library intact.
 - Import M3U and M3U8 into independent playlists, including local songs outside registered
   folders. Keep unavailable local paths in their original slots. Skip nonlocal entries,
-  report duplicates and skipped entries, and allow cancellation during import.
+  report duplicates and skipped entries, and allow cancellation during import. Switching pages
+  keeps the progress and Stop action available. Wait for the job to finish or stop before
+  starting another import.
   Export M3U8 by default and support relative paths.
 - Creation and editing share a dialog. Require a name and allow an optional description.
   Use a music placeholder without artwork, the first available cover until four distinct

@@ -88,6 +88,10 @@ to repeat an already answered question.
 Follow the [architecture decision](docs/architecture/0001-flutter-application-boundaries.md).
 Keep domain rules, application workflows, external adapters and presentation responsibilities
 separate. Widgets cannot own source scanning, persistence policy, playback-engine lifetime or SQL.
+Give a workflow that survives navigation an application owner. Invoke named operations from pages,
+dialogs and desktop controls. Keep mutable stores and raw file ports behind that owner. Import a
+feature's adapters only from its own adapters or production composition. Give shared capabilities
+a feature-independent owner and keep native window regions in `lib/app/window`.
 
 Expose typed operations, progress and failures. Bound queues, concurrent work, memory, decoded media
 and result windows. Avoid synchronous media work on the Flutter UI isolate. Long-running operations
@@ -199,6 +203,9 @@ conversations. Do not introduce empty abstractions or source files solely to sat
 Before adding, moving or removing tests, follow [test ownership and naming](docs/development/repository-layout.md#test-ownership-and-naming)
 and the [verification workflow](docs/development/verification.md#select-useful-evidence).
 Keep discovery, shared fixtures and production composition aligned with those owners.
+For changes to layer dependencies, public operations or source layout, run the
+[architecture checks](docs/development/verification.md#architecture-checks) and exercise the
+affected workflows. Update the owning decision and its checks together for a new dependency direction.
 Protect observable behavior, durable data and lifecycle boundaries. Pure wording, icon, spacing and
 color checks are temporary delivery checks, not permanent source-string or screenshot assertions.
 
