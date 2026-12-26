@@ -48,5 +48,6 @@ new version or correct the current release's notes.
 
 ## Versions
 
+- [v0.1.0-alpha.3](v0.1.0-alpha.3.md)
 - [v0.1.0-alpha.2](v0.1.0-alpha.2.md)
 - [v0.1.0-alpha.1](v0.1.0-alpha.1.md)

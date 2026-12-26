@@ -7,7 +7,7 @@ import '../window/window_frame.dart';
 import 'shizuku_layout.dart';
 import 'shizuku_scroll_behavior.dart';
 
-const shizukuVersion = '0.1.0-alpha.2';
+const shizukuVersion = '0.1.0-alpha.3';
 
 void showShizukuLicenses(BuildContext context) {
   final frame = context.findAncestorWidgetOfExactType<WindowFrame>();
