@@ -154,6 +154,7 @@ class PlaybackSession extends ChangeNotifier {
     if (isRetiring) return Future<void>.value();
     if (_resuming &&
         _active != null &&
+        !playback.snapshot.playWhenReady &&
         playback.snapshot.phase == PlaybackPhase.paused) {
       return _select(_active!, resume: true);
     }
@@ -297,7 +298,9 @@ class PlaybackSession extends ChangeNotifier {
     if (entry == null) return Future<void>.value();
     _failed.clear();
     _failedView = const {};
-    return _select(entry, resume: _resuming && entry.id == _active?.id);
+    final keepPosition =
+        _resuming || playback.snapshot.failure == PlaybackFailure.output;
+    return _select(entry, resume: keepPosition && entry.id == _active?.id);
   }
 
   /// Update all occurrences, including a song removed from the queue that is

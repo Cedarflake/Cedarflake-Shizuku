@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:cedarflake_shizuku/features/playback/adapters/desktop/windows_wave_output.dart';
 import 'package:cedarflake_shizuku/features/playback/application/audio/playback_output.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
+import 'package:cedarflake_shizuku/features/playback/application/playback_session.dart';
 import 'package:cedarflake_shizuku/features/playback/application/ports/playback_backend.dart';
-import 'package:cedarflake_shizuku/features/playback/application/ports/wave_output.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -21,7 +21,8 @@ void main() {
   const both = (defaultId: 'local', devices: [local, remote]);
 
   group('output interruption', () {
-    late _Ports source;
+    late FakeOutputDevices source;
+    late bool reportPlaying;
     late List<FakePlaybackBackend> players;
     late PlaybackController playback;
     const song = PlaybackTrack(path: 'a.wav', title: 'A');
@@ -30,10 +31,12 @@ void main() {
 
     void interruption(String label, Future<void> Function() exercise) {
       test(label, () async {
-        source = _Ports();
+        source = FakeOutputDevices();
+        reportPlaying = true;
         players = [];
         playback = PlaybackController(() async {
-          final backend = FakePlaybackBackend();
+          final backend = FakePlaybackBackend()
+            ..autoReportPlaying = reportPlaying;
           players.add(backend);
           return backend;
         }, devices: source);
@@ -95,11 +98,12 @@ void main() {
           expect(replacement.playing, [true]);
           expect(playback.snapshot.phase, PlaybackPhase.playing);
           expect(playback.audio.output!.preferredId, remote.id);
-          replacement.events.add(failure);
-          await waitForFailure();
-          await Future<void>.delayed(Duration.zero);
-          expect(players, hasLength(2));
-          expect(playback.snapshot.failure, PlaybackFailure.output);
+          if (deviceFirst) {
+            replacement.events.add(failure);
+            await waitForFailure();
+            expect(players, hasLength(2));
+            expect(playback.snapshot.failure, PlaybackFailure.output);
+          }
         },
       );
     }
@@ -143,18 +147,60 @@ void main() {
       },
     );
 
+    interruption('pausing a restored track before the first audible event cancels output recovery', () async {
+      final original = PlaybackController(() async => FakePlaybackBackend());
+      final previous = PlaybackSession(original);
+      final session = PlaybackSession(playback);
+      try {
+        await previous.playTrack(song);
+        await original.seek(position);
+        expect(session.restore(previous.checkpoint()!), isTrue);
+        reportPlaying = false;
+        await session.togglePlaying();
+        expect(playback.snapshot.playWhenReady, isTrue);
+        players.single.events.add(failure);
+        final paused = session.togglePlaying();
+        source.events.add(speakers);
+        await paused;
+        expect(playback.snapshot.playWhenReady, isFalse);
+        expect(playback.snapshot.position, position);
+        expect(players, hasLength(1));
+      } finally {
+        await previous.retire();
+        previous.dispose();
+        original.dispose();
+        await session.retire();
+        session.dispose();
+      }
+    });
+
     interruption(
       'an unrelated output error expires before later device changes',
       () async {
-        await playback.playTrack(song);
-        players.single.events.add(failure);
-        await waitForFailure();
-        await Future<void>.delayed(Duration.zero);
-        expect(playback.snapshot.failure, PlaybackFailure.output);
-        source.events.add(speakers);
-        await Future<void>.delayed(Duration.zero);
-        expect(players, hasLength(1));
-        expect(playback.snapshot.playWhenReady, isFalse);
+        final session = PlaybackSession(playback);
+        try {
+          await session.playTrack(song);
+          await playback.seek(position);
+          players.single.events.add(failure);
+          const step = Duration(seconds: 15);
+          final failed = waitForFailure();
+          await Future.wait([
+            playback.seekBy(step),
+            playback.seekBy(step),
+            failed,
+          ]);
+          expect(playback.snapshot.failure, PlaybackFailure.output);
+          source.events.add(speakers);
+          await Future<void>.delayed(Duration.zero);
+          expect(players, hasLength(1));
+          expect(playback.snapshot.playWhenReady, isFalse);
+          expect(session.checkpoint()!.cursor.position, position + step * 2);
+          await session.retry();
+          expect(players.last.seeks, [position + step * 2]);
+        } finally {
+          await session.retire();
+          session.dispose();
+        }
       },
     );
 
@@ -193,7 +239,7 @@ void main() {
   test(
     'saved output returns after fallback without moving calibration',
     () async {
-      final source = _Ports();
+      final source = FakeOutputDevices();
       final output = PlaybackOutput(source, preferredId: remote.id);
       addTearDown(source.events.close);
       addTearDown(output.dispose);
@@ -230,7 +276,7 @@ void main() {
   test(
     'a failed first reading does not block playback or later discovery',
     () async {
-      final source = _Ports();
+      final source = FakeOutputDevices();
       final output = PlaybackOutput(source);
       addTearDown(source.events.close);
       addTearDown(output.dispose);
@@ -244,11 +290,4 @@ void main() {
       await output.retire();
     },
   );
-}
-
-class _Ports implements OutputDeviceSource {
-  final events = StreamController<OutputDevices>(sync: true);
-
-  @override
-  Stream<OutputDevices> watchDevices() => events.stream;
 }

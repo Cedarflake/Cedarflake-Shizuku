@@ -57,6 +57,46 @@ void main() {
     },
   );
 
+  test(
+    'rerouting the output keeps the latest manual crossfade destination',
+    () async {
+      const c = PlaybackTrack(path: 'other.wav', title: 'C');
+      const one = (id: 'one', name: 'First', isBluetoothHeadset: false);
+      const two = (id: 'two', name: 'Second', isBluetoothHeadset: false);
+      final source = FakeOutputDevices();
+      final devices = [_Mixed(), _Mixed()];
+      var opened = 0;
+      final player = PlaybackController(
+        () async => devices[opened++],
+        devices: source,
+      );
+      final session = PlaybackSession(player);
+      addTearDown(() async {
+        await session.retire();
+        session.dispose();
+        player.dispose();
+        await source.events.close();
+      });
+      source.events.add((defaultId: one.id, devices: [one]));
+      player.audio.setCrossfade(enabled: true);
+      await session.playCollection(() async => [a, b, c], selected: a);
+      await player.seek(const Duration(seconds: 10));
+      await session.next();
+      await session.next();
+      expect(devices.first.pending?.track, c);
+      devices.first.events.add(
+        const PlaybackUpdate(failure: PlaybackFailure.output),
+      );
+      source.events.add((defaultId: two.id, devices: [two]));
+      await Future<void>.delayed(Duration.zero);
+      expect(devices.last.seeks, [const Duration(seconds: 10)]);
+      expect(devices.last.pending?.track, c);
+      devices.last.advance();
+      expect(session.currentIndex, 2);
+      expect(player.snapshot.track, c);
+    },
+  );
+
   group('mixed handoff', () {
     const c = PlaybackTrack(path: 'other.wav', title: 'C');
     late _Mixed output;

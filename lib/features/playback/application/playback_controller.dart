@@ -128,6 +128,8 @@ class PlaybackController extends ChangeNotifier {
   int _generation = 0;
   int _loadedGeneration = -1;
   int _seekRevision = 0;
+  int _retainedRevision = -1;
+  Duration? get _userSeek => _retainedRevision == _seekRevision ? null : _seek;
   int _completedSeeks = 0;
   Future<void>? _work;
   Future<void>? _retirement;
@@ -145,7 +147,7 @@ class PlaybackController extends ChangeNotifier {
     buffering: _buffering,
     playWhenReady: _wantPlaying,
     seekable: _seekable,
-    pendingSeek: _seek,
+    pendingSeek: _userSeek,
     completedSeeks: _completedSeeks,
     failure: _failure,
   );
@@ -188,19 +190,22 @@ class PlaybackController extends ChangeNotifier {
         resume && (_duration == Duration.zero || _position < _duration)
         ? _position
         : Duration.zero;
+    final sameDeferredTrack = _deferred && resume && identical(track, _track);
     _deferred = false;
     _generation++;
-    _successor = null;
-    _advance = null;
-    _decline = null;
-    _following = null;
+    if (!sameDeferredTrack) {
+      _successor = null;
+      _advance = null;
+      _decline = null;
+      _following = null;
+    }
     _track = track;
     _phase = PlaybackPhase.loading;
     _failure = null;
     _position = start;
     if (!resume) _duration = Duration.zero;
     _seek = start > Duration.zero ? start : null;
-    _seekRevision++;
+    _retainedRevision = ++_seekRevision;
     _seekable = false;
     _buffering = false;
     _wantPlaying = true;
@@ -269,8 +274,22 @@ class PlaybackController extends ChangeNotifier {
     return setVolume(_volume > 0 ? 0 : _volumeSettings.unmutedLevel);
   }
 
-  Future<void> retry() =>
-      _track != null && !_inactive ? playTrack(_track!) : Future<void>.value();
+  Future<void> retry() => _track != null && !_inactive
+      ? playTrack(_track!, resume: _failure == PlaybackFailure.output)
+      : Future<void>.value();
+
+  void _retainPosition() {
+    // Reopening an output must not look like a user seek to the queue.
+    if (_seek != null) return;
+    _seek = _position;
+    _retainedRevision = ++_seekRevision;
+  }
+
+  void _settlePosition(Duration destination) {
+    if (_userSeek != null) _completedSeeks++;
+    _position = destination;
+    _seek = null;
+  }
 
   Future<void> _schedule() {
     if (_deferred) return Future<void>.value();
@@ -296,13 +315,13 @@ class PlaybackController extends ChangeNotifier {
               if (_inactive || generation != _generation) continue;
               _replacement = null;
               if (!_wantPlaying) {
-                _position = _seek ?? _position;
-                _seek = null;
+                _settlePosition(_seek ?? _position);
                 _deferred = true;
                 _buffering = false;
                 break;
               }
               if (!replaced || audio.outputId.value == null) {
+                _settlePosition(_seek ?? _position);
                 _fail(PlaybackFailure.output);
                 break;
               }
@@ -367,8 +386,7 @@ class PlaybackController extends ChangeNotifier {
             if (_inactive || generation != _generation) continue;
             if (_failure != null) break;
             if (revision == _seekRevision && _seek != null) {
-              _position = _clampPosition(start);
-              _seek = null;
+              _settlePosition(_clampPosition(start));
             }
             _loadedGeneration = generation;
             _updateReadyPhase();
@@ -384,8 +402,7 @@ class PlaybackController extends ChangeNotifier {
               // a fresh mixer on a parked file would leave it without a source.
               _appliedOptions = options;
             } else {
-              _seek ??= _position;
-              _seekRevision++;
+              _retainPosition();
               _generation++;
               continue;
             }
@@ -413,9 +430,7 @@ class PlaybackController extends ChangeNotifier {
             if (_failure != null) break;
             // Never start output at a superseded seek target.
             if (revision != _seekRevision) continue;
-            _position = destination;
-            _seek = null;
-            _completedSeeks++;
+            _settlePosition(destination);
             _updateReadyPhase();
           }
           if (_appliedPlaying != _wantPlaying) {
@@ -553,8 +568,7 @@ class PlaybackController extends ChangeNotifier {
       // Keep pause and seek available while discovery catches up.
       _replacement = replacement;
       _generation++;
-      _seek ??= _position;
-      _seekRevision++;
+      _retainPosition();
       _phase = PlaybackPhase.paused;
       _buffering = _wantPlaying;
       _playing = false;
