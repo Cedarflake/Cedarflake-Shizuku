@@ -62,10 +62,16 @@ class ActivationController {
   final void Function()? beforeExternal;
   bool _disposed = false;
 
-  Future<void> open(ActivationRequest request) async {
-    if (_disposed || session.isRetiring) return;
+  Future<void> open(ActivationRequest request) => openBatch([request]);
+
+  Future<void> openBatch(List<ActivationRequest> requests) async {
+    if (_disposed || session.isRetiring || requests.isEmpty) return;
     activateWindow();
-    final path = request.audioPath;
+    // Later focus requests preserve the last file in the batch.
+    final path = requests.reversed
+        .map((request) => request.audioPath)
+        .nonNulls
+        .firstOrNull;
     if (path == null) return;
     beforeExternal?.call();
     await session.playTrack(

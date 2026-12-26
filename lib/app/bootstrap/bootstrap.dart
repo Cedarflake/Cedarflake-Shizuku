@@ -212,7 +212,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     _window.addListener(_showCloseFailure);
     unawaited(_music.library.initialize());
     unawaited(
-      _activationSource.start(_activation.open).catchError((
+      _activationSource.start(_activation.openBatch).catchError((
         Object error,
         StackTrace stack,
       ) {

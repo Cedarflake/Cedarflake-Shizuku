@@ -3,11 +3,11 @@ import 'dart:math' as math;
 import 'package:material_navigation/material_navigation.dart' as nav;
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:window_manager/window_manager.dart';
 
 import '../../features/library/application/library_browser.dart';
 import '../../l10n/app_localizations.dart';
 import '../window/window_app_bar.dart';
+import '../window/window_drag_region.dart';
 import 'shizuku_layout.dart';
 import 'shizuku_scroll_behavior.dart';
 
@@ -335,10 +335,7 @@ class _RailHeader extends StatelessWidget {
           return Stack(
             children: [
               if (nativeRegions)
-                Positioned.fill(
-                  bottom: 4,
-                  child: DragToMoveArea(child: const SizedBox.expand()),
-                ),
+                Positioned.fill(bottom: 4, child: const WindowDragRegion()),
               PositionedDirectional(
                 top: windowAppBarTopPadding,
                 end: end,

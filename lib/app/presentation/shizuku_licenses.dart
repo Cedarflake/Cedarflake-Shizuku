@@ -1,8 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:window_manager/window_manager.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../window/window_drag_region.dart';
 import '../window/window_frame.dart';
 import 'shizuku_layout.dart';
 import 'shizuku_scroll_behavior.dart';
@@ -48,7 +48,7 @@ void showShizukuLicenses(BuildContext context) {
                     start: kToolbarHeight,
                     end: windowControlsWidth,
                     height: kToolbarHeight,
-                    child: DragToMoveArea(child: const SizedBox.expand()),
+                    child: const WindowDragRegion(),
                   ),
               ],
             ),

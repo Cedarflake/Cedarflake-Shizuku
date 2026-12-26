@@ -4,10 +4,10 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:window_manager/window_manager.dart';
 
 import '../../../app/presentation/app_notifications.dart';
 import '../../../app/window/player_window.dart';
+import '../../../app/window/window_drag_region.dart';
 import '../../../l10n/app_localizations.dart';
 import '../application/listening_controller.dart';
 import '../application/playback_session.dart';
@@ -117,7 +117,7 @@ class MiniPlayer extends StatelessWidget {
                       left: 0,
                       right: 0,
                       height: vertical + _actionHeight,
-                      child: DragToMoveArea(child: const SizedBox.expand()),
+                      child: const WindowDragRegion(),
                     ),
                     content,
                   ],

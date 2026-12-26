@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:window_manager/window_manager.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../presentation/shizuku_icon.dart';
 import '../presentation/shizuku_layout.dart';
+import 'window_drag_region.dart';
 
 class WindowAppBar extends StatelessWidget {
   const WindowAppBar({
@@ -50,10 +50,10 @@ class WindowAppBar extends StatelessWidget {
                 nativeRegions: nativeRegions,
               )
             : nativeRegions && caption != null
-            ? DragToMoveArea(child: caption)
+            ? WindowDragRegion(child: caption)
             : caption,
         flexibleSpace: nativeRegions
-            ? DragToMoveArea(child: dragSpace)
+            ? const WindowDragRegion(child: dragSpace)
             : dragSpace,
         actions: const [SizedBox(width: windowControlsWidth)],
       ),
@@ -82,7 +82,9 @@ class _BrandTitle extends StatelessWidget {
     final showBrand =
         search == null || available >= brandWidth + fullSearchWidth;
     const brand = WindowBrand();
-    final caption = nativeRegions ? DragToMoveArea(child: brand) : brand;
+    final caption = nativeRegions
+        ? const WindowDragRegion(child: brand)
+        : brand;
     return LayoutBuilder(
       builder: (context, box) {
         // Both layouts use the same rail width, even when the spring reverses.
