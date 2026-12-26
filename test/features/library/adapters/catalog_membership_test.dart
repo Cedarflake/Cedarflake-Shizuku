@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:cedarflake_shizuku/audio/song_identity.dart';
+import 'package:cedarflake_shizuku/features/library/adapters/catalog/catalog_file.dart';
 import 'package:cedarflake_shizuku/features/library/adapters/catalog/library_schema.dart';
 import 'package:cedarflake_shizuku/features/library/adapters/catalog/sqlite_library_gateway.dart';
 import 'package:cedarflake_shizuku/features/library/domain/personal_library.dart';
@@ -29,11 +31,11 @@ void main() {
       ensureSongIdentities(legacy);
       legacy.execute('INSERT INTO sources(id,path,path_key) VALUES(1,?,?)', [
         files.music.path,
-        files.music.path.toLowerCase(),
+        SongIdentity.pathKey(files.music.path),
       ]);
       legacy.execute(
         'INSERT INTO tracks(id,source_id,path,path_key,title,size,modified) VALUES(41,1,?,?,?,0,0)',
-        [path, path.toLowerCase(), 'a'],
+        [path, SongIdentity.pathKey(path), 'a'],
       );
       legacy.execute(
         "UPDATE song_identity SET token='original' WHERE track_id=41",
@@ -64,6 +66,105 @@ void main() {
     expect((await library.snapshot()).tracks, isEmpty);
     expect(await File(path).readAsBytes(), silentWav());
   });
+
+  test('a v6 catalog keeps favorites and tokens while learning file evidence on rescan', () async {
+    final song = await File(p.join(files.music.path, 'old.wav'))
+        .writeAsBytes(shortWav());
+    final first = (await files.scan(library)).tracks.single;
+    await library.changeCollection(SetFavorites([first.id], save: true));
+    await library.close();
+    final old = sqlite3.open(files.database);
+    try {
+      old.execute('''
+        ALTER TABLE tracks DROP COLUMN birth_ns;
+        ALTER TABLE tracks DROP COLUMN modified_ns;
+        ALTER TABLE issues DROP COLUMN birth_ns;
+        ALTER TABLE issues DROP COLUMN modified_ns;
+        ALTER TABLE issues DROP COLUMN file_key;
+      ''');
+    } finally {
+      old.close();
+    }
+    library = await files.open();
+    final restored = await files.scan(library);
+    expect(restored.personal.liked, {first.id});
+    expect(restored.tracks.single.identity!.key, first.identity!.key);
+    final db = sqlite3.open(files.database);
+    try {
+      expect(db.userVersion, 6);
+      expect(db.select('PRAGMA foreign_key_check'), isEmpty);
+      expect(
+        CatalogFile.read(song.path)
+            .matches(db.select('SELECT * FROM tracks').single),
+        isTrue,
+      );
+    } finally {
+      db.close();
+    }
+  });
+
+  for (final viaPlaylist in [false, true]) {
+    test(
+      'a recycled file key keeps old likes separate during ${viaPlaylist ? 'playlist import' : 'folder scan'}',
+      () async {
+        final old = await File(p.join(files.music.path, 'first.wav'))
+            .writeAsBytes(silentWav(seconds: 1, sampleRate: 16000));
+        final first = (await files.scan(library)).tracks.single;
+        await library.changeCollection(SetFavorites([first.id], save: true));
+        final next = await File(p.join(files.music.path, 'later.wav'))
+            .writeAsBytes(silentWav(seconds: 2, sampleRate: 8000));
+        await old.delete();
+        final current = CatalogFile.read(next.path);
+        expect(current.key, isNotNull);
+        final db = sqlite3.open(files.database);
+        try {
+          // Force the collision independently of the host's inode allocator.
+          db.execute(
+            'UPDATE tracks SET file_key=?,modified=?,modified_ns=?,birth_ns=? WHERE id=?',
+            [
+              current.key,
+              current.modified,
+              current.modifiedNs,
+              (current.birthNs ?? 0) + 1,
+              first.id,
+            ],
+          );
+        } finally {
+          db.close();
+        }
+        int? list;
+        if (viaPlaylist) {
+          final playlist = await File(p.join(files.scratch.path, 'both.m3u8'))
+              .writeAsString('${old.path}\n${next.path}\n');
+          final imported = await library.importPlaylist(playlist.path);
+          expect(imported.duplicates, 0);
+          expect(imported.added, 2);
+          expect(imported.unavailable, 1);
+          list = imported.playlistId;
+        }
+        final scan = await files.scan(library);
+        expect(scan.tracks, hasLength(2));
+        final missing = scan.tracks.singleWhere((t) => t.id == first.id);
+        final added = scan.tracks.singleWhere((t) => t.playable);
+        expect(missing.missing, isTrue);
+        expect(missing.identity!.key, first.identity!.key);
+        expect(missing.identity!.fileKey, isNull);
+        expect(scan.personal.liked, {first.id});
+        expect(added.identity!.key, isNot(first.identity!.key));
+        expect(added.durationMs, 2000);
+        list ??= await library.changeCollection(
+          SavePlaylist(
+            const PlaylistDraft(name: 'Both'),
+            initial: [first.id, added.id],
+          ),
+        );
+        expect((await library.snapshot()).personal.playlist(list)!.trackIds, [
+          first.id,
+          added.id,
+        ]);
+      },
+    );
+  }
 
   test(
     'playlist imports ahead of a watcher follow a rename and a moved root',

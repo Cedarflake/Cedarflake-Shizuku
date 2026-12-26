@@ -14,6 +14,7 @@ import '../scanning/library_artwork_cache.dart';
 import 'library_schema.dart';
 import 'source_catalog.dart';
 import '../scanning/source_scan.dart';
+import '../scanning/source_watches.dart';
 import '../scanning/track_inspector.dart';
 
 /// One exclusive operation. Cancellation waits for the last publication and
@@ -65,7 +66,11 @@ class CatalogJob {
     if (!_stopping && backgroundSource == null) await cache.initialize(stopped);
   }
 
-  Future<void> scan(CatalogSource source, {Set<String>? paths}) async {
+  Future<void> scan(
+    CatalogSource source, {
+    Set<String>? paths,
+    SourceWatches? watches,
+  }) async {
     final background = backgroundSource != null;
     final pass = _pass();
     var state = SourceScanState.complete;
@@ -77,6 +82,7 @@ class CatalogJob {
           source.root,
           background: background,
           paths: paths,
+          watches: watches,
         );
       }
     } catch (_) {

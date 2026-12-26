@@ -5,6 +5,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../../../../audio/local_file_access.dart';
 import '../../application/library_failure.dart';
+import 'catalog_file.dart';
 import 'library_schema.dart';
 import 'source_catalog.dart';
 
@@ -30,7 +31,7 @@ extension CatalogCleanup on SourceCatalog {
     db.execute(
       '''
       CREATE TEMP TABLE cleanup AS
-      SELECT path_key,path,size,modified FROM issues i
+      SELECT path_key,path,size,modified,file_key,birth_ns,modified_ns FROM issues i
       WHERE source_id=? AND $unplayableCandidate
     ''',
       [id],
@@ -38,10 +39,7 @@ extension CatalogCleanup on SourceCatalog {
     try {
       await _verify(id, root, expectedCount, stopped, (path, row) {
         if (!isLocalReadablePath(path)) return false;
-        final stat = FileStat.statSync(path);
-        return stat.type == FileSystemEntityType.file &&
-            stat.size == row['size'] &&
-            stat.modified.millisecondsSinceEpoch == row['modified'];
+        return CatalogFile.read(path).matches(row);
       });
       var count = 0;
       catalogTransaction(db, () {
@@ -81,7 +79,7 @@ extension CatalogCleanup on SourceCatalog {
         root,
         expectedCount,
         stopped,
-        (path, _) => isLocalPathAbsent(path),
+        (path, _) => confirmedAbsent(path),
       );
       catalogTransaction(db, () {
         const selected =
@@ -124,6 +122,8 @@ extension CatalogCleanup on SourceCatalog {
           if (p.isWithin(root, path) && matches(path, row)) continue;
         } on FileSystemException {
           // Inaccessible files stay eligible for later recovery.
+        } on LibraryFailure {
+          // The selected recording is no longer a regular local file.
         }
         db.execute('DELETE FROM cleanup WHERE rowid=?', [cursor]);
       }

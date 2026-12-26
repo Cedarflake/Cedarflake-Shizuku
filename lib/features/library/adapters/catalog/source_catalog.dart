@@ -8,10 +8,12 @@ import '../../../../audio/local_file_key.dart';
 import '../../../../audio/song_identity.dart';
 import '../../application/library_failure.dart';
 import '../../domain/library_snapshot.dart';
+import 'catalog_file.dart';
 import 'library_schema.dart';
 import 'relocated_songs.dart';
 
 typedef CatalogSource = ({int id, String root});
+typedef FileMatch = ({Row? moved, Row? reused});
 
 class SourceCatalog {
   const SourceCatalog(this.db);
@@ -19,10 +21,28 @@ class SourceCatalog {
 
   String key(String path) => SongIdentity.pathKey(path);
 
-  void issue(int source, String path, ScanIssueKind kind) => db.execute(
-    '''INSERT INTO issues(source_id,path,path_key,code) VALUES(?,?,?,?)
-       ON CONFLICT(source_id,path_key) DO UPDATE SET path=excluded.path,code=excluded.code,size=NULL,modified=NULL''',
-    [source, path, key(path), kind.name],
+  void issue(
+    int source,
+    String path,
+    ScanIssueKind kind, {
+    CatalogFile? file,
+  }) => db.execute(
+    '''INSERT INTO issues(source_id,path,path_key,code,size,modified,file_key,birth_ns,modified_ns)
+       VALUES(?,?,?,?,?,?,?,?,?)
+       ON CONFLICT(source_id,path_key) DO UPDATE SET path=excluded.path,code=excluded.code,
+         size=excluded.size,modified=excluded.modified,file_key=excluded.file_key,
+         birth_ns=excluded.birth_ns,modified_ns=excluded.modified_ns''',
+    [
+      source,
+      path,
+      key(path),
+      kind.name,
+      file?.size,
+      file?.modified,
+      file?.key,
+      file?.birthNs,
+      file?.modifiedNs,
+    ],
   );
 
   CatalogSource beginScan(String path, {int? replacing}) {
@@ -160,7 +180,10 @@ class SourceCatalog {
       db.execute('DELETE FROM work WHERE source_id=?', [id]);
       if (!sameRoot) {
         // A cross-volume copy cannot keep file IDs from the old volume.
-        db.execute('UPDATE tracks SET file_key=NULL WHERE source_id=?', [id]);
+        db.execute(
+          'UPDATE tracks SET file_key=NULL,birth_ns=NULL,modified_ns=NULL WHERE source_id=?',
+          [id],
+        );
       }
       for (final table in ['tracks', 'issues']) {
         final extra = table == 'tracks'
@@ -216,21 +239,34 @@ class SourceCatalog {
 
   /// Reuse an identity only when there is one old location and it is gone.
   /// A hard link or a still readable copy remains an independent song.
-  Row? movedSong(String? identity) {
-    if (identity == null) return null;
+  FileMatch matchFile(CatalogFile file) {
+    const none = (moved: null, reused: null);
+    if (file.key == null) return none;
     final candidates = db.select(
       """
-      SELECT id,source_id,path,path_key,file_key,
+      SELECT id,source_id,path,path_key,file_key,size,modified,birth_ns,modified_ns,
              (detached_unplayable OR EXISTS(
                 SELECT 1 FROM issues WHERE source_id=tracks.source_id
                   AND path_key=tracks.path_key AND code='unplayable')) AS absent
       FROM tracks WHERE file_key=? LIMIT 2
       """,
-      [identity],
+      [file.key],
     );
-    if (candidates.length != 1) return null;
+    if (candidates.length != 1) return none;
     final old = candidates.single;
-    return isLocalPathAbsent(old['path'] as String) ? old : null;
+    if (!confirmedAbsent(old['path'] as String)) return none;
+    return file.confirmsMove(old)
+        ? (moved: old, reused: null)
+        : (moved: null, reused: old);
+  }
+
+  void retireFileKey(Row old) {
+    // Keep the token and all references, but allow both songs in one playlist.
+    db.execute(
+      'UPDATE tracks SET file_key=NULL,birth_ns=NULL,modified_ns=NULL WHERE id=? AND path_key=? AND file_key=?',
+      [old['id'], old['path_key'], old['file_key']],
+    );
+    if (db.updatedRows != 1) throw LibraryFailure.changed;
   }
 
   // The caller publishes the move in the same transaction as its scan

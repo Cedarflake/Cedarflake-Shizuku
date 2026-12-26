@@ -78,8 +78,10 @@ retaining transactions, unique constraints and an explicit repository boundary.
   8 MiB per image and admits PNG/JPEG headers within 4096 × 4096 and 16 Mi pixels. Other artwork
   retains the track with an inspection warning and the default image.
   The worker uses image 4.13.1's pixel-bounded PNG/JPEG decoders and decodes only the first frame.
-  Cached previews have a longest edge of at most 512 pixels and an encoded limit of 256 KiB;
-  oversize encodings retry at 256 and 128 pixels. PNG retains transparency, and JPEG uses quality 85.
+  Cached previews have a longest edge of at most 512 pixels and an encoded limit of 256 KiB.
+  Oversize encodings retry at 256 and 128 pixels. PNG retains transparency, and JPEG uses quality 85.
+  The preview digest participates in the cache path so replacement artwork cannot reuse a
+  stale Flutter image at the same size and modification time.
   The current track's listening reader independently reads the original embedded artwork, so
   preview sizing does not reduce now-playing artwork or theme-color quality.
 - The Alpha application creates the current schema for a new catalog and refuses incompatible
@@ -90,26 +92,45 @@ retaining transactions, unique constraints and an explicit repository boundary.
   Each legacy offset key belongs to the oldest surviving track that used its original path.
   The association is fixed before scans resume and expires when that track is removed.
   Album artist, disc and track numbers come from the existing metadata reader when available.
+  On v6, the same startup transaction adds nullable birth and modification timestamps in
+  nanoseconds to tracks and issues, plus the physical file key to issues. Existing rows
+  acquire this evidence at inspection. A previously dismissed file with the same size and
+  modification time keeps its dismissal if that inspection still finds it unplayable.
+  Older v6 readers use explicit column lists and can reopen the extended catalog.
 - The catalog worker starts [Dart directory watches](https://api.dart.dev/dart-io/FileSystemEntity/watch.html)
   before reconciling registered sources. A short per-source batch collects up to 256 changed
   paths. Directory changes, observer loss, ambiguous events and larger bursts require a complete
-  enumeration. Startup also checks changes made while the app was closed. Reuse inspected files
-  and issue signatures when size and modification time are unchanged.
-- Only a complete traversal of an available root may mark absent tracks missing. Offline roots
-  keep their records. Cleanup rechecks missing paths before removing catalog entries.
-  For unplayable files, verify the selected source, count, sizes and modification times
+  enumeration. Startup also checks changes made while the app was closed. On Linux, where
+  Dart watches are nonrecursive, the scanner attaches each directory before listing it.
+  A worker shares 4,096 watches across all sources. Missing coverage schedules another
+  reconciliation after one minute. The next full pass retires obsolete subscriptions.
+  Stopping, removing or closing a source releases its watches and retry timer.
+- Only an available root and a completed enumeration can establish absence. Preserve
+  records and issues at and below a skipped link or unreadable directory while reconciling
+  its fully enumerated siblings. Record a skipped link when it hides catalog tracks.
+  Offline roots keep their records. Cleanup rechecks missing paths and their accessible
+  ancestors before removing catalog entries. For unplayable files, verify the selected
+  source, count and file signatures
   before atomically retiring the affected tracks and marking their issue signatures
   `dismissed`. Exclude these signatures from menus, review and retries. Both manual scans
   and automatic synchronization skip them until the recorded file signature changes. Manual
   scans own durable checkpoints and take precedence over background checks. Explicitly stopped
   sources remain stopped. Shutdown cancels observers, timers and work before closing SQLite.
 - The Windows adapter reads [FILE_ID_INFO](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-file_id_info)
-  with a read-only handle. A unique volume and file identifier plus an absent old path can
-  establish a move. Confirm absence using a metadata operation that returns its own error code.
+  with a read-only handle. A unique volume and file identifier, an absent old path and a
+  matching signature can establish a move. Confirm absence using a metadata operation that returns its own error code.
   Inaccessible and ambiguous candidates remain separate. Explicit root rebinding checks identity
   or evidence from existing tracks before atomically updating paths and the scan checkpoint.
-- The [POSIX adapter](../../native/posix_file.c) reads device and inode using
-  `lstat`. Only a missing entry establishes absence. A link cannot establish a move.
+- The [POSIX adapter](../../native/posix_file.c) uses Linux `statx` when available and
+  falls back to `lstat`. macOS supplies birth time through `lstat`. File signatures combine
+  size, modification time and physical key with the available higher precision timestamps.
+  Scans, issue recovery, cleanup and detached-song checks share this evidence. Recheck
+  the snapshot after inspection before publishing metadata.
+  A move needs a unique device and inode match, a single link, an absent old path and a
+  matching signature. Without birth time, require matching sub-millisecond modification
+  evidence. Coarse or conflicting evidence keeps the prior token and personal references
+  separate from the new recording. Retire a stale physical key with the new catalog or
+  playlist write so the songs remain independently selectable. A link cannot establish a move.
   Fold paths only on Windows. Preserve case in POSIX paths, even on volumes that
   can resolve two spellings to the same file. Group by the host's path separator.
 - LibraryBrowser evaluates the requested view over the catalog snapshot. Large projections run

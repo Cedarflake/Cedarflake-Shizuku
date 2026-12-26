@@ -10,6 +10,9 @@
 #include <unistd.h>
 #ifdef __APPLE__
 #include <copyfile.h>
+#elif defined(__linux__)
+#include <sys/syscall.h>
+#include <sys/sysmacros.h>
 #endif
 
 #define EXPORT __attribute__((visibility("default"), used))
@@ -22,23 +25,53 @@ typedef struct {
   int64_t changed_ns;
   int64_t links;
   int64_t mode;
+  int64_t birth_ns;
+  int64_t modified_ns;
 } FileInfo;
 
 EXPORT int shizuku_inspect(const char* path, int fd, FileInfo* result) {
+#if defined(__linux__) && defined(SYS_statx) && defined(STATX_BTIME)
+  // Use one snapshot for identity and birth time. Older kernels, restricted
+  // environments and filesystems without statx still have lstat below.
+  if (fd < 0) {
+    struct statx x;
+    const unsigned int required = STATX_TYPE | STATX_MODE | STATX_NLINK |
+                                  STATX_INO | STATX_SIZE | STATX_MTIME | STATX_CTIME;
+    if (syscall(SYS_statx, AT_FDCWD, path, AT_SYMLINK_NOFOLLOW | AT_NO_AUTOMOUNT,
+                required | STATX_BTIME, &x) == 0 &&
+        (x.stx_mask & required) == required) {
+      if (!S_ISREG(x.stx_mode) && !S_ISDIR(x.stx_mode)) return EINVAL;
+      *result = (FileInfo){
+          makedev(x.stx_dev_major, x.stx_dev_minor), x.stx_ino, x.stx_size,
+          x.stx_mtime.tv_sec * 1000 + x.stx_mtime.tv_nsec / 1000000,
+          x.stx_ctime.tv_sec * 1000000000LL + x.stx_ctime.tv_nsec,
+          x.stx_nlink, x.stx_mode,
+          (x.stx_mask & STATX_BTIME)
+              ? x.stx_btime.tv_sec * 1000000000LL + x.stx_btime.tv_nsec
+              : 0,
+          x.stx_mtime.tv_sec * 1000000000LL + x.stx_mtime.tv_nsec};
+      return 0;
+    }
+  }
+#endif
   struct stat s;
   if ((fd < 0 ? lstat(path, &s) : fstat(fd, &s)) != 0) return errno;
   if (!S_ISREG(s.st_mode) && !S_ISDIR(s.st_mode)) return EINVAL;
 #ifdef __APPLE__
   const struct timespec modified = s.st_mtimespec;
   const struct timespec changed = s.st_ctimespec;
+  const int64_t birth = s.st_birthtimespec.tv_sec * 1000000000LL +
+                        s.st_birthtimespec.tv_nsec;
 #else
   const struct timespec modified = s.st_mtim;
   const struct timespec changed = s.st_ctim;
+  const int64_t birth = 0;
 #endif
   *result = (FileInfo){
       s.st_dev, s.st_ino, s.st_size,
       modified.tv_sec * 1000 + modified.tv_nsec / 1000000,
-      changed.tv_sec * 1000000000LL + changed.tv_nsec, s.st_nlink, s.st_mode};
+      changed.tv_sec * 1000000000LL + changed.tv_nsec, s.st_nlink, s.st_mode,
+      birth, modified.tv_sec * 1000000000LL + modified.tv_nsec};
   return 0;
 }
 
