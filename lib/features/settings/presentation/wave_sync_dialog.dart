@@ -4,10 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/shizuku_scroll_behavior.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../playback/application/wave_calibration_session.dart';
-import '../../playback/application/wave_sync_controller.dart';
+import '../../playback/application/timing/wave_calibration_session.dart';
+import '../../playback/application/timing/wave_sync_controller.dart';
 import '../../playback/domain/wave_calibration.dart';
-import '../../playback/presentation/playback_seek_track.dart';
+import '../../playback/presentation/widgets/playback_seek_track.dart';
 
 Future<void> showWaveSyncDialog(
   BuildContext context,

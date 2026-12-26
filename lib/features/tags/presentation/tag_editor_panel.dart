@@ -8,7 +8,7 @@ import '../../../app/presentation/shizuku_loading.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../library/application/library_controller.dart';
 import '../../library/domain/library_snapshot.dart';
-import '../../library/presentation/album_picker.dart';
+import '../../library/presentation/dialogs/album_picker.dart';
 import '../application/tag_edit_controller.dart';
 import '../domain/song_tags.dart';
 import 'tag_basics.dart';

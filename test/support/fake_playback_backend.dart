@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:cedarflake_shizuku/features/playback/application/playback_backend.dart';
-import 'package:cedarflake_shizuku/features/playback/application/playback_audio.dart';
+import 'package:cedarflake_shizuku/features/playback/application/ports/playback_backend.dart';
+import 'package:cedarflake_shizuku/features/playback/application/audio/playback_audio.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
 
 class FakePlaybackBackend implements PlaybackBackend {

@@ -1,6 +1,6 @@
 import 'package:nativeapi/nativeapi.dart' show Preferences;
 
-import '../application/library_sort_store.dart';
+import '../application/ports/library_sort_store.dart';
 import '../domain/library_browse.dart';
 
 class NativeLibrarySortStore implements LibrarySortStore {

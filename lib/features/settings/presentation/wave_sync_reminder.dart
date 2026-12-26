@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/app_notifications.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../playback/presentation/wave_sync_scope.dart';
+import '../../playback/presentation/widgets/wave_sync_scope.dart';
 import 'wave_sync_dialog.dart';
 
 class WaveSyncReminder extends StatefulWidget {

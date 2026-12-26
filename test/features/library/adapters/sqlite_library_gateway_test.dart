@@ -1,8 +1,8 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:cedarflake_shizuku/features/library/adapters/library_schema.dart';
-import 'package:cedarflake_shizuku/features/library/adapters/sqlite_library_gateway.dart';
+import 'package:cedarflake_shizuku/features/library/adapters/catalog/library_schema.dart';
+import 'package:cedarflake_shizuku/features/library/adapters/catalog/sqlite_library_gateway.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_failure.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_browse.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';

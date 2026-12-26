@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:cedarflake_shizuku/features/library/adapters/library_artwork_cache.dart';
+import 'package:cedarflake_shizuku/features/library/adapters/scanning/library_artwork_cache.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';

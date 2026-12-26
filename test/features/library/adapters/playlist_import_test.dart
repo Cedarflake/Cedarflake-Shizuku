@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:cedarflake_shizuku/features/library/adapters/local_playlist.dart';
-import 'package:cedarflake_shizuku/features/library/adapters/sqlite_library_gateway.dart';
+import 'package:cedarflake_shizuku/features/library/adapters/files/local_playlist.dart';
+import 'package:cedarflake_shizuku/features/library/adapters/catalog/sqlite_library_gateway.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_failure.dart';
 import 'package:cedarflake_shizuku/features/library/domain/personal_library.dart';
 import 'package:flutter_test/flutter_test.dart';

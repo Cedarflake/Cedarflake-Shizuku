@@ -1,6 +1,6 @@
 import 'package:cedarflake_shizuku/app/presentation/shizuku_theme.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
-import 'package:cedarflake_shizuku/features/playback/presentation/playback_progress.dart';
+import 'package:cedarflake_shizuku/features/playback/presentation/widgets/playback_progress.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

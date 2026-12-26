@@ -1,8 +1,8 @@
 import 'dart:ui' as ui;
 
 import 'package:cedarflake_shizuku/app/presentation/shizuku_theme.dart';
-import 'package:cedarflake_shizuku/features/playback/presentation/playback_seek_track.dart';
-import 'package:cedarflake_shizuku/features/playback/presentation/playback_wave_motion.dart';
+import 'package:cedarflake_shizuku/features/playback/presentation/widgets/playback_seek_track.dart';
+import 'package:cedarflake_shizuku/features/playback/presentation/motion/playback_wave_motion.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_dynamics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';

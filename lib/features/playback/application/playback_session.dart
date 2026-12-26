@@ -9,7 +9,7 @@ import '../domain/playback_checkpoint.dart';
 import '../domain/playback_queue.dart';
 import '../domain/playback_state.dart';
 import 'playback_controller.dart';
-import 'playback_backend.dart';
+import 'ports/playback_backend.dart';
 
 class PlaybackSession extends ChangeNotifier {
   PlaybackSession(

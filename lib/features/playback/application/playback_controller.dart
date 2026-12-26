@@ -4,10 +4,10 @@ import 'package:flutter/foundation.dart';
 
 import '../domain/playback_state.dart';
 import '../domain/playback_dynamics.dart';
-import 'playback_backend.dart';
-import 'playback_audio.dart';
-import 'playback_volume.dart';
-import 'wave_output.dart';
+import 'ports/playback_backend.dart';
+import 'audio/playback_audio.dart';
+import 'audio/playback_volume.dart';
+import 'ports/wave_output.dart';
 
 class PlaybackController extends ChangeNotifier {
   PlaybackController(

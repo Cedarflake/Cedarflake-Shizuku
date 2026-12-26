@@ -4,7 +4,7 @@ import 'package:material_navigation/material_navigation.dart' as nav;
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../features/library/application/library_browser.dart';
+import '../../features/library/application/browsing/library_browser.dart';
 import '../../l10n/app_localizations.dart';
 import '../window/window_app_bar.dart';
 import '../window/window_drag_region.dart';

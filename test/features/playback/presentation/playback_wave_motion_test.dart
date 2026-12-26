@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:cedarflake_shizuku/features/playback/domain/playback_dynamics.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_phrasing.dart';
-import 'package:cedarflake_shizuku/features/playback/presentation/playback_wave_motion.dart';
+import 'package:cedarflake_shizuku/features/playback/presentation/motion/playback_wave_motion.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

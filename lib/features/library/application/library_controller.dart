@@ -8,13 +8,13 @@ import '../domain/personal_library.dart';
 import '../domain/personal_lists.dart';
 import '../../tags/application/tag_edit_controller.dart';
 import '../../tags/application/tag_store.dart';
-import 'library_collections.dart';
-import 'library_media.dart';
-import 'personal_files.dart';
-import 'collection_store.dart';
+import 'collections/library_collections.dart';
+import 'collections/library_media.dart';
+import 'ports/personal_files.dart';
+import 'ports/collection_store.dart';
 import 'library_activity.dart';
 import 'library_failure.dart';
-import 'library_gateway.dart';
+import 'ports/library_gateway.dart';
 import 'library_read_model.dart';
 
 typedef _PlaylistImport = ({

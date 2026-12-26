@@ -3,7 +3,7 @@ import 'dart:async';
 import '../features/library/application/library_controller.dart';
 import '../features/library/domain/library_browse.dart';
 import '../features/library/domain/library_snapshot.dart';
-import '../features/playback/application/listening_controller.dart';
+import '../features/playback/application/listening/listening_controller.dart';
 import '../features/playback/application/playback_controller.dart';
 import '../features/playback/application/playback_session.dart';
 import '../features/playback/domain/playback_queue.dart';

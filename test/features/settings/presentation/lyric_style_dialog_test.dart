@@ -1,5 +1,5 @@
 import 'package:cedarflake_shizuku/app/presentation/shizuku_theme.dart';
-import 'package:cedarflake_shizuku/features/playback/presentation/playback_lyrics.dart';
+import 'package:cedarflake_shizuku/features/playback/presentation/widgets/playback_lyrics.dart';
 import 'package:cedarflake_shizuku/features/settings/application/appearance_controller.dart';
 import 'package:cedarflake_shizuku/features/settings/domain/appearance_preferences.dart';
 import 'package:cedarflake_shizuku/features/settings/presentation/appearance_scope.dart';

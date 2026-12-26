@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:nativeapi/nativeapi.dart' as native;
 import 'package:path/path.dart' as p;
 
-import '../../features/playback/application/listening_controller.dart';
+import '../../features/playback/application/listening/listening_controller.dart';
 import '../../features/playback/application/playback_session.dart';
 import '../../features/playback/domain/playback_state.dart';
 import '../../l10n/app_localizations.dart';

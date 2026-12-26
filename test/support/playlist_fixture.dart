@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:cedarflake_shizuku/features/library/application/collection_store.dart';
-import 'package:cedarflake_shizuku/features/library/application/personal_files.dart';
+import 'package:cedarflake_shizuku/features/library/application/ports/collection_store.dart';
+import 'package:cedarflake_shizuku/features/library/application/ports/personal_files.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
 import 'package:cedarflake_shizuku/features/library/domain/personal_library.dart';
 

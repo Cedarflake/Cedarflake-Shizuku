@@ -1,5 +1,5 @@
 import 'package:cedarflake_shizuku/app/presentation/shizuku_theme.dart';
-import 'package:cedarflake_shizuku/features/playback/presentation/playback_lyrics.dart';
+import 'package:cedarflake_shizuku/features/playback/presentation/widgets/playback_lyrics.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';

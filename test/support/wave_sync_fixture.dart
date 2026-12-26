@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
-import 'package:cedarflake_shizuku/features/playback/application/wave_calibration_session.dart';
-import 'package:cedarflake_shizuku/features/playback/application/wave_output.dart';
-import 'package:cedarflake_shizuku/features/playback/application/wave_sync_controller.dart';
+import 'package:cedarflake_shizuku/features/playback/application/timing/wave_calibration_session.dart';
+import 'package:cedarflake_shizuku/features/playback/application/ports/wave_output.dart';
+import 'package:cedarflake_shizuku/features/playback/application/timing/wave_sync_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_playback_backend.dart';

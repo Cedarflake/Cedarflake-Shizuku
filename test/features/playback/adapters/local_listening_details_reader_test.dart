@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:cedarflake_shizuku/features/playback/adapters/local_listening_details_reader.dart';
+import 'package:cedarflake_shizuku/features/playback/adapters/files/local_listening_details_reader.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;

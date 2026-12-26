@@ -4,12 +4,12 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import '../../features/library/adapters/local_personal_files.dart';
-import '../../features/library/adapters/sqlite_library_gateway.dart';
+import '../../features/library/adapters/files/local_personal_files.dart';
+import '../../features/library/adapters/catalog/sqlite_library_gateway.dart';
 import '../../features/library/application/library_controller.dart';
-import '../../features/playback/application/listening_history.dart';
+import '../../features/playback/application/listening/listening_history.dart';
 import '../../features/playback/application/playback_controller.dart';
-import '../../features/playback/application/playback_recovery.dart';
+import '../../features/playback/application/listening/playback_recovery.dart';
 import '../../features/playback/application/playback_session.dart';
 import '../../features/tags/adapters/local_tag_editor.dart';
 import '../library_playback.dart';

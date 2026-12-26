@@ -1,6 +1,6 @@
 import 'package:cedarflake_shizuku/app/bootstrap/library_session.dart';
 import 'package:cedarflake_shizuku/app/library_playback.dart';
-import 'package:cedarflake_shizuku/features/playback/application/playback_backend.dart';
+import 'package:cedarflake_shizuku/features/playback/application/ports/playback_backend.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -5,7 +5,7 @@ import 'dart:typed_data';
 
 import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
 
-import '../../application/playback_backend.dart';
+import '../../application/ports/playback_backend.dart';
 import '../../domain/playback_state.dart';
 import 'mix_input.dart';
 import 'playback_mixer.dart';

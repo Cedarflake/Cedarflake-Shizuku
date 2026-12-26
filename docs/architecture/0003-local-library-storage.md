@@ -150,7 +150,7 @@ a stale view. Albums use the folded album title and host parent directory in bot
 browser and the store. Album membership and individual likes are independent. Custom playlist
 covers live in SQLite. Cache eviction cannot reset one to automatically selected artwork.
 
-The [local playlist adapter](../../lib/features/library/adapters/local_playlist.dart) accepts
+The [local playlist adapter](../../lib/features/library/adapters/files/local_playlist.dart) accepts
 at most 16 MiB and 100,000 entries. Resolve local paths relative to the playlist and exclude
 network locations and streams. M3U8 is UTF-8. Legacy M3U can fall back to the Windows code
 page. Export UTF-8 in list order, protecting relative names that start with a comment marker.

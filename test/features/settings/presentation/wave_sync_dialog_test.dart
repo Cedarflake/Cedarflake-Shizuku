@@ -1,8 +1,8 @@
 import 'package:cedarflake_shizuku/app/presentation/app_notifications.dart';
 import 'package:cedarflake_shizuku/app/presentation/shizuku_theme.dart';
-import 'package:cedarflake_shizuku/features/playback/application/wave_sync_controller.dart';
+import 'package:cedarflake_shizuku/features/playback/application/timing/wave_sync_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
-import 'package:cedarflake_shizuku/features/playback/presentation/wave_sync_scope.dart';
+import 'package:cedarflake_shizuku/features/playback/presentation/widgets/wave_sync_scope.dart';
 import 'package:cedarflake_shizuku/features/settings/presentation/settings_page.dart';
 import 'package:cedarflake_shizuku/features/settings/presentation/wave_sync_dialog.dart';
 import 'package:cedarflake_shizuku/features/settings/presentation/wave_sync_reminder.dart';

@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:cedarflake_shizuku/features/playback/adapters/local_audio_resources.dart';
+import 'package:cedarflake_shizuku/features/playback/adapters/files/local_audio_resources.dart';
 import 'package:cedarflake_shizuku/features/playback/adapters/mix/mpv_mix_stream.dart';
-import 'package:cedarflake_shizuku/features/playback/application/playback_audio.dart';
+import 'package:cedarflake_shizuku/features/playback/application/audio/playback_audio.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;

@@ -4,11 +4,11 @@ import 'dart:math' as math;
 
 import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
 
-import '../../application/playback_audio.dart';
-import '../../application/playback_backend.dart';
+import '../../application/audio/playback_audio.dart';
+import '../../application/ports/playback_backend.dart';
 import '../../domain/playback_dynamics.dart';
 import '../../domain/playback_state.dart';
-import '../mpv_audio_processing.dart';
+import '../mpv/mpv_audio_processing.dart';
 import 'mix_input.dart';
 import 'mix_worker.dart';
 import 'playback_mixer.dart' show MixOptions;

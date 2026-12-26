@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:cedarflake_shizuku/app/presentation/shizuku_app.dart';
-import 'package:cedarflake_shizuku/features/library/application/song_file_reader.dart';
+import 'package:cedarflake_shizuku/features/library/application/browsing/song_file_reader.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
-import 'package:cedarflake_shizuku/features/playback/presentation/now_playing_page.dart';
-import 'package:cedarflake_shizuku/features/playback/presentation/track_artwork.dart';
+import 'package:cedarflake_shizuku/features/playback/presentation/pages/now_playing_page.dart';
+import 'package:cedarflake_shizuku/features/playback/presentation/widgets/track_artwork.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
 import 'package:flutter/gestures.dart'
     show PointerDeviceKind, kSecondaryMouseButton;

@@ -1,6 +1,6 @@
 import 'package:path/path.dart' as p;
 
-import '../features/library/application/song_file_reader.dart';
+import '../features/library/application/browsing/song_file_reader.dart';
 import '../features/library/domain/library_snapshot.dart';
 import '../features/playback/domain/playback_state.dart';
 

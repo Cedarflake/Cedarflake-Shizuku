@@ -1,5 +1,5 @@
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
-import 'package:cedarflake_shizuku/features/playback/application/playback_volume.dart';
+import 'package:cedarflake_shizuku/features/playback/application/audio/playback_volume.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/fake_playback_backend.dart';

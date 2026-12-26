@@ -3,12 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../../features/library/application/library_controller.dart';
-import '../../features/library/application/song_file_reader.dart';
+import '../../features/library/application/browsing/song_file_reader.dart';
 import '../../features/library/domain/library_snapshot.dart';
 import '../../features/playback/domain/playback_state.dart';
-import '../../features/playback/presentation/playback_progress.dart'
+import '../../features/playback/presentation/widgets/playback_progress.dart'
     show playbackTime;
-import '../../features/playback/presentation/track_artwork.dart';
+import '../../features/playback/presentation/widgets/track_artwork.dart';
 import '../../features/tags/application/tag_edit_controller.dart';
 import '../../features/tags/domain/song_tags.dart';
 import '../../features/tags/presentation/tag_editor_panel.dart';

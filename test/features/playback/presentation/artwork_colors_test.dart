@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:cedarflake_shizuku/features/playback/presentation/artwork_colors.dart';
+import 'package:cedarflake_shizuku/features/playback/presentation/widgets/artwork_colors.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 

@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
-import 'package:cedarflake_shizuku/features/playback/application/playback_backend.dart';
-import 'package:cedarflake_shizuku/features/playback/application/playback_tempo.dart';
+import 'package:cedarflake_shizuku/features/playback/application/ports/playback_backend.dart';
+import 'package:cedarflake_shizuku/features/playback/application/timing/playback_tempo.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_dynamics.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_phrasing.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';

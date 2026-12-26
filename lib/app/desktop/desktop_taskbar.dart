@@ -8,7 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:nativeapi/nativeapi.dart' as native;
 
 import '../../features/library/application/library_controller.dart';
-import '../../features/playback/application/listening_controller.dart';
+import '../../features/playback/application/listening/listening_controller.dart';
 import '../../features/playback/application/playback_session.dart';
 import '../../features/playback/domain/playback_state.dart';
 import '../../l10n/app_localizations.dart';

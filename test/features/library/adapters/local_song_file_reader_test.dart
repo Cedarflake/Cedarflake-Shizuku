@@ -1,4 +1,4 @@
-import 'package:cedarflake_shizuku/features/library/adapters/local_song_file_reader.dart';
+import 'package:cedarflake_shizuku/features/library/adapters/files/local_song_file_reader.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/metadata_fixture.dart';
