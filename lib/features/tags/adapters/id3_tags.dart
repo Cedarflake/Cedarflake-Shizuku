@@ -128,6 +128,7 @@ Uint8List _write(
   var pictureEncoding = 0;
   List<int> description = const [0];
   List<int> language = ascii.encode('und');
+  var lyricDescription = '';
   final cover = coverIndex(tags.pictures);
   for (final frame in frames) {
     final id = frame.id;
@@ -141,7 +142,9 @@ Uint8List _write(
       continue;
     }
     if (id == 'USLT' && patch.values.containsKey(TagField.lyrics)) {
-      if (++lyricCount > 1) throw TagFailure.unsupported;
+      final descriptor = tags.lyricDescription;
+      if (++lyricCount > 1 || descriptor == null) throw TagFailure.unsupported;
+      lyricDescription = descriptor;
       language = frame.raw.sublist(11, 14);
     }
     if (id == 'TDRC' && v4 && patch.values[TagField.year] != null) {
@@ -173,7 +176,8 @@ Uint8List _write(
     if (field == TagField.lyrics) {
       data
         ..add(language)
-        ..add(v4 ? const [0] : const [255, 254, 0, 0]);
+        ..add(v4 ? utf8.encode(lyricDescription) : _utf16(lyricDescription))
+        ..add(v4 ? const [0] : const [0, 0]);
     }
     data.add(v4 ? utf8.encode(value) : _utf16(value));
     add(edit.key, data.takeBytes());

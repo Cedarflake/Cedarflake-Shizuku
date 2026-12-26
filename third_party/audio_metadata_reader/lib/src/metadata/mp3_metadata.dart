@@ -45,6 +45,7 @@ class Mp3Metadata extends ParserTag {
   String? uniqueFileIdentifer; // UFID
   String? termsOfUSe; // USER
   String? lyric; // USLT
+  String? lyricDescription;
   // TXXX descriptions and unsupported ID3 frame identifiers.
   Map<String, String> customMetadata = {};
   List<Picture> pictures = []; // APIC

@@ -20,6 +20,92 @@ void main() {
   });
 
   group('Local MP3 and FLAC tag updates', () {
+    test(
+      'lyrics retain their first character, language and descriptor',
+      () async {
+        final file = File(p.join(folder.path, 'lyrics.mp3'));
+        const line = '[00:01]x';
+        for (final (encoding, descriptor, text, name) in [
+          (0, [0xe9, 0], latin1.encode(line), 'é'),
+          (
+            1,
+            [0xfe, 0xff, 0, 65, 0, 0],
+            [
+              0xfe,
+              0xff,
+              for (final c in line.codeUnits) ...[0, c],
+            ],
+            'A',
+          ),
+          (
+            2,
+            [0, 65, 0, 0],
+            [
+              for (final c in line.codeUnits) ...[0, c],
+            ],
+            'A',
+          ),
+          (3, [...utf8.encode('Main'), 0], utf8.encode(line), 'Main'),
+        ]) {
+          final version = encoding == 1 ? 3 : 4;
+          await file.writeAsBytes(
+            _lyricsMp3(version, [
+              encoding,
+              ...ascii.encode('eng'),
+              ...descriptor,
+              ...text,
+            ]),
+          );
+          final draft = await editor.read(file.path);
+          expect(draft[TagField.lyrics], line);
+          const edited = '$line\n[00:02]雪';
+          await editor.save(
+            draft,
+            const TagPatch(values: {TagField.lyrics: edited}),
+          );
+          expect(
+            const DartAudioMetadataReader().read(file.path).lyrics,
+            edited,
+          );
+          final bytes = await file.readAsBytes();
+          final prefix = [
+            ...ascii.encode('eng'),
+            if (version == 3) ...[
+              255,
+              254,
+              65,
+              0,
+              0,
+              0,
+            ] else ...[
+              ...utf8.encode(name),
+              0,
+            ],
+          ];
+          expect(bytes.sublist(21, 21 + prefix.length), prefix);
+          expect(bytes.sublist(bytes.length - _mp3.length), _mp3);
+        }
+      },
+    );
+
+    test('an ambiguous lyric frame cannot be silently replaced', () async {
+      final file = File(p.join(folder.path, 'broken.mp3'));
+      for (final payload in [
+        [3, ...ascii.encode('engunterminated')],
+        [1, ...ascii.encode('eng'), 0, 0, 0xfe, 0xff, 0],
+        [3, ...ascii.encode('eng'), 0xff, 0, 65],
+      ]) {
+        final original = _lyricsMp3(4, payload);
+        await file.writeAsBytes(original);
+        final draft = await editor.read(file.path);
+        await expectLater(
+          editor.save(draft, const TagPatch(values: {TagField.lyrics: 'new'})),
+          throwsA(TagFailure.unsupported),
+        );
+        expect(await file.readAsBytes(), original);
+      }
+    });
+
     for (final format in ['ID3v2.3', 'ID3v2.4', 'FLAC']) {
       test(
         '$format preserves audio, private fields and omitted edits across saves',
@@ -268,6 +354,26 @@ final _flac = base64Decode(
   'ZkxhQwAAACISABIAAAAAACQVCsRA8AAAAAAAAAAAAAAAAAAAAAAAAAAAhAAALAwAAABMYXZmNjEu'
   'OS4xMDABAAAAFAAAAGVuY29kZXI9TGF2ZjYxLjkuMTAw//h5CAAFKvYAAADrBQ==',
 );
+
+List<int> _lyricsMp3(int version, List<int> payload) => [
+  ...ascii.encode('ID3'),
+  version,
+  0,
+  0,
+  0,
+  0,
+  0,
+  10 + payload.length,
+  ...ascii.encode('USLT'),
+  0,
+  0,
+  0,
+  payload.length,
+  0,
+  0,
+  ...payload,
+  ..._mp3,
+];
 
 Uint8List _taggedMp3(int version) {
   final frames = [
