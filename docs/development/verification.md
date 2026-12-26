@@ -184,7 +184,8 @@ intact. Run affected tray and device checks on an interactive Windows desktop be
 The Linux x64 and macOS Apple silicon jobs build the Release app, check the
 patched decoder, mixer, tag editor and catalog on temporary files, then run
 `integration_test/playback_flow_test.dart` with timed null audio. Use a session
-bus and Xvfb on headless Linux. macOS uses generated WAV files inside the
+bus and Xvfb on headless Linux. The Linux test uses `gdbus` to read the
+runner's MPRIS position and request a relative seek while paused. macOS uses generated WAV files inside the
 sandbox and reads the repository fixtures in host-side tests. The hosted
 launch check starts the production entrypoint with a fresh catalog. The
 candidate check compares license files and verifies the DEB or DMG locally.
