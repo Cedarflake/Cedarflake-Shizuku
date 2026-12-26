@@ -103,10 +103,20 @@ class TrackInspector {
         }
       }
 
+      // A replacement at a known path keeps its catalog ID. Its new file key
+      // may still belong to an unrelated missing song in the same catalog.
+      final recycled =
+          previous.isEmpty || previous.first['file_key'] == stat.key
+          ? null
+          : catalog
+                .matchFile(stat, excluding: previous.first['id'] as int)
+                .reused;
+
       if (!check.playable) {
         verify();
         return () {
           if (source == null) {
+            if (recycled != null) catalog.retireFileKey(recycled);
             db.execute(
               'UPDATE tracks SET detached_unplayable=1,missing=0,size=?,modified=?,file_key=?,birth_ns=?,modified_ns=? WHERE path_key=? AND source_id IS NULL',
               [
@@ -159,6 +169,7 @@ class TrackInspector {
       }
       verify();
       return () {
+        if (recycled != null) catalog.retireFileKey(recycled);
         db.execute('DELETE FROM issues WHERE source_id=? AND path_key=?', [
           source,
           catalog.key(path),

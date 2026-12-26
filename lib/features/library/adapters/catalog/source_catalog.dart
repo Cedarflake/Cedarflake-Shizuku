@@ -239,18 +239,21 @@ class SourceCatalog {
 
   /// Reuse an identity only when there is one old location and it is gone.
   /// A hard link or a still readable copy remains an independent song.
-  FileMatch matchFile(CatalogFile file) {
+  FileMatch matchFile(CatalogFile file, {int? excluding}) {
     const none = (moved: null, reused: null);
     if (file.key == null) return none;
     final candidates = db.select(
       """
-      SELECT id,source_id,path,path_key,file_key,size,modified,birth_ns,modified_ns,
-             (detached_unplayable OR EXISTS(
-                SELECT 1 FROM issues WHERE source_id=tracks.source_id
-                  AND path_key=tracks.path_key AND code='unplayable')) AS absent
-      FROM tracks WHERE file_key=? LIMIT 2
+      SELECT t.id,t.source_id,t.path,t.path_key,t.file_key,t.size,t.modified,t.birth_ns,t.modified_ns,
+             i.code AS matched_issue,
+             (t.detached_unplayable OR i.code IS 'unplayable') AS absent
+      FROM tracks t LEFT JOIN issues i
+        ON i.source_id=t.source_id AND i.path_key=t.path_key
+        AND i.file_key=t.file_key AND i.size=t.size AND i.modified=t.modified
+        AND i.birth_ns IS t.birth_ns AND i.modified_ns IS t.modified_ns
+      WHERE t.file_key=? AND t.id<>? LIMIT 2
       """,
-      [file.key],
+      [file.key, excluding ?? -1],
     );
     if (candidates.length != 1) return none;
     final old = candidates.single;
@@ -263,7 +266,7 @@ class SourceCatalog {
   void retireFileKey(Row old) {
     // Keep the token and all references, but allow both songs in one playlist.
     db.execute(
-      'UPDATE tracks SET file_key=NULL,birth_ns=NULL,modified_ns=NULL WHERE id=? AND path_key=? AND file_key=?',
+      'UPDATE tracks SET missing=1,file_key=NULL,birth_ns=NULL,modified_ns=NULL WHERE id=? AND path_key=? AND file_key=?',
       [old['id'], old['path_key'], old['file_key']],
     );
     if (db.updatedRows != 1) throw LibraryFailure.changed;
@@ -293,17 +296,21 @@ class SourceCatalog {
       ],
     );
     if (db.updatedRows != 1) throw LibraryFailure.changed;
-    if (source == null) {
+    if (source != null) {
+      db.execute('DELETE FROM issues WHERE source_id=? AND path_key=?', [
+        source,
+        key(path),
+      ]);
+    }
+    // The last object at the old path may have been a broken replacement.
+    // Only its own file evidence may carry a warning to the new location.
+    if (source == null || old['matched_issue'] == null) {
       db.execute('DELETE FROM issues WHERE source_id=? AND path_key=?', [
         old['source_id'],
         old['path_key'],
       ]);
       return;
     }
-    db.execute('DELETE FROM issues WHERE source_id=? AND path_key=?', [
-      source,
-      key(path),
-    ]);
     db.execute(
       '''
       UPDATE issues SET source_id=?,path=?,path_key=?

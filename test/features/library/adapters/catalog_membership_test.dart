@@ -166,6 +166,78 @@ void main() {
     );
   }
 
+  test('an existing song can be replaced with a recycled key without merging playlist slots', () async {
+    final a = await File(p.join(files.music.path, 'a.wav'))
+        .writeAsBytes(silentWav(seconds: 1));
+    final b = await File(p.join(files.music.path, 'b.wav'))
+        .writeAsBytes(silentWav(seconds: 2));
+    final initial = await files.scan(library);
+    final first = initial.tracks.singleWhere((item) => item.path == a.path);
+    final second = initial.tracks.singleWhere((item) => item.path == b.path);
+    await library.changeCollection(SetFavorites([first.id], save: true));
+    await a.delete();
+    await File(p.join(files.scratch.path, 'replacement.wav'))
+        .writeAsBytes(silentWav(seconds: 3))
+        .then((file) => file.rename(b.path));
+    final key = CatalogFile.read(b.path).key;
+    expect(key, isNotNull);
+    final db = sqlite3.open(files.database);
+    try {
+      db.execute('UPDATE tracks SET file_key=? WHERE id=?', [key, first.id]);
+    } finally {
+      db.close();
+    }
+    final updated = await files.scan(library);
+    final offline = updated.tracks.singleWhere((item) => item.id == first.id);
+    expect(offline.missing, isTrue);
+    expect(offline.identity!.fileKey, isNull);
+    expect(updated.personal.liked, {first.id});
+    expect(
+      updated.tracks.singleWhere((item) => item.id == second.id).durationMs,
+      3000,
+    );
+    final ids = [first.id, second.id];
+    final list = await library.changeCollection(
+      SavePlaylist(const PlaylistDraft(name: 'Both'), initial: ids),
+    );
+    expect((await library.snapshot()).personal.playlist(list)!.trackIds, ids);
+  });
+
+  for (final detached in [false, true]) {
+    test(
+      'a restored song leaves a damaged replacement behind on ${detached ? 'playlist import' : 'rescan'}',
+      () async {
+        final a = await File(p.join(files.music.path, 'a.wav'))
+            .writeAsBytes(silentWav(seconds: 2));
+        final first = (await files.scan(library)).tracks.single;
+        await library.changeCollection(SetFavorites([first.id], save: true));
+        final original = await a.rename(
+          p.join(files.scratch.path, 'original.wav'),
+        );
+        await a.writeAsBytes([1, 2, 3]);
+        final damaged = await files.scan(library);
+        expect(damaged.tracks.single.playable, isFalse);
+        await a.delete();
+        final moved = await original.rename(
+          p.join(detached ? files.scratch.path : files.music.path, 'b.wav'),
+        );
+        if (detached) {
+          final playlist = await File(
+            p.join(files.scratch.path, 'restored.m3u8'),
+          ).writeAsString(moved.path);
+          final result = await library.importPlaylist(playlist.path);
+          expect(result.unavailable, 0);
+        }
+        final restored = await files.scan(library);
+        expect(restored.tracks.single.id, first.id);
+        expect(restored.tracks.single.path, moved.path);
+        expect(restored.tracks.single.playable, isTrue);
+        expect(restored.personal.liked, {first.id});
+        expect(restored.sources.single.unplayableCount, 0);
+      },
+    );
+  }
+
   test(
     'playlist imports ahead of a watcher follow a rename and a moved root',
     () async {
