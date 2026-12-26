@@ -1,5 +1,5 @@
 import 'package:cedarflake_shizuku/app/presentation/explorer_actions.dart';
-import 'package:cedarflake_shizuku/features/library/application/library_gateway.dart';
+import 'package:cedarflake_shizuku/features/library/application/ports/library_gateway.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';

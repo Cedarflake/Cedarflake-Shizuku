@@ -33,8 +33,10 @@ Use the matching engine, Dart SDK, generated files and dependency lockfile toget
 
 Flutter's built-in Material import is deprecated in the selected SDK; use the official
 [`material_ui` package](https://pub.dev/packages/material_ui) rather than maintaining equivalent
-controls. Use `window_manager`'s current native API, keeping its concrete types in the window
-adapter and its platform hit regions in the window frame. Tests drive the same application
+controls. Keep `window_manager` types in the window module.
+[WindowDragRegion](../../lib/app/window/window_drag_region.dart) supplies the host window for
+native title-bar gestures in the frame, navigation, license page and mini player. Each layout
+reserves its own drag space outside interactive controls. Tests drive the same application
 controller through a small external window contract.
 
 Use the same [MenuAnchor](https://api.flutter.dev/flutter/material/MenuAnchor-class.html)
@@ -174,7 +176,11 @@ only after acknowledgement. Startup and shutdown races have bounded waits and ex
 Retain pending requests until the Dart activation owner is ready. Isolated acceptance catalogs use
 a separate instance namespace so tests do not activate a user's normal player.
 
-The application activation owner resolves local file arguments and captures the regular
+[NativeActivationSource](../../lib/app/activation/native_activation_source.dart) validates the
+whole batch before delivering an immutable ordered list of at most 32 requests with at most
+64 arguments each. [ActivationController](../../lib/app/activation/activation_controller.dart)
+activates the window once per nonempty batch and selects the last supported local audio path.
+A focus-only request preserves playback. Only a selected path triggers capture of the regular
 session before [temporary playback](0004-basic-playback.md#session-recovery-and-history).
 The playback controller retains latest-request authority and joined backend retirement.
 External tracks have no catalog identifier; opening them does not register a library source.

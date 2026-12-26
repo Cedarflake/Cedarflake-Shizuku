@@ -3,12 +3,12 @@ import 'dart:io';
 
 import 'package:cedarflake_shizuku/app/activation/activation_controller.dart';
 import 'package:cedarflake_shizuku/app/library_playback.dart';
-import 'package:cedarflake_shizuku/features/library/adapters/library_schema.dart';
-import 'package:cedarflake_shizuku/features/library/adapters/sqlite_library_gateway.dart';
-import 'package:cedarflake_shizuku/features/playback/application/listening_history.dart';
-import 'package:cedarflake_shizuku/features/playback/application/playback_backend.dart';
+import 'package:cedarflake_shizuku/features/library/adapters/catalog/library_schema.dart';
+import 'package:cedarflake_shizuku/features/library/adapters/catalog/sqlite_library_gateway.dart';
+import 'package:cedarflake_shizuku/features/playback/application/listening/listening_history.dart';
+import 'package:cedarflake_shizuku/features/playback/application/ports/playback_backend.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
-import 'package:cedarflake_shizuku/features/playback/application/playback_recovery.dart';
+import 'package:cedarflake_shizuku/features/playback/application/listening/playback_recovery.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_session.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_checkpoint.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';

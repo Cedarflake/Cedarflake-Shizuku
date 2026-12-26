@@ -1,9 +1,10 @@
-import 'package:cedarflake_shizuku/features/playback/application/playback_backend.dart';
+import 'package:cedarflake_shizuku/app/presentation/artwork_provider.dart';
+import 'package:cedarflake_shizuku/features/playback/application/ports/playback_backend.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
-import 'package:cedarflake_shizuku/features/playback/presentation/now_playing_page.dart';
-import 'package:cedarflake_shizuku/features/playback/presentation/playback_lyrics.dart';
-import 'package:cedarflake_shizuku/features/playback/presentation/track_artwork.dart';
+import 'package:cedarflake_shizuku/features/playback/presentation/pages/now_playing_page.dart';
+import 'package:cedarflake_shizuku/features/playback/presentation/widgets/playback_lyrics.dart';
+import 'package:cedarflake_shizuku/features/playback/presentation/widgets/track_artwork.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -63,7 +64,7 @@ void main() {
       );
       await precacheImage(
         TrackArtwork.coverProvider(
-          trackArtworkProvider(path: 'test/fixtures/audio_metadata/cover.png')!,
+          artworkProvider(path: 'test/fixtures/audio_metadata/cover.png')!,
           520,
         ),
         tester.element(artwork),

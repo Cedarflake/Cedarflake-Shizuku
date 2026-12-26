@@ -1,4 +1,4 @@
-import 'package:cedarflake_shizuku/features/playback/presentation/now_playing_page.dart';
+import 'package:cedarflake_shizuku/features/playback/presentation/pages/now_playing_page.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

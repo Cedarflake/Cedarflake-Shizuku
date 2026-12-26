@@ -2395,6 +2395,18 @@ abstract class AppLocalizations {
   /// **'使用相对路径'**
   String get relativePaths;
 
+  /// No description provided for @stoppingPlaylistImport.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在停止导入歌单'**
+  String get stoppingPlaylistImport;
+
+  /// No description provided for @libraryBusy.
+  ///
+  /// In zh, this message translates to:
+  /// **'音乐库正在处理其他操作，请稍后重试'**
+  String get libraryBusy;
+
   /// No description provided for @playlistImporting.
   ///
   /// In zh, this message translates to:

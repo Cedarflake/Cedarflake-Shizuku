@@ -8,9 +8,8 @@ import '../../../app/presentation/shizuku_loading.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../library/application/library_controller.dart';
 import '../../library/domain/library_snapshot.dart';
-import '../../library/presentation/collection_artwork.dart';
+import '../../library/presentation/dialogs/album_picker.dart';
 import '../application/tag_edit_controller.dart';
-import '../application/tag_store.dart';
 import '../domain/song_tags.dart';
 import 'tag_basics.dart';
 import 'tag_cover.dart';
@@ -20,7 +19,7 @@ import 'tag_preview.dart';
 class TagEditorPanel extends StatefulWidget {
   const TagEditorPanel({
     required this.library,
-    required this.store,
+    required this.tags,
     required this.tracks,
     required this.onChanged,
     required this.onClose,
@@ -30,7 +29,7 @@ class TagEditorPanel extends StatefulWidget {
     super.key,
   });
   final LibraryController library;
-  final TagStore store;
+  final TagEditing tags;
   final List<TrackSummary> tracks;
   final TagsChanged onChanged;
   final ValueChanged<int> onClose;
@@ -44,11 +43,7 @@ class TagEditorPanel extends StatefulWidget {
 
 class _TagEditorPanelState extends State<TagEditorPanel>
     with SingleTickerProviderStateMixin {
-  late final _editor = TagEditController(
-    widget.store,
-    widget.tracks,
-    widget.onChanged,
-  );
+  late final _editor = widget.tags.start(widget.tracks, widget.onChanged);
   late final _tabs = TabController(length: 3, vsync: this);
   TagInputs? _controls;
   bool _picker = false;
@@ -118,7 +113,7 @@ class _TagEditorPanelState extends State<TagEditorPanel>
   }
 
   Future<void> _pickCover() async {
-    final data = await widget.library.files?.chooseCover();
+    final data = await widget.library.media?.chooseCover();
     if (data != null && mounted) await _editor.setArtwork(data);
   }
 
@@ -246,7 +241,7 @@ class _TagEditorPanelState extends State<TagEditorPanel>
   Widget _pages(AppLocalizations s) {
     final draft = _editor.draft!;
     final inputs = _controls!;
-    final files = widget.library.files;
+    final media = widget.library.media;
     final detail = _detail;
     return TabBarView(
       controller: _tabs,
@@ -265,7 +260,7 @@ class _TagEditorPanelState extends State<TagEditorPanel>
               return null;
             }, s.coverLoadError),
             onExport: (bytes) => _file(() async {
-              final saved = await files!.saveCover(
+              final saved = await media!.saveCover(
                 widget.tracks.single.title,
                 bytes,
               );
@@ -293,10 +288,10 @@ class _TagEditorPanelState extends State<TagEditorPanel>
           TagLyrics(
             lyrics: inputs[TagField.lyrics],
             onChanged: _lyrics,
-            onImport: files == null
+            onImport: media == null
                 ? null
                 : () => _file(() async {
-                    final text = await files.chooseLyrics();
+                    final text = await media.chooseLyrics();
                     if (text != null && mounted) {
                       inputs[TagField.lyrics].text = text;
                       _lyrics(text);

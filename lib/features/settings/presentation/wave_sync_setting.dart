@@ -2,7 +2,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
-import '../../playback/application/wave_sync_controller.dart';
+import '../../playback/application/timing/wave_sync_controller.dart';
 import 'settings_section.dart';
 import 'wave_sync_dialog.dart';
 

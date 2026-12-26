@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:cedarflake_shizuku/features/playback/adapters/native_wave_delay_store.dart';
+import 'package:cedarflake_shizuku/features/playback/adapters/preferences/native_wave_delay_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nativeapi/nativeapi.dart' show Preferences;
 

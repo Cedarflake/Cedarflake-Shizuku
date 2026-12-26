@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:bass_bpm/bass_bpm.dart';
-import 'package:cedarflake_shizuku/features/playback/adapters/mpv_tempo_analyzer.dart';
+import 'package:cedarflake_shizuku/features/playback/adapters/analysis/mpv_tempo_analyzer.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 

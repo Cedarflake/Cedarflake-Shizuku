@@ -1,4 +1,4 @@
-import 'package:cedarflake_shizuku/features/playback/application/playback_backend.dart';
+import 'package:cedarflake_shizuku/features/playback/application/ports/playback_backend.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
 import 'package:flutter/gestures.dart' show PointerScrollEvent;

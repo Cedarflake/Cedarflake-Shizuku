@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../domain/playback_queue.dart';
 import '../domain/playback_state.dart';
-import 'listening_controller.dart';
+import 'listening/listening_controller.dart';
 import 'playback_session.dart';
 
 sealed class SystemMediaCommand {

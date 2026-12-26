@@ -51,9 +51,9 @@ function Get-ShizukuQualityScope([string[]]$Paths) {
         $tests = $allTests
     } elseif ($presentation) {
         # Feature screens also compose app-level widgets and one another.
-        $suites = @('test/app') + @(Get-ChildItem -Directory 'test/features/*/presentation' |
+        $suites = @('test/app', 'test/architecture') + @(Get-ChildItem -Directory 'test/features/*/presentation' |
             ForEach-Object { "test/features/$($_.Parent.Name)/presentation" })
-        $tests = $suites + @($tests | Where-Object { $_ -cnotmatch '^test/(?:app/|features/[^/]+/presentation/)' })
+        $tests = $suites + @($tests | Where-Object { $_ -cnotmatch '^test/(?:app/|architecture/|features/[^/]+/presentation/)' })
     }
     if ($tests.Count -and $windows -eq 'skip') { $windows = 'tests' }
     return [pscustomobject]@{

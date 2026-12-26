@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:cedarflake_shizuku/features/playback/adapters/mpv_motion_features.dart';
+import 'package:cedarflake_shizuku/features/playback/adapters/analysis/mpv_motion_features.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_dynamics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;

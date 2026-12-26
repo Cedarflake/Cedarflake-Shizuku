@@ -44,7 +44,7 @@ void main() {
   );
 
   test(
-    'plain activation preserves playback and another file replaces it',
+    'each batch focuses once and only its latest audio replaces playback',
     () async {
       final engines = <FakePlaybackBackend>[];
       final playback = PlaybackController(() async {
@@ -56,22 +56,35 @@ void main() {
       final session = PlaybackSession(playback);
       addTearDown(session.dispose);
       var activations = 0;
+      var captures = 0;
       final activation = ActivationController(
         session: session,
         activateWindow: () => activations++,
+        beforeExternal: () => captures++,
       );
       addTearDown(() async {
         activation.dispose();
         await playback.retire();
         playback.dispose();
       });
-      await activation.open(request('first.flac'));
+      await activation.openBatch([
+        request('first.flac'),
+        request('second.ogg'),
+        request(null),
+        request('--unrelated-option'),
+      ]);
+      expect(activations, 1);
+      expect(captures, 1);
+      expect(engines.single.opened, [r'C:\Music\second.ogg']);
       final first = playback.snapshot.track;
-      await activation.open(request(null));
+      await activation.openBatch([request(null), request('unknown.txt')]);
+      expect(activations, 2);
+      expect(captures, 1);
       expect(playback.snapshot.track, same(first));
       expect(engines, hasLength(1));
       await activation.open(request('星の航路.wav'));
       expect(activations, 3);
+      expect(captures, 2);
       expect(engines, hasLength(2));
       expect(engines.first.closed, isTrue);
       expect(engines.last.opened, [r'C:\Music\星の航路.wav']);

@@ -5,7 +5,7 @@ import 'package:mpv_audio_kit/mpv_audio_kit.dart' show ReplayGain;
 
 import '../../domain/crossfade.dart';
 import '../../domain/playback_state.dart';
-import '../local_audio_resources.dart';
+import '../files/local_audio_resources.dart';
 import 'mix_input.dart';
 
 typedef MixOptions = ({Crossfade fade, double rate, ReplayGain gain});

@@ -3,16 +3,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../features/library/application/library_controller.dart';
-import '../../features/library/application/song_file_reader.dart';
-import '../../features/library/application/library_browser.dart';
-import '../../features/library/presentation/playlist_actions.dart';
-import '../../features/library/presentation/song_favorite_button.dart';
+import '../../features/library/application/browsing/song_file_reader.dart';
+import '../../features/library/application/browsing/library_browser.dart';
+import '../../features/library/presentation/dialogs/playlist_actions.dart';
+import '../../features/library/presentation/widgets/song_favorite_button.dart';
 import '../../features/playback/application/playback_session.dart';
-import '../../features/playback/application/listening_controller.dart';
-import '../../features/playback/application/playback_tempo.dart';
-import '../../features/playback/application/wave_sync_controller.dart';
-import '../../features/playback/presentation/wave_sync_scope.dart';
-import '../../features/playback/presentation/playback_workspace.dart';
+import '../../features/playback/application/listening/listening_controller.dart';
+import '../../features/playback/application/timing/playback_tempo.dart';
+import '../../features/playback/application/timing/wave_sync_controller.dart';
+import '../../features/playback/presentation/widgets/wave_sync_scope.dart';
+import '../../features/playback/presentation/pages/playback_workspace.dart';
 import '../../features/settings/application/theme_controller.dart';
 import '../../features/settings/domain/app_theme_mode.dart';
 import '../../features/settings/presentation/appearance_scope.dart';
@@ -37,7 +37,7 @@ class ShizukuApp extends StatelessWidget {
     required this.explorer,
     required this.readSongFile,
     this.library,
-    this.sortStore,
+    this.createBrowser,
     this.selectFolder,
     this.session,
     this.listening,
@@ -56,7 +56,7 @@ class ShizukuApp extends StatelessWidget {
   final ReadSongFile readSongFile;
   final bool nativeRegions;
   final LibraryController? library;
-  final LibrarySortStore? sortStore;
+  final LibraryBrowserFactory? createBrowser;
   final Future<String?> Function()? selectFolder;
   final PlaybackSession? session;
   final ListeningController? listening;
@@ -115,7 +115,7 @@ class ShizukuApp extends StatelessWidget {
       window: window,
       nativeRegions: nativeRegions,
       library: library,
-      sortStore: sortStore,
+      createBrowser: createBrowser,
       selectFolder: selectFolder,
       session: session,
       listening: listening,
@@ -130,7 +130,7 @@ class _ApplicationShell extends StatelessWidget {
     required this.window,
     required this.nativeRegions,
     this.library,
-    this.sortStore,
+    this.createBrowser,
     this.selectFolder,
     this.session,
     this.listening,
@@ -140,7 +140,7 @@ class _ApplicationShell extends StatelessWidget {
   final WindowController window;
   final bool nativeRegions;
   final LibraryController? library;
-  final LibrarySortStore? sortStore;
+  final LibraryBrowserFactory? createBrowser;
   final Future<String?> Function()? selectFolder;
   final PlaybackSession? session;
   final ListeningController? listening;
@@ -191,7 +191,7 @@ class _ApplicationShell extends StatelessWidget {
         null => null,
         final track => (id: track.id, path: track.path),
       },
-      sortStore: sortStore,
+      createBrowser: createBrowser,
       theme: theme,
       selectFolder: selectFolder!,
       footer: footer,

@@ -2,7 +2,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
-import '../../playback/application/playback_output.dart';
+import '../../playback/application/audio/playback_output.dart';
 import 'settings_choice_button.dart';
 import 'settings_section.dart';
 

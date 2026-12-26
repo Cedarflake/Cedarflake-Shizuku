@@ -11,7 +11,7 @@ class NativeActivationSource {
   });
 
   final MethodChannel channel;
-  Future<void> Function(ActivationRequest)? _onActivation;
+  Future<void> Function(List<ActivationRequest>)? _onActivation;
   bool _started = false;
   bool _draining = false;
   bool _pending = false;
@@ -19,7 +19,7 @@ class NativeActivationSource {
   bool _disposed = false;
 
   Future<void> start(
-    Future<void> Function(ActivationRequest) onActivation,
+    Future<void> Function(List<ActivationRequest>) onActivation,
   ) async {
     if (_started || _disposed) {
       throw StateError('The activation source cannot be started again.');
@@ -64,41 +64,40 @@ class NativeActivationSource {
     if (value is! List || value.length > 32) {
       throw const FormatException('Invalid activation batch.');
     }
-    ActivationRequest? latestFile;
-    ActivationRequest? latestRequest;
-    for (final item in value) {
-      if (item is! Map ||
-          item['arguments'] is! List ||
-          item['workingDirectory'] is! String) {
-        throw const FormatException('Invalid activation request.');
-      }
-      final arguments = item['arguments'] as List;
-      final directory = item['workingDirectory'] as String;
-      if (arguments.length > 64 ||
-          directory.isEmpty ||
-          directory.length > 131072 ||
-          directory.contains('\u0000') ||
-          arguments.any(
-            (argument) =>
-                argument is! String ||
-                argument.length > 131072 ||
-                argument.contains('\u0000'),
-          )) {
-        throw const FormatException('Invalid activation arguments.');
-      }
-      final request = ActivationRequest(
-        List<String>.unmodifiable(arguments.cast<String>()),
-        workingDirectory: directory,
-      );
-      latestRequest = request;
-      if (request.audioPath != null) latestFile = request;
-    }
-    final request = latestFile ?? latestRequest;
-    if (request == null) return;
-    // Playback owns replacement and can supersede an unfinished open operation.
+    if (value.isEmpty) return;
+    final batch = List<ActivationRequest>.unmodifiable(
+      value.map(_decodeRequest),
+    );
+    // A later batch can supersede an unfinished open operation.
     unawaited(
-      Future<void>.sync(() => _onActivation?.call(request))
+      Future<void>.sync(() => _onActivation?.call(batch))
           .catchError(_reportError),
+    );
+  }
+
+  static ActivationRequest _decodeRequest(Object? item) {
+    if (item is! Map ||
+        item['arguments'] is! List ||
+        item['workingDirectory'] is! String) {
+      throw const FormatException('Invalid activation request.');
+    }
+    final arguments = item['arguments'] as List;
+    final directory = item['workingDirectory'] as String;
+    if (arguments.length > 64 ||
+        directory.isEmpty ||
+        directory.length > 131072 ||
+        directory.contains('\u0000') ||
+        arguments.any(
+          (argument) =>
+              argument is! String ||
+              argument.length > 131072 ||
+              argument.contains('\u0000'),
+        )) {
+      throw const FormatException('Invalid activation arguments.');
+    }
+    return ActivationRequest(
+      List<String>.unmodifiable(arguments.cast<String>()),
+      workingDirectory: directory,
     );
   }
 

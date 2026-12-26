@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../library/application/library_controller.dart';
-import '../../library/presentation/collection_artwork.dart';
+import '../../library/presentation/widgets/collection_artwork.dart';
 import '../application/tag_edit_controller.dart';
 
 class TagCover extends StatelessWidget {
@@ -29,7 +29,7 @@ class TagCover extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
     final draft = editor.draft!;
-    final canPick = library.files != null;
+    final canPick = library.media != null;
     final bytes = draft.coverChanged
         ? draft.artwork
         : draft.batch

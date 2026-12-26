@@ -1,10 +1,10 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:cedarflake_shizuku/features/playback/adapters/kick_detector.dart';
-import 'package:cedarflake_shizuku/features/playback/adapters/phrase_detector.dart';
+import 'package:cedarflake_shizuku/features/playback/adapters/analysis/kick_detector.dart';
+import 'package:cedarflake_shizuku/features/playback/adapters/analysis/phrase_detector.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_dynamics.dart';
-import 'package:cedarflake_shizuku/features/playback/presentation/playback_wave_motion.dart';
+import 'package:cedarflake_shizuku/features/playback/presentation/motion/playback_wave_motion.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

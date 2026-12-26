@@ -1,7 +1,7 @@
 import 'package:cedarflake_shizuku/app/window/player_window.dart';
-import 'package:cedarflake_shizuku/features/playback/presentation/now_playing_page.dart';
-import 'package:cedarflake_shizuku/features/playback/presentation/player_form_motion.dart';
-import 'package:cedarflake_shizuku/features/playback/presentation/track_artwork.dart';
+import 'package:cedarflake_shizuku/features/playback/presentation/pages/now_playing_page.dart';
+import 'package:cedarflake_shizuku/features/playback/presentation/motion/player_form_motion.dart';
+import 'package:cedarflake_shizuku/features/playback/presentation/widgets/track_artwork.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

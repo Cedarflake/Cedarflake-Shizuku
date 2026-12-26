@@ -144,13 +144,24 @@ A track stays in the catalog while any registered folder, playlist or favorite r
 Removing the last reference prunes the catalog entry. A missing file keeps its references.
 A detached recording is checked in batches of up to 128 without enumerating its directory.
 
-Playlist membership stores an ordinal, enforces unique track IDs and checks available filesystem
-keys to detect hard links. A revision guards reorder, removal and editor saves against
+The chooser, M3U importer and catalog writer share
+[PlaylistMembership](../../lib/features/library/domain/personal_library.dart). A matching
+track ID or known physical file key identifies a duplicate. Missing keys on different tracks
+provide no evidence of a match. For a single unindexed external song, the worker can look up
+its key without importing a row. The confirmed write checks file identity again and enforces
+membership in the transaction. The first occurrence keeps its position.
+
+[LibraryController](../../lib/features/library/application/library_controller.dart) reserves
+the import before opening the picker. It owns the job across page changes and publishes one
+outcome. The worker distinguishes import cancellation from scan and tag cancellation. Keep the
+stop state until the import itself settles, including when the acknowledgement arrives first.
+
+A revision guards reorder, removal and editor saves against
 a stale view. Albums use the folded album title and host parent directory in both the
 browser and the store. Album membership and individual likes are independent. Custom playlist
 covers live in SQLite. Cache eviction cannot reset one to automatically selected artwork.
 
-The [local playlist adapter](../../lib/features/library/adapters/local_playlist.dart) accepts
+The [local playlist adapter](../../lib/features/library/adapters/files/local_playlist.dart) accepts
 at most 16 MiB and 100,000 entries. Resolve local paths relative to the playlist and exclude
 network locations and streams. M3U8 is UTF-8. Legacy M3U can fall back to the Windows code
 page. Export UTF-8 in list order, protecting relative names that start with a comment marker.

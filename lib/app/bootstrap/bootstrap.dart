@@ -7,28 +7,29 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:file_selector/file_selector.dart';
 
-import '../../features/library/adapters/local_song_file_reader.dart';
+import '../../features/library/adapters/files/local_song_file_reader.dart';
 import '../../features/library/adapters/native_library_sort_store.dart';
-import '../../features/playback/adapters/mpv_playback_backend.dart';
+import '../../features/library/application/browsing/library_browser.dart';
+import '../../features/playback/adapters/mpv/mpv_playback_backend.dart';
 import '../../features/playback/application/playback_controller.dart';
-import '../../features/playback/application/listening_controller.dart';
-import '../../features/playback/application/playback_tempo.dart';
-import '../../features/playback/adapters/mpv_tempo_analyzer.dart';
-import '../../features/playback/adapters/local_listening_details_reader.dart';
-import '../../features/playback/adapters/native_lyric_offset_store.dart';
-import '../../features/playback/adapters/native_volume_preference_store.dart';
-import '../../features/playback/adapters/native_audio_preference_store.dart';
-import '../../features/playback/application/wave_sync_controller.dart';
-import '../../features/playback/adapters/mpv_calibration_audio.dart';
-import '../../features/playback/adapters/native_wave_delay_store.dart';
-import '../../features/playback/adapters/desktop_output_devices.dart';
+import '../../features/playback/application/listening/listening_controller.dart';
+import '../../features/playback/application/timing/playback_tempo.dart';
+import '../../features/playback/adapters/analysis/mpv_tempo_analyzer.dart';
+import '../../features/playback/adapters/files/local_listening_details_reader.dart';
+import '../../features/playback/adapters/preferences/native_lyric_offset_store.dart';
+import '../../features/playback/adapters/preferences/native_volume_preference_store.dart';
+import '../../features/playback/adapters/preferences/native_audio_preference_store.dart';
+import '../../features/playback/application/timing/wave_sync_controller.dart';
+import '../../features/playback/adapters/mpv/mpv_calibration_audio.dart';
+import '../../features/playback/adapters/preferences/native_wave_delay_store.dart';
+import '../../features/playback/adapters/desktop/desktop_output_devices.dart';
 
 import '../../features/settings/adapters/native_theme_preference_store.dart';
 import '../../features/settings/adapters/native_appearance_preference_store.dart';
 import '../../features/settings/application/appearance_controller.dart';
 import '../../features/settings/presentation/appearance_scope.dart';
 import '../../features/playback/application/system_media_binding.dart';
-import '../../features/playback/adapters/desktop_system_media.dart';
+import '../../features/playback/adapters/desktop/desktop_system_media.dart';
 import '../../features/settings/application/theme_controller.dart';
 
 import '../appearance/native_accent_color_source.dart';
@@ -211,7 +212,7 @@ class _ApplicationHostState extends State<_ApplicationHost> {
     _window.addListener(_showCloseFailure);
     unawaited(_music.library.initialize());
     unawaited(
-      _activationSource.start(_activation.open).catchError((
+      _activationSource.start(_activation.openBatch).catchError((
         Object error,
         StackTrace stack,
       ) {
@@ -293,7 +294,8 @@ class _ApplicationHostState extends State<_ApplicationHost> {
               readSongFile: readLocalSongFile,
               explorer: openInExplorer,
               theme: _theme,
-              sortStore: const NativeLibrarySortStore(),
+              createBrowser: (library) =>
+                  LibraryBrowser(library, const NativeLibrarySortStore()),
               accentColor: _accentColor,
               library: _music.library,
               session: _music.session,

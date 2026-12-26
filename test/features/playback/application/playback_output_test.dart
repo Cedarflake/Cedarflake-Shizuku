@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:cedarflake_shizuku/features/playback/adapters/windows_wave_output.dart';
-import 'package:cedarflake_shizuku/features/playback/application/playback_output.dart';
-import 'package:cedarflake_shizuku/features/playback/application/wave_output.dart';
+import 'package:cedarflake_shizuku/features/playback/adapters/desktop/windows_wave_output.dart';
+import 'package:cedarflake_shizuku/features/playback/application/audio/playback_output.dart';
+import 'package:cedarflake_shizuku/features/playback/application/ports/wave_output.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

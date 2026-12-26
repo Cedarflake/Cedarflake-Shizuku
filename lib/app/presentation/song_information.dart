@@ -3,12 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../../features/library/application/library_controller.dart';
-import '../../features/library/application/song_file_reader.dart';
+import '../../features/library/application/browsing/song_file_reader.dart';
 import '../../features/library/domain/library_snapshot.dart';
 import '../../features/playback/domain/playback_state.dart';
-import '../../features/playback/presentation/playback_progress.dart'
+import '../../features/playback/presentation/widgets/playback_progress.dart'
     show playbackTime;
-import '../../features/playback/presentation/track_artwork.dart';
+import '../../features/playback/presentation/widgets/track_artwork.dart';
 import '../../features/tags/application/tag_edit_controller.dart';
 import '../../features/tags/domain/song_tags.dart';
 import '../../features/tags/presentation/tag_editor_panel.dart';
@@ -60,8 +60,8 @@ class SongInformation extends InheritedWidget {
   }) async {
     final scope = context.getInheritedWidgetOfExactType<SongInformation>()!;
     final library = scope.library;
-    final store = library?.tagStore;
-    if (library == null || store == null || tracks.length < 2) return;
+    final tags = library?.tags;
+    if (library == null || tags == null || tracks.length < 2) return;
     final notices = AppNotifications.of(context);
     final s = AppLocalizations.of(context);
     final saved = await showDialog<int>(
@@ -70,7 +70,7 @@ class SongInformation extends InheritedWidget {
         editing: true,
         child: TagEditorPanel(
           library: library,
-          store: store,
+          tags: tags,
           tracks: tracks,
           playlistOrder: playlistOrder,
           onChanged: scope.onEdited,
@@ -143,7 +143,7 @@ class _SongDialogState extends State<_SongDialog> {
     _reason = null;
     _editing = false;
     final revision = ++_revision;
-    if (entry != null && entry.playable && library?.tagStore != null) {
+    if (entry != null && entry.playable && library?.tags != null) {
       _checkWritable(entry, revision);
     }
   }
@@ -152,9 +152,9 @@ class _SongDialogState extends State<_SongDialog> {
     try {
       await file;
       if (!mounted || _revision != revision) return;
-      final store = widget.scope.library?.tagStore;
-      if (store == null) return;
-      final doc = await TagEditController.read(store, entry, batch: false);
+      final tags = widget.scope.library?.tags;
+      if (tags == null) return;
+      final doc = await tags.read(entry);
       if (mounted && revision == _revision) setState(() => _editable = doc);
     } catch (error) {
       if (mounted && revision == _revision) {
@@ -171,13 +171,13 @@ class _SongDialogState extends State<_SongDialog> {
 
   Widget _panel(BuildContext context) {
     final library = widget.scope.library;
-    final store = library?.tagStore;
+    final tags = library?.tags;
     final entry = track;
     final strings = AppLocalizations.of(context);
-    if (_editing && library != null && store != null && entry != null) {
+    if (_editing && library != null && tags != null && entry != null) {
       return TagEditorPanel(
         library: library,
-        store: store,
+        tags: tags,
         tracks: [entry],
         initial: _editable,
         onChanged: widget.scope.onEdited,
@@ -221,7 +221,7 @@ class _SongDialogState extends State<_SongDialog> {
                     ),
                   ),
                 ),
-                if (entry?.playable == true && store != null)
+                if (entry?.playable == true && tags != null)
                   Tooltip(
                     message: _reason == null
                         ? strings.editTags

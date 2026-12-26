@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:cedarflake_shizuku/features/playback/presentation/track_artwork.dart';
+import 'package:cedarflake_shizuku/features/playback/presentation/widgets/track_artwork.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as image;
 import 'package:material_ui/material_ui.dart';

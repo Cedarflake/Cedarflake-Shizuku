@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:cedarflake_shizuku/features/playback/adapters/native_volume_preference_store.dart';
+import 'package:cedarflake_shizuku/features/playback/adapters/preferences/native_volume_preference_store.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
 import 'package:flutter_test/flutter_test.dart';

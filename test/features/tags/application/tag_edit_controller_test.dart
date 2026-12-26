@@ -89,11 +89,8 @@ void main() {
       ),
   ];
   Future<TagEditController> open(_Store store, {bool single = false}) async {
-    final model = TagEditController(
-      store,
-      single ? [tracks.first] : tracks,
-      (_) async {},
-    );
+    final model = TagEditing(store)
+        .start(single ? [tracks.first] : tracks, (_) async {});
     addTearDown(model.dispose);
     await model.open();
     return model;

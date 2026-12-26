@@ -1,18 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../features/library/application/library_controller.dart';
-import '../../features/library/application/library_browser.dart';
+import '../../features/library/application/browsing/library_browser.dart';
 import '../../features/library/domain/library_browse.dart';
-import '../../features/library/presentation/collection_route.dart';
-import '../../features/library/presentation/favorites_page.dart';
-import '../../features/library/presentation/home_page.dart';
-import '../../features/library/presentation/playlist_actions.dart';
-import '../../features/library/presentation/playlist_page.dart';
-import '../../features/library/presentation/song_actions.dart';
+import '../../features/library/presentation/motion/collection_route.dart';
+import '../../features/library/presentation/pages/favorites_page.dart';
+import '../../features/library/presentation/pages/home_page.dart';
+import '../../features/library/presentation/dialogs/playlist_actions.dart';
+import '../../features/library/presentation/pages/playlist_page.dart';
+import '../../features/library/presentation/widgets/song_actions.dart';
 import '../../features/playback/application/playback_session.dart';
-import '../../features/library/presentation/library_page.dart';
-import '../../features/library/presentation/library_search_bar.dart';
-import '../../features/library/presentation/library_feedback.dart';
+import '../../features/library/presentation/pages/library_page.dart';
+import '../../features/library/presentation/widgets/library_search_bar.dart';
+import '../../features/library/presentation/widgets/library_feedback.dart';
 import '../../features/settings/application/theme_controller.dart';
 import '../../features/settings/presentation/settings_page.dart';
 import '../window/window_app_bar.dart';
@@ -30,7 +30,7 @@ class AppBrowser extends StatefulWidget {
     required this.selectFolder,
     this.playCollection,
     this.playingSong,
-    this.sortStore,
+    this.createBrowser,
     this.session,
     this.enqueue,
     this.supportingPanel,
@@ -46,7 +46,7 @@ class AppBrowser extends StatefulWidget {
   final ThemeController? theme;
   final Future<String?> Function() selectFolder;
   final ValueChanged<LibrarySelection>? playCollection;
-  final LibrarySortStore? sortStore;
+  final LibraryBrowserFactory? createBrowser;
   final Widget? footer;
   final Widget? supportingPanel;
   final VoidCallback? onCloseSupportingPanel;
@@ -95,10 +95,9 @@ class _AppBrowserState extends State<AppBrowser>
   bool _picking = false;
   final _importFocus = FocusNode();
   final _menuFocus = FocusNode();
-  late final LibraryBrowser _browser = LibraryBrowser(
-    widget.library,
-    widget.sortStore,
-  );
+  late final _browser =
+      widget.createBrowser?.call(widget.library) ??
+      LibraryBrowser(widget.library, null);
   late final _search = TextEditingController()..addListener(_updateSearch);
 
   late AppNavigationLayout _navigation;
@@ -316,7 +315,7 @@ class _AppBrowserState extends State<AppBrowser>
     play: widget.playCollection,
     enqueue: widget.enqueue,
     addToPlaylist: choosePlaylist,
-    edit: widget.library.tagStore == null ? null : SongInformation.editSelected,
+    edit: widget.library.tags == null ? null : SongInformation.editSelected,
     child: ListenableBuilder(
       listenable: _browser,
       child: LibraryPage(

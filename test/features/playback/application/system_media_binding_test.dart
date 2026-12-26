@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:cedarflake_shizuku/features/playback/adapters/desktop_system_media.dart';
-import 'package:cedarflake_shizuku/features/playback/application/listening_controller.dart';
+import 'package:cedarflake_shizuku/features/playback/adapters/desktop/desktop_system_media.dart';
+import 'package:cedarflake_shizuku/features/playback/application/listening/listening_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_session.dart';
 import 'package:cedarflake_shizuku/features/playback/application/system_media_binding.dart';

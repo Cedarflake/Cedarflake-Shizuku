@@ -1,14 +1,13 @@
 import 'dart:io';
 
 import 'package:cedarflake_shizuku/app/presentation/shizuku_app.dart';
-import 'package:cedarflake_shizuku/features/library/application/collection_store.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
 import 'package:cedarflake_shizuku/features/library/domain/personal_library.dart';
-import 'package:cedarflake_shizuku/features/playback/application/playback_backend.dart';
+import 'package:cedarflake_shizuku/features/playback/application/ports/playback_backend.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/listening_details.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
-import 'package:cedarflake_shizuku/features/playback/presentation/playback_activity_indicator.dart';
-import 'package:cedarflake_shizuku/features/playback/presentation/track_artwork.dart';
+import 'package:cedarflake_shizuku/features/playback/presentation/widgets/playback_activity_indicator.dart';
+import 'package:cedarflake_shizuku/features/playback/presentation/widgets/track_artwork.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
 import 'package:flutter/gestures.dart' show kPressTimeout;
 import 'package:flutter/services.dart';
@@ -323,7 +322,7 @@ void main() {
   });
 }
 
-class _PlaylistGateway extends PlayerCatalog implements CollectionStore {
+class _PlaylistGateway extends PlayerCatalog {
   _PlaylistGateway()
     : super(
         0,
@@ -353,10 +352,4 @@ class _PlaylistGateway extends PlayerCatalog implements CollectionStore {
     saved.add(change as SaveQueueToPlaylist);
     return change.songs.length;
   }
-
-  @override
-  Future<Uint8List?> playlistCover(int id, int revision) async => null;
-  @override
-  Future<PlaylistImport> importPlaylist(String path) =>
-      throw UnimplementedError();
 }

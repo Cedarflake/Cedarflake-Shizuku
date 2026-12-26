@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/shizuku_scroll_behavior.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../library/presentation/collection_artwork.dart';
+import '../../library/presentation/widgets/collection_artwork.dart';
 import '../application/tag_edit_controller.dart';
 import '../domain/song_tags.dart';
 import 'tag_labels.dart';

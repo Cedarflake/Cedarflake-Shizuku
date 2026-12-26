@@ -2,12 +2,13 @@ import 'dart:async';
 
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/window_manager.dart' show MaximizeButtonArea;
 
 import '../../l10n/app_localizations.dart';
 import '../presentation/shizuku_layout.dart';
 import 'player_window.dart';
 import 'window_controller.dart';
+import 'window_drag_region.dart';
 
 class WindowFrame extends StatelessWidget {
   const WindowFrame({
@@ -39,7 +40,7 @@ class WindowFrame extends StatelessWidget {
               left: 0,
               right: 0,
               height: windowAppBarTopPadding,
-              child: DragToMoveArea(child: const SizedBox.expand()),
+              child: const WindowDragRegion(),
             ),
           if (chrome)
             Positioned(

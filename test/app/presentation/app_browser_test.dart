@@ -1,4 +1,4 @@
-import 'package:cedarflake_shizuku/features/library/application/library_browser.dart';
+import 'package:cedarflake_shizuku/features/library/application/browsing/library_browser.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
 import 'package:flutter/gestures.dart';

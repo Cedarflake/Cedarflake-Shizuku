@@ -5,7 +5,8 @@ import 'package:cedarflake_shizuku/app/presentation/explorer_actions.dart';
 import 'package:cedarflake_shizuku/app/window/file_explorer.dart';
 import 'package:cedarflake_shizuku/app/window/window_controller.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_controller.dart';
-import 'package:cedarflake_shizuku/features/library/application/library_gateway.dart';
+import 'package:cedarflake_shizuku/features/library/application/ports/library_gateway.dart';
+import 'package:cedarflake_shizuku/features/library/application/ports/personal_files.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
 import 'package:cedarflake_shizuku/features/settings/application/theme_controller.dart';
 import 'package:cedarflake_shizuku/features/settings/domain/app_theme_mode.dart';
@@ -45,12 +46,13 @@ LibrarySnapshot browserSnapshot(
 Future<LibraryController> pumpLibrary(
   WidgetTester tester,
   BrowserGateway gateway, {
+  PersonalFiles? files,
   Future<String?> Function()? selectFolder,
   OpenInExplorer explorer = openInExplorer,
   bool settle = true,
   ThemeController? theme,
 }) async {
-  final controller = LibraryController(() async => gateway);
+  final controller = LibraryController(() async => gateway, files: files);
   final window = WindowController(FakeWindowBackend());
   addTearDown(() async {
     await controller.retire();
