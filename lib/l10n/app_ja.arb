@@ -52,6 +52,7 @@
   "audioOutputDevice": "出力デバイス",
   "outputAutomatic": "システム既定",
   "outputDisconnected": "切断済み",
+  "outputUnidentified": "システムの出力先を特定できません。波形を調整するにはデバイスを選択してください。",
   "outputFallback": "一時的にシステム既定を使用中 · {name}",
   "outputReconnect": "切断時はシステム既定に切り替え、再接続時に自動で戻します",
   "crossfadeTitle": "クロスフェード",

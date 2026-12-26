@@ -23,6 +23,7 @@ class OutputDeviceSetting extends StatelessWidget {
       final s = AppLocalizations.of(context);
       final fallback = output.preferredId != null && output.selectedId == null;
       final description = switch (output.current) {
+        null when output.devices.isNotEmpty => s.outputUnidentified,
         null => s.waveNoOutput,
         final current when fallback => s.outputFallback(current.name),
         final current when output.preferredId == null => current.name,

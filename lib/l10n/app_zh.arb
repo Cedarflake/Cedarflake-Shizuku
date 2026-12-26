@@ -80,6 +80,7 @@
   "audioOutputDevice": "输出设备",
   "outputAutomatic": "跟随系统",
   "outputDisconnected": "已断开",
+  "outputUnidentified": "无法识别系统当前的输出设备，手动选择设备后可校准波浪",
   "outputFallback": "暂时跟随系统 · {name}",
   "@outputFallback": {"placeholders": {"name": {"type": "String"}}},
   "outputReconnect": "断开时跟随系统，重连后自动切回",

@@ -409,6 +409,12 @@ abstract class AppLocalizations {
   /// **'已断开'**
   String get outputDisconnected;
 
+  /// No description provided for @outputUnidentified.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法识别系统当前的输出设备，手动选择设备后可校准波浪'**
+  String get outputUnidentified;
+
   /// No description provided for @outputFallback.
   ///
   /// In zh, this message translates to:

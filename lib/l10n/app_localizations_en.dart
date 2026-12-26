@@ -182,6 +182,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get outputDisconnected => 'Disconnected';
 
   @override
+  String get outputUnidentified =>
+      'System output unknown. Select a device to calibrate wave sync.';
+
+  @override
   String outputFallback(String name) {
     return 'Using system output · $name';
   }
