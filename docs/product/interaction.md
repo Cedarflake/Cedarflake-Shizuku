@@ -199,6 +199,11 @@ transition of about 300 ms for manual switches while playing. Never fade a
 paused switch. Durations are elapsed listening time, including at non-default
 rates. Limit each overlap to a quarter of the shorter track's playing time.
 
+Keep the current song audible when changing this preference. If enabling crossfade
+requires a different output path, show the pending change until a pause, a new
+selection or an ordinary track boundary. Preserve gapless album and repeat transitions.
+When mixing, apply the new setting to future transitions and finish any accepted handoff.
+
 Change the displayed track, queue cursor, lyrics and Windows metadata at the
 equal-gain point. Transition artwork and colors together and use the mixed audio
 for the wave. Before that point, Next finishes the handoff without restarting

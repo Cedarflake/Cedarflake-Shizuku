@@ -243,6 +243,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get crossfadeDuration => 'Fade duration';
 
   @override
+  String get crossfadePending => 'Takes effect when you pause or change tracks';
+
+  @override
   String get loudnessMode => 'Volume normalization';
 
   @override

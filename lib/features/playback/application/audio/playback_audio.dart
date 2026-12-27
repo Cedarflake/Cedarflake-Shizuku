@@ -66,6 +66,13 @@ class PlaybackAudio extends ChangeNotifier {
   late LoudnessMode _loudness;
   late Crossfade _crossfade;
   Crossfade get crossfade => _crossfade;
+  final _crossfadePending = ValueNotifier(false);
+  ValueListenable<bool> get crossfadePending => _crossfadePending;
+
+  void setCrossfadePending(bool pending) {
+    if (!_retired) _crossfadePending.value = pending;
+  }
+
   double get rate => _rate;
   bool get preservePitch => _preservePitch;
   LoudnessMode get loudness => _loudness;
@@ -133,8 +140,15 @@ class PlaybackAudio extends ChangeNotifier {
       ),
     );
     if (next == _crossfade) return;
+    final switched = next.enabled != _crossfade.enabled;
     _crossfade = next;
-    _changed();
+    if (switched) {
+      _dirty = _store != null;
+      _flush();
+      notifyListeners();
+    } else {
+      _changed();
+    }
   }
 
   void setAlbumPlayback(bool value) {
@@ -201,6 +215,7 @@ class PlaybackAudio extends ChangeNotifier {
   @override
   void dispose() {
     _flush();
+    _crossfadePending.dispose();
     _outputId.dispose();
     _sampleRate.dispose();
     _equalizer.dispose();

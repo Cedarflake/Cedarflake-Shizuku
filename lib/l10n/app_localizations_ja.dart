@@ -234,6 +234,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get crossfadeDuration => 'フェード時間';
 
   @override
+  String get crossfadePending => '一時停止時または曲の切り替え時に反映されます';
+
+  @override
   String get loudnessMode => '音量の均一化';
 
   @override

@@ -233,6 +233,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get crossfadeDuration => '淡化时长';
 
   @override
+  String get crossfadePending => '暂停或切歌后生效';
+
+  @override
   String get loudnessMode => '响度均衡';
 
   @override

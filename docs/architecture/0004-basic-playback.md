@@ -60,10 +60,19 @@ retains ownership for the existing shutdown retry action.
 The [pinned build](../../third_party/mpv_audio_kit/SHIZUKU_PATCH.md#pcm-input-for-transitions)
 provides a live PCM source. Its single input is the application mix. This keeps
 occurrence-aware seeks, replacement and one waveform tap on the same clock. Keep native file playback for the default
-path. With crossfade enabled, use one mpv live PCM entry for the whole session,
+path. When opening with crossfade enabled, use one mpv live PCM entry across tracks,
 including sequential album tracks. This path converts both inputs to stereo float
 at 48 kHz. It shares the player's output device, rate, pitch correction, wave tap,
 EQ and volume. Limit the sum once after EQ, even when EQ is disabled.
+
+Bind ReplayGain and limiting to the actual source until it retires. A preference
+change during direct playback withdraws only an uncommitted, non-continuous
+successor. The next ordinary EOF can open the mixer. Keep any native handoff
+already in progress. A running mixer can set future overlap to zero without
+reopening the current song. Switch paths on a confirmed pause or a new open,
+preserving the latest seek. Buffering and transient pause reports during a seek
+do not establish a safe boundary. Keep both inputs through the final audible
+overlap frame, even after the displayed song changes.
 
 The domain caps the overlap in media frames using the selected rate and both
 durations. The adapter owns one mix worker with at most two untimed local

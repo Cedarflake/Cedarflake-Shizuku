@@ -18,6 +18,44 @@ void main() {
   DesktopSemanticsBinding();
 
   testWidgets(
+    'a pending crossfade is applied at the first pause without cutting the current output',
+    (tester) async {
+      final outputs = <FakeMixedBackend>[];
+      final playback = await pumpPlayer(
+        tester,
+        null,
+        factory: () async {
+          final next = FakeMixedBackend();
+          outputs.add(next);
+          return next;
+        },
+      );
+      await tester.tap(find.byKey(const ValueKey('track-0')));
+      await finishPlayback(tester, playback);
+      await tester.tap(find.byKey(const ValueKey('settings')).hitTestable());
+      await finishTransitions(tester);
+      final toggle = find.byKey(const ValueKey('crossfade-enabled'));
+      final slider = find.byKey(const ValueKey('crossfade-duration'));
+      expect(slider, findsNothing);
+      await tester.ensureVisible(toggle);
+      await finishTransitions(tester);
+      await tester.tap(toggle);
+      await finishTransitions(tester);
+      final pending = find.text(
+        AppLocalizations.of(tester.element(slider)).crossfadePending,
+      );
+      expect(pending, findsOneWidget);
+      expect(outputs.single.closeCalls, 0);
+      await tester.tap(find.byKey(const ValueKey('play-pause')));
+      await finishPlayback(tester, playback);
+      expect(pending, findsNothing);
+      expect(outputs.last.mixing, isTrue);
+      expect(playback.snapshot.playWhenReady, isFalse);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
     'the crossfade switch retains the last keyboard duration while disabled',
     (tester) async {
       final playback = await pumpPlayer(tester, FakePlaybackBackend());

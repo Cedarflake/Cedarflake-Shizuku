@@ -523,6 +523,12 @@ abstract class AppLocalizations {
   /// **'淡化时长'**
   String get crossfadeDuration;
 
+  /// No description provided for @crossfadePending.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂停或切歌后生效'**
+  String get crossfadePending;
+
   /// No description provided for @loudnessMode.
   ///
   /// In zh, this message translates to:

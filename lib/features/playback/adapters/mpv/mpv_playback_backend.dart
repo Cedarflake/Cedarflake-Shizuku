@@ -122,7 +122,7 @@ class MpvPlaybackBackend
   }
 
   final mpv.Player _player;
-  late final _processing = MpvAudioProcessing(_player);
+  MpvAudioProcessing? _processing;
   late final _queue = MpvPreparedQueue(_player, _handoff, _failOpen);
   late PlaybackTrack _activeTrack;
 
@@ -131,11 +131,19 @@ class MpvPlaybackBackend
   bool get mixing => _mix != null;
   @override
   bool get canTransition => _mix?.canTransition ?? false;
+  @override
+  bool get transitioning => _mix?.transitioning ?? _queue.transitioning;
 
   @override
   Future<void> configure(PlaybackOptions options) => _command(() async {
-    await _processing.apply(options);
-    if (options.crossfade.enabled && _mix == null) {
+    // Only the first configuration chooses the source. ReplayGain and
+    // limiting must follow that source even while the preference differs.
+    final processing = _processing ??= MpvAudioProcessing(
+      _player,
+      mixing: options.crossfade.enabled,
+    );
+    await processing.apply(options);
+    if (processing.mixing && _mix == null) {
       await _player.setRawProperty('cache', 'no');
       await _player.setRawProperty('demuxer-readahead-secs', '0');
       _mix = MpvMixStream(_player, options, _emit, () => _dynamics?.reset());
@@ -148,9 +156,10 @@ class MpvPlaybackBackend
   Future<void> prepare(
     PlaybackSuccessor? successor, {
     SuccessorLookup? following,
+    bool defer = false,
   }) =>
       _mix?.prepare(successor, following: following) ??
-      _queue.prepare(successor);
+      _queue.prepare(successor, defer: defer);
 
   MpvPlaybackDynamics? _dynamics;
   @override

@@ -71,6 +71,7 @@
   "crossfadeTitle": "クロスフェード",
   "crossfadeHelp": "再生中の曲をフェードアウトしながら、次の曲をフェードインします",
   "crossfadeDuration": "フェード時間",
+  "crossfadePending": "一時停止時または曲の切り替え時に反映されます",
   "loudnessMode": "音量の均一化",
   "loudnessHelp": "ReplayGain タグに基づいて音量を調整します",
   "loudnessOff": "オフ",

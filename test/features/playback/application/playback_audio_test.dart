@@ -28,6 +28,7 @@ void main() {
     player.audio.setRate(1.5);
     player.audio.setPreservePitch(false);
     player.audio.setCrossfade(enabled: true, seconds: 8);
+    expect(prefs.saved?.crossfade, player.audio.crossfade);
     final switched = player.playTrack(b);
     gate.complete();
     await switched;

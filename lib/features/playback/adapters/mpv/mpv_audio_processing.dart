@@ -58,8 +58,9 @@ List<mpv.AudioEffect> playbackEffects(
 }
 
 class MpvAudioProcessing {
-  MpvAudioProcessing(this.player);
+  MpvAudioProcessing(this.player, {required this.mixing});
   final mpv.Player player;
+  final bool mixing;
   PlaybackOptions? _applied;
 
   Future<void> apply(PlaybackOptions next) async {
@@ -74,8 +75,7 @@ class MpvAudioProcessing {
       await player.setRate(next.rate);
     }
     // Live PCM carries no file tags. Each decoder applies its own ReplayGain.
-    if (!next.crossfade.enabled &&
-        (old?.loudness ?? LoudnessMode.off) != next.loudness) {
+    if (!mixing && (old?.loudness ?? LoudnessMode.off) != next.loudness) {
       await player.setReplayGain(
         mpv.ReplayGainSettings(mode: replayGainMode(next.loudness)),
       );
@@ -100,11 +100,7 @@ class MpvAudioProcessing {
       final to = gain(next);
       if (to < from) await player.setVolumeGain(to);
       await player.setAudioEffects(
-        playbackEffects(
-          eq,
-          sampleRate: next.sampleRate,
-          mixing: next.crossfade.enabled,
-        ),
+        playbackEffects(eq, sampleRate: next.sampleRate, mixing: mixing),
       );
       if (to > from) await player.setVolumeGain(to);
     }

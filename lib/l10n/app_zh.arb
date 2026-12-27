@@ -100,6 +100,7 @@
   "crossfadeTitle": "交叉淡化",
   "crossfadeHelp": "上一首淡出时，下一首逐渐响起",
   "crossfadeDuration": "淡化时长",
+  "crossfadePending": "暂停或切歌后生效",
   "loudnessMode": "响度均衡",
   "loudnessHelp": "根据 ReplayGain 标签调整音量",
   "loudnessOff": "关闭",

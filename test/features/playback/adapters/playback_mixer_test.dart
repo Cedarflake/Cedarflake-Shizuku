@@ -92,6 +92,56 @@ void main() {
     }
   });
 
+  test('switching off preserves the active overlap and joins the next song without one', () async {
+    final temporary = await Directory.systemTemp.createTemp('shizuku-fades-');
+    final root = Directory(await temporary.resolveSymbolicLinks());
+    addTearDown(() => root.delete(recursive: true));
+    final a = await _marker(root, left: true);
+    final b = await _marker(root, left: false);
+    final worker = await MixWorker.open(a, Duration.zero, (
+      fade: const Crossfade(enabled: true),
+      rate: 1.0,
+      gain: ReplayGain.no,
+    ), (id) => fail('Unexpected rejection of occurrence $id'));
+    addTearDown(worker.close);
+    void prepare(int token, PlaybackTrack track) => worker.prepare(token, (
+      token: token + 1,
+      track: track,
+      continuous: false,
+      manual: false,
+      gain: ReplayGain.no,
+    ));
+    prepare(0, b);
+    var total = 0;
+    var mixed = 0;
+    var disabled = false;
+    final pivots = <(int, int)>[];
+    while (true) {
+      final block = await worker.read();
+      if (block == null) break;
+      if (block.token != pivots.length) {
+        pivots.add((total, block.cursor));
+        if (block.token == 1) prepare(1, a);
+      }
+      for (var i = 0; i < block.samples.length; i += 2) {
+        if (block.samples[i] > 0 && block.samples[i + 1] > 0) mixed++;
+      }
+      total += block.samples.length ~/ 2;
+      if (!disabled && mixed >= 4800) {
+        disabled = true;
+        worker.configure((
+          fade: const Crossfade(),
+          rate: 1.0,
+          gain: ReplayGain.no,
+        ));
+      }
+      if (total > 480000) fail('Unbounded read');
+    }
+    expect(pivots, [(180000, 12000), (264000, 0)]);
+    expect(mixed, 24000);
+    expect(total, 456000);
+  });
+
   for (final (reason, continuous, slowDown) in [
     ('continuous entries preserve every decoded frame', true, false),
     (

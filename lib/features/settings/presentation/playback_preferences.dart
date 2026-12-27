@@ -257,12 +257,27 @@ class PlaybackPreferences extends StatelessWidget {
               Text(s.collectionSeconds(fade.seconds)),
             ],
           );
-          return stacked
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [title, slider],
-                )
-              : slider;
+          return ValueListenableBuilder<bool>(
+            valueListenable: audio.crossfadePending,
+            child: slider,
+            builder: (context, pending, control) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (stacked) title,
+                control!,
+                if (pending)
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      s.crossfadePending,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          );
         },
       ),
     );

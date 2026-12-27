@@ -556,8 +556,7 @@ class PlaybackSession extends ChangeNotifier {
     if (isRetiring || _active == null) return;
     final state = playback.snapshot;
     if (!identical(state.track, _active!.track)) return;
-    if (_manualNext != null &&
-        (state.pendingSeek != null || !playback.audio.crossfade.enabled)) {
+    if (_manualNext != null && state.pendingSeek != null) {
       _manualNext = null;
       _prepareSuccessor();
     }

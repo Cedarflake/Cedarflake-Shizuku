@@ -26,6 +26,7 @@ typedef MixMarker = ({
   int cursor,
   int length,
   int? blending,
+  bool overlapping,
 });
 
 /// The session prepares one successor at a time. Its audio can cross the
@@ -198,6 +199,7 @@ void _run(_Start request) {
     if (previous == null ||
         block.token != previous.token ||
         block.blending != previous.blending ||
+        block.overlapping != previous.overlapping ||
         block.length != previous.length) {
       final requestNext =
           block.token != 0 &&
@@ -211,6 +213,7 @@ void _run(_Start request) {
         cursor: block.cursor,
         length: block.length,
         blending: block.blending,
+        overlapping: block.overlapping,
       ));
     }
     writer!.write(Uint8List.sublistView(block.samples));

@@ -24,6 +24,7 @@ typedef MixBlock = ({
   int cursor,
   int length,
   int? blending,
+  bool overlapping,
   Float32List samples,
 });
 
@@ -101,8 +102,11 @@ final class PlaybackMixer {
 
   int _overlap(int incomingLength) {
     final target = _target!;
+    // A manual switch was accepted while fades were enabled. Honor it even
+    // if the switch is turned off before the incoming decoder is ready.
+    final fade = target.manual ? const Crossfade(enabled: true) : _options.fade;
     return mixFrames(
-      _options.fade.overlap(
+      fade.overlap(
         outgoing: mixTime(_current.length),
         incoming: mixTime(incomingLength),
         rate: _options.rate,
@@ -270,6 +274,7 @@ final class PlaybackMixer {
       cursor: cursor,
       length: length,
       blending: blending,
+      overlapping: envelope != null,
       samples: samples,
     );
   }

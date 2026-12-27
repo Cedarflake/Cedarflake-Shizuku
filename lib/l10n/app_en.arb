@@ -99,6 +99,7 @@
   "crossfadeTitle": "Crossfade",
   "crossfadeHelp": "Fade in the next song as the current one ends",
   "crossfadeDuration": "Fade duration",
+  "crossfadePending": "Takes effect when you pause or change tracks",
   "loudnessMode": "Volume normalization",
   "loudnessHelp": "Adjust volume using ReplayGain tags",
   "loudnessOff": "Off",

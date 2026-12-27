@@ -35,6 +35,14 @@ class PlaybackController extends ChangeNotifier {
   VoidCallback? _decline;
   SuccessorLookup? _following;
 
+  MixedPlaybackBackend? get _output => switch (_backend) {
+    final MixedPlaybackBackend output => output,
+    _ => null,
+  };
+
+  bool get _waitingForMix =>
+      audio.crossfade.enabled && _output?.mixing == false;
+
   bool get canTransition =>
       !_inactive &&
       _loadedGeneration == _generation &&
@@ -42,8 +50,7 @@ class PlaybackController extends ChangeNotifier {
       _phase == PlaybackPhase.playing &&
       _seek == null &&
       audio.crossfade.enabled &&
-      _backend is MixedPlaybackBackend &&
-      (_backend as MixedPlaybackBackend).canTransition;
+      (_output?.canTransition ?? false);
 
   void prepare(
     PlaybackSuccessor? next,
@@ -52,7 +59,7 @@ class PlaybackController extends ChangeNotifier {
     SuccessorLookup? following,
   }) {
     if (_inactive) return;
-    if (_successor == next && !audio.crossfade.enabled) return;
+    if (_successor == next && _output?.mixing != true) return;
     _following = following;
     _successor = next;
     _advance = next == null ? null : onAdvance;
@@ -63,8 +70,10 @@ class PlaybackController extends ChangeNotifier {
   void _prepare() {
     if (_backend case final PreparedPlaybackBackend prepared) {
       final next = _successor;
+      final defer =
+          _waitingForMix && next != null && !next.continuous && !next.manual;
       unawaited(
-        prepared.prepare(next, following: _following).catchError((
+        prepared.prepare(next, following: _following, defer: defer).catchError((
           Object error,
         ) {
           if (!_inactive &&
@@ -334,6 +343,13 @@ class PlaybackController extends ChangeNotifier {
                 break;
               }
             }
+            // A lost mixed output may have accepted a manual switch just
+            // before fades were disabled. Open the chosen song directly on
+            // the new output instead of queuing it behind the old one.
+            if (_successor?.manual == true && !audio.crossfade.enabled) {
+              _decline?.call();
+              if (_inactive || generation != _generation) continue;
+            }
             final backend = await _create();
             _backend = backend;
             if (_inactive || generation != _generation) continue;
@@ -406,23 +422,28 @@ class PlaybackController extends ChangeNotifier {
           final backend = _backend!;
           if (_failure != null) break;
           final options = audio.options;
+          // Buffering and a seek can look paused while the transport is still
+          // running. Only replace a silent output, never an audible handoff.
           if (backend case MixedPlaybackBackend output
-              when output.mixing != options.crossfade.enabled) {
-            if ((_completed || _parkedAtEnd) && _seek == null) {
-              // Delay switching the output until replay or a seek. Configuring
-              // a fresh mixer on a parked file would leave it without a source.
-              _appliedOptions = options;
-            } else {
-              _retainPosition();
-              _generation++;
-              continue;
-            }
+              when output.mixing != options.crossfade.enabled &&
+                  !_appliedPlaying &&
+                  (!_completed && !_parkedAtEnd || _seek != null) &&
+                  _successor?.manual != true &&
+                  !output.transitioning) {
+            _retainPosition();
+            _generation++;
+            continue;
           }
           if (_appliedOptions != options) {
+            final changedMode =
+                _appliedOptions?.crossfade.enabled != options.crossfade.enabled;
             await backend.configure(options);
             if (_inactive || generation != _generation) continue;
             if (_failure != null) break;
             _appliedOptions = options;
+            if (changedMode && _output?.mixing == false && _successor != null) {
+              _prepare();
+            }
             if (_appliedOptions != audio.options) continue;
           }
           if (_appliedVolume != _volume) {
@@ -451,6 +472,7 @@ class PlaybackController extends ChangeNotifier {
             if (_failure != null) break;
             _appliedPlaying = playing && !_completed;
             _updateReadyPhase();
+            if (!playing) continue;
           }
           _notify();
           if (_loadedGeneration == _generation &&
@@ -529,7 +551,7 @@ class PlaybackController extends ChangeNotifier {
       _seekable = update.seekable ?? false;
       _playing = update.playing ?? _wantPlaying;
       _buffering = update.buffering ?? false;
-      if (!audio.crossfade.enabled) _dynamics.value = null;
+      if (_output?.mixing != true) _dynamics.value = null;
       _updateReadyPhase();
       handoff(previous);
       if (generation != _generation || _inactive) return;
@@ -652,6 +674,13 @@ class PlaybackController extends ChangeNotifier {
 
   void _notify() {
     if (!_disposed) {
+      audio.setCrossfadePending(
+        !_inactive &&
+            _failure == null &&
+            _loadedGeneration == _generation &&
+            _appliedPlaying &&
+            _waitingForMix,
+      );
       if (_phase != PlaybackPhase.playing ||
           !_wantPlaying ||
           _seek != null ||
