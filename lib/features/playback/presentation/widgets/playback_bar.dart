@@ -64,9 +64,13 @@ class _PlaybackBarState extends State<PlaybackBar> {
           track != null &&
           state.phase != PlaybackPhase.playing &&
           (widget.session.resolveTrack?.call(track) ?? track).unavailable;
-      final dimColor = dimmed ? Theme.of(context).disabledColor : null;
+      final theme = Theme.of(context);
+      final dimColor = dimmed ? theme.disabledColor : null;
       final strings = AppLocalizations.of(context);
-      final colors = Theme.of(context).colorScheme;
+      final colors = theme.colorScheme;
+      final titleStyle = theme.textTheme.titleSmall!;
+      final artistStyle = theme.textTheme.bodySmall!;
+      final scaler = MediaQuery.textScalerOf(context);
       final fullscreen =
           widget.nowPlaying &&
           (PlayerWindowScope.maybeOf(context)?.fullscreen ?? false);
@@ -77,6 +81,14 @@ class _PlaybackBarState extends State<PlaybackBar> {
       final canToggle = widget.nowPlaying || track != null;
       const entryInset = 4.0;
       const maxArtworkSize = 48.0;
+      const verticalInset = 10.0;
+      // Keep the same two-line allowance when the entry collapses to artwork
+      // or no track is loaded. The transport still sets the minimum at 1x.
+      double lineHeight(TextStyle style) =>
+          (scaler.scale(style.fontSize!) * (style.height ?? 1.3))
+              .ceilToDouble();
+      final entryHeight =
+          lineHeight(titleStyle) + lineHeight(artistStyle) + 2 * entryInset;
       final entry = Semantics(
         container: true,
         button: true,
@@ -104,7 +116,6 @@ class _PlaybackBarState extends State<PlaybackBar> {
                       ? maxArtworkSize
                       : (constraints.maxWidth * .4).clamp(36.0, maxArtworkSize);
                   final gap = coverSize / 4;
-                  final scaler = MediaQuery.textScalerOf(context);
                   final minimumText = track == null
                       ? scaler.scale(14) * title.runes.length
                       : scaler.scale(18);
@@ -154,24 +165,17 @@ class _PlaybackBarState extends State<PlaybackBar> {
                                     title,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleSmall
-                                        ?.copyWith(color: dimColor),
+                                    style: titleStyle.copyWith(color: dimColor),
                                   ),
                                   if (track != null)
                                     Text(
                                       artist,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall
-                                          ?.copyWith(
-                                            color:
-                                                dimColor ??
-                                                colors.onSurfaceVariant,
-                                          ),
+                                      style: artistStyle.copyWith(
+                                        color:
+                                            dimColor ?? colors.onSurfaceVariant,
+                                      ),
                                     ),
                                 ],
                               ),
@@ -192,84 +196,88 @@ class _PlaybackBarState extends State<PlaybackBar> {
         borderRadius: BorderRadius.circular(28),
         clipBehavior: Clip.antiAlias,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          padding: const EdgeInsets.fromLTRB(16, verticalInset, 16, 0),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final enlarged = MediaQuery.textScalerOf(context).scale(14) >= 22;
+              final enlarged = scaler.scale(14) >= 22;
               final wide = constraints.maxWidth >= 972 && !enlarged;
               final compact = constraints.maxWidth < (enlarged ? 790 : 710);
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   PlayerChrome(
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: fullscreen
-                                ? const SizedBox.shrink()
-                                : Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Flexible(child: entry),
-                                      if (track != null) widget.favoriteButton,
-                                    ],
-                                  ),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: entryHeight),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: fullscreen
+                                  ? const SizedBox.shrink()
+                                  : Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Flexible(child: entry),
+                                        if (track != null)
+                                          widget.favoriteButton,
+                                      ],
+                                    ),
+                            ),
                           ),
-                        ),
-                        SizedBox(width: wide ? 16 : 6),
-                        PlaybackTransport(
-                          session: widget.session,
-                          showModes: !compact,
-                        ),
-                        SizedBox(width: wide ? 16 : 6),
-                        Expanded(
-                          child: Align(
-                            alignment: AlignmentDirectional.centerEnd,
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
+                          SizedBox(width: wide ? 16 : 6),
+                          PlaybackTransport(
+                            session: widget.session,
+                            showModes: !compact,
+                          ),
+                          SizedBox(width: wide ? 16 : 6),
+                          Expanded(
+                            child: Align(
                               alignment: AlignmentDirectional.centerEnd,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  PlaybackRateButton(
-                                    audio: widget.session.playback.audio,
-                                  ),
-                                  PlaybackOptionsButton(
-                                    session: widget.session,
-                                    compact: compact,
-                                  ),
-                                  if (wide)
-                                    SizedBox(
-                                      width: 180,
-                                      child: PlaybackVolumeControl(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: AlignmentDirectional.centerEnd,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    PlaybackRateButton(
+                                      audio: widget.session.playback.audio,
+                                    ),
+                                    PlaybackOptionsButton(
+                                      session: widget.session,
+                                      compact: compact,
+                                    ),
+                                    if (wide)
+                                      SizedBox(
+                                        width: 180,
+                                        child: PlaybackVolumeControl(
+                                          controller: widget.session.playback,
+                                        ),
+                                      )
+                                    else
+                                      PlaybackVolumeControl(
                                         controller: widget.session.playback,
+                                        compact: true,
                                       ),
-                                    )
-                                  else
-                                    PlaybackVolumeControl(
-                                      controller: widget.session.playback,
-                                      compact: true,
+                                    IconButton(
+                                      key: const ValueKey('open-queue'),
+                                      focusNode: widget.queueFocus,
+                                      tooltip: widget.queueOpen
+                                          ? strings.closeQueue
+                                          : strings.openQueue,
+                                      isSelected: widget.queueOpen,
+                                      onPressed: widget.toggleQueue,
+                                      icon: const Icon(
+                                        Symbols.queue_music_rounded,
+                                      ),
                                     ),
-                                  IconButton(
-                                    key: const ValueKey('open-queue'),
-                                    focusNode: widget.queueFocus,
-                                    tooltip: widget.queueOpen
-                                        ? strings.closeQueue
-                                        : strings.openQueue,
-                                    isSelected: widget.queueOpen,
-                                    onPressed: widget.toggleQueue,
-                                    icon: const Icon(
-                                      Symbols.queue_music_rounded,
-                                    ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                   Padding(
@@ -281,10 +289,18 @@ class _PlaybackBarState extends State<PlaybackBar> {
                       tempo: widget.tempo,
                     ),
                   ),
-                  if (state.buffering && state.canControl)
-                    LinearProgressIndicator(
-                      semanticsLabel: strings.bufferingTrack,
-                    ),
+                  // Buffering shares the bottom inset so it can't move the
+                  // transport or the seek target between pointer events.
+                  SizedBox(
+                    height: verticalInset,
+                    child: state.buffering && state.canControl
+                        ? Center(
+                            child: LinearProgressIndicator(
+                              semanticsLabel: strings.bufferingTrack,
+                            ),
+                          )
+                        : null,
+                  ),
                 ],
               );
             },

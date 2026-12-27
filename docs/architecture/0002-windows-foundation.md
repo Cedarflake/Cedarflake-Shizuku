@@ -199,7 +199,9 @@ the fade boundary so only one page can handle shortcuts or own the browser. Keep
 player, navigation and window controls outside the transition.
 
 Library uses the [Material tab bar](https://pub.dev/documentation/material_ui/1.14.0/material_ui/TabBar-class.html)
-for selection and keyboard navigation. Both Library and Favorites use a clipped
+for selection and keyboard navigation. Keep the tab controller with the strip so
+a change in motion preferences retires its listeners without resetting the list.
+Both Library and Favorites use a clipped
 pair of [SlideTransition](https://api.flutter.dev/flutter/widgets/SlideTransition-class.html)
 panes. A horizontal page viewport can respond to a descendant's
 [ensureVisible](https://api.flutter.dev/flutter/widgets/Scrollable/ensureVisible.html)
@@ -239,7 +241,17 @@ when locating a track. Album details retain the record while the track pane scro
 LibraryBrowser projects the shelf and track IDs under the same catalog revision and sort.
 A filtered shelf belongs to its search. PersonalLists resolves personal albums by catalog key.
 The view owns the turn animation and decorative grooves, cassette reels and genre prints.
-No additional decoders or audio sessions are involved.
+The sleeve and disc label share a decoded cover. Keep rotation inside the
+[Hero](https://api.flutter.dev/flutter/widgets/Hero-class.html) so its bounds remain
+axis-aligned during the flight.
+
+Use [AnimatedSwitcher](https://api.flutter.dev/flutter/widgets/AnimatedSwitcher/switchOutCurve.html)
+for track text. Interrupting a partial fade reverses its entrance, which can leave
+all cover layers translucent. Album and player artwork therefore keep an opaque
+base under one [FadeTransition](https://api.flutter.dev/flutter/widgets/FadeTransition-class.html).
+A reversal uses the same two images. A third request settles the blend toward the
+nearer endpoint while retaining only the newest pending frame. Reduced motion
+shows the latest available image immediately.
 
 Keep a single [Dialog](https://api.flutter.dev/flutter/material/Dialog-class.html) surface
 across song information and tag editing. Dialog inset animation follows system insets.

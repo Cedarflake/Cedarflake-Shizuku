@@ -74,6 +74,66 @@ void main() {
   );
 
   testWidgets(
+    'a burst of covers keeps an opaque frame and settles on the last request',
+    (tester) async {
+      final image = await _fixture(tester);
+      final covers = [
+        for (var i = 0; i < 4; i++) await _source(i, image: image),
+      ];
+      final layers = find.descendant(
+        of: find.byType(TrackArtwork),
+        matching: find.byType(FadeTransition),
+      );
+      await tester.pumpWidget(_view(bytes: covers.first.bytes));
+      for (final index in [1, 2, 3, 1, 0, 3, 2]) {
+        await tester.pumpWidget(_view(bytes: covers[index].bytes));
+        for (var frame = 0; frame < 5; frame++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          final visible = tester.widgetList<FadeTransition>(layers);
+          expect(visible.any((layer) => layer.opacity.value == 1), isTrue);
+          expect(_displayed(tester).length, lessThanOrEqualTo(3));
+          expect(find.byType(ShizukuIcon), findsNothing);
+        }
+      }
+      await tester.pumpAndSettle();
+      expect(_displayed(tester), [covers[2].provider]);
+
+      await tester.pumpWidget(_view(bytes: covers[1].bytes));
+      await tester.pump(const Duration(milliseconds: 170));
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(reduceMotion: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await tester.pump();
+      expect(_displayed(tester), [covers[1].provider]);
+      await tester.pumpWidget(_view());
+      expect(_displayed(tester), isEmpty);
+      expect(find.byType(ShizukuIcon), findsOneWidget);
+    },
+  );
+
+  testWidgets('a pending cover cannot promote an unseen superseded image', (
+    tester,
+  ) async {
+    final image = await _fixture(tester);
+    final a = await _source(1, image: image);
+    final b = await _source(2, image: image);
+    final skipped = await _source(3, image: image);
+    final pending = await _source(4);
+    await tester.pumpWidget(_view(bytes: a.bytes));
+    await tester.pumpWidget(_view(bytes: b.bytes));
+    await tester.pump(const Duration(milliseconds: 70));
+    await tester.pumpWidget(_view(bytes: skipped.bytes));
+    await tester.pumpWidget(_view(bytes: pending.bytes));
+    await tester.pumpAndSettle();
+    expect(_displayed(tester), [a.provider]);
+    pending.completer.complete(image);
+    await tester.pumpAndSettle();
+    expect(_displayed(tester), [pending.provider]);
+  });
+
+  testWidgets(
     'ignores superseded frames and detaches pending images on disposal',
     (tester) async {
       final image = await _fixture(tester);

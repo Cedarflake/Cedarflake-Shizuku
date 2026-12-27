@@ -14,6 +14,7 @@ import '../../../playback/presentation/widgets/playback_activity_indicator.dart'
 import '../../../playback/presentation/widgets/playback_progress.dart'
     show playbackTime;
 import '../../domain/library_snapshot.dart';
+import '../motion/browse_motion.dart';
 import 'library_item_shape.dart';
 import 'library_prints.dart';
 import 'song_actions.dart';
@@ -198,139 +199,161 @@ class _SongTileState extends State<SongTile> {
         track.playable &&
         widget.playTrack != null &&
         !actions.library.isRetiring;
-    return ListTile(
-      key: ValueKey('track-${track.id}'),
-      minTileHeight: widget.compact ? 60 : 64,
-      shape: selected
-          ? RoundedRectangleBorder(
-              borderRadius: BorderRadius.vertical(
-                top: Radius.circular(
-                  selection.includesRow(widget.index - 1) ? 5 : 15,
-                ),
-                bottom: Radius.circular(
-                  selection.includesRow(widget.index + 1) ? 5 : 15,
-                ),
+    final highlight = current && !selection.active;
+    final shape = selected
+        ? RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(
+                selection.includesRow(widget.index - 1) ? 5 : 15,
               ),
-            )
-          : current && !selection.active
-          ? const RoundedRectangleBorder(
-              borderRadius: BorderRadiusDirectional.horizontal(
-                start: Radius.circular(32),
-                end: Radius.circular(18),
+              bottom: Radius.circular(
+                selection.includesRow(widget.index + 1) ? 5 : 15,
               ),
-            )
-          : libraryItemShape,
-      selected: selected || (current && !selection.active),
-      selectedTileColor: selected
-          ? colors.secondaryContainer
-          : Color.alphaBlend(
-              colors.primary.withValues(alpha: .11),
-              colors.surfaceBright,
             ),
-      selectedColor: colors.onSecondaryContainer,
-      horizontalTitleGap: cramped ? 8 : 14,
-      contentPadding: EdgeInsetsDirectional.only(
-        end: widget.drag == null ? 4 : 0,
+          )
+        : highlight
+        ? const RoundedRectangleBorder(
+            borderRadius: BorderRadiusDirectional.horizontal(
+              start: Radius.circular(32),
+              end: Radius.circular(18),
+            ),
+          )
+        : libraryItemShape;
+    final surface = selected
+        ? colors.secondaryContainer
+        : colors.primary.withValues(alpha: highlight ? .11 : 0);
+    return TweenAnimationBuilder<Decoration?>(
+      duration: reduceBrowseMotion(context) ? Duration.zero : Durations.medium1,
+      curve: Curves.easeInOut,
+      tween: DecorationTween(
+        end: ShapeDecoration(color: surface, shape: shape),
       ),
-      onTap: () => selection.choose(
-        widget.index,
-        play: canPlay
-            ? () => widget.playTrack!(track)
-            : canRetry
-            ? _retry
-            : null,
-      ),
-      leading: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            width: cramped
-                ? 32
-                : widget.compact
-                ? 38
-                : 46,
-            child: Center(child: _number(actions, current, theme)),
-          ),
-          _ArtworkChoice(
-            key: ValueKey('track-choice-${track.id}'),
-            size: widget.compact || cramped ? 42 : 48,
-            track: track,
-            selected: selected,
-            onTap: () => selection.choose(widget.index, artwork: true),
-          ),
-        ],
-      ),
-      title: Text(
-        track.title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.titleMedium?.copyWith(color: textColor),
-      ),
-      subtitle: Text(
-        [
-          if (track.missing)
-            s.songMissing
-          else if (track.unplayable)
-            s.audioPlaybackFailed,
-          track.artist ?? s.unknownArtist,
-          if (albumWidth == 0) track.album,
-        ].whereType<String>().join(' · '),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.bodyMedium?.copyWith(
-          color: track.playable ? colors.onSurfaceVariant : textColor,
+      // ListTile paints its ink directly. Both states use the same interpolated
+      // ink, so changing selection never snaps the hover or splash border.
+      builder: (context, decoration, child) {
+        final ink = decoration! as ShapeDecoration;
+        return ListTileTheme.merge(
+          shape: ink.shape,
+          tileColor: ink.color,
+          selectedTileColor: ink.color,
+          child: child!,
+        );
+      },
+      child: ListTile(
+        key: ValueKey('track-${track.id}'),
+        minTileHeight: widget.compact ? 60 : 64,
+        selected: selected || highlight,
+        selectedColor: colors.onSecondaryContainer,
+        horizontalTitleGap: cramped ? 8 : 14,
+        contentPadding: EdgeInsetsDirectional.only(
+          end: widget.drag == null ? 4 : 0,
         ),
-      ),
-
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (albumWidth > 0)
+        onTap: () => selection.choose(
+          widget.index,
+          play: canPlay
+              ? () => widget.playTrack!(track)
+              : canRetry
+              ? _retry
+              : null,
+        ),
+        leading: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
             SizedBox(
-              width: albumWidth,
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: _AlbumLink(
-                  title: track.album ?? s.unknownAlbum,
-                  onTap: () => selection.choose(
-                    widget.index,
-                    play: () => widget.onAlbum!(context, track),
-                  ),
+              width: cramped
+                  ? 32
+                  : widget.compact
+                  ? 38
+                  : 46,
+              child: Center(
+                child: BrowseSwap(
+                  identity: current,
+                  alignment: Alignment.center,
+                  child: _number(actions, current, theme),
                 ),
               ),
             ),
-          if (genreWidth > 0)
-            SizedBox(
-              width: genreWidth,
-              child: Row(
-                children: [
-                  SizedBox.square(
-                    dimension: 27,
-                    child: GenreStamp(name: track.genre),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      track.genre ?? s.unknownGenre,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+            _ArtworkChoice(
+              key: ValueKey('track-choice-${track.id}'),
+              size: widget.compact || cramped ? 42 : 48,
+              track: track,
+              selected: selected,
+              onTap: () => selection.choose(widget.index, artwork: true),
+            ),
+          ],
+        ),
+        title: Text(
+          track.title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleMedium?.copyWith(color: textColor),
+        ),
+        subtitle: Text(
+          [
+            if (track.missing)
+              s.songMissing
+            else if (track.unplayable)
+              s.audioPlaybackFailed,
+            track.artist ?? s.unknownArtist,
+            if (albumWidth == 0) track.album,
+          ].whereType<String>().join(' · '),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: track.playable ? colors.onSurfaceVariant : textColor,
+          ),
+        ),
+
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (albumWidth > 0)
+              SizedBox(
+                width: albumWidth,
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: _AlbumLink(
+                    title: track.album ?? s.unknownAlbum,
+                    onTap: () => selection.choose(
+                      widget.index,
+                      play: () => widget.onAlbum!(context, track),
                     ),
                   ),
-                ],
+                ),
               ),
-            ),
-          if (heart) _heart(actions),
-          if (status)
-            SizedBox(
-              width: cramped ? 52 : 60,
-              child: Center(child: _status(canRetry, theme, s)),
-            ),
-          _more(actions, s),
-          ?widget.drag,
-        ],
+            if (genreWidth > 0)
+              SizedBox(
+                width: genreWidth,
+                child: Row(
+                  children: [
+                    SizedBox.square(
+                      dimension: 27,
+                      child: GenreStamp(name: track.genre),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        track.genre ?? s.unknownGenre,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (heart) _heart(actions),
+            if (status)
+              SizedBox(
+                width: cramped ? 52 : 60,
+                child: Center(child: _status(canRetry, theme, s)),
+              ),
+            _more(actions, s),
+            ?widget.drag,
+          ],
+        ),
       ),
     );
   }

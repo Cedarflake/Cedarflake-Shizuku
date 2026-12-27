@@ -2,7 +2,6 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/presentation/afterglow.dart';
-import '../../../app/presentation/shizuku_icon.dart';
 import '../../../app/presentation/shizuku_scroll_behavior.dart';
 import '../../../l10n/app_localizations.dart';
 
@@ -67,63 +66,25 @@ class SettingsNavigation extends StatelessWidget {
             spacing: 4,
             children: [for (final button in buttons) Expanded(child: button)],
           )
-        : LayoutBuilder(
-            builder: (context, bounds) => ScrollConfiguration(
-              behavior: const ShizukuScrollBehavior(showScrollbars: false),
-              child: SingleChildScrollView(
-                primary: false,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: bounds.maxHeight),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: 4,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsetsDirectional.fromSTEB(
-                              10,
-                              0,
-                              0,
-                              16,
-                            ),
-                            child: Text(
-                              s.settings,
-                              style: theme.textTheme.headlineMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          ...buttons,
-                        ],
+        : ScrollConfiguration(
+            behavior: const ShizukuScrollBehavior(showScrollbars: false),
+            child: SingleChildScrollView(
+              primary: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 4,
+                children: [
+                  Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(10, 0, 0, 16),
+                    child: Text(
+                      s.settings,
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
                       ),
-                      Padding(
-                        padding: const EdgeInsetsDirectional.fromSTEB(
-                          12,
-                          24,
-                          0,
-                          4,
-                        ),
-                        child: Row(
-                          spacing: 9,
-                          children: [
-                            const ShizukuIcon(size: 22),
-                            Flexible(
-                              child: Text(
-                                s.appName,
-                                style: theme.textTheme.labelLarge?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
+                  ...buttons,
+                ],
               ),
             ),
           );

@@ -42,6 +42,7 @@ class HomeSections extends StatelessWidget {
     final tabs =
         selectionBar ??
         DefaultTabController(
+          key: ValueKey(reduced),
           length: 2,
           animationDuration: time,
           initialIndex: showAdded ? 1 : 0,

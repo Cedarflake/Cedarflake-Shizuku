@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/presentation/afterglow.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../playback/presentation/widgets/track_artwork.dart';
 import '../../domain/library_browse.dart';
 import '../library_labels.dart';
 import '../motion/browse_motion.dart';
@@ -45,10 +46,25 @@ class _RecordArtworkState extends State<RecordArtwork>
     value: 1,
     duration: Durations.long2,
   );
-  double _drag = 0;
+  late final _drag = AnimationController.unbounded(vsync: this);
+  late final _motion = Listenable.merge([_turn, _drag]);
+  double _startDepth = 0;
+  double? _dragDistance;
   bool _hover = false;
   bool _focus = false;
   bool _reduced = false;
+
+  // The disc tucks behind the sleeve before springing back. A new turn
+  // starts at the depth already on screen, including during the rebound.
+  double get _depth {
+    final t = _turn.value;
+    const tuck = .34;
+    if (t < tuck) {
+      return _startDepth +
+          (1 - _startDepth) * Curves.easeInOut.transform(t / tuck);
+    }
+    return 1 - Curves.easeOutBack.transform((t - tuck) / (1 - tuck));
+  }
 
   void _syncSpin() {
     if (widget.playing && !_reduced && TickerMode.valuesOf(context).enabled) {
@@ -62,16 +78,23 @@ class _RecordArtworkState extends State<RecordArtwork>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _reduced = reduceBrowseMotion(context);
-    if (_reduced) _turn.value = 1;
+    if (_reduced) {
+      _turn.value = 1;
+      if (_dragDistance == null) _drag.value = 0;
+    }
     _syncSpin();
   }
 
   @override
   void didUpdateWidget(RecordArtwork oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.album.key != widget.album.key) {
-      _drag = 0;
-      if (!_reduced) _turn.forward(from: 0);
+    if (_dragDistance != null &&
+        (widget.onTurn == null || oldWidget.album.key != widget.album.key)) {
+      _settle();
+    }
+    if (!_reduced && oldWidget.album.key != widget.album.key) {
+      _startDepth = _depth;
+      _turn.forward(from: 0);
     }
     _syncSpin();
   }
@@ -80,16 +103,54 @@ class _RecordArtworkState extends State<RecordArtwork>
   void dispose() {
     _spin.dispose();
     _turn.dispose();
+    _drag.dispose();
     super.dispose();
   }
 
+  void _settle() {
+    if (_dragDistance == null) return;
+    setState(() => _dragDistance = null);
+    if (_reduced) {
+      _drag.value = 0;
+    } else if (_drag.value != 0) {
+      _drag.animateTo(
+        0,
+        duration: Durations.medium1,
+        curve: Easing.standardDecelerate,
+      );
+    }
+  }
+
   void _release(double velocity) {
-    final turn = _drag.abs() > 32 || velocity.abs() > 380;
-    final direction = (velocity.abs() > 380 ? velocity : _drag).isNegative
-        ? 1
-        : -1;
-    setState(() => _drag = 0);
-    if (turn) widget.onTurn?.call(direction);
+    final distance = _dragDistance;
+    if (distance == null) return;
+    _settle();
+    if (distance.abs() <= 32 && velocity.abs() <= 380) return;
+    final direction = velocity.abs() > 380 ? velocity : distance;
+    widget.onTurn?.call(direction.isNegative ? 1 : -1);
+  }
+
+  // Keep the flight bounds axis-aligned. Only the cover inside rotates.
+  Widget _sleeve(Widget jacket, double angle, double radius) {
+    final path = widget.album.artwork;
+    return HeroMode(
+      enabled: widget.heroTag != null,
+      child: Hero(
+        tag: widget.heroTag ?? widget.album.key,
+        curve: Curves.easeInOutCubicEmphasized,
+        flightShuttleBuilder: (_, animation, _, _, _) => AnimatedBuilder(
+          animation: animation,
+          child: CollectionArtwork(
+            path: path,
+            placeholder: Symbols.album_rounded,
+            radius: radius,
+          ),
+          builder: (_, child) =>
+              Transform.rotate(angle: angle * animation.value, child: child),
+        ),
+        child: Transform.rotate(angle: angle, child: jacket),
+      ),
+    );
   }
 
   @override
@@ -103,10 +164,13 @@ class _RecordArtworkState extends State<RecordArtwork>
         final sleeve = width * .64;
         final disc = width * .625;
         final radius = (sleeve * .054).clamp(3.0, 18.0);
-        final cover = CollectionArtwork(
+        // Both surfaces subscribe to one decoded image and retain the
+        // previous frame until its replacement is ready.
+        Widget cover(double side, double corner) => TrackArtwork(
           path: widget.album.artwork,
-          radius: radius,
-          cacheWidth: 512,
+          size: side,
+          cornerRadius: corner,
+          decodeSize: 512 / MediaQuery.devicePixelRatioOf(context),
           placeholder: Symbols.album_rounded,
         );
         final jacket = DecoratedBox(
@@ -137,13 +201,7 @@ class _RecordArtworkState extends State<RecordArtwork>
                 colors: [Color(0x24ffffff), Color(0x00ffffff)],
               ),
             ),
-            child: widget.heroTag == null
-                ? cover
-                : Hero(
-                    tag: widget.heroTag!,
-                    curve: Curves.easeInOutCubicEmphasized,
-                    child: cover,
-                  ),
+            child: cover(sleeve, radius),
           ),
         );
         final vinyl = RepaintBoundary(
@@ -158,17 +216,14 @@ class _RecordArtworkState extends State<RecordArtwork>
                     children: [
                       RotationTransition(
                         turns: _spin,
-                        child: RepaintBoundary(
-                          child: CollectionArtwork(
-                            path: widget.album.artwork,
-                            radius: 0,
-                            placeholder: Symbols.album_rounded,
-                            cacheWidth: 128,
-                          ),
-                        ),
+                        child: RepaintBoundary(child: cover(disc * .38, 0)),
                       ),
                       Center(
-                        child: Container(
+                        child: AnimatedContainer(
+                          duration: _reduced
+                              ? Duration.zero
+                              : Durations.medium2,
+                          curve: Curves.easeInOut,
                           width: disc * .046,
                           height: disc * .046,
                           decoration: BoxDecoration(
@@ -188,101 +243,114 @@ class _RecordArtworkState extends State<RecordArtwork>
             ),
           ),
         );
-        return GestureDetector(
-          key: const ValueKey('record-sleeve'),
-          behavior: HitTestBehavior.opaque,
-          excludeFromSemantics: true,
-          onHorizontalDragUpdate: widget.onTurn == null
-              ? null
-              : (details) => setState(
-                  () => _drag = (_drag + details.delta.dx).clamp(-64.0, 64.0),
-                ),
-          onHorizontalDragCancel: widget.onTurn == null
-              ? null
-              : () => setState(() => _drag = 0),
-          onHorizontalDragEnd: widget.onTurn == null
-              ? null
-              : (details) => _release(details.velocity.pixelsPerSecond.dx),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              RepaintBoundary(
-                child: CustomPaint(
-                  painter: _RecordPrint(
-                    widget.tone,
-                    widget.tone.surface(context),
+        return Listener(
+          // An accepted horizontal drag also reports End on pointer cancel.
+          // Release the sleeve before the gesture recognizer can turn it.
+          onPointerCancel: (_) => _settle(),
+          child: GestureDetector(
+            key: const ValueKey('record-sleeve'),
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            onHorizontalDragStart: widget.onTurn == null
+                ? null
+                : (_) {
+                    _drag.stop();
+                    setState(() => _dragDistance = 0);
+                  },
+            onHorizontalDragUpdate: widget.onTurn == null
+                ? null
+                : (details) {
+                    final distance = _dragDistance;
+                    if (distance == null) return;
+                    final delta = details.delta.dx;
+                    _dragDistance = (distance + delta).clamp(-64.0, 64.0);
+                    _drag.value = (_drag.value + delta).clamp(-64.0, 64.0);
+                  },
+            onHorizontalDragCancel: widget.onTurn == null ? null : _settle,
+            onHorizontalDragEnd: widget.onTurn == null
+                ? null
+                : (details) => _release(details.velocity.pixelsPerSecond.dx),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                RepaintBoundary(
+                  child: TweenAnimationBuilder<Color?>(
+                    duration: _reduced ? Duration.zero : Durations.medium2,
+                    curve: Curves.easeInOut,
+                    tween: ColorTween(end: widget.tone.surface(context)),
+                    builder: (context, color, _) =>
+                        CustomPaint(painter: _RecordPrint(widget.tone, color!)),
                   ),
                 ),
-              ),
-              Center(
-                child: TweenAnimationBuilder<double>(
-                  duration: _reduced ? Duration.zero : Durations.medium2,
-                  tween: Tween(end: lifted ? 1.0 : 0.0),
-                  curve: Easing.emphasizedDecelerate,
-                  builder: (context, pull, _) => AnimatedBuilder(
-                    animation: _turn,
-                    builder: (context, _) {
-                      final enter =
-                          1 - Curves.easeOutBack.transform(_turn.value);
-                      return Transform.translate(
-                        offset: Offset(_reduced ? 0 : _drag * .38, 0),
-                        child: SizedBox(
-                          width: width,
-                          height: sleeve * 1.1,
-                          child: Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              Positioned(
-                                left: width * (.35 + .037 * pull - enter * .20),
-                                top: sleeve * .065,
-                                width: disc,
-                                height: disc,
-                                child: Transform.rotate(
-                                  angle: .62 * pull,
-                                  child: vinyl,
+                Center(
+                  child: TweenAnimationBuilder<double>(
+                    duration: _reduced ? Duration.zero : Durations.medium2,
+                    tween: Tween(end: lifted ? 1.0 : 0.0),
+                    curve: Curves.easeInOut,
+                    builder: (context, pull, _) => AnimatedBuilder(
+                      animation: _motion,
+                      builder: (context, _) {
+                        final depth = _depth;
+                        final angle = -.122 + .07 * pull + .07 * depth;
+                        return Transform.translate(
+                          offset: Offset(_reduced ? 0 : _drag.value * .38, 0),
+                          child: SizedBox(
+                            width: width,
+                            height: sleeve * 1.1,
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                Positioned(
+                                  left:
+                                      width * (.35 + .037 * pull - depth * .14),
+                                  top: sleeve * .065,
+                                  width: disc,
+                                  height: disc,
+                                  child: Transform.rotate(
+                                    angle: .62 * pull,
+                                    child: vinyl,
+                                  ),
                                 ),
-                              ),
-                              Positioned(
-                                left: width * (.04 - .012 * pull),
-                                top: sleeve * .05,
-                                width: sleeve,
-                                height: sleeve,
-                                child: Transform.rotate(
-                                  angle: -.122 + .07 * pull + .07 * enter,
-                                  child: jacket,
+                                Positioned(
+                                  left: width * (.04 - .012 * pull),
+                                  top: sleeve * .05,
+                                  width: sleeve,
+                                  height: sleeve,
+                                  child: _sleeve(jacket, angle, radius),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-              Material(
-                type: MaterialType.transparency,
-                child: MouseRegion(
-                  onEnter: (_) => setState(() => _hover = true),
-                  onExit: (_) => setState(() => _hover = false),
-                  child: Semantics(
-                    label: widget.onOpen == null ? null : title,
-                    child: InkWell(
-                      onTap: widget.onOpen,
-                      onFocusChange: (value) => setState(() => _focus = value),
-                      focusColor: ink.withValues(alpha: .09),
-                      hoverColor: Colors.transparent,
-                      borderRadius: BorderRadius.circular(20),
-                      mouseCursor: widget.onTurn == null
-                          ? null
-                          : _drag == 0
-                          ? SystemMouseCursors.grab
-                          : SystemMouseCursors.grabbing,
+                        );
+                      },
                     ),
                   ),
                 ),
-              ),
-            ],
+                Material(
+                  type: MaterialType.transparency,
+                  child: MouseRegion(
+                    onEnter: (_) => setState(() => _hover = true),
+                    onExit: (_) => setState(() => _hover = false),
+                    child: Semantics(
+                      label: widget.onOpen == null ? null : title,
+                      child: InkWell(
+                        onTap: widget.onOpen,
+                        onFocusChange: (value) =>
+                            setState(() => _focus = value),
+                        focusColor: ink.withValues(alpha: .09),
+                        hoverColor: Colors.transparent,
+                        borderRadius: BorderRadius.circular(20),
+                        mouseCursor: widget.onTurn == null
+                            ? null
+                            : _dragDistance != null
+                            ? SystemMouseCursors.grabbing
+                            : SystemMouseCursors.grab,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -319,7 +387,9 @@ class _RecordPrint extends CustomPainter {
       canvas.drawCircle(const Offset(192, 153), 116.0 + i * 8, brush);
     }
     // Taper the print into the paper at the edges of the artwork area.
-    brush.style = PaintingStyle.fill;
+    brush
+      ..style = PaintingStyle.fill
+      ..color = stock;
     const rect = Rect.fromLTWH(0, 0, 350, 256);
     final paper = stock;
     for (final axis in [Alignment.topCenter, Alignment.centerLeft]) {

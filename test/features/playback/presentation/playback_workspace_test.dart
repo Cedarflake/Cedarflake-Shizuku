@@ -35,9 +35,14 @@ void main() {
           .getRect(track)
           .intersect(tester.getRect(viewport));
       expect(visibleTrack.isEmpty, isFalse);
+      final libraryBounds = tester.getRect(viewport);
+      final play = find.byKey(const ValueKey('play-pause'));
+      final playY = tester.getCenter(play).dy;
       await tester.tapAt(visibleTrack.center);
       await finishTransitions(tester);
       expect(playback.snapshot.phase, PlaybackPhase.playing);
+      expect(tester.getRect(viewport), libraryBounds);
+      expect(tester.getCenter(play).dy, playY);
       expect(tester.takeException(), isNull);
       final position = tester.getTopLeft(track);
       final entry = find.byKey(const ValueKey('now-playing-entry'));
@@ -53,7 +58,8 @@ void main() {
       );
       expect(track.hitTestable(), findsNothing);
       expect(tester.takeException(), isNull);
-      await tester.tap(find.byKey(const ValueKey('play-pause')));
+      expect(tester.getCenter(play).dy, playY);
+      await tester.tap(play);
       await finishTransitions(tester);
       expect(playback.snapshot.phase, PlaybackPhase.paused);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);

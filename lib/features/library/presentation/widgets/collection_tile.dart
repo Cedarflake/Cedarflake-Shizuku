@@ -129,18 +129,30 @@ class _CollectionTileState extends State<CollectionTile> {
     final raised = _hover || _focus;
     final reduced = reduceBrowseMotion(context);
     final time = reduced ? Duration.zero : Durations.medium2;
+    // Put the hover transform outside the Hero so its departure bounds
+    // include the scale or translation the user actually clicked.
+    final cover = heroTag == null
+        ? widget.artwork
+        : AspectRatio(
+            aspectRatio: 1,
+            child: Hero(
+              tag: heroTag,
+              curve: Curves.easeInOutCubicEmphasized,
+              child: widget.artwork,
+            ),
+          );
     final artwork = trailing != null && subtitle == null
         ? AnimatedSlide(
             duration: time,
             curve: Easing.standard,
             offset: raised ? const Offset(0, -.022) : Offset.zero,
-            child: widget.artwork,
+            child: cover,
           )
         : AnimatedScale(
             scale: raised ? 1.035 : 1,
             curve: Easing.standard,
             duration: time,
-            child: widget.artwork,
+            child: cover,
           );
     final caption = Text(
       title,
@@ -164,17 +176,7 @@ class _CollectionTileState extends State<CollectionTile> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (heroTag case final tag?)
-                // Keep the flight placeholder square even if the grid resizes.
-                AspectRatio(
-                  aspectRatio: 1,
-                  child: Hero(
-                    tag: tag,
-                    curve: Curves.easeInOutCubicEmphasized,
-                    child: artwork,
-                  ),
-                )
-              else if (unavailable)
+              if (unavailable)
                 Opacity(opacity: .5, child: artwork)
               else
                 artwork,

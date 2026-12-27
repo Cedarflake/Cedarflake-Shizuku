@@ -214,6 +214,63 @@ void main() {
   );
 
   testWidgets(
+    'cancelled sleeve gestures and motion changes keep the chosen album',
+    (tester) async {
+      await _pump(tester, const Size(1100, 760));
+      await _tap(tester, _item('library-albums-tab'));
+      final sleeve = _item('record-sleeve');
+      final title = _item('record-title');
+      String current() => tester
+          .widget<Text>(find.descendant(of: title, matching: find.byType(Text)))
+          .data!;
+      final first = current();
+      final gesture = await tester.startGesture(tester.getCenter(sleeve));
+      await gesture.moveBy(const Offset(-28, 0));
+      await gesture.moveBy(const Offset(-50, 0));
+      await tester.pump();
+      await gesture.cancel();
+      await tester.pumpAndSettle();
+      expect(current(), first);
+
+      // A second pointer turns the record before the first drag finishes.
+      final interrupted = await tester.startGesture(tester.getCenter(sleeve));
+      await interrupted.moveBy(const Offset(-30, 0));
+      await tester.pump();
+      await tester.tap(_item('next-album'));
+      await tester.pump();
+      final chosen = current();
+      expect(chosen, isNot(first));
+      await interrupted.moveBy(const Offset(-60, 0));
+      await interrupted.up();
+      await tester.pumpAndSettle();
+      expect(current(), chosen);
+      await _tap(tester, _item('previous-album'));
+      expect(current(), first);
+
+      await tester.drag(sleeve, const Offset(-100, 0));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 65));
+      final next = current();
+      expect(next, isNot(first));
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      for (final reduce in [true, false]) {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            FakeAccessibilityFeatures(reduceMotion: reduce);
+        await tester.pumpAndSettle();
+        expect(current(), next);
+      }
+      await _tap(tester, _item('previous-album'));
+      expect(current(), first);
+      await _tap(tester, _item('library-songs-tab'));
+      expect(_item('track-1').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
     'album details return to their original section across layout changes',
     (tester) async {
       await _pump(tester, const Size(1100, 760));

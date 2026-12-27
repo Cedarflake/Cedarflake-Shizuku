@@ -1,5 +1,6 @@
 import 'package:cedarflake_shizuku/features/playback/application/ports/playback_backend.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
+import 'package:cedarflake_shizuku/features/playback/presentation/widgets/playback_bar.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/services.dart';
@@ -61,32 +62,43 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );
 
-  testWidgets('buffering preserves a pause action while output is idle', (
-    tester,
-  ) async {
-    final backend = FakePlaybackBackend();
-    final playback = await pumpPlayer(tester, backend);
-    await tester.tap(find.byKey(const ValueKey('track-0')));
-    await finishTransitions(tester);
-    backend.events.add(const PlaybackUpdate(playing: false, buffering: true));
-    await tester.pump();
+  testWidgets(
+    'buffering keeps the bar and its pause and seek targets in place',
+    (tester) async {
+      final backend = FakePlaybackBackend();
+      final playback = await pumpPlayer(tester, backend);
+      await tester.tap(find.byKey(const ValueKey('track-0')));
+      await finishTransitions(tester);
+      final control = find.byKey(const ValueKey('play-pause'));
+      final seek = find.byKey(const ValueKey('playback-seek'));
+      final strings = AppLocalizations.of(tester.element(control));
+      final buffering = find.semantics.byLabel(strings.bufferingTrack);
+      final bar = find.byType(PlaybackBar);
+      (Rect, Offset, Offset) geometry() => (
+        tester.getRect(bar),
+        tester.getCenter(control),
+        tester.getCenter(seek),
+      );
+      final playing = geometry();
+      backend.events.add(const PlaybackUpdate(playing: false, buffering: true));
+      await tester.pump();
 
-    final control = find.byKey(const ValueKey('play-pause'));
-    expect(playback.snapshot.phase, PlaybackPhase.paused);
-    expect(
-      tester.widget<IconButton>(control).tooltip,
-      AppLocalizations.of(tester.element(control)).pause,
-    );
-    await tester.tap(control);
-    await tester.pump();
-    expect(backend.playing, [true, false]);
-    expect(playback.snapshot.playWhenReady, isFalse);
-    expect(
-      tester.widget<IconButton>(control).tooltip,
-      AppLocalizations.of(tester.element(control)).play,
-    );
-    expect(tester.takeException(), isNull);
-  });
+      expect(geometry(), playing);
+      expect(buffering, findsOneWidget);
+      expect(playback.snapshot.phase, PlaybackPhase.paused);
+      expect(tester.widget<IconButton>(control).tooltip, strings.pause);
+      await tester.tap(control);
+      await tester.pump();
+      expect(backend.playing, [true, false]);
+      expect(playback.snapshot.playWhenReady, isFalse);
+      expect(tester.widget<IconButton>(control).tooltip, strings.play);
+      backend.events.add(const PlaybackUpdate(buffering: false));
+      await tester.pump();
+      expect(buffering, findsNothing);
+      expect(geometry(), playing);
+      expect(tester.takeException(), isNull);
+    },
+  );
   testWidgets('rate and EQ remain available across compact and full controls', (
     tester,
   ) async {

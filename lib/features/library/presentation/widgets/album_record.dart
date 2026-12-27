@@ -108,13 +108,15 @@ class AlbumRecord extends StatelessWidget {
       onTurn: onTurn,
       onOpen: onOpen,
     );
-    final art = current
-        ? ListenableBuilder(
+    // Keep the sleeve mounted when moving to or from the playing album.
+    final art = playback == null
+        ? cover(false)
+        : ListenableBuilder(
             listenable: playback.controls,
-            builder: (_, _) =>
-                cover(playback.snapshot.phase == PlaybackPhase.playing),
-          )
-        : cover(false);
+            builder: (_, _) => cover(
+              current && playback.snapshot.phase == PlaybackPhase.playing,
+            ),
+          );
     final meta = [
       album.artist ??
           (tracks.isNotEmpty ? tracks.first.albumArtist : null) ??
@@ -302,17 +304,23 @@ class AlbumRecord extends StatelessWidget {
       return SizedBox(
         width: width,
         height: height,
-        child: Material(
-          color: tone.surface(context),
-          animationDuration: reduced ? Duration.zero : Durations.medium2,
-          clipBehavior: Clip.antiAlias,
-          borderRadius: BorderRadiusDirectional.only(
-            topStart: const Radius.circular(24),
-            topEnd: Radius.circular(compact ? 28 : 56),
-            bottomStart: const Radius.circular(24),
-            bottomEnd: const Radius.circular(24),
-          ),
+        child: TweenAnimationBuilder<Color?>(
+          duration: reduced ? Duration.zero : Durations.medium2,
+          curve: Curves.easeInOut,
+          tween: ColorTween(end: tone.surface(context)),
           child: face,
+          builder: (context, color, child) => Material(
+            color: color,
+            animationDuration: reduced ? Duration.zero : Durations.medium2,
+            clipBehavior: Clip.antiAlias,
+            borderRadius: BorderRadiusDirectional.only(
+              topStart: const Radius.circular(24),
+              topEnd: Radius.circular(compact ? 28 : 56),
+              bottomStart: const Radius.circular(24),
+              bottomEnd: const Radius.circular(24),
+            ),
+            child: child,
+          ),
         ),
       );
     }

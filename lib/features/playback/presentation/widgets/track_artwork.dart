@@ -16,6 +16,7 @@ class TrackArtwork extends StatefulWidget {
     required this.size,
     this.bytes,
     this.cornerRadius,
+    this.placeholder,
     this.decodeSize,
     this.loading = false,
     super.key,
@@ -24,6 +25,7 @@ class TrackArtwork extends StatefulWidget {
   final double size;
   final Uint8List? bytes;
   final double? cornerRadius;
+  final IconData? placeholder;
   final bool loading;
 
   /// Logical decode size, independent of an animated display size.
@@ -95,7 +97,7 @@ class _TrackArtworkState extends State<TrackArtwork> {
   ImageStreamListener? _pendingListener;
   int _pixels = 0;
   int _revision = 0;
-  bool _hasPresented = false;
+  int? _presentedRevision;
 
   @override
   void didChangeDependencies() {
@@ -174,9 +176,9 @@ class _TrackArtworkState extends State<TrackArtwork> {
   }
 
   void _present(ImageProvider? image) {
-    if (_displayed == image && _hasPresented) return;
+    if (_displayed == image && _presentedRevision == _revision) return;
     setState(() {
-      _hasPresented = true;
+      _presentedRevision = _revision;
       _displayed = image;
     });
   }
@@ -199,14 +201,13 @@ class _TrackArtworkState extends State<TrackArtwork> {
 
   @override
   Widget build(BuildContext context) {
-    final displayed = _displayed;
     final colors = Theme.of(context).colorScheme;
-    final fallback = widget.size < 70
+    final fallback = widget.placeholder != null || widget.size < 70
         ? ColoredBox(
             color: colors.surfaceContainerHighest,
             child: Center(
               child: Icon(
-                Symbols.music_note_rounded,
+                widget.placeholder ?? Symbols.music_note_rounded,
                 size: widget.size * .45,
                 color: colors.onSurfaceVariant,
               ),
@@ -259,21 +260,14 @@ class _TrackArtworkState extends State<TrackArtwork> {
         borderRadius: BorderRadius.circular(widget._cornerRadius),
         child: SizedBox.square(
           dimension: widget.size,
-          child: TrackChangeTransition(
-            // Initial decoding does not add a fade over the route's Hero flight.
-            key: ValueKey(_hasPresented),
-            identity: _displayed,
-            overlay: true,
-            child: SizedBox.expand(
-              child: displayed == null
-                  ? fallback
-                  : Image(
-                      image: displayed,
-                      fit: BoxFit.cover,
-                      gaplessPlayback: true,
-                      errorBuilder: (_, _, _) => fallback,
-                    ),
-            ),
+          child: ArtworkTransition(
+            // Initial decoding must not add a fade over the Hero flight.
+            key: ValueKey(_presentedRevision != null),
+            image: _displayed,
+            waiting:
+                _presentedRevision != _revision ||
+                (_requested == null && widget.loading),
+            fallback: fallback,
           ),
         ),
       ),

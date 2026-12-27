@@ -126,7 +126,7 @@ class _LibraryPageState extends State<LibraryPage> {
         final grid =
             browser.results.songs.isEmpty &&
             (kind == LibrarySection.albums || kind == LibrarySection.folders);
-        final page = SongSelection(
+        return SongSelection(
           inlineToolbar: detail != null,
           scope: (
             browser.destination,
@@ -230,17 +230,6 @@ class _LibraryPageState extends State<LibraryPage> {
               ],
             ),
           ),
-        );
-        if (!tabbed) return page;
-        return DefaultTabController(
-          initialIndex: index,
-          length: LibraryHeader.tabs.length,
-          animationDuration:
-              MediaQuery.disableAnimationsOf(context) ||
-                  MediaQuery.reduceMotionOf(context)
-              ? Duration.zero
-              : null,
-          child: page,
         );
       },
     );

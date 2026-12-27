@@ -155,9 +155,11 @@ components and verify the actual window against the reference at each affected d
   Reduced motion also freezes the wave. The remaining segment and the volume control in the
   regular playback bar use thin straight tracks.
   On track replacement, retain the existing cover and theme while new artwork loads, then
-  transition directly to the new image and colors. Track text cross-fades; transport keeps its
-  button surface during loading. Confirmed missing artwork uses the generic cover and application
-  scheme. Rapid selections cannot restore a superseded track's artwork or color.
+  transition directly to the new image and colors. Keep a complete cover visible even when a new
+  selection interrupts the transition. Track text cross-fades. Loading and buffering keep the
+  height of the bar and the positions of the transport and seek controls unchanged.
+  Confirmed missing artwork uses the generic cover and application scheme. Rapid selections
+  cannot restore a superseded track's artwork or color.
   The progress handle advances smoothly between playback-clock updates. Pause and buffering stop
   prediction; dragging, seeking and track changes take priority immediately. Predictions are bounded
   when the clock stops updating, and reduced motion uses reported positions directly.
@@ -328,7 +330,8 @@ restores keyboard access to the selected rows.
 
 Use a connected row of five tabs with a distinct selected shape. Drop the
 count, optional icons or labels as necessary to keep every tab reachable.
-Icon-only tabs retain tooltips and accessible names.
+Icon-only tabs retain tooltips and accessible names. Tab and song highlights change
+shape and color together without changing the position of the label.
 
 Keep songs in rows. An artist has a monogram, a genre has a patterned poster,
 and a folder has a tabbed sleeve. Symbols come from existing names and tags.
@@ -337,8 +340,10 @@ Use square album covers with a single-line title and artist or folder below.
 The Albums tab can display a record beside the grid or the grid on its own.
 Compact windows stack the record above the grid or track list. Open a cover
 to see its tracks. Use the arrows or drag the sleeve to turn to another album
-in the same order. Back returns to the originating view in one step. A record
-turn leaves playback, the queue and the search scope intact.
+in the same order. A cancelled drag returns to the same album. Turning again while
+the record is moving continues from its visible position. Back returns to the
+originating view in one step. A record turn leaves playback, the queue and the
+search scope intact.
 
 Library subviews share an optically centered empty-state layout with an icon, title and action guidance.
 

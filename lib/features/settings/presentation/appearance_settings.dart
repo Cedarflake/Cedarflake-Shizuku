@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -175,6 +177,8 @@ class _ThemeChoices extends StatelessWidget {
                 key: ValueKey('theme-${mode.name}'),
                 style: FilledButton.styleFrom(
                   alignment: Alignment.topCenter,
+                  // Desktop density otherwise subtracts 8 dp vertically only.
+                  visualDensity: VisualDensity.standard,
                   backgroundColor: selected
                       ? colors.primary
                       : colors.surfaceContainerLow,
@@ -312,40 +316,30 @@ class _ThemePreview extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
     canvas.save();
     canvas.scale(size.width / 185, size.height / 100);
-    canvas.clipRRect(
-      RRect.fromLTRBR(0, 0, 185, 100, const Radius.circular(14)),
-    );
-    if (mode != AppThemeMode.dark) _pane(canvas, dark: false);
-    if (mode == AppThemeMode.system) {
-      canvas.clipPath(
-        Path()
-          ..moveTo(107, 0)
-          ..lineTo(185, 0)
-          ..lineTo(185, 100)
-          ..lineTo(72, 100)
-          ..close(),
-      );
-    }
-    if (mode != AppThemeMode.light) _pane(canvas, dark: true);
-    canvas.restore();
-  }
+    // The split goes from (107, 0) to (72, 100). Give each shape one
+    // outline, switching its fill across the same narrow diagonal.
+    const middle = Offset(89.5, 50);
+    final normal = const Offset(1, .35) * (92.5 / size.width);
+    Paint shade(Color light, Color dark) => switch (mode) {
+      AppThemeMode.light => Paint()..color = light,
+      AppThemeMode.dark => Paint()..color = dark,
+      AppThemeMode.system =>
+        Paint()
+          ..shader = ui.Gradient.linear(middle - normal, middle + normal, [
+            light,
+            dark,
+          ]),
+    };
 
-  void _pane(Canvas canvas, {required bool dark}) {
-    final text = dark ? Colors.white : const Color(0xff252333);
-    final paper = dark ? const Color(0xff17141b) : Colors.white;
-    final surface = dark
-        ? Color.lerp(const Color(0xff241f29), primary, .16)!
-        : paper;
-    final accent = Color.lerp(primary, text, .35)!;
-    final paint = Paint();
     void block(
       double x,
       double y,
       double w,
       double h,
-      Color color,
+      Paint paint,
       double radius,
     ) {
       canvas.drawRRect(
@@ -353,16 +347,40 @@ class _ThemePreview extends CustomPainter {
           Rect.fromLTWH(x, y, w, h),
           Radius.circular(radius),
         ),
-        paint..color = color,
+        paint,
       );
     }
 
-    block(0, 0, 185, 100, Color.lerp(paper, primary, dark ? .05 : .17)!, 14);
+    const darkInk = Color(0xff252333);
+    final paper = shade(
+      Color.lerp(Colors.white, primary, .17)!,
+      Color.lerp(const Color(0xff17141b), primary, .05)!,
+    );
+    final surface = shade(
+      Colors.white,
+      Color.lerp(const Color(0xff241f29), primary, .16)!,
+    );
+    final accent = shade(
+      Color.lerp(primary, darkInk, .35)!,
+      Color.lerp(primary, Colors.white, .35)!,
+    );
+    block(0, 0, 185, 100, paper, 14);
     block(9, 23, 167, 67, surface, 17);
     block(17, 10, 61, 5, accent, 3);
-    block(76, 45, 41, 6, text, 3);
-    block(76, 59, 29, 5, text.withValues(alpha: .48), 3);
-    block(19, 33, 48, 48, AfterglowTone.berry.accent, 9);
+    block(76, 45, 41, 6, shade(darkInk, Colors.white), 3);
+    block(
+      76,
+      59,
+      29,
+      5,
+      shade(
+        darkInk.withValues(alpha: .48),
+        Colors.white.withValues(alpha: .48),
+      ),
+      3,
+    );
+    final paint = Paint()..color = AfterglowTone.berry.accent;
+    block(19, 33, 48, 48, paint, 9);
     canvas.drawCircle(
       const Offset(43, 57),
       19,
@@ -374,15 +392,16 @@ class _ThemePreview extends CustomPainter {
       2,
       paint..color = AfterglowTone.berry.accent,
     );
-    canvas.drawCircle(const Offset(150, 56), 17, paint..color = accent);
+    canvas.drawCircle(const Offset(150, 56), 17, accent);
     canvas.drawPath(
       Path()
         ..moveTo(145, 48)
         ..lineTo(158, 56)
         ..lineTo(145, 64)
         ..close(),
-      paint..color = surface,
+      surface,
     );
+    canvas.restore();
   }
 
   @override

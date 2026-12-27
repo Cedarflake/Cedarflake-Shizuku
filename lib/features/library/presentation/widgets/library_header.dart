@@ -158,9 +158,19 @@ class LibraryHeader extends StatelessWidget {
     bool symbolsOnly,
   ) {
     final colors = Theme.of(context).colorScheme;
-    final duration = reduceBrowseMotion(context)
-        ? Duration.zero
-        : Durations.medium1;
+    final reduced = reduceBrowseMotion(context);
+    final duration = reduced ? Duration.zero : Durations.medium2;
+    final onChip = colors.onSurface.computeLuminance() + .05;
+    final onSelection = colors.onPrimary.computeLuminance() + .05;
+    Color inkFor(Color color) {
+      final surface = color.computeLuminance() + .05;
+      double contrast(double ink) =>
+          ink > surface ? ink / surface : surface / ink;
+      return contrast(onSelection) > contrast(onChip)
+          ? colors.onPrimary
+          : colors.onSurface;
+    }
+
     Widget tab(LibrarySection section) {
       final selected = section == browser.section;
       final symbol = switch (section) {
@@ -170,7 +180,7 @@ class LibraryHeader extends StatelessWidget {
         LibrarySection.genres => Symbols.piano_rounded,
         LibrarySection.folders => Symbols.folder_rounded,
       };
-      final ink = selected ? colors.onPrimary : colors.onSurface;
+
       final label = sectionName(s, section);
       final inset = symbolsOnly
           ? 16.0
@@ -182,64 +192,75 @@ class LibraryHeader extends StatelessWidget {
       return Tab(
         key: ValueKey('library-${section.name}-tab'),
         height: 48,
-        child: AnimatedContainer(
+        child: TweenAnimationBuilder<double>(
           duration: duration,
-          curve: Easing.emphasizedDecelerate,
-          padding: EdgeInsets.symmetric(horizontal: inset),
-          margin: const EdgeInsets.symmetric(horizontal: 1.5, vertical: 3),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? colors.primary : chip,
-            borderRadius: selected
-                ? BorderRadius.circular(30)
-                : BorderRadiusDirectional.horizontal(
-                    start: Radius.circular(section == tabs.first ? 24 : 9),
-                    end: Radius.circular(section == tabs.last ? 24 : 9),
-                  ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (symbolsOnly)
-                Tooltip(
-                  message: label,
-                  child: Icon(
-                    symbol,
-                    size: 22,
-                    color: ink,
-                    fill: selected ? 1 : 0,
-                  ),
-                )
-              else ...[
-                if (icons) ...[
-                  Icon(symbol, size: 19, color: ink, fill: selected ? 1 : 0),
-                  const SizedBox(width: 7),
-                ],
-                Text(
-                  label,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: ink,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+          curve: Curves.easeInOut,
+          tween: Tween(end: selected ? 1.0 : 0.0),
+          builder: (context, t, _) {
+            // The visible chip is 42 dp tall. Larger radii reach a capsule
+            // before the animation has finished.
+            final radius = Radius.circular(9 + 12 * t);
+            const cap = Radius.circular(21);
+            final background = Color.lerp(chip, colors.primary, t)!;
+            // Keep the title legible when the fill crosses from dark to light.
+            final ink = inkFor(background);
+            final icon = Icon(
+              symbol,
+              size: symbolsOnly ? 22 : 19,
+              color: ink,
+              fill: t,
+            );
+            return Container(
+              padding: EdgeInsets.symmetric(horizontal: inset),
+              margin: const EdgeInsets.symmetric(horizontal: 1.5, vertical: 3),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: background,
+                borderRadius: BorderRadiusDirectional.horizontal(
+                  start: section == tabs.first ? cap : radius,
+                  end: section == tabs.last ? cap : radius,
                 ),
-              ],
-            ],
-          ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (symbolsOnly)
+                    Tooltip(message: label, child: icon)
+                  else ...[
+                    if (icons) ...[icon, const SizedBox(width: 7)],
+                    Text(
+                      label,
+                      style: Theme.of(context).textTheme.titleSmall
+                          ?.copyWith(color: ink, fontWeight: FontWeight.w600),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ],
+              ),
+            );
+          },
         ),
       );
     }
 
-    return TabBar(
-      isScrollable: true,
-      tabAlignment: TabAlignment.start,
-      dividerHeight: 0,
-      indicator: const BoxDecoration(),
-      splashBorderRadius: BorderRadius.circular(22),
-      labelPadding: EdgeInsets.zero,
-      onTap: (i) => browser.selectTab(tabs[i]),
-      tabs: [for (final section in tabs) tab(section)],
+    // Retire the controller with its strip. Reusing its animation across
+    // motion settings would keep listeners from the outgoing header alive.
+    return DefaultTabController(
+      key: ValueKey(reduced),
+      initialIndex: tabs.indexOf(browser.section),
+      length: tabs.length,
+      animationDuration: duration,
+      child: TabBar(
+        isScrollable: true,
+        tabAlignment: TabAlignment.start,
+        dividerHeight: 0,
+        indicator: const BoxDecoration(),
+        splashBorderRadius: BorderRadius.circular(22),
+        labelPadding: EdgeInsets.zero,
+        onTap: (i) => browser.selectTab(tabs[i]),
+        tabs: [for (final section in tabs) tab(section)],
+      ),
     );
   }
 }
