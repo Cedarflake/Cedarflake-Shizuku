@@ -23,6 +23,7 @@ class PlaybackCursor {
     required this.priority,
     this.listening,
     this.origin,
+    this.source,
   });
 
   static const historyLimit = 1000;
@@ -38,6 +39,7 @@ class PlaybackCursor {
   final List<int> priority;
   final ListeningProgress? listening;
   final String? origin;
+  final QueueSource? source;
 }
 
 typedef PlaybackCheckpoint = ({PlaybackOrder order, PlaybackCursor cursor});

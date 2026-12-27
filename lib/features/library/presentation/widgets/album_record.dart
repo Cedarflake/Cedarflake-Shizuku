@@ -26,11 +26,13 @@ class AlbumRecord extends StatelessWidget {
     required this.total,
     required this.onTurn,
     required this.child,
+    this.scope,
     this.heroTag,
     this.onOpen,
     super.key,
   });
   final LibraryGroup album;
+  final CollectionKey? scope;
   final List<TrackSummary> tracks;
   final int position;
   final int total;
@@ -196,6 +198,7 @@ class AlbumRecord extends StatelessWidget {
         tone: tone,
         tracks: tracks,
         origin: title,
+        source: LibrarySources.group(album.key, scope: scope),
         compact: compact,
       );
       final small = width < 470 || height < 132;

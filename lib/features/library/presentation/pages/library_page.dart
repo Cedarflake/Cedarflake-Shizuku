@@ -268,6 +268,7 @@ class _LibraryPageState extends State<LibraryPage> {
 
     return AlbumRecord(
       album: album,
+      scope: browser.searching ? browser.searchScope?.key : null,
       tracks: tracks,
       position: position,
       total: shelf.length,
@@ -417,6 +418,7 @@ class _LibraryPageState extends State<LibraryPage> {
           : (track) => play(
               results.select(
                 track,
+                source: browser.playbackSource,
                 origin:
                     current?.title ?? (search ? s.searchResults : s.library),
               ),

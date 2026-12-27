@@ -77,7 +77,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
                     albums: _albums,
                     liked: liked,
                     saved: albums,
-                    savedSongs: _albums ? tracks : const [],
+                    savedSongs: lists.savedAlbumSongs,
                     selection: bar,
                     onSelect: (next) {
                       if (_albums != next) setState(() => _albums = next);
@@ -125,7 +125,11 @@ class _FavoritesPageState extends State<FavoritesPage> {
                                     );
                                   },
                                   playTrack: (track) => actions.play?.call(
-                                    result.select(track, origin: s.likedSongs),
+                                    result.select(
+                                      track,
+                                      origin: s.likedSongs,
+                                      source: LibrarySources.liked,
+                                    ),
                                   ),
                                 ),
                                 PositionedDirectional(

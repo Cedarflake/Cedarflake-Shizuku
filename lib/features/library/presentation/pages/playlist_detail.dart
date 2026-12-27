@@ -93,6 +93,7 @@ class _PlaylistDetailState extends State<PlaylistDetail> {
     final duration = playlistDuration(tracks);
     final header = CollectionDetailHeader(
       title: data.name,
+      source: LibrarySources.playlist(data.id),
       description: data.description,
       tone: playlistTone(data.id),
       duration: duration,
@@ -174,7 +175,11 @@ class _PlaylistDetailState extends State<PlaylistDetail> {
                         selection: selection,
                         compact: true,
                         playTrack: (track) => actions.play?.call(
-                          results.select(track, origin: data.name),
+                          results.select(
+                            track,
+                            origin: data.name,
+                            source: LibrarySources.playlist(data.id),
+                          ),
                         ),
                         drag: selection.active
                             ? null

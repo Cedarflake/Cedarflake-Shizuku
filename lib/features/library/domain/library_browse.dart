@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:path/path.dart' as p;
 
 import '../../../audio/song_identity.dart';
+import '../../playback/domain/playback_queue.dart';
 import 'library_snapshot.dart';
 
 typedef LibraryTrackReference = ({int? id, String path});
@@ -10,6 +13,7 @@ typedef LibrarySelection = ({
   TrackSummary selected,
   bool? shuffle,
   String? origin,
+  QueueSource? source,
 });
 
 enum LibrarySection { songs, albums, artists, genres, folders }
@@ -31,6 +35,27 @@ CollectionKey albumKey(String? album, String trackPath) => (
   directory: SongIdentity.pathKey(p.dirname(trackPath)),
   sourceId: null,
 );
+
+abstract final class LibrarySources {
+  static const liked = QueueSource('liked');
+  static const savedAlbums = QueueSource('savedAlbums');
+  static const recent = QueueSource('recent');
+  static const added = QueueSource('added');
+
+  static QueueSource playlist(int id) => QueueSource('playlist/$id');
+
+  static QueueSource group(CollectionKey key, {CollectionKey? scope}) {
+    List<Object?> parts(CollectionKey group) => [
+      group.section.name,
+      group.name,
+      group.sourceId,
+      group.directory,
+    ];
+    return QueueSource(
+      jsonEncode([parts(key), if (scope != null) parts(scope)]),
+    );
+  }
+}
 
 class LibraryGroup {
   LibraryGroup(this.key, this.title);
@@ -91,16 +116,35 @@ class LibraryResults {
   final Map<CollectionKey, List<int>> albumTrackIds;
   bool get empty => songs.isEmpty && groups.isEmpty;
 
-  LibrarySelection select(TrackSummary song, {String? origin}) =>
-      (tracks: songs, selected: song, shuffle: null, origin: origin);
+  LibrarySelection select(
+    TrackSummary song, {
+    String? origin,
+    QueueSource? source,
+  }) => (
+    tracks: songs,
+    selected: song,
+    shuffle: null,
+    origin: origin,
+    source: source,
+  );
 
   // A row starts its visible list. Only the collection actions recurse.
-  LibrarySelection? selectAll({required bool shuffle, String? origin}) {
+  LibrarySelection? selectAll({
+    required bool shuffle,
+    String? origin,
+    QueueSource? source,
+  }) {
     final tracks = descendants.isEmpty ? songs : descendants;
     final first = tracks.where((track) => track.playable).firstOrNull;
     return first == null
         ? null
-        : (tracks: tracks, selected: first, shuffle: shuffle, origin: origin);
+        : (
+            tracks: tracks,
+            selected: first,
+            shuffle: shuffle,
+            origin: origin,
+            source: source,
+          );
   }
 }
 

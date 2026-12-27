@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../playback/domain/playback_queue.dart';
 import '../../domain/library_browse.dart';
 import '../../domain/library_snapshot.dart';
 import '../library_read_model.dart';
@@ -112,9 +113,23 @@ class LibraryBrowser extends ChangeNotifier {
     _refresh();
   }
 
+  QueueSource? get playbackSource {
+    final group = current;
+    return group == null
+        ? null
+        : LibrarySources.group(
+            group.key,
+            scope: searching ? searchScope?.key : null,
+          );
+  }
+
   LibrarySelection? selectAll({required bool shuffle}) => loading || failed
       ? null
-      : results.selectAll(shuffle: shuffle, origin: current?.title);
+      : results.selectAll(
+          shuffle: shuffle,
+          origin: current?.title,
+          source: playbackSource,
+        );
 
   void filterSearch({LibrarySection? type, bool? currentOnly}) {
     final next = type ?? searchType;

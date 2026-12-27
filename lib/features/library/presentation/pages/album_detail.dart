@@ -97,8 +97,13 @@ class _AlbumDetailState extends State<_AlbumDetail> {
                   locator: _locator,
                   selection: selection,
                   tracks: tracks,
-                  playTrack: (song) =>
-                      actions.play?.call(results.select(song, origin: title)),
+                  playTrack: (song) => actions.play?.call(
+                    results.select(
+                      song,
+                      origin: title,
+                      source: LibrarySources.group(album.key),
+                    ),
+                  ),
                 ),
               ),
             ),

@@ -444,7 +444,9 @@ class _RecentSongs extends StatelessWidget {
       selection: selection,
       compact: true,
       playTrack: (song) => actions.play?.call(
-        LibraryResults(songs: tracks).select(song, origin: s.recentPlayed),
+        LibraryResults(
+          songs: tracks,
+        ).select(song, origin: s.recentPlayed, source: LibrarySources.recent),
       ),
     );
   }

@@ -55,6 +55,78 @@ Future<void> _until(bool Function() condition) async {
 
 void main() {
   test(
+    'the originating list follows a shuffled and edited queue through replay',
+    () async {
+      final h = _Harness();
+      final session = h.session;
+      const own = QueueSource('playlist/7'), other = QueueSource('playlist/8');
+      final songs = List.generate(5, _track);
+      CollectionAction action([QueueSource key = own]) =>
+          session.collectionAction(key, available: true);
+
+      expect(
+        session.collectionAction(own, available: false),
+        CollectionAction.unavailable,
+      );
+      final ready = Completer<List<PlaybackTrack>>();
+      final opening = session.playCollection(
+        () => ready.future,
+        selected: songs[1],
+        origin: 'Mix',
+        source: own,
+        shuffle: true,
+      );
+      expect(action(), CollectionAction.opening);
+      expect(action(other), CollectionAction.start);
+      ready.complete(songs);
+      await opening;
+      session.reorder(4, 1);
+      session.playNext(songs.last);
+      final order = session.snapshot.entries;
+      await session.next();
+      h.active.events.add(const PlaybackUpdate(position: Duration(seconds: 7)));
+      expect(action(), CollectionAction.pause);
+      await session.togglePlaying();
+      expect(action(), CollectionAction.resume);
+      expect(action(other), CollectionAction.start);
+
+      final otherWindow = _Harness();
+      expect(otherWindow.session.restore(session.checkpoint()!), isTrue);
+      expect(
+        otherWindow.session.collectionAction(own, available: true),
+        CollectionAction.resume,
+      );
+      await otherWindow.session.togglePlaying();
+      expect(otherWindow.active.seeks, [const Duration(seconds: 7)]);
+      expect(otherWindow.session.currentIndex, 1);
+
+      await session.playEntry(order.last.id);
+      h.active.events.add(const PlaybackUpdate(completed: true));
+      await _until(() => action() == CollectionAction.replay);
+      await session.replayQueue();
+      expect(session.snapshot.shuffle, isTrue);
+      expect(session.snapshot.entries, same(order));
+      expect(session.currentIndex, 0);
+      expect(session.canPrevious, isFalse);
+      expect(h.playing(order.first.track), isTrue);
+      session.clear();
+      expect(action(), CollectionAction.start);
+      session.append(songs.first);
+      expect(action(), CollectionAction.start);
+      await session.playCollection(
+        () async => songs,
+        selected: songs.first,
+        origin: 'Mix',
+        source: other,
+      );
+      expect(action(), CollectionAction.start);
+      expect(action(other), CollectionAction.pause);
+      await session.playTrack(songs.first, temporary: true);
+      expect(action(other), CollectionAction.start);
+    },
+  );
+
+  test(
     'relative seeks accumulate and a paused end never selects the next track',
     () async {
       final a = _track(1);

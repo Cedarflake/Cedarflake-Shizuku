@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../app/presentation/afterglow.dart';
 import '../../../../app/presentation/track_list_physics.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../playback/domain/playback_queue.dart';
 import '../../domain/library_snapshot.dart';
 import '../library_labels.dart';
 import '../motion/browse_motion.dart';
@@ -70,6 +71,7 @@ class _ToolbarHeader extends SliverPersistentHeaderDelegate {
 class CollectionDetailHeader extends SliverPersistentHeaderDelegate {
   CollectionDetailHeader({
     required this.title,
+    required this.source,
     this.trailing = const [],
     required this.tone,
     required this.duration,
@@ -81,6 +83,7 @@ class CollectionDetailHeader extends SliverPersistentHeaderDelegate {
   });
 
   final String title;
+  final QueueSource source;
   final String description;
   final List<Widget> trailing;
   final AfterglowTone tone;
@@ -274,6 +277,7 @@ class CollectionDetailHeader extends SliverPersistentHeaderDelegate {
             tone: tone,
             tracks: tracks,
             origin: title,
+            source: source,
             compact: !label,
             onPaper: false,
           ),

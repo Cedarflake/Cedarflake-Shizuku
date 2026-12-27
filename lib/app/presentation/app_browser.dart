@@ -313,7 +313,7 @@ class _AppBrowserState extends State<AppBrowser>
   Widget _contents() => SongActions(
     library: widget.library,
     current: widget.playingSong,
-    playback: widget.session?.playback,
+    session: widget.session,
     play: widget.playCollection,
     enqueue: widget.enqueue,
     addToPlaylist: choosePlaylist,

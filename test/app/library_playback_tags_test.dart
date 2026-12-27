@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:cedarflake_shizuku/app/library_playback.dart';
 import 'package:cedarflake_shizuku/features/library/adapters/catalog/sqlite_library_gateway.dart';
 import 'package:cedarflake_shizuku/features/library/application/library_controller.dart';
+import 'package:cedarflake_shizuku/features/library/domain/library_browse.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_session.dart';
@@ -68,7 +69,11 @@ void main() {
       player.dispose();
     });
     final song = libraryPlaybackTrack(tracks.first);
-    await session.playTrack(song);
+    await session.playCollection(
+      () async => [song],
+      selected: song,
+      source: LibrarySources.recent,
+    );
     session.append(song);
     await session.togglePlaying();
     await player.seek(const Duration(seconds: 5));
@@ -89,6 +94,10 @@ void main() {
       expect(backend.opened, [song.path]);
       final restored = await catalog.readPlayback();
       expect(restored!.cursor.active!.track.title, name);
+      expect(
+        restored.cursor.source,
+        session.snapshot.entries.isEmpty ? null : LibrarySources.recent,
+      );
       expect(restored.cursor.position, const Duration(seconds: 5));
     }
 

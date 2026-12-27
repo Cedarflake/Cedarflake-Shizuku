@@ -7,7 +7,9 @@ tracks delivery. These are the accepted interactions for the personal library.
 
 - On a normal launch, show the saved song and position paused. Wait for Play before starting
   playback. Keep the actual shuffled order, underlying order, repeat mode, priority entries
-  and Previous history. Distinguish repeated occurrences of the same song.
+  and Previous history. Distinguish repeated occurrences of the same song. Restore the
+  list that started the queue when its identity was saved. A legacy title alone cannot
+  identify one of several lists with that name.
 - After removing the current entry, retain its position and the next entry. Clearing the queue
   leaves an empty queue and a separately resumable song. Explicit queue edits survive exit.
 - Keep an offline song dimmed in its original place. Preserve the time while it is missing.
@@ -64,11 +66,18 @@ Preserve visible ordering across multi-song actions regardless of selection orde
   Removing a collection never deletes audio files.
 - Favorites uses two expanding panels. Pick the heart for liked songs or the
   fan of covers for saved albums. The active panel owns playback and its menu.
+  Move the arrow and artwork together on hover or focus. The arrow expands into the
+  primary button with the panel. Switching panels alone never starts playback.
   Saving an album leaves individual hearts unchanged. Liked songs form an
   exportable special playlist.
 - Collection headers use a filled Play all button and a tonal Shuffle icon, followed by
   the actions available for that collection. Compact headers keep both button fills
-  and show only the icons.
+  and show only the icons. Starting a queue from a row, Play all or Shuffle gives that
+  list Pause and Resume, even after reordering, appending songs or changing the sort.
+  Other lists keep Play all, including lists that contain the current song. After the
+  final track ends, Replay starts at the beginning of the edited queue. During opening,
+  prevent duplicate starts. Keep the action stable between tracks and disable Play all
+  when no entry can play.
 - Home and Favorites open the same record and track layout as Library.
   Record turns follow the collection that opened the album. Use the saved song
   order for the liked list and the disc and track order inside a personal album.

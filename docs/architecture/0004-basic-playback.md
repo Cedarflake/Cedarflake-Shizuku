@@ -125,7 +125,12 @@ for the session to preserve the saved settings.
 
 ## Application-owned playback session
 
-`PlaybackSession` owns queue policy. For automatic transitions it may prepare one successor
+`PlaybackSession` owns queue policy. The library supplies an opaque source key for a
+group and its optional search scope, a playlist ID or a personal list. Persist the
+key separately from the display name. Keep it through queue edits, discard it on
+clear or replacement and leave it unset on older cursors.
+
+For automatic transitions the session may prepare one successor
 on the current backend. The native playlist mirrors only that decision. Edits invalidate the
 occurrence token, including when two entries point to the same file. The adapter confirms
 the incoming token at the native playback restart or the mixed output's crossover.

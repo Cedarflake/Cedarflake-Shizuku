@@ -6,6 +6,7 @@ import '../../../../app/presentation/afterglow.dart';
 import '../../../playback/application/playback_session.dart';
 import '../../../playback/domain/playback_state.dart';
 import '../../application/library_controller.dart';
+import '../../domain/library_browse.dart';
 import '../../domain/library_snapshot.dart';
 import '../../domain/personal_library.dart';
 import '../motion/browse_motion.dart';
@@ -117,21 +118,10 @@ class _PlaylistCassetteState extends State<PlaylistCassette>
     final playlist = widget.playlist;
     if (session == null ||
         playlist == null ||
-        session.origin != playlist.name) {
+        session.source != LibrarySources.playlist(playlist.id)) {
       return _highlight;
     }
-    final playback = session.playback.snapshot;
-    final id = playback.track?.id;
-    if (id == null || !playlist.trackIds.contains(id)) return _highlight;
-    // Queue origins carry a label. Don't mark two identically named playlists
-    // as the source of the same song.
-    final ambiguous = widget.library.snapshot.personal.playlists.any(
-      (other) =>
-          other.id != playlist.id &&
-          other.name == playlist.name &&
-          other.trackIds.contains(id),
-    );
-    return ambiguous ? _highlight : playback.phase == PlaybackPhase.playing;
+    return session.playback.snapshot.phase == PlaybackPhase.playing;
   }
 
   void _updateReels() {

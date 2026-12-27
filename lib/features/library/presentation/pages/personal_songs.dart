@@ -45,6 +45,9 @@ class _PersonalSongsState extends State<PersonalSongs> {
     final results = LibraryResults(songs: songs);
     _locator.select(songs, actions.current);
     final groups = widget.albums;
+    final source = groups == null
+        ? LibrarySources.recent
+        : LibrarySources.added;
     return SongSelection(
       tracks: groups == null ? songs : const [],
       builder: (selection, toolbar) {
@@ -82,8 +85,9 @@ class _PersonalSongsState extends State<PersonalSongs> {
                     animateRecent: groups == null,
                     locator: _locator,
                     selection: selection,
-                    playTrack: (song) =>
-                        actions.play?.call(results.select(song, origin: title)),
+                    playTrack: (song) => actions.play?.call(
+                      results.select(song, origin: title, source: source),
+                    ),
                   ),
                 ),
               );
@@ -130,6 +134,7 @@ class _PersonalSongsState extends State<PersonalSongs> {
                                     results.selectAll(
                                       shuffle: shuffle,
                                       origin: widget.title,
+                                      source: source,
                                     ),
                               ),
                             ],

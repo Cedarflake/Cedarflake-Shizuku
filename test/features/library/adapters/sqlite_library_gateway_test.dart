@@ -71,6 +71,47 @@ void main() {
     },
   );
 
+  test('upgrade preserves an older cursor without guessing a list from its label', () async {
+    final path = p.join(files.music.path, 'track.wav');
+    await File(path).writeAsBytes(shortWav());
+    final original = await SqliteLibraryGateway.open(files.catalog);
+    try {
+      await files.scan(original);
+    } finally {
+      await original.close();
+    }
+    final db = sqlite3.open(files.database);
+    try {
+      db.execute('ALTER TABLE playback_cursor DROP COLUMN source_key');
+      db.execute(
+        'INSERT INTO playback_entries SELECT 0, 5, token, 0 FROM song_identity',
+      );
+      db.execute(
+        """
+        INSERT INTO playback_cursor
+          (singleton,active_id,active_path,elapsed_us,duration_us,next_slot,shuffled,repeat_mode,history,priority,origin)
+        VALUES(1,5,?,7500000,160000000,1,1,'off','[]','[]','Mix')
+      """,
+        [path],
+      );
+    } finally {
+      db.close();
+    }
+    for (var pass = 0; pass < 2; pass++) {
+      final gateway = await SqliteLibraryGateway.open(files.catalog);
+      try {
+        final saved = (await gateway.readPlayback())!;
+        expect(saved.cursor.active?.track.path, path);
+        expect(saved.cursor.origin, 'Mix');
+        expect(saved.cursor.source, isNull);
+        expect(saved.cursor.position, const Duration(milliseconds: 7500));
+        expect(saved.cursor.shuffle, isTrue);
+      } finally {
+        await gateway.close();
+      }
+    }
+  });
+
   test('old catalogs assign a reused offset path once and retain the owner on reopen', () async {
     await Directory(files.catalog).create();
     final db = sqlite3.open(p.join(files.catalog, 'library.sqlite'));

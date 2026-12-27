@@ -409,6 +409,43 @@ void main() {
   );
 
   testWidgets(
+    'switching favorite panels only presents the controls of the active source',
+    (tester) async {
+      final players = await _pump(tester, const Size(1100, 760));
+      final session = tester
+          .widget<ShizukuApp>(find.byType(ShizukuApp))
+          .session!;
+      final play = _item('collection-play').hitTestable();
+      await _tap(tester, _item('favorites-destination'));
+      await _tap(tester, _item('track-2'));
+      final liked = session.snapshot.entries;
+      final occurrence = session.snapshot.currentId;
+      await _tap(tester, play);
+      expect(session.playback.snapshot.playWhenReady, isFalse);
+      await tester.tap(_item('favorites-albums'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 96));
+      await tester.tap(_item('favorites-songs'));
+      await finishTransitions(tester);
+      await _tap(tester, play);
+      expect(session.snapshot.entries, same(liked));
+      expect(session.snapshot.currentId, occurrence);
+      expect(players, hasLength(1));
+      expect(session.playback.snapshot.playWhenReady, isTrue);
+
+      await _tap(tester, _item('favorites-albums'));
+      expect(session.snapshot.entries, same(liked));
+      expect(players, hasLength(1));
+      await _tap(tester, play);
+      expect(session.snapshot.entries.map((e) => e.track.id), [47, 48]);
+      await _tap(tester, _item('favorites-songs'));
+      await _tap(tester, play);
+      expect(session.snapshot.entries.map((e) => e.track.id), [9, 2, 7]);
+      expect(session.currentIndex, 0);
+    },
+  );
+
+  testWidgets(
     'Home, Favorites and playlist details capture their own order and locate the current song under the pinned header',
     (tester) async {
       final players = await _pump(tester, const Size(840, 680));
@@ -447,6 +484,12 @@ void main() {
       expect(ids().take(3), [48, 47, 46]);
       await _tap(tester, _item('playlist-locate'));
       expect(_item('track-48').hitTestable(), findsOneWidget);
+      final order = session.snapshot.entries;
+      await _tap(tester, _item('collection-play'));
+      expect(session.playback.snapshot.playWhenReady, isFalse);
+      await _tap(tester, _item('collection-play'));
+      expect(session.playback.snapshot.playWhenReady, isTrue);
+      expect(session.snapshot.entries, same(order));
       expect(opened(), ['song-7.flac', 'song-2.flac', 'song-48.flac']);
     },
   );

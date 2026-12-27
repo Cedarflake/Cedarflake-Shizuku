@@ -221,6 +221,7 @@ class _ApplicationShell extends StatelessWidget {
               selected: libraryPlaybackTrack(selection.selected),
               shuffle: selection.shuffle,
               origin: selection.origin,
+              source: selection.source,
             ),
       session: session,
       enqueue: session == null
