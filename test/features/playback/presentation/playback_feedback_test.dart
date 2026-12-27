@@ -10,6 +10,82 @@ import '../../../support/fake_playback_backend.dart';
 import '../../../support/player_fixture.dart';
 
 void main() {
+  testWidgets(
+    'losing the last output shows one notice until recovery or retry',
+    (tester) async {
+      const speaker = (
+        id: 'speaker',
+        name: 'Speaker',
+        isBluetoothHeadset: false,
+      );
+      const phones = (
+        id: 'phones',
+        name: 'Headphones',
+        isBluetoothHeadset: true,
+      );
+      const local = (defaultId: 'speaker', devices: [speaker]);
+      const disconnected = PlaybackUpdate(failure: PlaybackFailure.output);
+      final devices = FakeOutputDevices();
+      addTearDown(devices.events.close);
+      late FakePlaybackBackend backend;
+      final playback = await pumpPlayer(
+        tester,
+        null,
+        devices: devices,
+        factory: () async => backend = FakePlaybackBackend(),
+      );
+      devices.events.add((defaultId: 'phones', devices: [speaker, phones]));
+      await tester.tap(find.byKey(const ValueKey('track-0')));
+      await finishPlayback(tester, playback);
+      final seek = find.byKey(const ValueKey('playback-seek'));
+      final strings = AppLocalizations.of(tester.element(seek));
+      final notice = find.byType(SnackBar);
+      final retry = find.widgetWithText(SnackBarAction, strings.retry);
+      const position = Duration(seconds: 42);
+      backend.events.add(const PlaybackUpdate(position: position));
+      devices.events.add(local);
+      await finishTransitions(tester);
+      expect(notice, findsNothing);
+      expect(seek.hitTestable(), findsOneWidget);
+
+      Future<void> loseOutput() async {
+        devices.events.add((defaultId: null, devices: []));
+        backend.events.add(disconnected);
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(notice, findsOneWidget);
+        expect(find.text(strings.waitingForAudioOutput), findsOneWidget);
+        expect(retry, findsNothing);
+        expect(seek, findsNothing);
+      }
+
+      await loseOutput();
+      devices.events.add(local);
+      await finishPlayback(tester, playback);
+      expect(notice, findsNothing);
+      expect(seek.hitTestable(), findsOneWidget);
+      expect(backend.seeks.single, position);
+      expect(playback.snapshot.phase, PlaybackPhase.playing);
+
+      await loseOutput();
+      await tester.pump(const Duration(seconds: 2));
+      await finishPlayback(tester, playback);
+      expect(notice, findsOneWidget);
+      expect(find.text(strings.waitingForAudioOutput), findsNothing);
+      expect(find.text(strings.noAudioOutput), findsOneWidget);
+      final retryButton = tester.state(retry.hitTestable());
+      devices.events.add(local);
+      await finishTransitions(tester);
+      expect(tester.state(retry.hitTestable()), same(retryButton));
+      await tester.tap(retry);
+      await finishPlayback(tester, playback);
+      expect(backend.seeks.single, position);
+      expect(playback.snapshot.phase, PlaybackPhase.playing);
+      expect(notice, findsNothing);
+    },
+  );
+
   testWidgets('a failed library retry leaves the seek bar accessible', (
     tester,
   ) async {

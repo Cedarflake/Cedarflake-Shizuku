@@ -41,6 +41,14 @@ class PlaybackSession extends ChangeNotifier {
   bool _temporary = false;
   String? _origin;
   String? get origin => _origin;
+  QueueSource? _source;
+  QueueSource? get source => _source;
+
+  bool get changingTrack =>
+      !_loading &&
+      _lastVisitedId != null &&
+      !_resuming &&
+      playback.snapshot.phase == PlaybackPhase.loading;
   bool _resuming = false;
   Set<int> _failedView = const {};
   QueueSnapshot _snapshot = const QueueSnapshot();
@@ -58,6 +66,7 @@ class PlaybackSession extends ChangeNotifier {
     PlaybackTrack selected,
     bool? shuffle,
     String? origin,
+    QueueSource? source,
   })?
   _retryCollection;
   int _skippedCount = 0;
@@ -103,6 +112,7 @@ class PlaybackSession extends ChangeNotifier {
         priority: List.unmodifiable(_priority),
         listening: _meter.progress,
         origin: _origin,
+        source: _source,
       ),
     );
   }
@@ -120,6 +130,7 @@ class PlaybackSession extends ChangeNotifier {
     _order = order;
     _active = cursor.active;
     _origin = cursor.origin;
+    _source = _entries.isEmpty ? null : cursor.source;
     _shuffleChoice ??= cursor.shuffle;
     _repeatChoice ??= cursor.repeat;
     _detachedNextIndex = cursor.detachedNext;
@@ -187,11 +198,60 @@ class PlaybackSession extends ChangeNotifier {
     return index == null ? null : _entries[index];
   }
 
+  /// Editing or shuffling the queue does not change the list that started it.
+  CollectionAction collectionAction(
+    QueueSource source, {
+    required bool available,
+  }) {
+    if (isRetiring) return CollectionAction.unavailable;
+    if (_loading && _retryCollection?.source == source) {
+      return CollectionAction.opening;
+    }
+    final start = available
+        ? CollectionAction.start
+        : CollectionAction.unavailable;
+    if (source != _source || _active == null || _entries.isEmpty) return start;
+    final state = playback.snapshot;
+    switch (state.phase) {
+      case PlaybackPhase.loading:
+        return CollectionAction.opening;
+      case PlaybackPhase.completed:
+        if (state.pendingSeek == null &&
+            !canNext &&
+            (_repeat != PlaybackRepeatMode.one || currentIndex == null)) {
+          return CollectionAction.replay;
+        }
+        return CollectionAction.pause;
+      case PlaybackPhase.playing:
+      case PlaybackPhase.paused:
+        return state.playWhenReady
+            ? CollectionAction.pause
+            : CollectionAction.resume;
+      case PlaybackPhase.failed:
+        return _exhausted ? start : CollectionAction.resume;
+      case PlaybackPhase.idle:
+      case PlaybackPhase.closing:
+        return start;
+    }
+  }
+
+  /// Start another listen in the order the user left on screen.
+  Future<void> replayQueue() {
+    if (isRetiring || _entries.isEmpty || _loading) return Future.value();
+    _cancelLoad();
+    _history.clear();
+    _lastVisitedId = null;
+    _failed.clear();
+    _failedView = const {};
+    return _select(_entries.first);
+  }
+
   Future<void> playCollection(
     Future<List<PlaybackTrack>> Function() load, {
     required PlaybackTrack selected,
     bool? shuffle,
     String? origin,
+    QueueSource? source,
   }) async {
     if (isRetiring) return;
     final revision = ++_loadRevision;
@@ -200,6 +260,7 @@ class PlaybackSession extends ChangeNotifier {
       selected: selected,
       shuffle: shuffle,
       origin: origin,
+      source: source,
     );
     _selectionRevision++;
     _terminalHandled = false;
@@ -219,7 +280,7 @@ class PlaybackSession extends ChangeNotifier {
       if (index < 0) throw QueueFailure.load;
       _retryCollection = null;
       if (shuffle != null) _shuffleChoice = shuffle;
-      _replace(tracks, origin: origin);
+      _replace(tracks, origin: origin, source: source);
       if (shuffle == true) {
         // Include every song in the draw, even entries before the starting track.
         _entries.shuffle(_random);
@@ -291,6 +352,7 @@ class PlaybackSession extends ChangeNotifier {
         selected: collection.selected,
         shuffle: collection.shuffle,
         origin: collection.origin,
+        source: collection.source,
       );
     }
     _cancelLoad();
@@ -448,6 +510,7 @@ class PlaybackSession extends ChangeNotifier {
     List<PlaybackTrack> tracks, {
     bool temporary = false,
     String? origin,
+    QueueSource? source,
   }) {
     _hasQueueState = true;
     if (!playback.canTransition) _active = null;
@@ -459,6 +522,7 @@ class PlaybackSession extends ChangeNotifier {
     }
     _temporary = temporary;
     _origin = origin;
+    _source = source;
     _entries
       ..clear()
       ..addAll(tracks.map((track) => QueueEntry(id: _nextId++, track: track)));
@@ -556,8 +620,7 @@ class PlaybackSession extends ChangeNotifier {
     if (isRetiring || _active == null) return;
     final state = playback.snapshot;
     if (!identical(state.track, _active!.track)) return;
-    if (_manualNext != null &&
-        (state.pendingSeek != null || !playback.audio.crossfade.enabled)) {
+    if (_manualNext != null && state.pendingSeek != null) {
       _manualNext = null;
       _prepareSuccessor();
     }
@@ -705,6 +768,7 @@ class PlaybackSession extends ChangeNotifier {
 
   void _changedOrder() {
     if (_entries.isEmpty) {
+      _source = null;
       _exhausted = false;
       // No successor can commit a cleared replacement. Keep the audible
       // song detached, without persisting either side of a temporary play.

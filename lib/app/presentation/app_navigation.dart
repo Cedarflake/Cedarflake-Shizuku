@@ -8,6 +8,7 @@ import '../../features/library/application/browsing/library_browser.dart';
 import '../../l10n/app_localizations.dart';
 import '../window/window_app_bar.dart';
 import '../window/window_drag_region.dart';
+import 'afterglow.dart';
 import 'shizuku_layout.dart';
 import 'shizuku_scroll_behavior.dart';
 
@@ -15,6 +16,56 @@ const _margin = 20.0;
 const _menuGap = 8.0;
 const _importPadding = EdgeInsetsDirectional.only(start: 16, end: 20);
 const _importGap = 8.0;
+
+nav.NavigationRailIndicatorBuilder _indicatorFor(
+  BuildContext context,
+  BrowseDestination destination,
+) {
+  final colors = Theme.of(context).colorScheme;
+  final design = switch (destination) {
+    BrowseDestination.home => (
+      color: colors.secondaryContainer,
+      foreground: colors.onSecondaryContainer,
+      shape: const StadiumBorder(),
+    ),
+    BrowseDestination.library => (
+      color: colors.primary,
+      foreground: colors.onPrimary,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.only(
+          topLeft: Radius.circular(12),
+          bottomRight: Radius.circular(12),
+          topRight: Radius.circular(22),
+          bottomLeft: Radius.circular(22),
+        ),
+      ),
+    ),
+    BrowseDestination.favorites => (
+      color: AfterglowTone.berry.surface(context),
+      foreground: AfterglowTone.berry.ink,
+      shape: const StadiumBorder(),
+    ),
+    BrowseDestination.playlists => (
+      color: AfterglowTone.melon.surface(context),
+      foreground: AfterglowTone.melon.ink,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    ),
+  };
+  final idle = colors.onSurfaceVariant;
+  final inkFor = contrastingInk(idle, design.foreground);
+  final changesContrast = inkFor(colors.surfaceDim) != inkFor(design.color);
+  return (progress) {
+    final t = Curves.easeInOutCubic.transform(progress);
+    final fill = design.color.withValues(alpha: t);
+    return (
+      color: fill,
+      foreground: changesContrast
+          ? inkFor(Color.alphaBlend(fill, colors.surfaceDim))
+          : Color.lerp(idle, design.foreground, t)!,
+      shape: design.shape,
+    );
+  };
+}
 
 class AppNavigationLayout {
   const AppNavigationLayout._(
@@ -48,7 +99,7 @@ class AppNavigationLayout {
       final key = ValueKey('${destination.name}-destination');
       return nav.NavigationDestination(
         icon: Icon(symbol, key: key),
-        selectedIcon: Icon(symbol, fill: 1, key: key),
+        railIndicatorBuilder: _indicatorFor(context, destination),
         label: label,
       );
     }
@@ -141,8 +192,6 @@ class _AppNavigationState extends State<AppNavigation> {
     final strings = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
     final settingsSelected = widget.selectedIndex == null;
-    final dark = colors.brightness == Brightness.dark;
-    final accent = dark ? colors.primaryContainer : colors.primaryFixedDim;
     final reducedMotion =
         MediaQuery.disableAnimationsOf(context) ||
         MediaQuery.reduceMotionOf(context);
@@ -155,6 +204,9 @@ class _AppNavigationState extends State<AppNavigation> {
       selectedIndex: widget.selectedIndex,
       onDestinationSelected: widget.onDestinationSelected,
       minWidth: navigationRailWidth,
+      labelBehavior: MediaQuery.textScalerOf(context).scale(12) > 17
+          ? nav.NavigationLabelBehavior.none
+          : nav.NavigationLabelBehavior.all,
       expandedWidth: widget.layout.expandedWidth,
       expandedIndicatorSize: nav.NavigationIndicatorSize.label,
       motion: motion,
@@ -163,7 +215,8 @@ class _AppNavigationState extends State<AppNavigation> {
           : const nav.NavigationMotion.expressive(
               spring: nav.NavigationMotion.fastSpatial,
             ),
-      style: const nav.NavigationRailStyle(
+      style: nav.NavigationRailStyle(
+        selectionDuration: reducedMotion ? Duration.zero : null,
         topSpace: 0,
         fabSpace: 0,
         headerSpace: 24,
@@ -269,15 +322,10 @@ class _AppNavigationState extends State<AppNavigation> {
                   iconSize: 24,
                   shape: const CircleBorder(),
                   backgroundColor: settingsSelected
-                      ? Color.alphaBlend(
-                          accent.withValues(alpha: 0.4),
-                          colors.secondaryContainer,
-                        )
+                      ? AfterglowTone.sea.surface(context)
                       : null,
                   foregroundColor: settingsSelected
-                      ? (dark
-                            ? colors.onPrimaryContainer
-                            : colors.onPrimaryFixed)
+                      ? AfterglowTone.sea.ink
                       : colors.onSurfaceVariant,
                 ),
                 icon: const Icon(Symbols.settings_rounded),

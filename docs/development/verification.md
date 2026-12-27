@@ -92,17 +92,11 @@ music outside it and use disposable fixture copies for tag writes.
 fvm dart format --output=none --set-exit-if-changed lib test integration_test
 fvm flutter analyze
 fvm flutter test test third_party/mpv_audio_kit/test
-$previousDataDirectory = $env:SHIZUKU_DATA_DIRECTORY
-try {
-  $env:SHIZUKU_DATA_DIRECTORY = Join-Path $env:TEMP ("shizuku-tests-" + [guid]::NewGuid())
-  fvm flutter test integration_test -d windows --no-pub
-} finally {
-  $env:SHIZUKU_DATA_DIRECTORY = $previousDataDirectory
-}
+pwsh -NoProfile -File tool/windows/test_workflows.ps1 -Scope desktop
 fvm flutter build windows --release
 ```
 
-Run a single suite by passing its path in place of the directory. The test
+Run individual widget suites by passing their paths to `fvm flutter test`. The test
 commands cover both the application and the patched player's spectrum and
 disposal, then exercise the desktop and playback recovery workflows.
 Add messages and placeholder types to [the Simplified Chinese template](../../lib/l10n/app_zh.arb).
@@ -111,6 +105,28 @@ translations in the same change, preserving placeholder names. Run `fvm flutter 
 and commit the generated files. Check all three languages at narrow widths.
 See the [Windows foundation](../architecture/0002-windows-foundation.md)
 for the SDK and UI decisions.
+
+### Windows accessibility
+
+Run `pwsh -NoProfile -File tool/windows/test_workflows.ps1` on a Windows desktop
+with the project SDK and dependencies ready. The [runner](../../tool/windows/test_workflows.ps1)
+sets a temporary profile for the test process, checks the exit code and rejects
+`Failed to update ui::AXTree` in the output even when Dart exits successfully.
+Use `-Scope hosted` for all non-tray suites with timed null audio, or `-Scope desktop`
+for the complete interactive pass.
+
+- Use [DesktopSemanticsBinding](../../test/support/desktop_semantics_binding.dart)
+  in affected widget suites when a change moves controls between parents, joins
+  semantics or adds a portal. Drive actual hover, open, Escape and keyboard
+  re-entry. The binding checks each incremental traversal against retained nodes,
+  including descendants removed during reparenting.
+- [Windows accessibility integration](../../integration_test/windows_accessibility_test.dart)
+  activates the bridge through [AccessibleObjectFromWindow](https://learn.microsoft.com/windows/win32/api/oleacc/nf-oleacc-accessibleobjectfromwindow)
+  and walks [AccessibleChildren](https://learn.microsoft.com/windows/win32/api/oleacc/nf-oleacc-accessiblechildren)
+  on the test window. Require the newly available actions and check that closed
+  surfaces retire. The reader is linked only into the Debug integration runner.
+  The catalog, playback and window sizes are fixtures. Native window placement,
+  audio output and spoken feedback need [separate qualification](../plans/r9-reliability-and-release.md#windows-accessibility-qualification).
 
 ### Linux and macOS
 
@@ -166,7 +182,7 @@ also checks whitespace and changed Markdown, including the release notes size li
 | Change | Additional checks |
 | --- | --- |
 | Root guides, legal documents, Markdown and images under `docs/` | No Flutter or packaging jobs |
-| App or feature presentation, localization | Windows formatting, analysis, architecture checks, app tests and feature presentation suites |
+| App or feature presentation, localization | Windows formatting, analysis, architecture checks, app tests, feature presentation suites and [native accessibility](#windows-accessibility) |
 | Individual host tests | Windows formatting, analysis and the changed suites. Shared helpers, fixtures or deleted suites select both host test roots |
 | A desktop runner or the corresponding native mpv plugin | Full checks for that platform |
 | Shared code, dependencies, integration tests, workflows, unknown paths or no usable diff | All three desktop platforms |
@@ -228,7 +244,8 @@ Keep ordinary changes on the [existing check selection](#hosted-quality-checks).
    output and compare elapsed playback with wall time away from track boundaries.
    Include real mouse and keyboard input through the native window. Widget tests inject
    events downstream of the Windows queue.
-4. Repeat under accessibility load with semantics active. Check that the focused
+4. Run the [Windows accessibility checks](#windows-accessibility), then repeat under
+   accessibility load with semantics active. Check that the focused
    control, elapsed time and seek actions remain available, including after navigation.
    Compare input latency, frame timing and semantics cost. If delays appear, use a
    bounded [upstream event-loop reproduction](https://github.com/flutter/flutter/issues/173843)

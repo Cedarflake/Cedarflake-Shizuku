@@ -6,16 +6,17 @@ import '../../../../app/presentation/scroll_tooltip_dismissal.dart';
 import '../../../../app/presentation/shizuku_scroll_behavior.dart';
 import '../../../../app/presentation/track_list_physics.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../playback/application/playback_session.dart';
 import '../../domain/library_browse.dart';
 import '../../domain/library_snapshot.dart';
 import '../../domain/personal_library.dart';
-import '../widgets/collection_artwork.dart';
+import '../dialogs/playlist_editor.dart';
+import '../motion/playlist_scroll.dart';
 import '../widgets/collection_detail_header.dart';
 import '../widgets/library_empty_state.dart';
 import '../widgets/library_songs_view.dart';
-import '../dialogs/playlist_actions.dart';
-import '../dialogs/playlist_editor.dart';
-import '../motion/playlist_scroll.dart';
+import '../widgets/playlist_cassette.dart';
+import '../widgets/playlist_menu.dart';
 import '../widgets/song_actions.dart';
 import '../widgets/song_selection.dart';
 import '../widgets/song_tile.dart';
@@ -24,10 +25,12 @@ class PlaylistDetail extends StatefulWidget {
   const PlaylistDetail({
     required this.playlist,
     required this.onBack,
+    this.session,
     super.key,
   });
   final Playlist playlist;
   final VoidCallback onBack;
+  final PlaybackSession? session;
   @override
   State<PlaylistDetail> createState() => _PlaylistDetailState();
 }
@@ -87,47 +90,31 @@ class _PlaylistDetailState extends State<PlaylistDetail> {
     final results = LibraryResults(songs: tracks);
     final colors = Theme.of(context).colorScheme;
     _locator.select(tracks, actions.current);
+    final duration = playlistDuration(tracks);
     final header = CollectionDetailHeader(
       title: data.name,
+      source: LibrarySources.playlist(data.id),
       description: data.description,
+      tone: playlistTone(data.id),
+      duration: duration,
       trailing: [
-        ActionMenuButton(
+        PlaylistMenu(
           key: const ValueKey('playlist-menu'),
-          tooltip: s.playlistActions,
-          children: [
-            MenuItemButton(
-              leadingIcon: const Icon(Symbols.edit_rounded),
-              onPressed: () =>
-                  editPlaylist(context, actions.library, playlist: data),
-              child: Text(s.editPlaylist),
-            ),
-            MenuItemButton(
-              leadingIcon: const Icon(Symbols.file_upload_rounded),
-              onPressed: () => exportPlaylist(context, data.name, tracks),
-              child: Text(s.exportPlaylist),
-            ),
-            MenuItemButton(
-              leadingIcon: const Icon(Symbols.delete_rounded),
-              onPressed: () async {
-                if (await confirmDeletePlaylist(context, data) &&
-                    context.mounted) {
-                  widget.onBack();
-                }
-              },
-              child: Text(s.deletePlaylist),
-            ),
-          ],
+          playlist: data,
+          tracks: tracks,
+          onDeleted: widget.onBack,
         ),
       ],
       tracks: tracks,
-      artwork: Hero(
-        tag: ('playlist', data.id),
-        curve: Curves.easeInOutCubicEmphasized,
-        child: PlaylistArtwork(
-          library: actions.library,
-          playlist: data,
-          tracks: tracks,
-        ),
+      artwork: PlaylistCassette(
+        key: const ValueKey('playlist-edit-cover'),
+        library: actions.library,
+        session: widget.session,
+        playlist: data,
+        tracks: tracks,
+        duration: duration,
+        tooltip: s.editPlaylist,
+        onPressed: () => editPlaylist(context, actions.library, playlist: data),
       ),
       onBack: widget.onBack,
       locator: _locator.button(const ValueKey('playlist-locate')),
@@ -188,7 +175,11 @@ class _PlaylistDetailState extends State<PlaylistDetail> {
                         selection: selection,
                         compact: true,
                         playTrack: (track) => actions.play?.call(
-                          results.select(track, origin: data.name),
+                          results.select(
+                            track,
+                            origin: data.name,
+                            source: LibrarySources.playlist(data.id),
+                          ),
                         ),
                         drag: selection.active
                             ? null
@@ -201,7 +192,7 @@ class _PlaylistDetailState extends State<PlaylistDetail> {
                                   child: Tooltip(
                                     message: s.sortByDrag,
                                     child: const SizedBox.square(
-                                      dimension: 40,
+                                      dimension: ActionMenuButton.extent,
                                       child: Icon(Symbols.drag_handle_rounded),
                                     ),
                                   ),

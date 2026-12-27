@@ -1,9 +1,14 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/presentation/afterglow.dart';
 import '../../../../app/presentation/panel_header.dart';
+import '../../../../app/presentation/shape_hit_region.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../application/browsing/library_browser.dart';
 import '../../domain/library_browse.dart';
+import '../library_labels.dart';
+import '../motion/browse_motion.dart';
 import 'collection_header.dart';
 
 class LibraryHeader extends StatelessWidget {
@@ -11,11 +16,15 @@ class LibraryHeader extends StatelessWidget {
     required this.browser,
     required this.locateButton,
     required this.enabled,
+    this.showRecord = false,
+    this.toggleRecord,
     super.key,
   });
   final LibraryBrowser browser;
   final Widget locateButton;
   final bool enabled;
+  final bool showRecord;
+  final VoidCallback? toggleRecord;
 
   static const tabs = LibrarySection.values;
 
@@ -55,36 +64,93 @@ class LibraryHeader extends StatelessWidget {
             ),
           );
 
-    final heading = _heading(context, s);
+    final colors = theme.colorScheme;
+    final chip = Color.alphaBlend(
+      colors.primary.withValues(alpha: .11),
+      colors.surfaceBright,
+    );
     final scaler = MediaQuery.textScalerOf(context);
     final scale = scaler.scale(14) / 14;
-    // Reserve the tab labels and their padding before showing the optional count.
-    final labelsWidth = browser.searching || count == null
+    final heading = browser.searching
+        ? _resultTitle(s)
+        : browser.destination.personal
+        ? sectionName(s, browser.sortScope)
+        : null;
+    final labelWidth = heading != null
         ? 0.0
         : TextPainter.computeWidth(
             text: TextSpan(
               text: tabs.map((tab) => sectionName(s, tab)).join(),
-              style: theme.tabBarTheme.labelStyle ?? theme.textTheme.titleSmall,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w500,
+              ),
             ),
             textScaler: scaler,
             textDirection: Directionality.of(context),
             locale: Localizations.localeOf(context),
           );
-    final tabsWidth =
-        labelsWidth + _tabInset(context) * (tabs.length * 2 - 1) + 32;
     return PanelHeader(
-      child: LayoutBuilder(
-        builder: (context, box) => Row(
-          children: [
-            Expanded(child: heading),
-            if (enabled) ...[
-              if (browser.searching || box.maxWidth >= tabsWidth + 180 * scale)
-                ?count,
-              locateButton,
-              LibrarySortMenu(browser: browser),
-              const SizedBox(width: 16),
-            ],
-          ],
+      divider: false,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(start: 18, end: 14),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            // The locator can appear while scrolling. Its presence must not
+            // change the tab widths or push the selected tab out of view.
+            final spare = box.maxWidth - labelWidth - 96;
+            final symbolsOnly = spare < 118 || scaler.scale(14) > 29;
+            final icons = spare >= 330 || symbolsOnly;
+            final tight = spare < 185;
+            final showCount = heading != null
+                ? box.maxWidth > 360 * scale
+                : spare >
+                      (icons
+                              ? 334
+                              : tight
+                              ? 105
+                              : 185) +
+                          112 * scale;
+            return Row(
+              children: [
+                Expanded(
+                  child: heading != null
+                      ? Text(
+                          heading,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleLarge,
+                        )
+                      : _LibraryTabs(
+                          browser: browser,
+                          chip: chip,
+                          icons: icons,
+                          tight: tight,
+                          symbolsOnly: symbolsOnly,
+                        ),
+                ),
+                if (enabled) ...[
+                  if (showCount) ?count,
+                  locateButton,
+                  if (toggleRecord != null)
+                    IconButton(
+                      key: const ValueKey('album-shelf-mode'),
+                      tooltip: showRecord ? s.showAlbumGrid : s.showAlbumShelf,
+                      style: IconButton.styleFrom(
+                        backgroundColor: chip,
+                        foregroundColor: colors.onSurface,
+                      ),
+                      onPressed: toggleRecord,
+                      icon: Icon(
+                        showRecord
+                            ? Symbols.grid_view_rounded
+                            : Symbols.album_rounded,
+                      ),
+                    ),
+                  LibrarySortMenu(browser: browser),
+                ],
+              ],
+            );
+          },
         ),
       ),
     );
@@ -95,42 +161,183 @@ class LibraryHeader extends StatelessWidget {
     final scope = browser.searchScope;
     return scope == null ? label : s.scopedResults(label, groupName(s, scope));
   }
+}
 
-  double _tabInset(BuildContext context) =>
-      MediaQuery.textScalerOf(context).scale(14) > 18 ? 10 : 16;
+class _LibraryTabs extends StatefulWidget {
+  const _LibraryTabs({
+    required this.browser,
+    required this.chip,
+    required this.icons,
+    required this.tight,
+    required this.symbolsOnly,
+  });
 
-  Widget _heading(BuildContext context, AppLocalizations s) {
-    if (browser.searching) {
-      return Padding(
-        padding: const EdgeInsetsDirectional.only(start: 24),
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: Text(
-            _resultTitle(s),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
+  final LibraryBrowser browser;
+  final Color chip;
+  final bool icons;
+  final bool tight;
+  final bool symbolsOnly;
+
+  @override
+  State<_LibraryTabs> createState() => _LibraryTabsState();
+}
+
+class _LibraryTabsState extends State<_LibraryTabs> {
+  final _surfaces = [for (final _ in LibraryHeader.tabs) GlobalKey()];
+  LibrarySection? _hovered;
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addHighlightModeListener(_highlightChanged);
+  }
+
+  void _highlightChanged(FocusHighlightMode mode) {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeHighlightModeListener(_highlightChanged);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const tabs = LibraryHeader.tabs;
+    final _LibraryTabs(:browser, :chip, :icons, :tight, :symbolsOnly) = widget;
+    final s = AppLocalizations.of(context);
+    final colors = Theme.of(context).colorScheme;
+    final reduced = reduceBrowseMotion(context);
+    final duration = reduced ? Duration.zero : Durations.medium2;
+    final inkFor = contrastingInk(colors.onSurface, colors.onPrimary);
+
+    Widget tab(LibrarySection section) {
+      final selected = section == browser.section;
+      final symbol = switch (section) {
+        LibrarySection.songs => Symbols.music_note_rounded,
+        LibrarySection.albums => Symbols.album_rounded,
+        LibrarySection.artists => Symbols.artist_rounded,
+        LibrarySection.genres => Symbols.piano_rounded,
+        LibrarySection.folders => Symbols.folder_rounded,
+      };
+
+      final label = sectionName(s, section);
+      final inset = symbolsOnly
+          ? 16.0
+          : tight
+          ? 9.0
+          : icons
+          ? 16.0
+          : 14.0;
+      return Tab(
+        key: ValueKey('library-${section.name}-tab'),
+        height: 48,
+        child: TweenAnimationBuilder<double>(
+          duration: duration,
+          curve: Curves.easeInOut,
+          tween: Tween(end: selected ? 1.0 : 0.0),
+          builder: (context, t, _) {
+            // The visible chip is 42 dp tall. Larger radii reach a capsule
+            // before the animation has finished.
+            final radius = Radius.circular(9 + 12 * t);
+            const cap = Radius.circular(21);
+            final corners = BorderRadiusDirectional.horizontal(
+              start: section == tabs.first ? cap : radius,
+              end: section == tabs.last ? cap : radius,
+            );
+            final focused =
+                Focus.of(context).hasPrimaryFocus &&
+                FocusManager.instance.highlightMode ==
+                    FocusHighlightMode.traditional;
+            final background = Color.lerp(chip, colors.primary, t)!;
+            // Keep the title legible when the fill crosses from dark to light.
+            final ink = inkFor(background);
+            final icon = Icon(
+              symbol,
+              size: symbolsOnly ? 22 : 19,
+              color: ink,
+              fill: t,
+            );
+            return TweenAnimationBuilder<double>(
+              duration: reduced ? Duration.zero : Durations.short3,
+              tween: Tween(end: _hovered == section ? .08 : 0),
+              builder: (context, highlight, child) => Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 1.5,
+                  vertical: 3,
+                ),
+                child: DecoratedBox(
+                  key: _surfaces[section.index],
+                  decoration: BoxDecoration(
+                    color: Color.alphaBlend(
+                      ink.withValues(alpha: highlight),
+                      background,
+                    ),
+                    borderRadius: corners,
+                  ),
+                  child: Container(
+                    padding: EdgeInsets.symmetric(horizontal: inset),
+                    alignment: Alignment.center,
+                    foregroundDecoration: focused
+                        ? BoxDecoration(
+                            borderRadius: corners,
+                            border: Border.all(color: ink, width: 2),
+                          )
+                        : null,
+                    child: child,
+                  ),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (symbolsOnly)
+                    Tooltip(message: label, child: icon)
+                  else ...[
+                    if (icons) ...[icon, const SizedBox(width: 7)],
+                    Text(
+                      label,
+                      style: Theme.of(context).textTheme.titleSmall
+                          ?.copyWith(color: ink, fontWeight: FontWeight.w500),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ],
+              ),
+            );
+          },
         ),
       );
     }
-    // Keep the labels in place when the count or folder locator changes.
-    final inset = _tabInset(context);
-    return TabBar(
-      isScrollable: true,
-      tabAlignment: TabAlignment.start,
-      dividerHeight: 0,
-      splashBorderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-      padding: EdgeInsetsDirectional.only(start: 24 - inset, end: 8),
-      labelPadding: EdgeInsets.symmetric(horizontal: inset),
-      onTap: (i) => browser.selectTab(tabs[i]),
-      tabs: [
-        for (final section in tabs)
-          Tab(
-            key: ValueKey('library-${section.name}-tab'),
-            text: sectionName(s, section),
-          ),
-      ],
+
+    // Retire the controller with its strip. Reusing its animation across
+    // motion settings would keep listeners from the outgoing header alive.
+    return DefaultTabController(
+      key: ValueKey(reduced),
+      initialIndex: tabs.indexOf(browser.section),
+      length: tabs.length,
+      animationDuration: duration,
+      child: ShapeHitRegion.group(
+        surfaces: _surfaces,
+        child: TabBar(
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          dividerHeight: 0,
+          indicator: const BoxDecoration(),
+          splashBorderRadius: BorderRadius.circular(22),
+          overlayColor: const WidgetStateProperty<Color?>.fromMap({
+            WidgetState.hovered: Colors.transparent,
+            WidgetState.focused: Colors.transparent,
+          }),
+          onHover: (over, i) =>
+              setState(() => _hovered = over ? tabs[i] : null),
+          labelPadding: EdgeInsets.zero,
+          onTap: (i) => browser.selectTab(tabs[i]),
+          tabs: [for (final section in tabs) tab(section)],
+        ),
+      ),
     );
   }
 }

@@ -143,6 +143,7 @@ void main() {
     );
     const longTitle =
         'A long title that previously pushed the artist and album below the cover column';
+    const artist = 'A long artist credit with more than one musician';
     for (final title in [longTitle, 'Short title']) {
       final before = tester.getRect(artwork);
       await tester.runAsync(
@@ -150,7 +151,7 @@ void main() {
           PlaybackTrack(
             path: '$title.flac',
             title: title,
-            artist: 'Artist',
+            artist: artist,
             album: title == longTitle ? 'Album' : null,
           ),
         ),
@@ -167,7 +168,7 @@ void main() {
       final after = tester.getRect(artwork);
       if (title == longTitle) {
         final titleBounds = tester.getRect(find.text(title));
-        final artistBounds = tester.getRect(find.text('Artist'));
+        final artistBounds = tester.getRect(find.text(artist));
         final albumBounds = tester.getRect(find.text('Album'));
         expect(artistBounds.top, greaterThanOrEqualTo(titleBounds.bottom));
         expect(albumBounds.top, greaterThanOrEqualTo(artistBounds.bottom));

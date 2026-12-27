@@ -10,9 +10,12 @@ import 'package:flutter_lyric/flutter_lyric.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/desktop_semantics_binding.dart';
 import '../support/appearance_store.dart';
 
 void main() {
+  DesktopSemanticsBinding();
+
   testWidgets(
     'editing a wrapped lyric preserves its timeline and resetting in settings leaves the app preferences intact',
     (tester) async {

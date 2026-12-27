@@ -157,6 +157,12 @@ void ensurePlaybackTables(Database db) {
       priority TEXT NOT NULL
     );
   ''');
+  // Legacy cursors only know the displayed name, which can be ambiguous.
+  if (!db
+      .select('PRAGMA table_info(playback_cursor)')
+      .any((column) => column['name'] == 'source_key')) {
+    db.execute('ALTER TABLE playback_cursor ADD COLUMN source_key TEXT');
+  }
 }
 
 // A song may outlive its registered folder. Existing track IDs and tokens

@@ -18,7 +18,8 @@ are complete. [R7 Windows controls and player forms](plans/r7-windows-player.md)
 Physical media-key and headset operation remain in the Windows integration review.
 [R8 advanced audio](plans/r8-advanced-audio.md) remains open for physical output changes
 and listening checks. Preparation for [R9 reliability and release](plans/r9-reliability-and-release.md)
-starts with hardware-independent playback, recovery and library checks. The
+includes a dedicated [Windows accessibility check](plans/r9-reliability-and-release.md#windows-accessibility-qualification)
+alongside playback, recovery and library checks. The
 [Linux and macOS work](plans/r9-reliability-and-release.md#linux-and-macos-desktop-work)
 shares the desktop application and keeps separate platform qualification.
 The [tempo-driven wave follow-up](plans/playback-tempo.md) extends the delivered per-track

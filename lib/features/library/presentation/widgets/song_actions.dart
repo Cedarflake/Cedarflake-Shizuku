@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import '../../../../app/presentation/app_notifications.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../playback/application/playback_controller.dart';
+import '../../../playback/application/playback_session.dart';
 import '../../application/library_controller.dart';
 import '../../application/library_failure.dart';
 import '../../domain/library_browse.dart';
@@ -46,7 +47,7 @@ class AddToQueueButton extends StatelessWidget {
 class SongActions extends InheritedWidget {
   SongActions({
     required this.library,
-    required this.playback,
+    required this.session,
     required this.current,
     this.enqueue,
     this.play,
@@ -58,7 +59,8 @@ class SongActions extends InheritedWidget {
   final (LibrarySnapshot, bool) _revision;
 
   final LibraryController library;
-  final PlaybackController? playback;
+  final PlaybackSession? session;
+  PlaybackController? get playback => session?.playback;
   final LibraryTrackReference? current;
   final EnqueueSongs? enqueue;
   final ValueChanged<LibrarySelection>? play;
@@ -68,7 +70,7 @@ class SongActions extends InheritedWidget {
   // Drag proxies live in the root overlay, outside the browsing subtree.
   SongActions wrap(Widget child) => SongActions(
     library: library,
-    playback: playback,
+    session: session,
     current: current,
     enqueue: enqueue,
     play: play,
@@ -183,7 +185,7 @@ class SongActions extends InheritedWidget {
 
   @override
   bool updateShouldNotify(SongActions oldWidget) =>
-      playback != oldWidget.playback ||
+      session != oldWidget.session ||
       _revision != oldWidget._revision ||
       current != oldWidget.current ||
       library != oldWidget.library ||

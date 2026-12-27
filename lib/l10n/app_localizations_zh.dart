@@ -10,6 +10,45 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get settingsCategories => '设置分类';
+
+  @override
+  String get settingsAudioShort => '音效';
+
+  @override
+  String get settingsAppearanceAndLyrics => '外观与歌词';
+
+  @override
+  String get settingsSyncShort => '同步';
+
+  @override
+  String get settingsWindowShort => '窗口';
+
+  @override
+  String get settingsGapless => '无缝播放';
+
+  @override
+  String get settingsEqualizerOff => '未启用';
+
+  @override
+  String get settingsAccent => '主题色';
+
+  @override
+  String get settingsAccentLilac => '雾紫';
+
+  @override
+  String get settingsAccentRose => '晚樱';
+
+  @override
+  String get settingsAccentSea => '松石';
+
+  @override
+  String get settingsAccentAmber => '琥珀';
+
+  @override
+  String get settingsReduceMotion => '减少动态效果';
+
+  @override
   String get appName => 'Shizuku';
 
   @override
@@ -194,6 +233,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get crossfadeDuration => '淡化时长';
 
   @override
+  String get crossfadePending => '暂停或切歌后生效';
+
+  @override
   String get loudnessMode => '响度均衡';
 
   @override
@@ -315,9 +357,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get r8EqReset => '重置';
-
-  @override
-  String get themeHelp => '选择明暗外观，主题色跟随 Windows';
 
   @override
   String get minimizeWindow => '最小化';
@@ -883,6 +922,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get audioInvalid => '无法读取';
+
+  @override
+  String get waitingForAudioOutput => '正在等待音频输出设备';
+
+  @override
+  String get noAudioOutput => '无法播放，请检查输出设备';
 
   @override
   String get audioOutputFailed => '无法输出';
@@ -1668,4 +1713,34 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get r7UnpinMini => '取消置顶';
+
+  @override
+  String get previousAlbum => '上一张专辑';
+
+  @override
+  String get nextAlbum => '下一张专辑';
+
+  @override
+  String get showAlbumGrid => '仅看封面网格';
+
+  @override
+  String get showAlbumShelf => '显示黑胶唱片';
+
+  @override
+  String get albumTracks => '专辑曲目';
+
+  @override
+  String get savedAlbums => '收藏专辑';
+
+  @override
+  String get favoriteActions => '收藏操作';
+
+  @override
+  String get openAlbum => '查看专辑';
+
+  @override
+  String get openGenre => '查看流派';
+
+  @override
+  String get chooseGenre => '选择流派';
 }

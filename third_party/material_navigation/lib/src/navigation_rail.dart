@@ -400,7 +400,12 @@ class _NavigationRailState extends State<NavigationRail>
       _initDestinationControllers();
       return;
     }
-    if (widget.selectedIndex != oldWidget.selectedIndex) {
+    if (widget.style?.selectionDuration == Duration.zero &&
+        oldWidget.style?.selectionDuration != Duration.zero) {
+      for (var i = 0; i < _destinationControllers.length; i++) {
+        _destinationControllers[i].value = widget.selectedIndex == i ? 1 : 0;
+      }
+    } else if (widget.selectedIndex != oldWidget.selectedIndex) {
       _selectionControllerAt(oldWidget.selectedIndex)?.reverse();
       _selectionControllerAt(widget.selectedIndex)?.forward();
     }
@@ -612,6 +617,7 @@ class _NavigationRailState extends State<NavigationRail>
             selected: widget.selectedIndex == i,
             labelBehavior: widget.labelBehavior,
             indicatorColor: indicatorColor,
+            railIndicatorBuilder: widget.destinations[i].railIndicatorBuilder,
             iconSize: style.iconSize!,
             minWidth: minWidth,
             expandedWidth: expandedWidth,

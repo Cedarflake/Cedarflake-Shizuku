@@ -89,7 +89,11 @@ class _ExpandingPlayButtonState extends State<ExpandingPlayButton>
                   padding: EdgeInsetsDirectional.only(start: 8 + 8 * t),
                   child: SizedBox(
                     height: 40 - 8 * t,
-                    child: Icon(widget.icon, size: 24 - 6 * t, fill: 1),
+                    child: BrowseSwap(
+                      identity: widget.icon,
+                      alignment: Alignment.center,
+                      child: Icon(widget.icon, size: 24 - 6 * t, fill: 1),
+                    ),
                   ),
                 );
               },
@@ -112,13 +116,11 @@ class _ExpandingPlayButtonState extends State<ExpandingPlayButton>
   );
 
   Widget _label(BuildContext context) {
-    final text = Text(widget.label, maxLines: 1, softWrap: false);
-    if (reduceBrowseMotion(context)) return text;
-    return AnimatedSize(
+    return BrowseSwap(
+      identity: widget.label,
       alignment: AlignmentDirectional.centerStart,
-      curve: Easing.standard,
-      duration: Durations.short4,
-      child: text,
+      resize: true,
+      child: Text(widget.label, maxLines: 1, softWrap: false),
     );
   }
 

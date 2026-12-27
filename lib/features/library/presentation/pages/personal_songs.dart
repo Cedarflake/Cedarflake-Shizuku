@@ -8,31 +8,27 @@ import '../../../../l10n/app_localizations.dart';
 import '../../domain/library_browse.dart';
 import '../../domain/library_snapshot.dart';
 import '../motion/browse_motion.dart';
-import '../widgets/collection_header.dart';
+import '../motion/collection_grid_motion.dart';
 import '../widgets/collection_actions.dart';
+import '../widgets/library_groups.dart';
 import '../widgets/library_songs_view.dart';
 import '../widgets/song_actions.dart';
 import '../widgets/song_selection.dart';
+import 'album_detail.dart';
 
 class PersonalSongs extends StatefulWidget {
   const PersonalSongs({
     required this.title,
     required this.tracks,
-    this.tabs,
-    this.onBack,
-    this.trailing,
-    this.empty,
-    this.sortable = false,
+    required this.onBack,
+    this.albums,
     super.key,
   });
 
   final String title;
   final List<TrackSummary> tracks;
-  final ({Widget bar, Widget body, Widget actions, bool active})? tabs;
-  final VoidCallback? onBack;
-  final Widget Function(List<TrackSummary>)? trailing;
-  final bool sortable;
-  final Widget? empty;
+  final List<LibraryGroup>? albums;
+  final VoidCallback onBack;
 
   @override
   State<PersonalSongs> createState() => _PersonalSongsState();
@@ -40,43 +36,42 @@ class PersonalSongs extends StatefulWidget {
 
 class _PersonalSongsState extends State<PersonalSongs> {
   final _locator = LibrarySongLocator();
-  LibrarySort? _sort;
-  late List<TrackSummary> _ordered;
-
-  @override
-  void initState() {
-    super.initState();
-    _order();
-  }
-
-  void _order() {
-    _ordered = widget.tracks;
-    if (_sort case final sort?) {
-      _ordered = widget.tracks.toList()..sort(sort.compareTracks);
-    }
-  }
-
-  @override
-  void didUpdateWidget(PersonalSongs oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.tracks != widget.tracks) _order();
-  }
-
   @override
   Widget build(BuildContext context) {
     final actions = SongActions.of(context);
     final s = AppLocalizations.of(context);
-    final songs = _ordered;
+    final songs = widget.tracks;
     final title = widget.title;
     final results = LibraryResults(songs: songs);
     _locator.select(songs, actions.current);
-    final tabs = widget.tabs;
-    final alternate = tabs?.active ?? false;
+    final groups = widget.albums;
+    final source = groups == null
+        ? LibrarySources.recent
+        : LibrarySources.added;
     return SongSelection(
-      tracks: alternate ? const [] : songs,
+      tracks: groups == null ? songs : const [],
       builder: (selection, toolbar) {
-        final rows = songs.isEmpty && widget.empty != null
-            ? widget.empty!
+        final rows = groups != null && groups.isNotEmpty
+            ? Padding(
+                padding: ShizukuScrollBehavior.contentPadding(
+                  horizontal: 16,
+                  top: 8,
+                  bottom: 12,
+                ),
+                child: ScrollTooltipDismissal(
+                  child: CustomScrollView(
+                    physics: GalleryScrollPhysics(),
+                    key: const PageStorageKey('all-new-albums'),
+                    slivers: [
+                      GroupSliver(
+                        groups: groups,
+                        shareCover: true,
+                        onOpen: openAlbum,
+                      ),
+                    ],
+                  ),
+                ),
+              )
             : Padding(
                 padding: ShizukuScrollBehavior.contentPadding(
                   horizontal: 12,
@@ -87,10 +82,12 @@ class _PersonalSongsState extends State<PersonalSongs> {
                   child: LibrarySongsView(
                     listKey: PageStorageKey(('personal', title)),
                     tracks: songs,
+                    animateRecent: groups == null,
                     locator: _locator,
                     selection: selection,
-                    playTrack: (song) =>
-                        actions.play?.call(results.select(song, origin: title)),
+                    playTrack: (song) => actions.play?.call(
+                      results.select(song, origin: title, source: source),
+                    ),
                   ),
                 ),
               );
@@ -106,7 +103,7 @@ class _PersonalSongsState extends State<PersonalSongs> {
                         padding: const EdgeInsetsDirectional.only(end: 12),
                         child: Row(
                           children: [
-                            if (widget.onBack != null) ...[
+                            ...[
                               const SizedBox(width: 12),
                               IconButton(
                                 onPressed: widget.onBack,
@@ -116,23 +113,18 @@ class _PersonalSongsState extends State<PersonalSongs> {
                               const SizedBox(width: 8),
                             ],
                             Expanded(
-                              child:
-                                  tabs?.bar ??
-                                  Text(
-                                    widget.title,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                            ),
-                            if (alternate)
-                              tabs!.actions
-                            else if (songs.isNotEmpty) ...[
-                              _locator.button(
-                                const ValueKey('personal-locate'),
+                              child: Text(
+                                widget.title,
+                                style: Theme.of(context).textTheme.titleMedium,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
+                            ),
+                            if (songs.isNotEmpty) ...[
+                              if (groups == null)
+                                _locator.button(
+                                  const ValueKey('personal-locate'),
+                                ),
                               const SizedBox(width: 8),
                               CollectionActions(
                                 availableWidth: bounds.maxWidth,
@@ -142,21 +134,9 @@ class _PersonalSongsState extends State<PersonalSongs> {
                                     results.selectAll(
                                       shuffle: shuffle,
                                       origin: widget.title,
+                                      source: source,
                                     ),
                               ),
-                              if (widget.sortable)
-                                SongSortMenu(
-                                  current: _sort,
-                                  restoreFavoriteOrder: () => setState(() {
-                                    _sort = null;
-                                    _order();
-                                  }),
-                                  select: (sort) => setState(() {
-                                    _sort = sort;
-                                    _order();
-                                  }),
-                                ),
-                              ?widget.trailing?.call(songs),
                             ],
                           ],
                         ),
@@ -164,27 +144,12 @@ class _PersonalSongsState extends State<PersonalSongs> {
                     ),
                   ),
             ),
-            Expanded(
-              child: tabs == null
-                  ? rows
-                  : TabBarView(
-                      physics: const NeverScrollableScrollPhysics(),
-                      children: [
-                        _tab(rows, active: !alternate),
-                        _tab(tabs.body, active: alternate),
-                      ],
-                    ),
-            ),
+            Expanded(child: rows),
           ],
         );
       },
     );
   }
-
-  Widget _tab(Widget page, {required bool active}) => ExcludeFocus(
-    excluding: !active,
-    child: IgnorePointer(ignoring: !active, child: page),
-  );
 
   @override
   void dispose() {

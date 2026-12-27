@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:path/path.dart' as p;
 
 import '../../../audio/song_identity.dart';
+import '../../playback/domain/playback_queue.dart';
 import 'library_snapshot.dart';
 
 typedef LibraryTrackReference = ({int? id, String path});
@@ -10,6 +13,7 @@ typedef LibrarySelection = ({
   TrackSummary selected,
   bool? shuffle,
   String? origin,
+  QueueSource? source,
 });
 
 enum LibrarySection { songs, albums, artists, genres, folders }
@@ -32,8 +36,35 @@ CollectionKey albumKey(String? album, String trackPath) => (
   sourceId: null,
 );
 
+CollectionKey _tagKey(LibrarySection kind, String? name) =>
+    (section: kind, name: name?.toLowerCase(), directory: null, sourceId: null);
+
+abstract final class LibrarySources {
+  static const liked = QueueSource('liked');
+  static const savedAlbums = QueueSource('savedAlbums');
+  static const recent = QueueSource('recent');
+  static const added = QueueSource('added');
+
+  static QueueSource playlist(int id) => QueueSource('playlist/$id');
+
+  static QueueSource group(CollectionKey key, {CollectionKey? scope}) {
+    List<Object?> parts(CollectionKey group) => [
+      group.section.name,
+      group.name,
+      group.sourceId,
+      group.directory,
+    ];
+    return QueueSource(
+      jsonEncode([parts(key), if (scope != null) parts(scope)]),
+    );
+  }
+}
+
 class LibraryGroup {
   LibraryGroup(this.key, this.title);
+  LibraryGroup.genre(String? name)
+    : this(_tagKey(LibrarySection.genres, name), name);
+
   final CollectionKey key;
   final String? title;
   String? artwork;
@@ -91,16 +122,35 @@ class LibraryResults {
   final Map<CollectionKey, List<int>> albumTrackIds;
   bool get empty => songs.isEmpty && groups.isEmpty;
 
-  LibrarySelection select(TrackSummary song, {String? origin}) =>
-      (tracks: songs, selected: song, shuffle: null, origin: origin);
+  LibrarySelection select(
+    TrackSummary song, {
+    String? origin,
+    QueueSource? source,
+  }) => (
+    tracks: songs,
+    selected: song,
+    shuffle: null,
+    origin: origin,
+    source: source,
+  );
 
   // A row starts its visible list. Only the collection actions recurse.
-  LibrarySelection? selectAll({required bool shuffle, String? origin}) {
+  LibrarySelection? selectAll({
+    required bool shuffle,
+    String? origin,
+    QueueSource? source,
+  }) {
     final tracks = descendants.isEmpty ? songs : descendants;
     final first = tracks.where((track) => track.playable).firstOrNull;
     return first == null
         ? null
-        : (tracks: tracks, selected: first, shuffle: shuffle, origin: origin);
+        : (
+            tracks: tracks,
+            selected: first,
+            shuffle: shuffle,
+            origin: origin,
+            source: source,
+          );
   }
 }
 
@@ -141,7 +191,7 @@ class LibraryQuery {
     final descendants = <TrackSummary>[];
     final groups = <CollectionKey, LibraryGroup>{};
     final folders = <CollectionKey, _Folder>{};
-    final albumTrackIds = <CollectionKey, List<int>>{};
+    final albumTracks = <CollectionKey, List<TrackSummary>>{};
     final folder = isFolder ? group!.directory : null;
     final folderPrefix = folder == null
         ? null
@@ -191,18 +241,13 @@ class LibraryQuery {
           if (isSearch && !matches(name)) continue;
           final key = kind == LibrarySection.albums
               ? albumKey(name, track.path)
-              : (
-                  section: kind,
-                  name: name?.toLowerCase(),
-                  directory: null,
-                  sourceId: null,
-                );
+              : _tagKey(kind, name);
           if (group != null) {
             if (key == group) songs.add(track);
           } else {
             (groups[key] ??= LibraryGroup(key, name)).add(track);
             if (isRoot && kind == LibrarySection.albums) {
-              (albumTrackIds[key] ??= []).add(track.id);
+              (albumTracks[key] ??= []).add(track);
             }
           }
         }
@@ -225,7 +270,15 @@ class LibraryQuery {
     return LibraryResults(
       songs: songs,
       groups: listing,
-      albumTrackIds: albumTrackIds,
+      // Both the displayed record and its detail rows use the same order.
+      // Large groups are sorted once in the query worker, never on hover.
+      albumTrackIds: {
+        for (final entry in albumTracks.entries)
+          entry.key: [
+            for (final track in (entry.value..sort(sort.compareTracks)))
+              track.id,
+          ],
+      },
       descendants: descendants,
     );
   }
@@ -312,8 +365,8 @@ class LibraryQuery {
   Iterable<String?> _labels(TrackSummary track, LibrarySection kind) =>
       switch (kind) {
         LibrarySection.albums => [track.album],
-        LibrarySection.artists => _credits(track.artist),
-        LibrarySection.genres => _credits(track.genre),
+        LibrarySection.artists => tagNames(track.artist),
+        LibrarySection.genres => tagNames(track.genre),
         LibrarySection.songs || LibrarySection.folders => const [],
       };
 }
@@ -354,8 +407,12 @@ int _sequence(TrackSummary a, TrackSummary b) {
 int _text(String? a, String? b) =>
     (a ?? '').toLowerCase().compareTo((b ?? '').toLowerCase());
 
-Iterable<String?> _credits(String? value) {
+Iterable<String?> tagNames(String? value) {
   if (value == null) return const [null];
+  if (!value.contains(';')) {
+    final name = value.trim();
+    return [name.isEmpty ? null : name];
+  }
   // Only split explicit tag boundaries. Commas and slashes can be part of a name.
   final labels = <String, String>{};
   for (final part in value.split(';')) {

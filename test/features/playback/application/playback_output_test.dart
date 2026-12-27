@@ -80,7 +80,9 @@ void main() {
             source.events.add(speakers);
             await Future<void>.delayed(Duration.zero);
           }
+          expect(playback.snapshot.buffering, isFalse);
           first.events.add(failure);
+          expect(playback.snapshot.buffering, isTrue);
           await Future<void>.delayed(Duration.zero);
           if (!deviceFirst) {
             source.events.add((defaultId: null, devices: []));
@@ -91,6 +93,7 @@ void main() {
           }
           expect(first.closed, isTrue);
           expect(players, hasLength(2));
+          expect(playback.snapshot.buffering, isFalse);
           final replacement = players.last;
           expect(replacement.configurations.single.selectedId, isNull);
           expect(replacement.configurations.single.effectiveId, local.id);

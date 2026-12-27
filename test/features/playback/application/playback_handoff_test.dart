@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cedarflake_shizuku/features/playback/application/audio/playback_audio.dart';
 import 'package:cedarflake_shizuku/features/playback/application/ports/playback_backend.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
@@ -21,10 +23,205 @@ void main() {
     trackNumber: 2,
   );
 
+  group('changing crossfade during playback', () {
+    const c = PlaybackTrack(path: 'other.wav', title: 'C');
+    late List<FakeMixedBackend> outputs;
+    late PlaybackController player;
+    late PlaybackSession session;
+
+    setUp(() {
+      outputs = [];
+      player = PlaybackController(() async {
+        final backend = FakeMixedBackend();
+        outputs.add(backend);
+        return backend;
+      });
+      session = PlaybackSession(player);
+    });
+
+    tearDown(() async {
+      await session.retire();
+      session.dispose();
+      player.dispose();
+    });
+
+    test(
+      'native playback waits for pause and retains the latest seek',
+      () async {
+        await session.playCollection(() async => [a, c], selected: a);
+        final native = outputs.single;
+        final changes = <bool>[];
+        final pending = player.audio.crossfadePending;
+        pending.addListener(() => changes.add(pending.value));
+        player.audio.setCrossfade(enabled: true);
+        await player.setVolume(.4);
+        expect(native.pending, isNull);
+        player.audio.setCrossfade(enabled: false);
+        await player.setVolume(.4);
+        expect(native.pending?.track, c);
+        expect(changes, [true, false]);
+
+        player.audio.setCrossfade(enabled: true);
+        player.audio.setRate(1.5);
+        native.events.add(
+          const PlaybackUpdate(playing: false, buffering: true),
+        );
+        const position = Duration(milliseconds: 12345);
+        await player.seek(position);
+        expect(outputs, hasLength(1));
+        expect(native.playing, [true]);
+        expect(native.seeks, [position]);
+        expect(native.closed, isFalse);
+        expect(pending.value, isTrue);
+        native.events.add(
+          const PlaybackUpdate(playing: true, buffering: false),
+        );
+        await session.togglePlaying();
+        expect(native.playing, [true, false]);
+        expect(native.closed, isTrue);
+        expect(outputs, hasLength(2));
+        final mixed = outputs.last;
+        expect(mixed.mixing, isTrue);
+        expect(mixed.configurations.last.rate, 1.5);
+        expect(mixed.volumes, [.4]);
+        expect(mixed.playing, isEmpty);
+        expect(mixed.seeks, [position]);
+        expect(mixed.pending?.track, c);
+        expect(player.snapshot.position, position);
+        expect(player.snapshot.completedSeeks, 1);
+        expect(player.snapshot.phase, PlaybackPhase.paused);
+        expect(changes, [true, false, true, false]);
+
+        await session.togglePlaying();
+        for (final enabled in [false, true, false]) {
+          player.audio.setCrossfade(enabled: enabled);
+          await player.setVolume(.4);
+          expect(mixed.configurations.last.crossfade.enabled, enabled);
+          expect(player.canTransition, enabled);
+          expect(outputs, hasLength(2));
+          expect(mixed.playing, [true]);
+          expect(mixed.seeks, [position]);
+          expect(pending.value, isFalse);
+        }
+        await session.togglePlaying();
+        expect(outputs, hasLength(3));
+        expect(outputs.last.mixing, isFalse);
+        expect(outputs.last.seeks, [position]);
+        expect(outputs.last.playing, isEmpty);
+        expect(player.snapshot.completedSeeks, 1);
+      },
+    );
+
+    test(
+      'a quick resume uses the pause already sent to the native player',
+      () async {
+        await session.playTrack(a);
+        final native = outputs.single;
+        final paused = Completer<void>();
+        final release = Completer<void>();
+        addTearDown(() {
+          if (!release.isCompleted) release.complete();
+        });
+        native.onPlaying = () {
+          paused.complete();
+          return release.future;
+        };
+        const position = Duration(milliseconds: 7123);
+        native.events.add(const PlaybackUpdate(position: position));
+        player.audio.setCrossfade(enabled: true);
+        final pause = session.togglePlaying();
+        await paused.future.timeout(const Duration(seconds: 2));
+        expect(native.closed, isFalse);
+        final resume = session.togglePlaying();
+        release.complete();
+        await Future.wait([pause, resume]);
+        expect(native.playing, [true, false]);
+        expect(outputs, hasLength(2));
+        expect(outputs.last.mixing, isTrue);
+        expect(outputs.last.seeks, [position]);
+        expect(outputs.last.playing, [true]);
+        expect(player.snapshot.phase, PlaybackPhase.playing);
+        expect(player.snapshot.completedSeeks, 0);
+        expect(player.audio.crossfadePending.value, isFalse);
+      },
+    );
+
+    test(
+      'album and repeat handoffs stay gapless until the next ordinary EOF',
+      () async {
+        await session.playCollection(() async => [a, b, c], selected: a);
+        final native = outputs.single;
+        player.audio.setCrossfade(enabled: true);
+        await player.setVolume(.6);
+        expect(native.pending?.track, b);
+        native.advance();
+        expect(session.currentIndex, 1);
+        expect(native.pending, isNull);
+        session.cycleRepeat();
+        session.cycleRepeat();
+        expect(native.pending?.track, b);
+        native.advance();
+        session.cycleRepeat();
+        expect(session.currentIndex, 1);
+        expect(native.pending, isNull);
+        expect(player.audio.crossfadePending.value, isTrue);
+        expect(outputs, hasLength(1));
+        final advanced = Completer<void>();
+        player.addListener(() {
+          if (!advanced.isCompleted &&
+              player.snapshot.track == c &&
+              player.snapshot.phase == PlaybackPhase.playing) {
+            advanced.complete();
+          }
+        });
+        native.events.add(const PlaybackUpdate(completed: true));
+        await advanced.future.timeout(const Duration(seconds: 2));
+        expect(outputs, hasLength(2));
+        expect(outputs.last.opened, [c.path]);
+        expect(outputs.last.mixing, isTrue);
+        expect(session.currentIndex, 2);
+        expect(player.audio.crossfadePending.value, isFalse);
+      },
+    );
+
+    test(
+      'a manual selection uses the saved mode without reopening the old song',
+      () async {
+        await session.playCollection(() async => [a, b, c], selected: a);
+        player.audio.setCrossfade(enabled: true);
+        await session.next();
+        expect(outputs, hasLength(2));
+        expect(outputs.first.opened, [a.path]);
+        final mixed = outputs.last;
+        expect(mixed.opened, [b.path]);
+        expect(mixed.mixing, isTrue);
+        expect(player.audio.crossfadePending.value, isFalse);
+        await session.next();
+        expect(mixed.pending?.manual, isTrue);
+        player.audio.setCrossfade(enabled: false);
+        await player.setVolume(.6);
+        expect(mixed.pending?.manual, isTrue);
+        mixed.transitioning = true;
+        mixed.advance(position: const Duration(milliseconds: 150));
+        await session.togglePlaying();
+        expect(outputs, hasLength(2));
+        expect(player.snapshot.track, c);
+        expect(session.currentIndex, 2);
+        expect(player.snapshot.position, const Duration(milliseconds: 150));
+        await session.togglePlaying();
+        mixed.transitioning = false;
+        await session.previous();
+        expect(outputs, hasLength(3));
+        expect(outputs.last.opened, [b.path]);
+        expect(outputs.last.mixing, isFalse);
+      },
+    );
+  });
+
   test(
     'native handoff respects edited queue occurrences and previous history',
     () async {
-      final backend = _Prepared();
+      final backend = FakePreparedBackend();
       final player = PlaybackController(() async => backend);
       final session = PlaybackSession(player);
       addTearDown(() async {
@@ -57,54 +254,63 @@ void main() {
     },
   );
 
-  test(
-    'rerouting the output keeps the latest manual crossfade destination',
-    () async {
-      const c = PlaybackTrack(path: 'other.wav', title: 'C');
-      const one = (id: 'one', name: 'First', isBluetoothHeadset: false);
-      const two = (id: 'two', name: 'Second', isBluetoothHeadset: false);
-      final source = FakeOutputDevices();
-      final devices = [_Mixed(), _Mixed()];
-      var opened = 0;
-      final player = PlaybackController(
-        () async => devices[opened++],
-        devices: source,
-      );
-      final session = PlaybackSession(player);
-      addTearDown(() async {
-        await session.retire();
-        session.dispose();
-        player.dispose();
-        await source.events.close();
-      });
-      source.events.add((defaultId: one.id, devices: [one]));
-      player.audio.setCrossfade(enabled: true);
-      await session.playCollection(() async => [a, b, c], selected: a);
-      await player.seek(const Duration(seconds: 10));
-      await session.next();
-      await session.next();
-      expect(devices.first.pending?.track, c);
-      devices.first.events.add(
-        const PlaybackUpdate(failure: PlaybackFailure.output),
-      );
-      source.events.add((defaultId: two.id, devices: [two]));
-      await Future<void>.delayed(Duration.zero);
-      expect(devices.last.seeks, [const Duration(seconds: 10)]);
-      expect(devices.last.pending?.track, c);
-      devices.last.advance();
-      expect(session.currentIndex, 2);
-      expect(player.snapshot.track, c);
-    },
-  );
+  for (final keepMixing in [true, false]) {
+    test(
+      'rerouting keeps the latest manual destination with crossfade ${keepMixing ? 'on' : 'off'}',
+      () async {
+        const c = PlaybackTrack(path: 'other.wav', title: 'C');
+        const one = (id: 'one', name: 'First', isBluetoothHeadset: false);
+        const two = (id: 'two', name: 'Second', isBluetoothHeadset: false);
+        final source = FakeOutputDevices();
+        final devices = [FakeMixedBackend(), FakeMixedBackend()];
+        var opened = 0;
+        final player = PlaybackController(
+          () async => devices[opened++],
+          devices: source,
+        );
+        final session = PlaybackSession(player);
+        addTearDown(() async {
+          await session.retire();
+          session.dispose();
+          player.dispose();
+          await source.events.close();
+        });
+        source.events.add((defaultId: one.id, devices: [one]));
+        player.audio.setCrossfade(enabled: true);
+        await session.playCollection(() async => [a, b, c], selected: a);
+        await player.seek(const Duration(seconds: 10));
+        await session.next();
+        await session.next();
+        expect(devices.first.pending?.track, c);
+        devices.first.events.add(
+          const PlaybackUpdate(failure: PlaybackFailure.output),
+        );
+        if (!keepMixing) player.audio.setCrossfade(enabled: false);
+        source.events.add((defaultId: two.id, devices: [two]));
+        await player.setVolume(.6);
+        if (keepMixing) {
+          expect(devices.last.seeks, [const Duration(seconds: 10)]);
+          expect(devices.last.pending?.track, c);
+          devices.last.advance();
+        } else {
+          expect(devices.last.opened, [c.path]);
+          expect(devices.last.seeks, isEmpty);
+          expect(devices.last.mixing, isFalse);
+        }
+        expect(session.currentIndex, 2);
+        expect(player.snapshot.track, c);
+      },
+    );
+  }
 
   group('mixed handoff', () {
     const c = PlaybackTrack(path: 'other.wav', title: 'C');
-    late _Mixed output;
+    late FakeMixedBackend output;
     late PlaybackController player;
     late PlaybackSession session;
 
     setUp(() {
-      output = _Mixed();
+      output = FakeMixedBackend();
       player = PlaybackController(() async => output);
       player.audio.setCrossfade(enabled: true);
       session = PlaybackSession(player);
@@ -210,36 +416,4 @@ void main() {
       expect(output.pending?.entryId, first.entryId);
     });
   });
-}
-
-class _Mixed extends _Prepared implements MixedPlaybackBackend {
-  @override
-  bool get mixing => true;
-  @override
-  bool get canTransition => true;
-}
-
-class _Prepared extends FakePlaybackBackend implements PreparedPlaybackBackend {
-  PlaybackSuccessor? pending;
-  void advance({Duration position = Duration.zero}) {
-    final next = pending!;
-    pending = null;
-    events.add(
-      PlaybackUpdate(
-        advanced: next,
-        position: position,
-        seekable: true,
-        playing: true,
-        duration: const Duration(minutes: 3),
-      ),
-    );
-  }
-
-  @override
-  Future<void> prepare(
-    PlaybackSuccessor? successor, {
-    SuccessorLookup? following,
-  }) async {
-    pending = successor;
-  }
 }

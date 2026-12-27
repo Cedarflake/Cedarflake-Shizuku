@@ -57,6 +57,7 @@ final class MpvMixStream {
   Timer? _delivery;
   bool _ended = false;
   int? _blending;
+  int? _overlapEnd = 0;
   int _origin = 0;
   int _clock = 0;
   int _fed = 0;
@@ -64,6 +65,8 @@ final class MpvMixStream {
 
   bool get ready => !_closed && _opening == null && _source != null;
   bool get canTransition => ready && (!_finished || _pending.isNotEmpty);
+  bool get transitioning =>
+      _pending.isNotEmpty || _overlapEnd == null || _clock < _overlapEnd!;
   Duration get position => mixTime(math.max(0, _clock - _origin));
 
   MixOptions get _mixOptions => (
@@ -159,6 +162,7 @@ final class MpvMixStream {
       _pending.clear();
     }
     _blending = null;
+    _overlapEnd = 0;
     try {
       await (_opening = _replace(revision, offset));
     } finally {
@@ -260,6 +264,13 @@ final class MpvMixStream {
   bool _acceptMarker(MixMarker marker) {
     if (marker.blending != null && marker.blending != _requestId) return false;
     _blending = marker.blending;
+    // At equal gain the displayed song changes, but the tail is still audible.
+    // Keep a paused mix intact until the output clock passes the last block.
+    if (marker.overlapping) {
+      _overlapEnd = null;
+    } else {
+      _overlapEnd ??= marker.frame;
+    }
     if (marker.token != _rendered) {
       final entry = _next;
       if (marker.token != _requestId || entry == null) return false;

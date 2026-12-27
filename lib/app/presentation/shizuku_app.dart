@@ -77,52 +77,66 @@ class ShizukuApp extends StatelessWidget {
         }),
   );
 
-  Widget _buildApp(BuildContext context, ThemeMode mode) => MaterialApp(
-    navigatorKey: navigatorKey,
-    debugShowCheckedModeBanner: false,
-    scrollBehavior: const ShizukuScrollBehavior(),
-    onGenerateTitle: (context) => AppLocalizations.of(context).appName,
-    locale: locale?.value,
-    supportedLocales: AppLocalizations.supportedLocales,
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    theme: shizukuTheme(
-      Brightness.light,
-      seedColor: accentColor?.value,
+  Widget _buildApp(BuildContext context, ThemeMode mode) {
+    final appearance = AppearanceScope.of(context);
+    final reduced = appearance?.reduceMotion ?? false;
+    return MaterialApp(
+      navigatorKey: navigatorKey,
+      debugShowCheckedModeBanner: false,
+      scrollBehavior: const ShizukuScrollBehavior(),
+      onGenerateTitle: (context) => AppLocalizations.of(context).appName,
       locale: locale?.value,
-      fontFamily: AppearanceScope.of(context)?.fontFamily,
-    ),
-    darkTheme: shizukuTheme(
-      Brightness.dark,
-      seedColor: accentColor?.value,
-      locale: locale?.value,
-      fontFamily: AppearanceScope.of(context)?.fontFamily,
-    ),
-    themeMode: mode,
-    builder: (context, child) => WaveSyncScope(
-      notifier: waveSync,
-      child: ExplorerActions(
-        open: explorer,
-        trackPath: (id) => library?.trackById(id)?.path,
-        child: SongInformation(
-          readFile: readSongFile,
-          library: library,
-          onEdited: (edited) => refreshEditedTracks(library!, session, edited),
-          child: InputFocusPolicy(child: child!),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      theme: shizukuTheme(
+        Brightness.light,
+        seedColor: accentColor?.value,
+        accent: appearance?.accent,
+        locale: locale?.value,
+        fontFamily: appearance?.fontFamily,
+      ),
+      darkTheme: shizukuTheme(
+        Brightness.dark,
+        seedColor: accentColor?.value,
+        accent: appearance?.accent,
+        locale: locale?.value,
+        fontFamily: appearance?.fontFamily,
+      ),
+      themeMode: mode,
+      themeAnimationDuration: reduced ? Duration.zero : kThemeAnimationDuration,
+      builder: (context, child) => MediaQuery(
+        data: reduced
+            ? MediaQuery.of(context)
+                  .copyWith(reduceMotion: true, disableAnimations: true)
+            : MediaQuery.of(context),
+        child: WaveSyncScope(
+          notifier: waveSync,
+          child: ExplorerActions(
+            open: explorer,
+            trackPath: (id) => library?.trackById(id)?.path,
+            child: SongInformation(
+              readFile: readSongFile,
+              library: library,
+              onEdited: (edited) =>
+                  refreshEditedTracks(library!, session, edited),
+              child: InputFocusPolicy(child: child!),
+            ),
+          ),
         ),
       ),
-    ),
-    home: _ApplicationShell(
-      window: window,
-      nativeRegions: nativeRegions,
-      library: library,
-      createBrowser: createBrowser,
-      selectFolder: selectFolder,
-      session: session,
-      listening: listening,
-      tempo: tempo,
-      theme: theme,
-    ),
-  );
+      home: _ApplicationShell(
+        window: window,
+        nativeRegions: nativeRegions,
+        library: library,
+        createBrowser: createBrowser,
+        selectFolder: selectFolder,
+        session: session,
+        listening: listening,
+        tempo: tempo,
+        theme: theme,
+      ),
+    );
+  }
 }
 
 class _ApplicationShell extends StatelessWidget {
@@ -185,6 +199,7 @@ class _ApplicationShell extends StatelessWidget {
       Widget? footer,
       Widget? supportingPanel,
       VoidCallback? onCloseSupportingPanel,
+      VoidCallback? openNowPlaying,
     ) => AppBrowser(
       library: library!,
       playingSong: switch (session?.playback.snapshot.track) {
@@ -197,6 +212,7 @@ class _ApplicationShell extends StatelessWidget {
       footer: footer,
       supportingPanel: supportingPanel,
       onCloseSupportingPanel: onCloseSupportingPanel,
+      openNowPlaying: openNowPlaying,
       nativeRegions: nativeRegions,
       playCollection: session == null
           ? null
@@ -205,6 +221,7 @@ class _ApplicationShell extends StatelessWidget {
               selected: libraryPlaybackTrack(selection.selected),
               shuffle: selection.shuffle,
               origin: selection.origin,
+              source: selection.source,
             ),
       session: session,
       enqueue: session == null
@@ -218,7 +235,7 @@ class _ApplicationShell extends StatelessWidget {
             ),
     );
     return session == null
-        ? page(null, null, null)
+        ? page(null, null, null, null)
         : PlaybackWorkspace(
             session: session!,
             addToPlaylist: (context, tracks) =>
@@ -236,10 +253,12 @@ class _ApplicationShell extends StatelessWidget {
             ),
             listening: listening,
             tempo: tempo,
-            browserBuilder: (footer, panel, closePanel) => ListenableBuilder(
-              listenable: session!,
-              builder: (context, _) => page(footer, panel, closePanel),
-            ),
+            browserBuilder: (footer, panel, closePanel, openPlayer) =>
+                ListenableBuilder(
+                  listenable: session!,
+                  builder: (context, _) =>
+                      page(footer, panel, closePanel, openPlayer),
+                ),
             nativeRegions: nativeRegions,
           );
   }

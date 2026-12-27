@@ -77,6 +77,10 @@ The published component filters width and public expansion progress into a monot
 range, with no configuration to retain the spring's settling motion. Its new read-only
 `spatialAnimation` exposes the same controller for geometry; opacity and destination reveals
 keep the bounded progress. The original input, focus and modal retirement remain unchanged.
+Selection uses each destination's existing controller. The rail-wide indicator style would
+also recolor a departing item when the selection changes. Resolve the fill, foreground and
+shape per destination, including during reversal. Keep the full indicator footprint for ink
+responses while its painted width changes. A zero selection duration settles active transitions.
 [Upstream provenance and patch scope](../../third_party/material_navigation/UPSTREAM.md)
 identify the unchanged MIT source and the condition for restoring the hosted dependency.
 
@@ -160,6 +164,27 @@ The current `window_manager` major version uses `nativeapi`; its locked native a
 runtime behavior require an actual Windows build and interaction check. Windows 10 compatibility
 and clean-machine distribution still require R9 qualification.
 
+## Windows overlay accessibility
+
+Keep the SDK accessibility bridge active. An [OverlayPortal](https://api.flutter.dev/flutter/widgets/OverlayPortal-class.html)
+paints in an overlay but participates in traversal at its anchor. Merging a menu
+and its button tooltip can discard a portal identifier. Give competing portals
+separate [traversal boundaries](../../lib/app/presentation/overlay_semantics.dart).
+Keep the trigger named and focusable when its tooltip yields to an open menu.
+Do not wrap a row's independent actions in the row's own tooltip.
+
+During a rail transition, retire the departing pane from traversal when it stops
+accepting input. Removing pointer actions alone can regroup a song and its controls
+under a temporary node. Expose the incoming pane when navigation commits, even if
+the fade reaches zero opacity on that frame. Keep the rail and player available.
+
+The [Windows bridge](https://github.com/flutter/flutter/blob/3.50.3/engine/src/flutter/shell/platform/common/accessibility_bridge.cc#L50-L119)
+detaches moved subtrees before attaching the new descendants. An invalid update
+can outlive the offending frame. Preserve the native Material controls and
+verify both incremental updates and the [tree Windows can read](../development/verification.md#windows-accessibility).
+Reconsider local boundaries when the pinned SDK handles simultaneous portals
+and their removal through the same checks.
+
 ## Validation and replacement
 
 Formatting, analysis, controller/widget checks, Windows shell interaction and Release launch/close
@@ -198,11 +223,16 @@ Rail destinations fade through the panel surface. Change the active destination 
 the fade boundary so only one page can handle shortcuts or own the browser. Keep the
 player, navigation and window controls outside the transition.
 
-Library and Favorites keep one [tab controller](https://pub.dev/documentation/material_ui/latest/material_ui/TabBar-class.html)
-across changes of section. TabBarView moves peer content together. Only the active section
-queries the catalog. The departing view retains its rows with a separate scroll position
-until it leaves the viewport. Selection belongs to the current section. Crossfade
-the selection toolbar independently of the rows.
+Library uses the [Material tab bar](https://pub.dev/documentation/material_ui/1.14.0/material_ui/TabBar-class.html)
+for selection and keyboard navigation. Keep the tab controller with the strip so
+a change in motion preferences retires its listeners without resetting the list.
+Both Library and Favorites use a clipped
+pair of [SlideTransition](https://api.flutter.dev/flutter/widgets/SlideTransition-class.html)
+panes. A horizontal page viewport can respond to a descendant's
+[ensureVisible](https://api.flutter.dev/flutter/widgets/Scrollable/ensureVisible.html)
+request and expose a different tab from the active catalog query. Only the current
+pane accepts input, focus, semantics and cover flights. A reversal continues from
+the displayed positions. Retire the departing pane when the transition ends.
 
 For albums, artists, genres and folder levels within Library or search, keep the
 heading in place. [Slide](https://api.flutter.dev/flutter/widgets/SlideTransition-class.html)
@@ -213,12 +243,25 @@ per section. While results are pending, keep the visible rows inert.
 Home keeps one scroll view per section below the pinned resume card and headings.
 As the content narrows, the active pane expands and its neighbor slides out of view.
 The same panes move horizontally between compact tabs. Only visible destinations
-participate in input, focus and shared cover flights. The album grid uses the width
-allocated by its viewport. [SliverAnimatedGrid](https://api.flutter.dev/flutter/widgets/SliverAnimatedGrid-class.html)
-animates insertions and removals. A [SliverGridLayout](https://api.flutter.dev/flutter/rendering/SliverGridLayout-class.html)
-interpolates existing albums between column counts, keeping their hit areas with
-the moving tiles and limiting layout to the viewport and cache. Reduced motion
-uses the destination geometry immediately.
+participate in input, focus and shared cover flights.
+
+Recently played uses the same prototype row and lazy list as other song lists.
+On promotion, [remap mounted rows by song ID](https://api.flutter.dev/flutter/widgets/SliverChildBuilderDelegate/findChildIndexCallback.html)
+and translate their hit regions with the painted rows. Limit motion to the visible
+prefix and its cache. Reuse a single row per song so menus, selection and accessible
+actions remain attached to the same track.
+
+For shaped controls, `ShapeHitRegion` filters pointer input before the original
+control handles it. Use the control's own shape or, for a tab strip with shared
+input handling, the [painted decorations](https://api.flutter.dev/flutter/painting/BoxDecoration/hitTest.html).
+The native widget retains gesture recognition, keyboard focus and semantics.
+
+Each collection grid chooses a column count from its own viewport, artwork and actions.
+Flutter's fixed-count delegate lays out settled rows. During a column change, a shared
+[SliverGridLayout](https://api.flutter.dev/flutter/rendering/SliverGridLayout-class.html)
+moves the hit areas with the tiles and limits layout to the viewport and cache.
+Keep the relative scroll position across reflow. Reduced motion uses the destination
+geometry immediately.
 
 A [local Navigator](https://docs.flutter.dev/cookbook/effects/nested-nav) limits the
 [container transform](https://m3.material.io/styles/motion/transitions/transition-patterns)
@@ -228,9 +271,28 @@ and let Hero move the cover independently. Both endpoints remain on screen, so u
 [emphasized easing](https://m3.material.io/styles/motion/easing-and-duration/applying-easing-duration)
 in each direction. Opening takes 500 ms and collapsing takes 300 ms. Match the visibility
 of the grid and details to the container bounds to keep text clear of the moving edge.
-Album and playlist details share a [pinned header](https://api.flutter.dev/flutter/widgets/SliverPersistentHeader-class.html).
-The expanded artwork is the destination of the opening flight. The scroll position drives
-the header and cover sizes together. Keep the collapsed height clear when locating a track.
+Playlist details use a [pinned header](https://api.flutter.dev/flutter/widgets/SliverPersistentHeader-class.html).
+The scroll position drives the header and cassette sizes together. Keep the collapsed height clear
+when locating a track. Album details retain the record while the track pane scrolls.
+LibraryBrowser projects the shelf and track IDs under the same catalog revision and sort.
+A filtered shelf belongs to its search. PersonalLists resolves personal albums by catalog key.
+The view owns the turn animation and decorative grooves, cassette reels and genre prints.
+The sleeve and disc label share a decoded cover. Keep rotation inside the
+[Hero](https://api.flutter.dev/flutter/widgets/Hero-class.html) so its bounds remain
+axis-aligned during the flight. Use the same collection placeholder in the grid, flight
+and sleeve so a missing or undecodable cover retains its proportions at both handoffs.
+Read the live sleeve tilt during flight. The cassette carries its resolved face, lift
+and reel phase with it. In Favorites, the panel width and playback controls share
+one expansion value. Keep the angle of the arrow and artwork on a separate hover
+and focus animation so reversing either interaction preserves the current pose.
+
+Use [AnimatedSwitcher](https://api.flutter.dev/flutter/widgets/AnimatedSwitcher/switchOutCurve.html)
+for track text. Interrupting a partial fade reverses its entrance, which can leave
+all cover layers translucent. Album and player artwork therefore keep an opaque
+base under one [FadeTransition](https://api.flutter.dev/flutter/widgets/FadeTransition-class.html).
+A reversal uses the same two images. A third request settles the blend toward the
+nearer endpoint while retaining only the newest pending frame. Reduced motion
+shows the latest available image immediately.
 
 Keep a single [Dialog](https://api.flutter.dev/flutter/material/Dialog-class.html) surface
 across song information and tag editing. Dialog inset animation follows system insets.

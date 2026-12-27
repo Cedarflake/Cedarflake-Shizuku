@@ -83,3 +83,40 @@ class FakePlaybackBackend implements PlaybackBackend {
     await events.close();
   }
 }
+
+class FakeMixedBackend extends FakePreparedBackend
+    implements MixedPlaybackBackend {
+  @override
+  bool get mixing => configurations.firstOrNull?.crossfade.enabled ?? false;
+  @override
+  bool get canTransition => mixing;
+  @override
+  bool transitioning = false;
+}
+
+class FakePreparedBackend extends FakePlaybackBackend
+    implements PreparedPlaybackBackend {
+  PlaybackSuccessor? pending;
+  void advance({Duration position = Duration.zero}) {
+    final next = pending!;
+    pending = null;
+    events.add(
+      PlaybackUpdate(
+        advanced: next,
+        position: position,
+        seekable: true,
+        playing: true,
+        duration: const Duration(minutes: 3),
+      ),
+    );
+  }
+
+  @override
+  Future<void> prepare(
+    PlaybackSuccessor? successor, {
+    SuccessorLookup? following,
+    bool defer = false,
+  }) async {
+    pending = defer ? null : successor;
+  }
+}

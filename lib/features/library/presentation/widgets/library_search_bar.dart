@@ -7,7 +7,7 @@ import '../../../../app/presentation/trailing_menu_anchor.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../application/browsing/library_browser.dart';
 import '../../domain/library_browse.dart';
-import 'collection_header.dart';
+import '../library_labels.dart';
 
 const _searchEndPadding = 4.0;
 
@@ -156,53 +156,50 @@ class _SearchMenu extends StatelessWidget {
       );
     }
 
-    return TrailingMenuAnchor(
-      gap: 6,
-      endPadding: _searchEndPadding,
-      reservedPadding: const EdgeInsets.all(16),
-      semanticLabel: s.filterSearch,
-      menuChildren: [
-        for (final type in LibrarySection.values)
+    return SizedBox.square(
+      dimension: 40,
+      child: TrailingMenuAnchor(
+        gap: 6,
+        endPadding: _searchEndPadding,
+        reservedPadding: const EdgeInsets.all(16),
+        semanticLabel: s.filterSearch,
+        menuChildren: [
+          for (final type in LibrarySection.values)
+            choice(
+              'search-${type.name}',
+              sectionName(s, type),
+              switch (type) {
+                LibrarySection.songs => Symbols.music_note_rounded,
+                LibrarySection.albums => Symbols.album_rounded,
+                LibrarySection.artists => Symbols.artist_rounded,
+                LibrarySection.genres => Symbols.piano_rounded,
+                LibrarySection.folders => Symbols.folder_rounded,
+              },
+              type == browser.searchType,
+              () => browser.filterSearch(type: type),
+            ),
+          const Divider(height: 1),
           choice(
-            'search-${type.name}',
-            sectionName(s, type),
-            switch (type) {
-              LibrarySection.songs => Symbols.music_note_rounded,
-              LibrarySection.albums => Symbols.album_rounded,
-              LibrarySection.artists => Symbols.artist_rounded,
-              LibrarySection.genres => Symbols.piano_rounded,
-              LibrarySection.folders => Symbols.folder_rounded,
-            },
-            type == browser.searchType,
-            () => browser.filterSearch(type: type),
+            'search-current',
+            s.searchHere,
+            Symbols.my_location_rounded,
+            local,
+            () => browser.filterSearch(currentOnly: true),
           ),
-        const Divider(height: 1),
-        choice(
-          'search-current',
-          s.searchHere,
-          Symbols.my_location_rounded,
-          local,
-          () => browser.filterSearch(currentOnly: true),
-        ),
-        choice(
-          'search-all',
-          s.searchLibrary,
-          Symbols.library_music_rounded,
-          !local,
-          () => browser.filterSearch(currentOnly: false),
-        ),
-      ],
-      builder: (context, menu, _) => SizedBox.square(
-        dimension: 40,
-        child: IconButton(
-          key: const ValueKey('library-search-menu'),
-          tooltip: s.scopedResults(
-            selected,
-            scope == null ? s.searchLibrary : groupName(s, scope),
+          choice(
+            'search-all',
+            s.searchLibrary,
+            Symbols.library_music_rounded,
+            !local,
+            () => browser.filterSearch(currentOnly: false),
           ),
-          onPressed: () => menu.isOpen ? menu.close() : menu.open(),
-          icon: const Icon(Symbols.arrow_drop_down_rounded),
+        ],
+        buttonKey: const ValueKey('library-search-menu'),
+        tooltip: s.scopedResults(
+          selected,
+          scope == null ? s.searchLibrary : groupName(s, scope),
         ),
+        icon: const Icon(Symbols.arrow_drop_down_rounded),
       ),
     );
   }

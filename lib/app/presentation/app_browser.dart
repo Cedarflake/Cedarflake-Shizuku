@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../features/library/application/library_controller.dart';
 import '../../features/library/application/browsing/library_browser.dart';
 import '../../features/library/domain/library_browse.dart';
+import '../../features/library/presentation/motion/browse_motion.dart';
 import '../../features/library/presentation/motion/collection_route.dart';
 import '../../features/library/presentation/pages/favorites_page.dart';
 import '../../features/library/presentation/pages/home_page.dart';
@@ -35,6 +36,7 @@ class AppBrowser extends StatefulWidget {
     this.enqueue,
     this.supportingPanel,
     this.onCloseSupportingPanel,
+    this.openNowPlaying,
     this.footer,
     this.theme,
     this.nativeRegions = true,
@@ -50,6 +52,7 @@ class AppBrowser extends StatefulWidget {
   final Widget? footer;
   final Widget? supportingPanel;
   final VoidCallback? onCloseSupportingPanel;
+  final VoidCallback? openNowPlaying;
   final PlaybackSession? session;
   final EnqueueSongs? enqueue;
   final bool nativeRegions;
@@ -260,13 +263,19 @@ class _AppBrowserState extends State<AppBrowser>
                               ),
                               child: ValueListenableBuilder(
                                 valueListenable: _leaving,
+                                // IgnorePointer alone can regroup a row into new
+                                // semantics nodes just before its page goes away.
                                 builder: (context, leaving, child) =>
-                                    IgnorePointer(
-                                      ignoring: leaving,
-                                      child: child,
+                                    ExcludeSemantics(
+                                      excluding: leaving,
+                                      child: IgnorePointer(
+                                        ignoring: leaving,
+                                        child: child,
+                                      ),
                                     ),
                                 child: FadeTransition(
                                   opacity: _opacity,
+                                  alwaysIncludeSemantics: true,
                                   child: Stack(
                                     fit: StackFit.expand,
                                     children: [
@@ -311,7 +320,7 @@ class _AppBrowserState extends State<AppBrowser>
   Widget _contents() => SongActions(
     library: widget.library,
     current: widget.playingSong,
-    playback: widget.session?.playback,
+    session: widget.session,
     play: widget.playCollection,
     enqueue: widget.enqueue,
     addToPlaylist: choosePlaylist,
@@ -333,24 +342,35 @@ class _AppBrowserState extends State<AppBrowser>
           return const ShizukuLoading();
         }
         final page = switch (destination) {
-          BrowseDestination.home => HomePage(session: widget.session),
-          BrowseDestination.favorites => const FavoritesPage(),
-          BrowseDestination.playlists => const PlaylistPage(),
+          BrowseDestination.home => HomePage(
+            session: widget.session,
+            openNowPlaying: widget.openNowPlaying,
+          ),
+          BrowseDestination.favorites => FavoritesPage(onGenre: _browser.open),
+          BrowseDestination.playlists => PlaylistPage(session: widget.session),
           _ => throw StateError('Expected a personal page'),
         };
-        return Stack(
+        final linked = !_browser.searching ? _browser.current?.key : null;
+        final showLibrary = _browser.searching || linked != null;
+        final contents = Stack(
           fit: StackFit.expand,
           children: [
             Visibility(
-              visible: !_browser.searching,
+              visible: !showLibrary,
               maintainState: true,
               child: CollectionNavigator(
                 key: ValueKey(destination),
                 page: page,
               ),
             ),
-            if (_browser.searching) library!,
+            if (showLibrary) library!,
           ],
+        );
+        if (destination != BrowseDestination.favorites) return contents;
+        return BrowseTransition(
+          location: linked,
+          depth: linked == null ? 0 : 1,
+          child: contents,
         );
       },
     ),

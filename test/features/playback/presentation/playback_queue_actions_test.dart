@@ -106,8 +106,9 @@ void main() {
           tester.widget<ListTile>(currentRow()).title! as Text;
       Text currentArtist() =>
           tester.widget<ListTile>(currentRow()).subtitle! as Text;
-      TrackArtwork currentArtwork() =>
-          tester.widget<ListTile>(currentRow()).leading! as TrackArtwork;
+      TrackArtwork currentArtwork() => tester.widget<TrackArtwork>(
+        find.descendant(of: currentRow(), matching: find.byType(TrackArtwork)),
+      );
       expect(currentTitle().data, 'First resolved title');
       expect(currentArtist().data, 'First artist');
       expect(currentArtwork().bytes, same(artwork));

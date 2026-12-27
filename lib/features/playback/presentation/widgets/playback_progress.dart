@@ -46,6 +46,7 @@ class _PlaybackProgressState extends State<PlaybackProgress>
     vsync: this,
     animationBehavior: AnimationBehavior.preserve,
   );
+  final _seekFocus = FocusNode();
   final _elapsedSeconds = ValueNotifier(0);
   final _sliderPosition = ValueNotifier(0.0);
   double _windowWidthPx = 0;
@@ -114,7 +115,7 @@ class _PlaybackProgressState extends State<PlaybackProgress>
     final old = oldWidget.state;
     final state = widget.state;
     final changedTrack = old.track != state.track;
-    if (changedTrack || !state.canSeek) {
+    if (changedTrack || !state.canSeek || state.buffering) {
       _drag = null;
       _dragTrack = null;
     }
@@ -180,6 +181,8 @@ class _PlaybackProgressState extends State<PlaybackProgress>
   }
 
   void _startPreview(double value) {
+    // Mini keeps its first Tab stop on the toolbar revealed by the keyboard.
+    if (!widget.compact) _seekFocus.requestFocus();
     setState(() => _dragTrack = widget.state.track);
     _preview(value);
   }
@@ -198,12 +201,21 @@ class _PlaybackProgressState extends State<PlaybackProgress>
       1.0,
       double.infinity,
     );
-    final style = Theme.of(context).textTheme.labelSmall;
+    final style = Theme.of(context).textTheme.labelMedium?.copyWith(
+      fontFeatures: const [FontFeature.tabularFigures()],
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
     const inset = EdgeInsets.only(top: PlaybackSeekTrack.verticalOffset * 2);
-    final total = playbackTime(state.duration);
+    final opening = state.phase == PlaybackPhase.loading;
+    final waiting = opening || (state.buffering && state.canControl);
+    final total = playbackTime(
+      opening && state.duration == Duration.zero
+          ? state.track?.measuredDuration ?? state.duration
+          : state.duration,
+    );
     String timeLabel(double value) {
       final time = playbackTime(Duration(milliseconds: value.round()));
-      return widget.compact ? '$time / $total' : time;
+      return '$time / $total';
     }
 
     String describe(double value) =>
@@ -244,6 +256,19 @@ class _PlaybackProgressState extends State<PlaybackProgress>
                     ? (_) => setState(() => _hovered = false)
                     : null,
                 child: PlaybackSeekTrack(
+                  padding: widget.compact ? EdgeInsets.zero : null,
+                  waitingLabel: !waiting
+                      ? null
+                      : opening
+                      ? strings.loadingTrack
+                      : strings.bufferingTrack,
+                  hoverLabel:
+                      waiting ||
+                          widget.compact ||
+                          !state.canSeek ||
+                          _dragTrack != null
+                      ? null
+                      : (fraction) => timeLabel(fraction * maximum),
                   rate: state.rate,
                   delay: Duration(
                     milliseconds: WaveSyncScope.of(context)?.delayMs ?? 0,
@@ -263,10 +288,10 @@ class _PlaybackProgressState extends State<PlaybackProgress>
                       final value = position.clamp(0.0, maximum);
                       return Slider(
                         key: const ValueKey('playback-seek'),
+                        focusNode: _seekFocus,
                         value: value,
                         max: maximum,
                         label: timeLabel(value),
-                        padding: widget.compact ? EdgeInsets.zero : null,
                         showValueIndicator: !widget.compact
                             ? null
                             : _hovered || _drag != null || _keyFocus
@@ -311,6 +336,7 @@ class _PlaybackProgressState extends State<PlaybackProgress>
   @override
   void dispose() {
     _lifecycle.dispose();
+    _seekFocus.dispose();
     _position.dispose();
     _sliderPosition.dispose();
     _elapsedSeconds.dispose();

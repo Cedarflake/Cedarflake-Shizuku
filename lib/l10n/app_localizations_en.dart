@@ -10,6 +10,45 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get settingsCategories => 'Settings categories';
+
+  @override
+  String get settingsAudioShort => 'Audio';
+
+  @override
+  String get settingsAppearanceAndLyrics => 'Appearance and lyrics';
+
+  @override
+  String get settingsSyncShort => 'Sync';
+
+  @override
+  String get settingsWindowShort => 'Window';
+
+  @override
+  String get settingsGapless => 'Gapless playback';
+
+  @override
+  String get settingsEqualizerOff => 'Off';
+
+  @override
+  String get settingsAccent => 'Accent color';
+
+  @override
+  String get settingsAccentLilac => 'Lilac';
+
+  @override
+  String get settingsAccentRose => 'Rose';
+
+  @override
+  String get settingsAccentSea => 'Turquoise';
+
+  @override
+  String get settingsAccentAmber => 'Amber';
+
+  @override
+  String get settingsReduceMotion => 'Reduce motion';
+
+  @override
   String get appName => 'Shizuku';
 
   @override
@@ -204,6 +243,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get crossfadeDuration => 'Fade duration';
 
   @override
+  String get crossfadePending => 'Takes effect when you pause or change tracks';
+
+  @override
   String get loudnessMode => 'Volume normalization';
 
   @override
@@ -326,10 +368,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get r8EqReset => 'Reset';
-
-  @override
-  String get themeHelp =>
-      'Choose light or dark mode. The accent color follows Windows.';
 
   @override
   String get minimizeWindow => 'Minimize';
@@ -976,6 +1014,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get audioInvalid => 'Can’t read file';
+
+  @override
+  String get waitingForAudioOutput => 'Waiting for an audio output device…';
+
+  @override
+  String get noAudioOutput => 'Check your audio output.';
 
   @override
   String get audioOutputFailed => 'Audio output unavailable';
@@ -1850,4 +1894,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get r7UnpinMini => 'Stop keeping on top';
+
+  @override
+  String get previousAlbum => 'Previous album';
+
+  @override
+  String get nextAlbum => 'Next album';
+
+  @override
+  String get showAlbumGrid => 'Show covers only';
+
+  @override
+  String get showAlbumShelf => 'Show vinyl display';
+
+  @override
+  String get albumTracks => 'Album tracks';
+
+  @override
+  String get savedAlbums => 'Saved albums';
+
+  @override
+  String get favoriteActions => 'Favorite actions';
+
+  @override
+  String get openAlbum => 'View album';
+
+  @override
+  String get openGenre => 'View genre';
+
+  @override
+  String get chooseGenre => 'Choose genre';
 }

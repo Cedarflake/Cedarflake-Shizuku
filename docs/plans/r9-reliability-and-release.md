@@ -10,6 +10,26 @@ prepares a Windows MSI, portable ZIP and an unsigned MSIX test package alongside
 the Ubuntu DEB and Apple silicon DMG. Signing, Store registration and publication are
 separate decisions.
 
+## Windows accessibility qualification
+
+Treat Windows accessibility as a separate reliability check for the player. Keep
+[the native bridge and incremental checks](../development/verification.md#windows-accessibility)
+active on the pinned SDK and during upgrades. A screen can paint correctly while
+Windows still has an outdated child list.
+
+1. With playback active in a large catalog, alternate Songs and Folders. Hover
+   both source controls, dismiss with Escape, descend into mixed and nested
+   folders, and return through the path. Include unavailable sources and long paths.
+2. Repeat with the queue open. Move through sort, search, track menus, settings
+   dialogs and compact playback controls. Check the names and actions that Windows
+   exposes, including newly opened items and the removal of dismissed ones.
+3. On an interactive desktop, repeat with a screen reader running before launch and
+   with one connected during playback. Verify spoken labels, keyboard focus and
+   activation across normal, fullscreen and mini views. Close and reopen paused.
+   A missing action, orphaned update, unresponsive control or process exit blocks
+   qualification. Record the SDK, Windows version and last successful interaction
+   without collecting private media or screen-reader output.
+
 ## Windows update qualification
 
 1. Stage one allowlisted x64 payload. Bind the tag, numeric build, source commit,

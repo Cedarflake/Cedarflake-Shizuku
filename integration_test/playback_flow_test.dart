@@ -321,6 +321,10 @@ void main() {
         player.audio.setRate(1.8);
         await session.playCollection(() async => [a, a, b], selected: a);
         await until(() => player.snapshot.position > Duration.zero);
+        var reportedBuffering = false;
+        player.addListener(() {
+          if (player.snapshot.buffering) reportedBuffering = true;
+        });
         for (final index in [2, 0, 2, 0]) {
           player.audio.setRate(1.8);
           await session.togglePlaying();
@@ -339,6 +343,12 @@ void main() {
         }
         expect(session.snapshot.failedIds, isEmpty);
         expect(player.snapshot.failure, isNull);
+        expect(
+          reportedBuffering,
+          isFalse,
+          reason:
+              'Reopening the mix for a local seek must not hide the seek bar.',
+        );
       } finally {
         await session.retire();
         session.dispose();

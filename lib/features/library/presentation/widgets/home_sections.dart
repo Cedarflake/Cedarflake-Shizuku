@@ -7,6 +7,7 @@ import '../motion/browse_motion.dart';
 class HomeSections extends StatelessWidget {
   const HomeSections({
     required this.paired,
+    this.selectionBar,
     required this.showAdded,
     required this.onTab,
     required this.recent,
@@ -16,6 +17,7 @@ class HomeSections extends StatelessWidget {
   });
 
   final bool paired;
+  final Widget? selectionBar;
   final bool showAdded;
   final ValueChanged<bool> onTab;
   final Widget recent;
@@ -29,43 +31,49 @@ class HomeSections extends StatelessWidget {
     final time = reduced ? Duration.zero : Durations.medium2;
     final headings = Row(
       children: [
-        Expanded(flex: 61, child: _heading(context, s.recentPlayed, false)),
+        Expanded(
+          flex: 58,
+          child: selectionBar ?? _heading(context, s.recentPlayed, false),
+        ),
         const SizedBox(width: 4),
-        Expanded(flex: 39, child: _heading(context, s.recentAdded, true)),
+        Expanded(flex: 42, child: _heading(context, s.recentAdded, true)),
       ],
     );
-    final tabs = DefaultTabController(
-      length: 2,
-      animationDuration: time,
-      initialIndex: showAdded ? 1 : 0,
-      child: Column(
-        children: [
-          Row(
+    final tabs =
+        selectionBar ??
+        DefaultTabController(
+          key: ValueKey(reduced),
+          length: 2,
+          animationDuration: time,
+          initialIndex: showAdded ? 1 : 0,
+          child: Column(
             children: [
-              Expanded(
-                child: TabBar(
-                  tabAlignment: TabAlignment.start,
-                  isScrollable: true,
-                  dividerHeight: 0,
-                  labelPadding: const EdgeInsets.symmetric(horizontal: 10),
-                  splashBorderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TabBar(
+                      tabAlignment: TabAlignment.start,
+                      isScrollable: true,
+                      dividerHeight: 0,
+                      labelPadding: const EdgeInsets.symmetric(horizontal: 10),
+                      splashBorderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(12),
+                      ),
+                      tabs: [
+                        Tab(text: s.recentPlayed),
+                        Tab(text: s.recentAdded),
+                      ],
+                      onTap: (index) => onTab(index == 1),
+                    ),
                   ),
-                  tabs: [
-                    Tab(text: s.recentPlayed),
-                    Tab(text: s.recentAdded),
-                  ],
-                  onTap: (index) => onTab(index == 1),
-                ),
+                  more(showAdded),
+                  const SizedBox(width: 16),
+                ],
               ),
-              more(showAdded),
-              const SizedBox(width: 16),
+              const Divider(height: 1, endIndent: 16),
             ],
           ),
-          const Divider(height: 1, endIndent: 16),
-        ],
-      ),
-    );
+        );
 
     Widget header(Widget child, double offset, bool active) =>
         FractionalTranslation(
@@ -99,7 +107,7 @@ class HomeSections extends StatelessWidget {
             child: LayoutBuilder(
               builder: (context, box) {
                 final width = box.maxWidth;
-                final column = (width - 4) * .61;
+                final column = (width - 4) * .58;
                 final left = -width * slide;
                 final recentWidth = width + (column - width) * split;
                 final albumWidth = width - (column + 4) * split;
@@ -160,7 +168,8 @@ class HomeSections extends StatelessWidget {
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 18),
+          style: Theme.of(context).textTheme.titleLarge
+              ?.copyWith(fontSize: 18, fontWeight: FontWeight.w600),
         ),
       ),
       more(added),

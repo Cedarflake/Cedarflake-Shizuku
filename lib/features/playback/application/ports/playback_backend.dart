@@ -18,17 +18,21 @@ typedef PlaybackSuccessor = ({
 /// session's audible cursor or retaining an additional copy of the queue.
 typedef SuccessorLookup = PlaybackSuccessor? Function(PlaybackSuccessor);
 
-/// An opt-in mixed output has a different source clock from native file playback.
-/// The controller opens a new output only when changing those two modes.
+/// The source clock is fixed for this backend's lifetime. Changing the fade
+/// preference updates future envelopes without changing the current clock.
 abstract interface class MixedPlaybackBackend {
   bool get mixing;
   bool get canTransition;
+  bool get transitioning;
 }
 
 abstract interface class PreparedPlaybackBackend {
+  /// [defer] leaves an uncommitted successor for the session to open at EOF.
+  /// A handoff already in progress still owns its original occurrence.
   Future<void> prepare(
     PlaybackSuccessor? successor, {
     SuccessorLookup? following,
+    bool defer = false,
   });
 }
 

@@ -160,10 +160,12 @@ class BrowserGateway implements LibraryGateway {
 }
 
 Future<void> chooseTheme(WidgetTester tester, String label) async {
-  final menu = find.byKey(const ValueKey('theme-mode'));
-  await tester.ensureVisible(menu);
-  await tester.pumpAndSettle();
-  await tester.tap(menu);
+  final appearance = find.byKey(const ValueKey('settings-appearance'));
+  if (appearance.evaluate().isNotEmpty) {
+    await tester.tap(appearance);
+    await tester.pumpAndSettle();
+  }
+  await tester.ensureVisible(find.text(label).last);
   await tester.pumpAndSettle();
   await tester.tap(find.text(label).hitTestable().last);
   await tester.pumpAndSettle();

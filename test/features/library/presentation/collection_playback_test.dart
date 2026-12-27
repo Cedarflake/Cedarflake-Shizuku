@@ -1,15 +1,107 @@
+import 'dart:async';
+
+import 'package:cedarflake_shizuku/app/presentation/explorer_actions.dart';
 import 'package:cedarflake_shizuku/app/presentation/shizuku_app.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
+import 'package:cedarflake_shizuku/features/playback/application/ports/playback_backend.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../support/desktop_semantics_binding.dart';
 import '../../../support/fake_playback_backend.dart';
 import '../../../support/player_fixture.dart';
 
 void main() {
+  DesktopSemanticsBinding();
+
+  testWidgets(
+    'a genre rejects a second start during opening and replays its edited order at EOF',
+    (tester) async {
+      final ready = Completer<void>();
+      final outputs = <FakePlaybackBackend>[];
+      final player = await pumpPlayer(
+        tester,
+        null,
+        catalog: const LibrarySnapshot(
+          tracks: [
+            TrackSummary(
+              id: 1,
+              sourceId: 1,
+              path: 'a.wav',
+              title: 'A',
+              genre: 'Jazz',
+            ),
+            TrackSummary(
+              id: 2,
+              sourceId: 1,
+              path: 'b.wav',
+              title: 'B',
+              genre: 'Jazz',
+            ),
+            TrackSummary(
+              id: 3,
+              sourceId: 1,
+              path: 'c.wav',
+              title: 'C',
+              genre: 'Rock',
+              missing: true,
+            ),
+          ],
+        ),
+        factory: () async {
+          final output = FakePlaybackBackend();
+          if (outputs.isEmpty) output.onOpen = () => ready.future;
+          outputs.add(output);
+          return output;
+        },
+      );
+      final session = tester
+          .widget<ShizukuApp>(find.byType(ShizukuApp))
+          .session!;
+      final play = find.byKey(const ValueKey('collection-play'));
+      final button = find.descendant(
+        of: play,
+        matching: find.byType(FilledButton),
+      );
+      final back = find.byKey(const ValueKey('collection-back'));
+      await tester.tap(find.byKey(const ValueKey('library-genres-tab')));
+      await finishTransitions(tester);
+      await tester.tap(find.text('Rock').hitTestable());
+      await finishTransitions(tester);
+      expect(tester.widget<FilledButton>(button).onPressed, isNull);
+      await tester.tap(back);
+      await finishTransitions(tester);
+      await tester.tap(find.text('Jazz').hitTestable());
+      await finishTransitions(tester);
+      expect(outputs, isEmpty);
+      try {
+        await tester.tap(play);
+        await tester.tap(play);
+        await finishTransitions(tester);
+        expect(tester.widget<FilledButton>(button).onPressed, isNull);
+        expect(outputs, hasLength(1));
+      } finally {
+        ready.complete();
+      }
+      await finishPlayback(tester, player);
+      session.reorder(1, 0);
+      final original = session.snapshot.entries;
+      expect(session.currentIndex, 1);
+      outputs.single.events.add(const PlaybackUpdate(completed: true));
+      await finishTransitions(tester);
+      await tester.tap(play);
+      await finishPlayback(tester, player);
+      expect(session.snapshot.entries, same(original));
+      expect(session.currentIndex, 0);
+      expect(player.snapshot.track?.id, 2);
+      expect(player.snapshot.playWhenReady, isTrue);
+    },
+  );
+
   testWidgets(
     'folder playback, album order and search each build the displayed collection',
     (tester) async {
@@ -83,7 +175,11 @@ void main() {
         await tap(byKey('search-$choice'));
       }
 
-      await tap(byKey('library-folders-tab'));
+      final folders = byKey('library-folders-tab');
+      await tester.tapAt(tester.getTopRight(folders) + const Offset(-3, 6));
+      await finishTransitions(tester);
+      expect(byKey('track-1').hitTestable(), findsOneWidget);
+      await tap(folders);
       await tester.enterText(field, 'iR');
       await finishTransitions(tester);
       await filter('all');
@@ -123,12 +219,38 @@ void main() {
       await finishTransitions(tester);
       expect(tester.getTopLeft(byKey('track-3')), position);
       await tap(byKey('collection-play'));
+      expect(playback.snapshot.playWhenReady, isFalse);
+      expect(ids(), [1, 3, 1, 2, 3, 3]);
+      await tap(byKey('collection-play'));
+      expect(playback.snapshot.playWhenReady, isTrue);
+      expect(session.currentIndex, 1);
+      session.clear();
+      await finishTransitions(tester);
+      await tap(byKey('collection-play'));
       expect(ids(), [1, 2, 3]);
       await tap(byKey('collection-shuffle'));
       expect(ids(), unorderedEquals([1, 2, 3]));
       expect(session.snapshot.shuffle, isTrue);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(subfolders));
+      await finishTransitions(tester);
       await tap(subfolders);
-      await tap(find.text('CD'));
+      final child = find.text('CD').hitTestable();
+      await mouse.moveTo(tester.getCenter(child));
+      await finishTransitions(tester);
+      final open = find.byTooltip(s.openInFileManager).hitTestable();
+      expect(open, findsOneWidget);
+      await mouse.moveTo(tester.getCenter(open));
+      await finishTransitions(tester);
+      expect(
+        tester.getSemantics(open).getSemanticsData().tooltip,
+        s.openInFileManager,
+      );
+      await mouse.moveTo(tester.getCenter(child));
+      await tester.pump();
+      await tester.tap(child);
+      await finishPlayback(tester, playback);
+      await mouse.removePointer();
       expect(subfolders, findsNothing);
       expect(byKey('track-2'), findsOneWidget);
       await tap(byKey('collection-play'));
@@ -138,7 +260,11 @@ void main() {
       await tap(byKey('library-albums-tab'));
       expect(find.text('North'), findsNWidgets(2));
       await tap(find.text('North').first);
-      await tap(byKey('collection-play'));
+      final playAlbum = byKey('collection-play');
+      await tester.tapAt(tester.getTopLeft(playAlbum) + const Offset(2, 2));
+      await finishPlayback(tester, playback);
+      expect(ids(), [2]);
+      await tap(playAlbum);
       expect(ids(), [3, 1]);
       await tap(append);
       expect(ids(), [3, 1, 3, 1]);
@@ -213,6 +339,13 @@ void main() {
       expect(byKey('track-2'), findsOneWidget);
       await tap(byKey('collection-back'));
       await filter('all');
+      expect(find.text('North'), findsNWidgets(2));
+      await tap(find.text('North').first);
+      final first = byKey('track-2').evaluate().isNotEmpty;
+      await tap(byKey('next-album'));
+      expect(byKey('track-2'), first ? findsNothing : findsOneWidget);
+      expect(ids(), [1, 2]);
+      await tap(byKey('collection-back'));
       expect(find.text('North'), findsNWidgets(2));
       await filter('songs');
       expect(byKey('track-3'), findsNothing);

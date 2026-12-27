@@ -32,31 +32,33 @@ components and verify the actual window against the reference at each affected d
   scanning and recovery.
   Rescan and Remove live in the trailing overflow menu
   with Material icons, without a separate action row. Scan progress, Stop and the terminal
-  result appear in an application notification centered above the playback bar, independent of the active tab.
+  result use the shared application notification position, independent of the active tab.
   Remove unregisters the folder. Keep songs with another library source and preserve files on disk.
   The File Explorer action opens a source or subfolder directly. On a song or queue row
   it selects the audio file in its containing directory.
   Import remains the rail action.
   Use a single Library header row with Songs, Albums, Artists, Genres and Folders on the left and
-  the active count and sort menu on the right. Add a navigation and playback row inside
-  albums, artists, genres and folders. Omit a separate Library heading and subtitle.
+  the active count and sort menu on the right. Artist, genre and folder details add a
+  navigation and playback row. On an album, the record carries Play all and Shuffle
+  and the track list has its own Back and collection actions.
   Song rows follow the
   [personal library layouts](personal-library.md#song-lists). The complete ordered song list is available
   before scrolling. Build rows and load artwork on demand. During a scan, keep the previous
   list usable and refresh it when the scan completes, stops or fails.
 - The rail has a menu control and a prominent folder-import action below it, followed by a 24dp
-  gap before primary destinations. A collapsed rail displays labels below icons; expanded
-  navigation uses a selection pill fitted to its icon and label. The menu moves beside
-  the brand while the import icon stays anchored. The import button
+  gap before primary destinations. The collapsed rail displays labels below icons.
+  At large text sizes, keep the icons, tooltips and accessible names. Expanded
+  navigation fits the indicator to its icon and label. Each destination keeps its own
+  color and shape as its highlight enters or leaves, including during rapid switches.
+  The menu moves beside the brand while the import icon stays anchored. The import button
   expands to fit its icon and label. At constrained widths, expanded navigation overlays
-  content with a scrim, closes on
-  selection/Escape and restores focus.
-- Settings follows Ame's page composition: a centered content column up to 980dp wide, an icon
-  beside the heading, and grouped rounded Material list cards. Keep the shared content surface
-  across destinations; use `surfaceContainerLow` for setting cards. Hover, focus and activation
-  remain component-owned. Only implemented settings are shown. Theme offers System, Light and Dark
-  through Ame-style compact text-and-arrow menu buttons, with a marked current choice. Selection
-  applies immediately and is retained across restarts; System follows Windows appearance. A rejected save keeps the current appearance and offers Retry in a snackbar.
+  content with a scrim, closes on selection or Escape and restores focus.
+- Settings has a category column beside the scrolling controls. In narrow windows
+  move the categories into a single row above the controls. Keep the selected category
+  while resizing, returning from a subpage or changing the interface language.
+  Choose System, Light or Dark using the three preview buttons. The selected
+  brightness and color take effect immediately and persist across restarts.
+  A rejected save keeps the current appearance and offers Retry in a snackbar.
   Language follows the system by default. Use Simplified Chinese, English or Japanese for
   matching system languages and English if none match. The menu lists each language by
   its own name. A manual choice takes effect immediately, persists across restarts and
@@ -64,12 +66,12 @@ components and verify the actual window against the reference at each affected d
   The player and tray use the same language. Song tags, lyrics, paths and user-created
   names keep their original text. Theme and language changes preserve the current
   browser page and playback session.
-  Keep one scrolling page with five groups in this order. Playback and effects
-  contains crossfade, pitch at different speeds, loudness normalization and the equalizer.
-  Output and sync pairs the output device with its wave calibration. Appearance
-  contains the app theme, language, artwork color, interface font and lyric style. Window and
-  shortcuts groups the close action and global shortcuts. About displays the version
-  and opens the full-window Material license page. Omit groups with no available controls.
+  Playback and effects pairs the equalizer preview with the crossfade switch and
+  groups the duration, pitch and loudness settings below. Appearance and lyrics
+  includes brightness, accent, artwork color, lyric style, font, language and
+  reduced motion. Output and sync pairs the active device with wave calibration.
+  Window and shortcuts also holds version, updates and the full-window license
+  page. Omit categories and actions that are unavailable on this platform.
   Equalizer and Global shortcuts open inside the Settings content area. Their
   back buttons and titles start at the leading edge of the content area and scroll
   with the centered settings controls.
@@ -90,8 +92,10 @@ components and verify the actual window against the reference at each affected d
   Preview temporarily pauses the current song. Leaving resumes it only if playback has
   not been superseded. The correction affects wave motion alone, leaving the seek handle,
   lyrics, track audio and queue on the original clock.
-- Color generation follows Ame: use the Windows DWM colorization color as the Material tonalSpot
-  seed, with a blue fallback. System/Light/Dark controls brightness independently of that seed.
+- Lilac is the default accent. Rose, sea and amber have their own light and dark
+  palettes. The system accent follows the host color independently of brightness.
+  Printed illustrations use a contrasting ink on a colored surface in both modes.
+  Honor system motion preferences even when the app's reduced motion setting is off.
   Use `surfaceDim` for navigation and outer chrome, `surfaceBright` for browsing and supporting
   content, and `surfaceContainer` for the playback bar and menus. Settings cards use
   `surfaceContainerLow`. System color updates retain the active page and playback session.
@@ -99,6 +103,9 @@ components and verify the actual window against the reference at each affected d
   keyboard focus cues remain active.
 - Pointer clicks retain logical focus for return paths without keeping a keyboard focus highlight.
   Keyboard input restores visible focus cues; hovering does not change the input mode.
+  On Library tabs and the record's playback, paging and favorite controls, only the
+  painted shape responds to the pointer. Gaps and transparent corners are inert.
+  Keep tab hover and keyboard feedback inside the animated outline.
 - Vertical browsing, queue and settings views share the lyric view's short mouse-wheel easing.
   Repeated wheel input preserves its distance; reversing or pressing a control interrupts the
   previous motion. Retain native touchpad input, scrollbar dragging and queue reordering.
@@ -122,7 +129,10 @@ components and verify the actual window against the reference at each affected d
   artist block, vertically centered across both lines. Keep it visible as the text truncates.
   The button shares the song list's liked state and does not open or close Now playing.
   The second row places the seek slider across the available width,
-  with elapsed time and duration at its ends. The seek handle's bottom inset matches the first-row
+  with elapsed time and duration at its ends. Hover to preview the time under the pointer.
+  Drag to preview the thumb position and release to seek. Keep a single readout showing
+  the target time and duration. The thumb moves directly to the confirmed position.
+  The seek handle's bottom inset matches the first-row
   controls' top inset. The played segment uses a thin wave that moves only during playback,
   continuously mixing short impulses, elastic movement and sustained flow from the
   current audio. Rhythmic attacks, sustained sound and repeating patterns change the
@@ -148,13 +158,21 @@ components and verify the actual window against the reference at each affected d
   Reduced motion also freezes the wave. The remaining segment and the volume control in the
   regular playback bar use thin straight tracks.
   On track replacement, retain the existing cover and theme while new artwork loads, then
-  transition directly to the new image and colors. Track text cross-fades; transport keeps its
-  button surface during loading. Confirmed missing artwork uses the generic cover and application
-  scheme. Rapid selections cannot restore a superseded track's artwork or color.
+  transition directly to the new image and colors. Keep a complete cover visible even when a new
+  selection interrupts the transition. Track text cross-fades. Loading and buffering keep the
+  height of the bar and the positions of the transport and seek controls unchanged.
+  While opening a song or waiting for playback to recover, replace the wave and handle with
+  one indeterminate indicator on the same track. Keep the regular player's time labels.
+  Seeking within local audio goes straight to the new position, including with crossfade.
+  The waiting track has no seek action, hover preview or keyboard adjustment. Discard interrupted drag previews
+  and resume at the reported position. Use a stationary indicator for reduced motion.
+  Confirmed missing artwork uses the generic cover and application scheme. Rapid selections
+  cannot restore a superseded track's artwork or color.
   The progress handle advances smoothly between playback-clock updates. Pause and buffering stop
   prediction; dragging, seeking and track changes take priority immediately. Predictions are bounded
   when the clock stops updating, and reduced motion uses reported positions directly.
-  Slider input, focus, semantics and drag value indicators remain component-owned. At narrow widths
+  Clicking the regular seek bar gives it focus for the next arrow key. The slider
+  owns input, semantics and drag feedback. At narrow widths
   or increased text scale, the volume button opens a compact anchored panel above it with a volume
   icon, horizontal slider and numeric value. It has no modal scrim or confirmation action. Outside
   clicks and Escape dismiss it; keyboard dismissal restores focus to the volume button.
@@ -181,6 +199,11 @@ transition of about 300 ms for manual switches while playing. Never fade a
 paused switch. Durations are elapsed listening time, including at non-default
 rates. Limit each overlap to a quarter of the shorter track's playing time.
 
+Keep the current song audible when changing this preference. If enabling crossfade
+requires a different output path, show the pending change until a pause, a new
+selection or an ordinary track boundary. Preserve gapless album and repeat transitions.
+When mixing, apply the new setting to future transitions and finish any accepted handoff.
+
 Change the displayed track, queue cursor, lyrics and Windows metadata at the
 equal-gain point. Transition artwork and colors together and use the mixed audio
 for the wave. Before that point, Next finishes the handoff without restarting
@@ -191,6 +214,9 @@ A failed preparation leaves the outgoing track intact for normal queue recovery.
 Follow the system output by default. If the chosen output disappears, continue
 through the system default and return when the chosen device reconnects. Keep
 volume and mute global. Recall wave compensation for the actual output.
+A successful switch to another device is silent in the interface. If audio output fails
+and no device is available during recovery, show a waiting notice and remove it on recovery
+or pause. If playback stops, offer Retry at the retained position.
 Loudness normalization defaults to off. Offer track, album and automatic modes.
 Automatic uses album gain for consecutive album playback and track gain for
 shuffle or playback across albums.
@@ -255,7 +281,8 @@ Now playing opens mini or fullscreen in the same window. Artwork, information an
 move into place within the destination frame, respecting reduced motion. Mini keeps the
 wave visible across the available width. Hovering over the track or dragging the thumb
 shows elapsed or preview time and duration above the thumb. Hover or keyboard focus in
-the information area replaces centered track information with controls.
+the information area replaces the centered title and artist with controls.
+The cover tooltip includes the album when available.
 Favorite, shuffle and repeat sit to the left of volume and share their state with the main player.
 Put back and forward 15 seconds outside previous, play/pause and next in the lower row.
 Align the seek buttons with the outer toolbar buttons and use a subtler circular fill
@@ -317,16 +344,22 @@ The edit action follows the [tag editing contract](personal-library.md#tag-editi
 Returning from a single edit refreshes the information dialog. Returning from a batch
 restores keyboard access to the selected rows.
 
-The tab divider spans the content surface. The first tab label aligns with the start of the
-list. Tab state layers round the upper corners and meet the divider at the bottom.
+Use a connected row of five tabs with a distinct selected shape. Drop the
+count, optional icons or labels as necessary to keep every tab reachable.
+Icon-only tabs retain tooltips and accessible names. Tab and song highlights change
+shape and color together without changing the position of the label.
 
-Songs, artists and genres use flat rows on the content surface. Apply hover,
-focus and selection highlights to individual rows. Leave space around artwork and text
-inside album and playlist hit targets. Use a square cover with rounded corners above
-a left-aligned, single-line title on the shared surface. Full grids add the artist or
-folder for albums and the song count for playlists. Home shows titles only and fits two
-to four columns of recently added albums to the available width. Keep Continue listening,
-the section titles and View all fixed while the song list and album grid scroll independently.
+Keep songs in rows. An artist has a monogram, a genre has a patterned poster,
+and a folder has a tabbed sleeve. Symbols come from existing names and tags.
+They have no effect on audio analysis or playback.
+Use square album covers with a single-line title and artist or folder below.
+The Albums tab can display a record beside the grid or the grid on its own.
+Compact windows stack the record above the grid or track list. Open a cover
+to see its tracks. Use the arrows or drag the sleeve to turn to another album
+in the same order. A cancelled drag returns to the same album. Turning again while
+the record is moving continues from its visible position. Back returns to the
+originating view in one step. A record turn leaves playback, the queue and the
+search scope intact.
 
 Library subviews share an optically centered empty-state layout with an icon, title and action guidance.
 
@@ -426,8 +459,9 @@ hover, press, focus, selected and disabled states, and the compact two-row playb
 Align the queue header and divider with the library tab row. Show the title and count in “首”
 on the left. Keep Clear and Close together at the right edge, with Close outermost.
 
-Identify the current entry with its selected row and a rounded three-bar playback indicator
-that moves while playing and freezes while paused or buffering. Reduced motion keeps it static.
+Place the queue position before each cover. On the current entry, replace the number
+with a three-bar indicator and highlight the row. The bars move during playback
+and freeze while paused, buffering or using reduced motion.
 Failed rows show their short status and an inline retry action. Keep the track title in its normal
 text color; apply the status color only to the failure text.
 
@@ -438,8 +472,11 @@ text color; apply the status color only to the failure text.
 | Audio output | 无法输出 | Red, `error` |
 | Playback backend startup | 无法启动 | Red, `error` |
 
-Center the floating Material SnackBar above the visible playback bar, sharing the scan notification
-position. Coalesce consecutive skips into the same notice instead of stacking notifications. A current
+Align all floating Material SnackBars to the left edge of the visible playback bar, 12 dp
+above it and up to 480 dp wide. Use the seek lane in the mini player and the content panel's
+left edge when there is no playback bar. Scans, updates, suggestions and playback messages
+share this placement.
+Coalesce consecutive skips into the same notice instead of stacking notifications. A current
 failure that stops playback takes precedence over earlier skip feedback. The notice offers
 View queue or Retry as appropriate; a new failed retry produces feedback again. Queue rows retain
 failure details and retry after the transient notice closes. Keep aggregate error banners out of
@@ -457,7 +494,8 @@ At adequate widths, show artwork and track information on the left and lyrics on
 Center the artwork and information group vertically and size the artwork to the available space.
 Lyrics use the remaining vertical space rather than a fixed-height viewport. Bound the overall
 content width on large displays to keep the two columns visually connected.
-Group the title, artist and album below the artwork. Keep the title selectable on one line,
+Place the artist and album together below the title. Split the credits across
+lines when they need more width. Keep the title selectable on one line,
 use an ellipsis for overflow and show the full title on hover. Offer Copy only when text
 is selected. Omit Select all from the menu. Keep the keyboard selection shortcuts.
 The title context menu offers file selection in Explorer, individual metadata fields
@@ -494,7 +532,10 @@ Reduced motion keeps the same navigation and focus result without the transition
 ## Lyrics
 
 - Keep the lyric viewport free of scrollbars while retaining wheel, drag and keyboard browsing.
-- Manual line selection shows a compact play-icon/time action at the line's right edge.
+- Scrolling or using the arrow keys reveals a single time and play button fixed
+  to the right of the lyric focus. Only the time changes as lines pass the focus.
+  Reserve its space throughout playback. Pointer hover leaves selection unchanged.
+  Keep the toolbar on one row so returning to the current lyric cannot shift the focus.
   Activating it starts playback from the selected time, even when paused. Clicking the lyric
   text or seeking with the keyboard preserves playback state. All three use the same
   offset-corrected target and restore visible focus.
@@ -509,7 +550,7 @@ Reduced motion keeps the same navigation and focus result without the transition
   the available height, including short windows.
 - Mouse-wheel movement eases between positions. Mouse dragging uses native inertial scrolling;
   touchpad input retains native handling. Both forms keep lyric line clicks available.
-- Wheel, scrollbar dragging and other manual scrolling suspend automatic following. Retain the
+- Wheel, drag and keyboard browsing suspend automatic following. Retain the
   user's position while input is active; restart the inactivity deadline after each manual input.
 - After five seconds without manual interaction, smoothly return to the active playback line and
   resume following. An explicit Return to current lyrics action resumes immediately.

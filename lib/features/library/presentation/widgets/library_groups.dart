@@ -1,4 +1,3 @@
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
@@ -6,18 +5,22 @@ import '../../../../app/presentation/action_menu_button.dart';
 import '../../../../app/presentation/explorer_actions.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/library_browse.dart';
-import 'collection_header.dart';
+import '../library_labels.dart';
 import 'collection_tile.dart';
-import 'library_item_shape.dart';
+import 'library_prints.dart';
 
 class GroupSliver extends StatelessWidget {
   const GroupSliver({
     required this.groups,
     required this.onOpen,
     this.shareCover = false,
+    this.skipAlbum,
+    this.albumAction,
     super.key,
   });
   final bool shareCover;
+  final int? skipAlbum;
+  final Widget Function(LibraryGroup)? albumAction;
   final List<LibraryGroup> groups;
   final void Function(BuildContext, LibraryGroup) onOpen;
 
@@ -34,6 +37,7 @@ class GroupSliver extends StatelessWidget {
           final folder = group.key.directory!;
           return FolderTile(
             key: ValueKey(group.key),
+            index: index,
             group: group,
             onOpen: () => onOpen(context, group),
             actions: ActionMenuButton(
@@ -46,10 +50,13 @@ class GroupSliver extends StatelessWidget {
       );
     }
     if (kind == LibrarySection.albums) {
+      final skip = skipAlbum;
       return CollectionGrid(
-        itemCount: groups.length,
+        preferredSide: skip == null ? null : 174,
+        itemCount: groups.length - (skip == null ? 0 : 1),
         itemBuilder: (context, index) {
-          final group = groups[index];
+          final group =
+              groups[skip != null && index >= skip ? index + 1 : index];
           final folder = group.key.directory!;
           return Tooltip(
             key: ValueKey(group.key),
@@ -57,6 +64,7 @@ class GroupSliver extends StatelessWidget {
             child: CollectionTile.album(
               album: group,
               shareCover: shareCover,
+              trailing: albumAction?.call(group),
               title: groupName(s, group),
               subtitle: group.title == null
                   ? p.basename(folder)
@@ -67,33 +75,6 @@ class GroupSliver extends StatelessWidget {
         },
       );
     }
-    return SliverList.builder(
-      itemCount: groups.length,
-      itemBuilder: (context, index) {
-        final group = groups[index];
-        final name = groupName(s, group);
-        final count = group.count == 0
-            ? null
-            : Text(
-                s.groupCount(group.count),
-                style: Theme.of(context).textTheme.bodySmall,
-              );
-        return Material(
-          key: ValueKey(group.key),
-          type: MaterialType.transparency,
-          child: ListTile(
-            shape: libraryItemShape,
-            onTap: () => onOpen(context, group),
-            leading: Icon(
-              kind == LibrarySection.artists
-                  ? Symbols.artist_rounded
-                  : Symbols.piano_rounded,
-            ),
-            title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-            trailing: count,
-          ),
-        );
-      },
-    );
+    return CategoryGrid(groups: groups, onOpen: onOpen);
   }
 }

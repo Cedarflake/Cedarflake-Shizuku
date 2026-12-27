@@ -1,4 +1,5 @@
 import 'package:cedarflake_shizuku/features/library/application/browsing/library_browser.dart';
+import 'package:cedarflake_shizuku/features/library/domain/library_browse.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
 import 'package:flutter/gestures.dart';
@@ -8,8 +9,11 @@ import 'package:material_navigation/material_navigation.dart' as nav;
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/browser_fixture.dart';
+import '../../support/desktop_semantics_binding.dart';
 
 void main() {
+  DesktopSemanticsBinding();
+
   testWidgets('scaled folders tab stays separate from settings', (
     tester,
   ) async {
@@ -26,7 +30,14 @@ void main() {
 
     expect(find.text('星の航路').hitTestable(), findsOneWidget);
     final folders = find.byKey(const ValueKey('library-folders-tab'));
-    await tester.ensureVisible(folders);
+    for (final section in LibrarySection.values) {
+      final tab = find.byKey(ValueKey('library-${section.name}-tab'));
+      expect(tab.hitTestable(), findsOneWidget);
+      expect(
+        tester.getRect(tab).right,
+        lessThanOrEqualTo(tester.getRect(find.byType(TabBar)).right),
+      );
+    }
     await tester.pumpAndSettle();
     await tester.tap(folders);
     await tester.pumpAndSettle();
@@ -100,6 +111,56 @@ void main() {
     expect(source.hitTestable(), findsNothing);
     expect(find.text('星の航路').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('interrupted rail selection settles when motion is reduced', (
+    tester,
+  ) async {
+    await pumpLibrary(
+      tester,
+      BrowserGateway(browserSnapshot(SourceScanState.complete)),
+    );
+    final items = find.byType(nav.NavigationDestination);
+    Iterable<nav.NavigationDestination> destinations() =>
+        tester.widgetList<nav.NavigationDestination>(items);
+    Future<void> select(BrowseDestination target) async {
+      await tester.tap(find.byKey(ValueKey('${target.name}-destination')));
+      await tester.pump();
+    }
+
+    final title = find.text('星の航路');
+    final accessibleTitle = find.semantics.byLabel(RegExp('星の航路'));
+    expect(accessibleTitle, findsOneWidget);
+    await select(BrowseDestination.home);
+    await tester.pump(const Duration(milliseconds: 48));
+    // The outgoing page still paints, but cannot act on a screen-reader command.
+    expect(title, findsOneWidget);
+    expect(title.hitTestable(), findsNothing);
+    expect(accessibleTitle, findsNothing);
+    final home = destinations().singleWhere((item) => item.selected);
+    expect(home.destinationAnimation.isAnimating, isTrue);
+    await select(BrowseDestination.favorites);
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(home.destinationAnimation.status, AnimationStatus.reverse);
+
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(reduceMotion: true);
+    await tester.pump();
+    void expectSettled(BrowseDestination target) {
+      final selected = destinations().singleWhere((item) => item.selected);
+      expect(selected.icon.key, ValueKey('${target.name}-destination'));
+      for (final item in destinations()) {
+        expect(item.destinationAnimation.value, item.selected ? 1 : 0);
+      }
+    }
+
+    expectSettled(BrowseDestination.favorites);
+    await select(BrowseDestination.library);
+    expectSettled(BrowseDestination.library);
+    await tester.pumpAndSettle();
+    expect(title.hitTestable(), findsOneWidget);
+    expect(accessibleTitle, findsOneWidget);
   });
 
   testWidgets('narrow navigation closes by Escape, selection and scrim', (

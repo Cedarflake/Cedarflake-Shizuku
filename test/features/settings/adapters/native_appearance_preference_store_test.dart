@@ -25,6 +25,8 @@ void main() {
         language: AppLanguage.ja,
         font: InterfaceFont.yahei,
         coverColor: false,
+        accent: AppAccent.sea,
+        reduceMotion: true,
         lyrics: const LyricStyle(
           font: LyricFont.simsun,
           size: 40,
@@ -39,6 +41,8 @@ void main() {
     expect(restored.language, AppLanguage.ja);
     expect(restored.font, InterfaceFont.yahei);
     expect(restored.coverColor, isFalse);
+    expect(restored.accent, AppAccent.sea);
+    expect(restored.reduceMotion, isTrue);
     expect(restored.lyrics.font, LyricFont.simsun);
     expect(restored.lyrics.size, 40);
     expect(restored.lyrics.weight, 800);

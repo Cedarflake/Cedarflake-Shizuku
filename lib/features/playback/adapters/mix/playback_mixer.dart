@@ -24,6 +24,7 @@ typedef MixBlock = ({
   int cursor,
   int length,
   int? blending,
+  bool overlapping,
   Float32List samples,
 });
 
@@ -101,8 +102,11 @@ final class PlaybackMixer {
 
   int _overlap(int incomingLength) {
     final target = _target!;
+    // A manual switch was accepted while fades were enabled. Honor it even
+    // if the switch is turned off before the incoming decoder is ready.
+    final fade = target.manual ? const Crossfade(enabled: true) : _options.fade;
     return mixFrames(
-      _options.fade.overlap(
+      fade.overlap(
         outgoing: mixTime(_current.length),
         incoming: mixTime(incomingLength),
         rate: _options.rate,
@@ -139,20 +143,20 @@ final class PlaybackMixer {
     return limit + lead;
   }
 
-  void _preload() {
+  bool _preload() {
     final target = _target;
-    if (target == null || _fade != null) return;
+    if (target == null || _fade != null) return false;
     if (!target.manual &&
         !_current.ended &&
         (_current.length == 0 ||
             _current.length - _current.cursor >
                 _lookAhead + (mixRate * _options.rate).ceil())) {
-      return;
+      return false;
     }
     try {
       if (_incoming == null && !canPrepareAudio()) {
         _dropCandidate();
-        return;
+        return false;
       }
       final other = _incoming ??= MixInput(
         token: target.token,
@@ -162,25 +166,41 @@ final class PlaybackMixer {
       // A duration tag can outlive the actual audio. Verify enough decoded
       // frames to honour the short-track cap even for a truncated input.
       final declared = other.length == 0 ? _current.length : other.length;
-      final need = _overlap(declared) * Crossfade.minTrackToFadeRatio;
-      other.fill(math.max(need, blockFrames * 2));
+      final need = math.max(
+        _overlap(declared) * Crossfade.minTrackToFadeRatio,
+        blockFrames * 2,
+      );
+      other.fill(need);
+      if (!other.ended && other.available < need) return true;
       if (other.exhausted) _dropCandidate();
     } catch (_) {
       // Leave the outgoing source untouched. The session owns retry and skip.
       _dropCandidate();
     }
+    return false;
   }
 
-  bool _canWait(bool live) => _waiting.canWait(
+  /// Read a bounded batch without advancing either cursor. Only a pending
+  /// seam needs another poll before the output asks for the next block.
+  bool readAhead() {
+    final ahead = _lookAhead;
+    _current.fill(ahead);
+    return _preload() ||
+        (_incoming != null &&
+            _fade == null &&
+            !_current.ended &&
+            _current.available < ahead);
+  }
+
+  bool _canWait(Duration? outputLead) => _waiting.canWait(
     now: _clock.elapsed,
-    live: live,
+    outputLead: outputLead,
     manual: _target!.manual,
     buffered: bufferedFrames,
   );
 
-  MixBlock? pull({required bool live}) {
-    _current.fill(_lookAhead);
-    _preload();
+  MixBlock? pull({required Duration? outputLead}) {
+    readAhead();
     var n = math.min(_current.available, blockFrames);
     final other = _incoming;
     if (other != null && _fade != null) {
@@ -190,11 +210,11 @@ final class PlaybackMixer {
       if (other.exhausted) {
         if (_fade!.crossed) throw const FormatException('Incomplete input');
         _dropCandidate();
-        return pull(live: live);
+        return pull(outputLead: outputLead);
       }
       if (_current.exhausted) {
         _promote();
-        return pull(live: live);
+        return pull(outputLead: outputLead);
       }
       n = math.min(n, other.available);
       if (n == 0) return null;
@@ -208,7 +228,7 @@ final class PlaybackMixer {
               1,
               Crossfade.minTrackToFadeRatio * _overlap(other.length),
             )) {
-      if (_canWait(live)) return null;
+      if (_canWait(outputLead)) return null;
     }
     if (other != null && _fade == null && !_target!.manual) {
       final planned = _overlap(
@@ -222,7 +242,7 @@ final class PlaybackMixer {
           (!other.ended &&
               other.available <
                   math.max(1, Crossfade.minTrackToFadeRatio * planned))) {
-        if (_canWait(live)) return null;
+        if (_canWait(outputLead)) return null;
       }
     }
     if (other != null && _fade == null && other.available > 0) {
@@ -231,7 +251,7 @@ final class PlaybackMixer {
       final remaining = _current.available;
       if (remaining == 0 && _current.ended) {
         _promote();
-        return pull(live: live);
+        return pull(outputLead: outputLead);
       }
       if (!manual && remaining > overlap) {
         n = math.min(n, remaining - overlap);
@@ -270,6 +290,7 @@ final class PlaybackMixer {
       cursor: cursor,
       length: length,
       blending: blending,
+      overlapping: envelope != null,
       samples: samples,
     );
   }
@@ -302,18 +323,26 @@ final class MixWait {
 
   void reset() => _since = null;
 
+  /// A null [outputLead] means preroll or pause. A running sink may have
+  /// no provable lead left, even though its normal buffers are still full.
   bool canWait({
     required Duration now,
-    required bool live,
+    required Duration? outputLead,
     required bool manual,
     required int buffered,
   }) {
+    final live = outputLead != null;
     if (live != _live || (!live && buffered > _buffered)) _since = now;
     _live = live;
     _buffered = buffered;
     final elapsed = now - (_since ??= now);
-    if (!live) return elapsed < MixInput.stallTimeout;
-    return elapsed < Duration(milliseconds: manual ? 60 : 120);
+    if (outputLead == null) return elapsed < MixInput.stallTimeout;
+    if (manual) return elapsed < const Duration(milliseconds: 60);
+    // mpv can pull a burst after a seek. Use that extra time to verify
+    // both tails, leaving the same 60 ms margin as the normal 180 ms queue.
+    return elapsed < const Duration(milliseconds: 120) ||
+        (outputLead > const Duration(milliseconds: 60) &&
+            elapsed < MixInput.stallTimeout);
   }
 }
 

@@ -1,23 +1,30 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'overlay_semantics.dart';
+
 /// Align a dropdown's trailing edge with its trigger without measuring labels.
 class TrailingMenuAnchor extends StatelessWidget {
   const TrailingMenuAnchor({
-    required this.builder,
+    required this.icon,
     required this.menuChildren,
     required this.semanticLabel,
+    this.buttonKey,
+    this.buttonStyle,
+    this.isSelected,
+    this.tooltip,
     this.controller,
     this.childFocusNode,
     this.gap = 0,
     this.endPadding = 0,
     this.reservedPadding,
-    this.style,
-    this.onOpen,
-    this.onClose,
     super.key,
   });
 
-  final MenuAnchorChildBuilder builder;
+  final Widget icon;
+  final Key? buttonKey;
+  final ButtonStyle? buttonStyle;
+  final bool? isSelected;
+  final String? tooltip;
   final List<Widget> menuChildren;
   final MenuController? controller;
   final FocusNode? childFocusNode;
@@ -25,9 +32,6 @@ class TrailingMenuAnchor extends StatelessWidget {
   final double endPadding;
   final EdgeInsetsGeometry? reservedPadding;
   final String semanticLabel;
-  final MenuStyle? style;
-  final VoidCallback? onOpen;
-  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context) {
@@ -38,36 +42,37 @@ class TrailingMenuAnchor extends StatelessWidget {
       textDirection: direction == TextDirection.ltr
           ? TextDirection.rtl
           : TextDirection.ltr,
-      child: MenuAnchor(
-        childFocusNode: childFocusNode,
-        controller: controller,
-        style: (style ?? const MenuStyle()).copyWith(
-          alignment: AlignmentDirectional.bottomStart,
-        ),
-        alignmentOffset: Offset(-endPadding, gap),
-        reservedPadding: reservedPadding,
-        crossAxisUnconstrained: false,
-        semanticLabel: semanticLabel,
-        onOpen: onOpen,
-        onClose: onClose,
-        animated:
-            !MediaQuery.disableAnimationsOf(context) &&
-            !MediaQuery.reduceMotionOf(context),
-        menuChildren: [
-          for (final item in menuChildren)
-            Directionality(textDirection: direction, child: item),
-        ],
-        builder: (_, menu, child) => Directionality(
-          textDirection: direction,
-          // Hovering the trigger again must not give its tooltip the menu's
-          // first Escape. Keep the name available while the hint is hidden.
-          child: MergeSemantics(
-            child: Semantics(
-              tooltip: menu.isOpen ? semanticLabel : null,
-              child: TooltipVisibility(
-                visible: !menu.isOpen && TooltipVisibility.of(context),
-                child: Builder(
-                  builder: (context) => builder(context, menu, child),
+      child: OverlayTraversalBoundary(
+        child: MenuAnchor(
+          childFocusNode: childFocusNode,
+          controller: controller,
+          style: const MenuStyle(alignment: AlignmentDirectional.bottomStart),
+          alignmentOffset: Offset(-endPadding, gap),
+          reservedPadding: reservedPadding,
+          crossAxisUnconstrained: false,
+          semanticLabel: semanticLabel,
+          animated:
+              !MediaQuery.disableAnimationsOf(context) &&
+              !MediaQuery.reduceMotionOf(context),
+          menuChildren: [
+            for (final item in menuChildren)
+              Directionality(textDirection: direction, child: item),
+          ],
+          builder: (_, menu, _) => Directionality(
+            textDirection: direction,
+            // A tooltip and a menu must not merge their overlay traversal parents.
+            // Put the name on the button while its hover hint yields Escape.
+            child: OverlayTraversalBoundary(
+              child: IconButton(
+                key: buttonKey,
+                focusNode: childFocusNode,
+                style: buttonStyle,
+                isSelected: isSelected,
+                tooltip: menu.isOpen ? null : tooltip ?? semanticLabel,
+                onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+                icon: Semantics(
+                  tooltip: menu.isOpen ? semanticLabel : null,
+                  child: icon,
                 ),
               ),
             ),

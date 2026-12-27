@@ -46,7 +46,7 @@ class PlaybackQueuePanel extends StatefulWidget {
 
 class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
   static const _rowShape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.all(Radius.circular(16)),
+    borderRadius: BorderRadius.all(Radius.circular(14)),
   );
 
   static const _rowPadding = EdgeInsets.symmetric(horizontal: 8, vertical: 2);
@@ -62,7 +62,7 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
     required bool failed,
   }) {
     return SizedBox.square(
-      dimension: 40,
+      dimension: failed ? 40 : 24,
       child: Center(
         child: failed
             ? IconButton(
@@ -123,7 +123,8 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
       );
       final panel = Card.filled(
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        color: colors.surfaceBright,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
         clipBehavior: Clip.antiAlias,
         child: Stack(
           fit: StackFit.expand,
@@ -212,6 +213,7 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                             // Measure a single two-line row at the current text scale
                             // so dragging the thumb can skip intervening tracks.
                             prototypeItem: const ListTile(
+                              minTileHeight: 64,
                               contentPadding: _rowPadding,
                               title: Text(' '),
                               subtitle: Text(' '),
@@ -282,20 +284,55 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                                 shape: _rowShape,
                                 clipBehavior: Clip.antiAlias,
                                 child: ListTile(
+                                  minTileHeight: 64,
+                                  horizontalTitleGap: 10,
                                   selected: current,
-                                  selectedTileColor: colors.secondaryContainer,
+                                  selectedTileColor: Color.alphaBlend(
+                                    colors.primary.withValues(alpha: .15),
+                                    colors.surfaceBright,
+                                  ),
                                   textColor: textColor,
-                                  selectedColor:
-                                      textColor ?? colors.onSecondaryContainer,
+                                  selectedColor: textColor ?? colors.primary,
                                   shape: _rowShape,
                                   contentPadding: _rowPadding,
                                   onTap: session.isRetiring
                                       ? null
                                       : () => session.playEntry(entry.id),
-                                  leading: TrackArtwork(
-                                    path: entry.track.artworkPath,
-                                    bytes: details?.artwork,
-                                    size: 40,
+                                  leading: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (current && failure == null)
+                                        _trackStatus(
+                                          context,
+                                          entry,
+                                          failed: false,
+                                        )
+                                      else
+                                        SizedBox(
+                                          width: 24,
+                                          child: Center(
+                                            child: FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              child: Text(
+                                                '${index + 1}',
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .bodySmall
+                                                    ?.copyWith(
+                                                      color: colors
+                                                          .onSurfaceVariant,
+                                                    ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      const SizedBox(width: 6),
+                                      TrackArtwork(
+                                        path: entry.track.artworkPath,
+                                        bytes: details?.artwork,
+                                        size: 40,
+                                      ),
+                                    ],
                                   ),
                                   title: Text(
                                     details?.title ?? entry.track.title,
@@ -322,11 +359,11 @@ class _PlaybackQueuePanelState extends State<PlaybackQueuePanel> {
                                   trailing: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      if (failure != null || current)
+                                      if (failure != null)
                                         _trackStatus(
                                           context,
                                           entry,
-                                          failed: failure != null,
+                                          failed: true,
                                         ),
                                       ActionMenuButton(
                                         key: ValueKey('queue-menu-${entry.id}'),

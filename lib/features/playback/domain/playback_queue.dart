@@ -2,6 +2,11 @@ import 'playback_state.dart';
 
 enum PlaybackRepeatMode { off, all, one }
 
+/// Stable identity of the list that started this queue. Its display name may change.
+extension type const QueueSource(String key) {}
+
+enum CollectionAction { start, pause, resume, replay, opening, unavailable }
+
 enum QueueFailure { load, limit }
 
 class QueueEntry {

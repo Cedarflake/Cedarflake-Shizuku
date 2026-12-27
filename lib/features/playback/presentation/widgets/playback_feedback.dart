@@ -79,6 +79,7 @@ class _PlaybackFeedbackState extends State<PlaybackFeedback> {
     Object? identity;
     String? text;
     var retry = false;
+    var waitingForOutput = false;
     if (!session.isRetiring) {
       if (queue.failure != null) {
         identity = ('collection', queue.failure);
@@ -88,9 +89,17 @@ class _PlaybackFeedbackState extends State<PlaybackFeedback> {
         retry = queue.failure == QueueFailure.load;
       } else if (state.failure != null &&
           !queue.failedIds.contains(queue.currentId)) {
+        final missingOutput = session.playback.missingOutput;
+        // A reconnect must not replace a retry button under the pointer.
         identity = (state.track, state.failure);
-        text = playbackFailureText(strings, state.failure!);
+        text = missingOutput
+            ? strings.noAudioOutput
+            : playbackFailureText(strings, state.failure!);
         retry = true;
+      } else if (session.playback.missingOutput && state.buffering) {
+        identity = (state.track, 'waitingForOutput');
+        text = strings.waitingForAudioOutput;
+        waitingForOutput = true;
       } else if (queue.skippedCount > 0) {
         identity = (queue.lastSkipped, queue.skippedCount, queue.exhausted);
         text = queue.exhausted
@@ -114,10 +123,14 @@ class _PlaybackFeedbackState extends State<PlaybackFeedback> {
     _seen = identity;
     final bar = SnackBar(
       content: Text(text!, maxLines: 2, overflow: TextOverflow.ellipsis),
-      action: SnackBarAction(
-        label: retry ? strings.retry : strings.viewQueue,
-        onPressed: retry ? () => unawaited(session.retry()) : widget.openQueue,
-      ),
+      action: waitingForOutput
+          ? null
+          : SnackBarAction(
+              label: retry ? strings.retry : strings.viewQueue,
+              onPressed: retry
+                  ? () => unawaited(session.retry())
+                  : widget.openQueue,
+            ),
       behavior: SnackBarBehavior.floating,
       persist: false,
       duration: const Duration(seconds: 5),
@@ -130,7 +143,7 @@ class _PlaybackFeedbackState extends State<PlaybackFeedback> {
       handle.closed.then((_) {
         if (!mounted || revision != _revision) return;
         _visible = null;
-        session.dismissNotice();
+        if (!waitingForOutput) session.dismissNotice();
       }),
     );
   }

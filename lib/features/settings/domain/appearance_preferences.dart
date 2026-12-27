@@ -1,6 +1,8 @@
 enum AppLanguage { system, zh, en, ja }
 
-enum InterfaceFont { system, yahei, dengxian }
+enum AppAccent { lilac, rose, sea, amber, system }
+
+enum InterfaceFont { system, yahei, dengxian, simsun }
 
 enum LyricFont { inherit, yahei, dengxian, simsun, kaiti }
 
@@ -40,6 +42,8 @@ typedef AppearancePreferences = ({
   AppLanguage language,
   InterfaceFont font,
   bool coverColor,
+  AppAccent accent,
+  bool reduceMotion,
   LyricStyle lyrics,
 });
 
@@ -47,5 +51,7 @@ const defaultAppearance = (
   language: AppLanguage.system,
   font: InterfaceFont.system,
   coverColor: true,
+  accent: AppAccent.lilac,
+  reduceMotion: false,
   lyrics: LyricStyle(),
 );

@@ -60,10 +60,19 @@ retains ownership for the existing shutdown retry action.
 The [pinned build](../../third_party/mpv_audio_kit/SHIZUKU_PATCH.md#pcm-input-for-transitions)
 provides a live PCM source. Its single input is the application mix. This keeps
 occurrence-aware seeks, replacement and one waveform tap on the same clock. Keep native file playback for the default
-path. With crossfade enabled, use one mpv live PCM entry for the whole session,
+path. When opening with crossfade enabled, use one mpv live PCM entry across tracks,
 including sequential album tracks. This path converts both inputs to stereo float
 at 48 kHz. It shares the player's output device, rate, pitch correction, wave tap,
 EQ and volume. Limit the sum once after EQ, even when EQ is disabled.
+
+Bind ReplayGain and limiting to the actual source until it retires. A preference
+change during direct playback withdraws only an uncommitted, non-continuous
+successor. The next ordinary EOF can open the mixer. Keep any native handoff
+already in progress. A running mixer can set future overlap to zero without
+reopening the current song. Switch paths on a confirmed pause or a new open,
+preserving the latest seek. Buffering and transient pause reports during a seek
+do not establish a safe boundary. Keep both inputs through the final audible
+overlap frame, even after the displayed song changes.
 
 The domain caps the overlap in media frames using the selected rate and both
 durations. The adapter owns one mix worker with at most two untimed local
@@ -77,7 +86,14 @@ further production once the bounded buffer fills.
 
 The mix worker writes directly into the live PCM source. It checks native demand
 before each block, targeting 80 ms at the current rate ahead of mpv's output
-buffer. Neither supply nor a prepared transition waits for a UI frame, a timer
+buffer. While that reserve is full, the worker can drain short decoder reads
+without advancing either source. After a seek, mpv may consume a burst of PCM
+in advance. Only automatic transitions may use this extra preparation time,
+estimated conservatively from submitted frames, elapsed time and the highest
+rate since opening. Leave a reserve for uninterrupted output and shorten the
+overlap if the verified inputs are still too short.
+
+Neither supply nor a prepared transition waits for a UI frame, a timer
 on the UI isolate or a position event. Send the session timestamped markers for
 occurrence, blend and length changes. The session owns approval of successors
 and the player owns the source lifetime.
@@ -116,7 +132,12 @@ for the session to preserve the saved settings.
 
 ## Application-owned playback session
 
-`PlaybackSession` owns queue policy. For automatic transitions it may prepare one successor
+`PlaybackSession` owns queue policy. The library supplies an opaque source key for a
+group and its optional search scope, a playlist ID or a personal list. Persist the
+key separately from the display name. Keep it through queue edits, discard it on
+clear or replacement and leave it unset on older cursors.
+
+For automatic transitions the session may prepare one successor
 on the current backend. The native playlist mirrors only that decision. Edits invalidate the
 occurrence token, including when two entries point to the same file. The adapter confirms
 the incoming token at the native playback restart or the mixed output's crossover.

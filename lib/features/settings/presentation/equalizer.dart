@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/presentation/afterglow.dart';
 import '../../../app/presentation/shizuku_scroll_behavior.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../playback/domain/equalizer.dart';
@@ -121,39 +122,60 @@ class _Editor extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 16,
         children: [
-          Row(
-            children: [
-              Text(
-                quick ? strings.r8Equalizer : strings.r8EqEnable,
-                style: quick
-                    ? theme.textTheme.titleLarge
-                    : theme.textTheme.titleMedium,
-              ),
-              const SizedBox(width: 12),
-              Semantics(
-                label: strings.r8EqEnable,
-                child: Switch(
-                  key: const ValueKey('equalizer-enabled'),
-                  value: profile.enabled,
-                  onChanged: (enabled) =>
-                      change(profile.copyWith(enabled: enabled)),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: SettingsChoiceButton<String>(
-                    buttonKey: const ValueKey('equalizer-preset'),
-                    label: strings.r8EqPreset,
-                    value: profile.selection,
-                    labels: presetLabels(strings, state),
-                    onSelected: (id) =>
-                        onChanged(settings.value.select(device, id)),
+          LayoutBuilder(
+            builder: (context, bounds) {
+              final narrow =
+                  bounds.maxWidth < MediaQuery.textScalerOf(context).scale(350);
+              final enable = Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 12,
+                children: [
+                  Flexible(
+                    child: Text(
+                      quick ? strings.r8Equalizer : strings.r8EqEnable,
+                      style: quick
+                          ? theme.textTheme.titleLarge
+                          : theme.textTheme.titleMedium,
+                    ),
                   ),
-                ),
-              ),
-            ],
+                  Semantics(
+                    label: strings.r8EqEnable,
+                    child: Switch(
+                      key: const ValueKey('equalizer-enabled'),
+                      value: profile.enabled,
+                      onChanged: (enabled) =>
+                          change(profile.copyWith(enabled: enabled)),
+                    ),
+                  ),
+                ],
+              );
+              final presets = SettingsChoiceButton<String>(
+                buttonKey: const ValueKey('equalizer-preset'),
+                label: strings.r8EqPreset,
+                value: profile.selection,
+                labels: presetLabels(strings, state),
+                onSelected: (id) =>
+                    onChanged(settings.value.select(device, id)),
+              );
+              if (narrow) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [enable, presets],
+                );
+              }
+              return Row(
+                spacing: 8,
+                children: [
+                  enable,
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: presets,
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
           EqualizerBands(
             height: bandHeight,
@@ -186,6 +208,11 @@ class _Editor extends StatelessWidget {
         ],
       );
       if (sourceRate == null) return editor;
+      final dark = theme.brightness == Brightness.dark;
+      final paper = dark ? const Color(0xff1d3634) : const Color(0xffcef3e8);
+      final accent = dark
+          ? AfterglowTone.sea.surface(context)
+          : const Color(0xff0c5146);
       const padding = EdgeInsets.symmetric(horizontal: 20, vertical: 8);
       final titleStyle = theme.textTheme.bodyLarge?.copyWith(
         fontWeight: FontWeight.w600,
@@ -194,13 +221,35 @@ class _Editor extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 28,
         children: [
-          Card.filled(
-            margin: EdgeInsets.zero,
-            color: theme.colorScheme.surfaceContainerLow,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
+          Theme(
+            data: theme.copyWith(
+              colorScheme: theme.colorScheme.copyWith(
+                primary: accent,
+                onPrimary: paper,
+                secondaryContainer: Color.lerp(paper, accent, .18),
+                onSecondaryContainer: accent,
+              ),
+              sliderTheme: theme.sliderTheme.copyWith(thumbColor: accent),
             ),
-            child: Padding(padding: const EdgeInsets.all(20), child: editor),
+            child: Card.filled(
+              margin: EdgeInsets.zero,
+              color: paper,
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(26),
+                  topRight: Radius.circular(26),
+                  bottomLeft: Radius.circular(26),
+                  bottomRight: Radius.circular(12),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 16,
+                ),
+                child: editor,
+              ),
+            ),
           ),
           SettingsSection(
             title: strings.r8EqAdvanced,
@@ -228,29 +277,44 @@ class _Editor extends StatelessWidget {
                   horizontal: 20,
                   vertical: 16,
                 ),
-                child: Row(
-                  children: [
-                    const Icon(Symbols.volume_up_rounded),
-                    const SizedBox(width: 20),
-                    Text(strings.r8EqPreamp, style: titleStyle),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: GainSlider(
-                        key: ValueKey(('equalizer-preamp', device)),
-                        value: profile.preamp,
-                        label: strings.r8EqPreamp,
-                        onChanged: (gain) =>
-                            change(profile.copyWith(preamp: gain)),
-                      ),
-                    ),
-                    SizedBox(
-                      width: MediaQuery.textScalerOf(context).scale(64),
-                      child: Text(
-                        '${signedGain(profile.preamp)} dB',
-                        textAlign: TextAlign.end,
-                      ),
-                    ),
-                  ],
+                child: LayoutBuilder(
+                  builder: (context, bounds) {
+                    final stacked =
+                        bounds.maxWidth <
+                        MediaQuery.textScalerOf(context).scale(400);
+                    final label = Text(strings.r8EqPreamp, style: titleStyle);
+                    final control = Row(
+                      spacing: 12,
+                      children: [
+                        if (!stacked) ...[
+                          const Icon(Symbols.volume_up_rounded),
+                          label,
+                        ],
+                        Expanded(
+                          child: GainSlider(
+                            key: ValueKey(('equalizer-preamp', device)),
+                            value: profile.preamp,
+                            label: strings.r8EqPreamp,
+                            onChanged: (gain) =>
+                                change(profile.copyWith(preamp: gain)),
+                          ),
+                        ),
+                        SizedBox(
+                          width: MediaQuery.textScalerOf(context).scale(64),
+                          child: Text(
+                            '${signedGain(profile.preamp)} dB',
+                            textAlign: TextAlign.end,
+                          ),
+                        ),
+                      ],
+                    );
+                    return stacked
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [label, control],
+                          )
+                        : control;
+                  },
                 ),
               ),
               ValueListenableBuilder<int>(

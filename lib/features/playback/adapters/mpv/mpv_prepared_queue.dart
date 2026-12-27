@@ -17,6 +17,7 @@ class MpvPreparedQueue {
   final void Function(PlaybackSuccessor?) _handoff;
   final void Function(PlaybackFailure) _fail;
   PlaybackSuccessor? _requested;
+  bool _deferred = false;
   int _revision = 0;
   int? _queued;
   bool _prefetch = false;
@@ -31,16 +32,29 @@ class MpvPreparedQueue {
   // END_FILE precedes the incoming file's position, duration and first
   // restart. Do not attribute samples from that interval to the old track.
   bool get crossing => _boundary != null || _stopping != null;
+  bool get transitioning => crossing || _started;
 
-  Future<void> prepare(PlaybackSuccessor? next) {
-    if (_closed || _stopping != null || next == _requested) {
+  Future<void> prepare(PlaybackSuccessor? next, {bool defer = false}) {
+    if (_closed || _stopping != null) {
       return _work ?? Future.value();
     }
-    _requested = next;
-    _revision++;
-    if (_boundary != null) return _fallback();
+    if (next == _requested) {
+      // A preference change cannot cancel an occurrence mpv already started.
+      if (defer == _deferred || transitioning) {
+        return _work ?? Future.value();
+      }
+    } else {
+      _requested = next;
+      _revision++;
+      if (_boundary != null) return _fallback();
+    }
+    _deferred = defer;
     return _schedule();
   }
+
+  bool get _started =>
+      _queued != null &&
+      _player.state.playback.playlist.current?.extras?['shizuku'] == _queued;
 
   Future<void> _schedule() {
     _dirty = true;
@@ -57,6 +71,7 @@ class MpvPreparedQueue {
           debugPrint(
             'Unable to prepare native successor: ${error.runtimeType}',
           );
+          if (_queued == _revision && transitioning) return;
           // Preparation is optional. Leave the current song playing. If
           // mpv accepted a failed append, prune it before another attempt.
           _queued = null;
@@ -75,13 +90,18 @@ class MpvPreparedQueue {
   }
 
   Future<void> _clear() async {
-    _queued = null;
     await _player.clearPlaylist(keepCurrent: true);
+    // END_FILE may race playlist-clear. The current entry survives that
+    // command, so retain its token until restart confirms the handoff.
+    if (_queued == _revision && transitioning) return;
+    _queued = null;
     _prune = false;
   }
 
   Future<void> _sync(int revision, PlaybackSuccessor? next) async {
-    bool stale() => _closed || revision != _revision || crossing || _seeking;
+    bool stale() =>
+        _closed || revision != _revision || crossing || _seeking || _deferred;
+    if (_queued == revision && (!_deferred || _started)) return;
     if (_prune) await _clear();
     if (next == null ||
         stale() ||
@@ -114,6 +134,7 @@ class MpvPreparedQueue {
 
   void ended() {
     if (_closed || _stopping != null || !_prefetch) return;
+    if (_deferred && _queued == null) return;
     if (_queued != _revision || _seeking || _boundary != null) {
       unawaited(_fallback());
       return;
@@ -132,6 +153,7 @@ class MpvPreparedQueue {
     _boundary!.cancel();
     _boundary = null;
     _requested = null;
+    _deferred = false;
     _queued = null;
     _revision++;
     unawaited(_schedule());
@@ -145,6 +167,7 @@ class MpvPreparedQueue {
     _boundary = null;
     _queued = null;
     _requested = null;
+    _deferred = false;
     _revision++;
     return _stopping ??= _stop();
   }

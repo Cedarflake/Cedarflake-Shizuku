@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/library_browse.dart';
 import '../../domain/library_snapshot.dart';
+import 'collection_play_control.dart';
 import 'expanding_play_button.dart';
 import 'song_actions.dart';
 
@@ -41,12 +42,17 @@ class CollectionActions extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        ExpandingPlayButton(
-          key: const ValueKey('collection-play'),
-          expanded: wide,
-          icon: Symbols.play_arrow_rounded,
-          label: s.playAll,
-          onPressed: play(ordered),
+        CollectionPlayControl(
+          source: ordered?.source,
+          start: play(ordered),
+          builder: (context, command) => ExpandingPlayButton(
+            key: const ValueKey('collection-play'),
+            expanded: wide,
+            icon: command.icon,
+            label: command.label,
+            onPressed: command.onPressed,
+            loading: command.opening,
+          ),
         ),
         const SizedBox(width: 6),
         IconButton.filledTonal(

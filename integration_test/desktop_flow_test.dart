@@ -221,6 +221,8 @@ void main() {
     final normal = window.size.toSize();
     await tester.tap(settingsButton);
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settings-appearance')));
+    await tester.pumpAndSettle();
     final language = find.byKey(const ValueKey('app-language'));
     final target = strings.localeName == 'ja'
         ? strings.languageEnglish
@@ -248,6 +250,8 @@ void main() {
       strings.nextTrack,
       strings.trayExit,
     ]);
+    await tester.tap(find.byKey(const ValueKey('settings-window')));
+    await tester.pumpAndSettle();
     final shortcuts = find.byKey(const ValueKey('open-shortcuts'));
     await tester.ensureVisible(shortcuts);
     await tester.pumpAndSettle();

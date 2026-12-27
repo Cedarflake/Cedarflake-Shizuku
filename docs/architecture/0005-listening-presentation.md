@@ -69,14 +69,18 @@ or semantic actions; the current content owns layout. Reduced motion applies the
 directly. AnimatedTheme continues to interpolate the listening page, bar and supporting colors.
 Transport retains its Material IconButton during loading and transitions only the inner content.
 Theme notifications do not reset playback-position prediction.
-Metadata-height interpolation drives both artwork bounds and the lyric anchor, so wrapping
-titles move the group continuously without reserving empty title lines.
+The artist and album share a line when their measured width fits. Interpolate the
+metadata height when credits need another line. Artwork and the lyric anchor follow
+that height together.
 
 ## Lyrics and navigation
 
 flutter_lyric 4.1.0 (MIT) owns LRC parsing, timestamp selection, scrolling, line transitions,
 five-second return and offset-corrected pointer seek. Public configuration supplies Material
 styles, start alignment, disabled countdown, no post-scroll snap and the accepted resume delay.
+The selection foreground reads the viewport's `anchorY` and the selected line's seek
+position separately. One button stays at the anchor even during inertia and reversals.
+Reserve the trailing gutter before manual scrolling begins.
 Shizuku adds keyboard selection/seek and selection semantics around that view, passes the
 existing playback timeline and combines disableAnimations with reduceMotion. Hidden views
 detach progress, and the component retires its scroll/ticker/timer resources. Untimed lyrics
@@ -158,11 +162,20 @@ the controls is introduced. Return measurements refresh after the browsing route
 including changes to the window size while Now playing was open. The two bar endpoints retain
 separate keys and focus nodes; the queue keeps a single scroll and presentation owner.
 
+During restore, retain the mini layout until the host publishes the larger viewport. Keep
+regular content at its last normal size during the intervening frames.
+
 In mini, one reversible animation widens the play surface and separates the volume track
 at the thumb. A local `SliderTrackShape` supplies the changing corners and gap without
 the stock endpoint dot. The [Material UI Slider](https://pub.dev/documentation/material_ui/latest/material_ui/Slider-class.html)
 keeps its handle, gestures, keyboard actions and semantics. Only the active control group
 accepts input during the transition.
+
+The regular bar can preview a time without moving the thumb. Material UI 1.14.0
+positions its value indicator at the thumb. For pointer hover, use the wave track's
+[painted bounds](https://api.flutter.dev/flutter/material/SliderTrackShape/getPreferredRect.html)
+to map the cursor to time, and keep the readout within the bar. This readout has no
+input or semantics. During a drag the slider's own value indicator takes over.
 
 ## Accessibility lifecycle
 

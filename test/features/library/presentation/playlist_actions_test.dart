@@ -18,6 +18,53 @@ Future<void> _navigate(WidgetTester tester, String page) async {
 }
 
 void main() {
+  testWidgets('gallery actions and the detail cover edit the same playlist', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(720, 560);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const playlist = Playlist(
+      id: 7,
+      name: 'Mix',
+      description: 'A short note',
+      trackIds: [],
+      revision: 3,
+      customCover: true,
+    );
+    final catalog = PlaylistCatalogFixture(
+      const LibrarySnapshot(personal: PersonalLibrary(playlists: [playlist])),
+    );
+    await pumpLibrary(tester, catalog);
+    await _navigate(tester, 'playlists');
+    final s = AppLocalizations.of(tester.element(find.byType(PlaylistPage)));
+    final name = find.byKey(const ValueKey('playlist-name'));
+    final editor = find.byKey(const ValueKey('playlist-edit-cover'));
+    Future<void> tap(Finder target) async {
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(find.byKey(const ValueKey('playlist-menu-7')));
+    await tap(find.text(s.editPlaylist));
+    expect(editor, findsNothing);
+    await tester.enterText(name, 'Discarded');
+    await tap(find.text(s.libraryCancel));
+    expect(catalog.changesRequested, isEmpty);
+
+    await tap(find.byKey(const ValueKey('playlist-7')));
+    await tap(editor);
+    expect(tester.widget<TextField>(name).controller!.text, playlist.name);
+    await tap(find.byTooltip(s.coverReset));
+    await tap(find.byKey(const ValueKey('save-playlist')));
+    final change = catalog.changesRequested.single as SavePlaylist;
+    expect(change.original, same(playlist));
+    expect(change.draft.resetCover, isTrue);
+    expect(change.draft.description, playlist.description);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('an import remains exclusive and cancellable across navigation', (
     tester,
   ) async {

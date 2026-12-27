@@ -46,6 +46,10 @@ class SongSelectionState extends State<SongSelection> {
   int get count => _ids.length;
   ValueChanged<List<TrackSummary>>? get remove => widget.remove;
   bool contains(int id) => _ids.contains(id);
+  bool includesRow(int index) =>
+      index >= 0 &&
+      index < widget.tracks.length &&
+      contains(widget.tracks[index].id);
   List<TrackSummary>? _ordered;
   List<TrackSummary> get selected => _ordered ??= [
     for (final song in widget.tracks)
@@ -224,6 +228,7 @@ class SongSelectionState extends State<SongSelection> {
         padding: const EdgeInsets.only(bottom: 8),
         child: Material(
           color: colors.secondaryContainer,
+          borderRadius: BorderRadius.circular(16),
           child: Center(child: controls),
         ),
       );

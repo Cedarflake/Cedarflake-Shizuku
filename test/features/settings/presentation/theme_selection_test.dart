@@ -1,14 +1,60 @@
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
-import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
+import 'package:cedarflake_shizuku/features/settings/application/appearance_controller.dart';
 import 'package:cedarflake_shizuku/features/settings/application/theme_controller.dart';
 import 'package:cedarflake_shizuku/features/settings/domain/app_theme_mode.dart';
+import 'package:cedarflake_shizuku/features/settings/domain/appearance_preferences.dart';
 import 'package:cedarflake_shizuku/features/settings/presentation/settings_page.dart';
+import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/browser_fixture.dart';
+import '../../../support/fake_playback_backend.dart';
+import '../../../support/player_fixture.dart';
+import '../support/appearance_store.dart';
 
 void main() {
+  testWidgets('accent and motion changes keep the appearance category active', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(720, 560);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final store = MemoryAppearanceStore();
+    final appearance = AppearanceController(store);
+    addTearDown(appearance.dispose);
+    await pumpPlayer(tester, FakePlaybackBackend(), appearance: appearance);
+    final settings = find.byKey(const ValueKey('settings'));
+    await tester.tap(settings);
+    await finishTransitions(tester);
+    await tester.tap(find.byKey(const ValueKey('settings-appearance')));
+    await finishTransitions(tester);
+    final sea = find.byKey(const ValueKey('accent-sea'));
+    final initial = Theme.of(tester.element(sea)).colorScheme.primary;
+    await tester.tap(sea);
+    await finishTransitions(tester);
+    expect(Theme.of(tester.element(sea)).colorScheme.primary, isNot(initial));
+    expect(store.load().accent, AppAccent.sea);
+
+    final motion = find.byKey(const ValueKey('reduce-motion'));
+    await tester.ensureVisible(motion);
+    await finishTransitions(tester);
+    await tester.tap(motion);
+    await finishTransitions(tester);
+    expect(MediaQuery.reduceMotionOf(tester.element(motion)), isTrue);
+    expect(store.load().reduceMotion, isTrue);
+    final position = Scrollable.of(tester.element(motion)).position.pixels;
+    expect(position, greaterThan(0));
+    await tester.tap(find.byKey(const ValueKey('library-destination')));
+    await finishTransitions(tester);
+    await tester.tap(settings);
+    await finishTransitions(tester);
+    expect(motion.hitTestable(), findsOneWidget);
+    expect(Scrollable.of(tester.element(motion)).position.pixels, position);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'theme choices apply immediately and system mode tracks brightness',
     (tester) async {
