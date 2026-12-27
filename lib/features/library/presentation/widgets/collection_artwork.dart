@@ -65,7 +65,7 @@ class PlaylistArtwork extends StatefulWidget {
     this.playlist,
     this.replacement,
     this.reset = false,
-    this.cassette = false,
+    this.cassetteBuilder,
     this.radius = 14,
     super.key,
   });
@@ -74,7 +74,10 @@ class PlaylistArtwork extends StatefulWidget {
   final List<TrackSummary> tracks;
   final Uint8List? replacement;
   final bool reset;
-  final bool cassette;
+
+  /// Build the cassette around the resolved face. A Hero can then carry the
+  /// existing image without starting another custom-cover read in the overlay.
+  final Widget Function(Widget face)? cassetteBuilder;
   final double radius;
 
   @override
@@ -108,42 +111,51 @@ class _PlaylistArtworkState extends State<PlaylistArtwork> {
 
   @override
   Widget build(BuildContext context) {
+    final cassette = widget.cassetteBuilder;
+    Widget present(Widget face) => cassette?.call(face) ?? face;
     if (widget.replacement != null) {
-      return CollectionArtwork(
-        bytes: widget.replacement,
-        radius: widget.radius,
+      return present(
+        CollectionArtwork(bytes: widget.replacement, radius: widget.radius),
       );
     }
     if (_custom != null && !widget.reset) {
       return FutureBuilder<Uint8List?>(
         key: ValueKey(widget.playlist?.id),
         future: _custom,
-        builder: (context, snapshot) => widget.cassette && !snapshot.hasData
-            ? const SizedBox.expand()
-            : CollectionArtwork(bytes: snapshot.data, radius: widget.radius),
+        builder: (context, snapshot) => present(
+          cassette != null && !snapshot.hasData
+              ? const SizedBox.expand()
+              : CollectionArtwork(bytes: snapshot.data, radius: widget.radius),
+        ),
       );
     }
     final covers = PersonalLists.covers(widget.tracks, limit: 4);
-    if (widget.cassette && covers.isEmpty) return const SizedBox.expand();
+    if (cassette != null && covers.isEmpty) {
+      return cassette(const SizedBox.expand());
+    }
     if (covers.length < 4) {
-      return CollectionArtwork(
-        path: covers.firstOrNull?.artworkPath,
-        radius: widget.radius,
+      return present(
+        CollectionArtwork(
+          path: covers.firstOrNull?.artworkPath,
+          radius: widget.radius,
+        ),
       );
     }
-    if (widget.cassette) {
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final track in covers)
-            Expanded(
-              child: CollectionArtwork(
-                path: track.artworkPath,
-                radius: 0,
-                cacheWidth: 180,
+    if (cassette != null) {
+      return cassette(
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final track in covers)
+              Expanded(
+                child: CollectionArtwork(
+                  path: track.artworkPath,
+                  radius: 0,
+                  cacheWidth: 180,
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       );
     }
     return CoverMosaic(

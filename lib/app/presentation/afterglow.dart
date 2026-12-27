@@ -1,5 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
+/// Switch inks at the point of equal contrast. Blending light and dark ink
+/// through the surface color can briefly hide a label during selection.
+Color Function(Color) contrastingInk(Color regular, Color selected) {
+  final normal = regular.computeLuminance() + .05;
+  final active = selected.computeLuminance() + .05;
+  return (Color background) {
+    final surface = background.computeLuminance() + .05;
+    double contrast(double ink) =>
+        ink > surface ? ink / surface : surface / ink;
+    return contrast(active) > contrast(normal) ? selected : regular;
+  };
+}
+
 /// Printed surfaces keep dark lettering in both themes. The surrounding UI
 /// and all actions outside the print continue to use the active color scheme.
 enum AfterglowTone {

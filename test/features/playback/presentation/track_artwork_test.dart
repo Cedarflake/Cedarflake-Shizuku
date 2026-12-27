@@ -10,6 +10,54 @@ import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets(
+    'a cold detail cover retains the decoded bar artwork during flight',
+    (tester) async {
+      final image = await _fixture(tester);
+      final small = await _source(21, image: image, pixels: 96);
+      final large = await _source(
+        22,
+        provider: MemoryImage(small.bytes),
+        pixels: 512,
+      );
+      final navigator = GlobalKey<NavigatorState>();
+      Widget cover(double size, double decode) => Center(
+        child: Hero(
+          tag: 'cover',
+          flightShuttleBuilder: TrackArtwork.buildHeroFlight,
+          child: TrackArtwork(
+            path: null,
+            size: size,
+            decodeSize: decode,
+            bytes: small.bytes,
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(navigatorKey: navigator, home: cover(48, 96)),
+      );
+      await tester.pumpAndSettle();
+      expect(_displayed(tester), [small.provider]);
+      navigator.currentState!.push<void>(
+        MaterialPageRoute(builder: (_) => cover(384, 512)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(_displayed(tester), contains(small.provider));
+      expect(find.byType(ShizukuIcon), findsNothing);
+      await tester.pumpAndSettle();
+      expect(_displayed(tester), [small.provider]);
+      expect(find.byType(ShizukuIcon), findsNothing);
+      large.completer.complete(image);
+      await tester.pumpAndSettle();
+      expect(_displayed(tester), [large.provider]);
+      navigator.currentState!.pop();
+      await tester.pumpAndSettle();
+      expect(_displayed(tester), [small.provider]);
+    },
+  );
+
+  testWidgets(
     'square crops preserve detail and aspect ratio without upscaling small covers',
     (tester) async {
       tester.view.devicePixelRatio = 1.25;
@@ -232,11 +280,16 @@ Future<ui.Image> _fixture(WidgetTester tester) async {
 }
 
 Future<({Uint8List bytes, ImageProvider provider, _ImageCompleter completer})>
-_source(int id, {ui.Image? image, ImageProvider? provider}) async {
+_source(
+  int id, {
+  ui.Image? image,
+  ImageProvider? provider,
+  int pixels = 128,
+}) async {
   final bytes = Uint8List.fromList([id]);
   final resized = TrackArtwork.coverProvider(
     provider ?? MemoryImage(bytes),
-    128,
+    pixels,
   );
   final key = await resized.obtainKey(ImageConfiguration.empty);
   final completer = _ImageCompleter();

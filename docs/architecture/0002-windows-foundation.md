@@ -77,6 +77,10 @@ The published component filters width and public expansion progress into a monot
 range, with no configuration to retain the spring's settling motion. Its new read-only
 `spatialAnimation` exposes the same controller for geometry; opacity and destination reveals
 keep the bounded progress. The original input, focus and modal retirement remain unchanged.
+Selection uses each destination's existing controller. The rail-wide indicator style would
+also recolor a departing item when the selection changes. Resolve the fill, foreground and
+shape per destination, including during reversal. Keep the full indicator footprint for ink
+responses while its painted width changes. A zero selection duration settles active transitions.
 [Upstream provenance and patch scope](../../third_party/material_navigation/UPSTREAM.md)
 identify the unchanged MIT source and the condition for restoring the hosted dependency.
 
@@ -270,7 +274,12 @@ A filtered shelf belongs to its search. PersonalLists resolves personal albums b
 The view owns the turn animation and decorative grooves, cassette reels and genre prints.
 The sleeve and disc label share a decoded cover. Keep rotation inside the
 [Hero](https://api.flutter.dev/flutter/widgets/Hero-class.html) so its bounds remain
-axis-aligned during the flight.
+axis-aligned during the flight. Use the same collection placeholder in the grid, flight
+and sleeve so a missing or undecodable cover retains its proportions at both handoffs.
+Read the live sleeve tilt during flight. The cassette carries its resolved face, lift
+and reel phase with it. In Favorites, the panel width and playback controls share
+one expansion value. Keep the angle of the arrow and artwork on a separate hover
+and focus animation so reversing either interaction preserves the current pose.
 
 Use [AnimatedSwitcher](https://api.flutter.dev/flutter/widgets/AnimatedSwitcher/switchOutCurve.html)
 for track text. Interrupting a partial fade reverses its entrance, which can leave

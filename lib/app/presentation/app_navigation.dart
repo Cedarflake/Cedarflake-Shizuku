@@ -17,6 +17,56 @@ const _menuGap = 8.0;
 const _importPadding = EdgeInsetsDirectional.only(start: 16, end: 20);
 const _importGap = 8.0;
 
+nav.NavigationRailIndicatorBuilder _indicatorFor(
+  BuildContext context,
+  BrowseDestination destination,
+) {
+  final colors = Theme.of(context).colorScheme;
+  final design = switch (destination) {
+    BrowseDestination.home => (
+      color: colors.secondaryContainer,
+      foreground: colors.onSecondaryContainer,
+      shape: const StadiumBorder(),
+    ),
+    BrowseDestination.library => (
+      color: colors.primary,
+      foreground: colors.onPrimary,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.only(
+          topLeft: Radius.circular(12),
+          bottomRight: Radius.circular(12),
+          topRight: Radius.circular(22),
+          bottomLeft: Radius.circular(22),
+        ),
+      ),
+    ),
+    BrowseDestination.favorites => (
+      color: AfterglowTone.berry.surface(context),
+      foreground: AfterglowTone.berry.ink,
+      shape: const StadiumBorder(),
+    ),
+    BrowseDestination.playlists => (
+      color: AfterglowTone.melon.surface(context),
+      foreground: AfterglowTone.melon.ink,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    ),
+  };
+  final idle = colors.onSurfaceVariant;
+  final inkFor = contrastingInk(idle, design.foreground);
+  final changesContrast = inkFor(colors.surfaceDim) != inkFor(design.color);
+  return (progress) {
+    final t = Curves.easeInOutCubic.transform(progress);
+    final fill = design.color.withValues(alpha: t);
+    return (
+      color: fill,
+      foreground: changesContrast
+          ? inkFor(Color.alphaBlend(fill, colors.surfaceDim))
+          : Color.lerp(idle, design.foreground, t)!,
+      shape: design.shape,
+    );
+  };
+}
+
 class AppNavigationLayout {
   const AppNavigationLayout._(
     this.destinations,
@@ -49,7 +99,7 @@ class AppNavigationLayout {
       final key = ValueKey('${destination.name}-destination');
       return nav.NavigationDestination(
         icon: Icon(symbol, key: key),
-        selectedIcon: Icon(symbol, fill: 1, key: key),
+        railIndicatorBuilder: _indicatorFor(context, destination),
         label: label,
       );
     }
@@ -142,31 +192,6 @@ class _AppNavigationState extends State<AppNavigation> {
     final strings = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
     final settingsSelected = widget.selectedIndex == null;
-    final destination = settingsSelected
-        ? null
-        : BrowseDestination.values[widget.selectedIndex!];
-    final tone = switch (destination) {
-      BrowseDestination.favorites => AfterglowTone.berry,
-      BrowseDestination.playlists => AfterglowTone.melon,
-      _ => null,
-    };
-    final library = destination == BrowseDestination.library;
-    final selectedInk =
-        tone?.ink ?? (library ? colors.onPrimary : colors.onSecondaryContainer);
-    final indicatorShape = switch (destination) {
-      BrowseDestination.library => const RoundedRectangleBorder(
-        borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(12),
-          bottomRight: Radius.circular(12),
-          topRight: Radius.circular(22),
-          bottomLeft: Radius.circular(22),
-        ),
-      ),
-      BrowseDestination.playlists => RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-      ),
-      _ => const StadiumBorder(),
-    };
     final reducedMotion =
         MediaQuery.disableAnimationsOf(context) ||
         MediaQuery.reduceMotionOf(context);
@@ -190,17 +215,8 @@ class _AppNavigationState extends State<AppNavigation> {
           : const nav.NavigationMotion.expressive(
               spring: nav.NavigationMotion.fastSpatial,
             ),
-      indicatorColor:
-          tone?.surface(context) ??
-          (library ? colors.primary : colors.secondaryContainer),
       style: nav.NavigationRailStyle(
-        indicatorShape: indicatorShape,
-        horizontalActiveLabelColor: selectedInk,
-        iconTheme: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected)
-              ? IconThemeData(color: selectedInk)
-              : const IconThemeData(),
-        ),
+        selectionDuration: reducedMotion ? Duration.zero : null,
         topSpace: 0,
         fabSpace: 0,
         headerSpace: 24,

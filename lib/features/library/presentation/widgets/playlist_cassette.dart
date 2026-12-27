@@ -153,43 +153,41 @@ class _PlaylistCassetteState extends State<PlaylistCassette>
   Widget build(BuildContext context) {
     final playlist = widget.playlist;
     final tilt = widget.caption != null && _highlight && _motionAllowed;
-    final artwork = ExcludeSemantics(
-      child: AnimatedRotation(
-        turns: tilt ? -1.4 / 360 : 0,
-        duration: _motionAllowed ? Durations.long1 : Duration.zero,
-        curve: Easing.emphasizedDecelerate,
-        child: AnimatedScale(
-          scale: tilt ? .986 : 1,
-          duration: _motionAllowed ? Durations.medium3 : Duration.zero,
-          curve: Easing.standard,
-          child: CassetteArt(
-            tone: playlistTone(playlist?.id ?? 1),
-            duration: widget.duration,
-            turns: _turns,
-            raised: tilt,
-            focused: _focused,
-            face: PlaylistArtwork(
-              library: widget.library,
-              playlist: playlist,
-              tracks: widget.tracks,
-              replacement: widget.replacement,
-              reset: widget.reset,
-              radius: 0,
-              cassette: true,
-            ),
+    final picture = AspectRatio(
+      aspectRatio: PlaylistCassette.aspectRatio,
+      child: ExcludeSemantics(
+        child: PlaylistArtwork(
+          library: widget.library,
+          playlist: playlist,
+          tracks: widget.tracks,
+          replacement: widget.replacement,
+          reset: widget.reset,
+          radius: 0,
+          cassetteBuilder: (face) => TweenAnimationBuilder<double>(
+            duration: _motionAllowed ? Durations.long1 : Duration.zero,
+            curve: Easing.emphasizedDecelerate,
+            tween: Tween(end: tilt ? 1 : 0),
+            child: face,
+            builder: (context, lift, child) {
+              final art = CassetteArt(
+                tone: playlistTone(playlist?.id ?? 1),
+                duration: widget.duration,
+                turns: _turns,
+                lift: lift,
+                focused: _focused,
+                face: child!,
+              );
+              if (playlist == null || widget.preview) return art;
+              return Hero(
+                tag: ('playlist', playlist.id),
+                curve: Curves.easeInOutCubicEmphasized,
+                flightShuttleBuilder: CassetteArt.buildHeroFlight,
+                child: art,
+              );
+            },
           ),
         ),
       ),
-    );
-    final picture = AspectRatio(
-      aspectRatio: PlaylistCassette.aspectRatio,
-      child: playlist == null || widget.preview
-          ? artwork
-          : Hero(
-              tag: ('playlist', playlist.id),
-              curve: Curves.easeInOutCubicEmphasized,
-              child: artwork,
-            ),
     );
     return Material(
       type: MaterialType.transparency,

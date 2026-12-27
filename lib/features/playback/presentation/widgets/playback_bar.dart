@@ -80,7 +80,7 @@ class _PlaybackBarState extends State<PlaybackBar> {
       final artist = details?.artist ?? track?.artist ?? strings.unknownArtist;
       final canToggle = widget.nowPlaying || track != null;
       const entryInset = 4.0;
-      const maxArtworkSize = 48.0;
+      const maxArtworkSize = TrackArtwork.barSize;
       const verticalInset = 10.0;
       // Keep the same two-line allowance when the entry collapses to artwork
       // or no track is loaded. The transport still sets the minimum at 1x.

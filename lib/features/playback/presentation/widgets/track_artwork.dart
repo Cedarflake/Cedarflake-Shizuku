@@ -25,12 +25,13 @@ class TrackArtwork extends StatefulWidget {
   final double size;
   final Uint8List? bytes;
   final double? cornerRadius;
-  final IconData? placeholder;
+  final Widget? placeholder;
   final bool loading;
 
   /// Logical decode size, independent of an animated display size.
   final double? decodeSize;
 
+  static const barSize = 48.0;
   static const thumbnailRadius = 12.0;
 
   // Leave room for downsampling fine detail in the two small current-track views.
@@ -64,6 +65,14 @@ class TrackArtwork extends StatefulWidget {
       end: direction == HeroFlightDirection.push ? toRadius : fromRadius,
     );
     final larger = from.size >= to.size ? from : to;
+    final small = identical(larger, from) ? to : from;
+    final changePlaceholder =
+        small.size < _TrackPlaceholder.breakpoint &&
+        larger.size >= _TrackPlaceholder.breakpoint;
+    final expansion =
+        identical(larger, to) == (direction == HeroFlightDirection.push)
+        ? animation
+        : ReverseAnimation(animation);
     return AnimatedBuilder(
       animation: animation,
       child: FittedBox(
@@ -74,6 +83,12 @@ class TrackArtwork extends StatefulWidget {
           size: larger.size,
           decodeSize: larger.decodeSize,
           loading: larger.loading,
+          placeholder:
+              larger.placeholder ??
+              _TrackPlaceholder(
+                larger.size,
+                expansion: changePlaceholder ? expansion : null,
+              ),
           cornerRadius: 0,
         ),
       ),
@@ -133,12 +148,25 @@ class _TrackArtworkState extends State<TrackArtwork> {
       if (!widget.loading) _present(null);
       return;
     }
-    _resolve(
-      provider,
-      fallback: widget.bytes != null && widget.path != null
-          ? artworkFile(widget.path!)
-          : null,
-    );
+    final fallback = widget.bytes != null && widget.path != null
+        ? artworkFile(widget.path!)
+        : null;
+    if (_displayed == null && _presentedRevision == null) {
+      final previewPixels =
+          (TrackArtwork.barSize *
+                  TrackArtwork.thumbnailScale *
+                  MediaQuery.devicePixelRatioOf(context))
+              .ceil()
+              .clamp(64, 1024);
+      if (previewPixels < pixels) {
+        _displayed =
+            _CoverImage.cached(provider, previewPixels) ??
+            (fallback == null
+                ? null
+                : _CoverImage.cached(fallback, previewPixels));
+      }
+    }
+    _resolve(provider, fallback: fallback);
   }
 
   void _resolve(ImageProvider provider, {ImageProvider? fallback}) {
@@ -201,60 +229,6 @@ class _TrackArtworkState extends State<TrackArtwork> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final fallback = widget.placeholder != null || widget.size < 70
-        ? ColoredBox(
-            color: colors.surfaceContainerHighest,
-            child: Center(
-              child: Icon(
-                widget.placeholder ?? Symbols.music_note_rounded,
-                size: widget.size * .45,
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-          )
-        : DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [colors.secondaryContainer, colors.surfaceContainer],
-              ),
-            ),
-            child: Center(
-              child: FractionallySizedBox(
-                widthFactor: .84,
-                heightFactor: .84,
-                child: CustomPaint(
-                  painter: RecordGrooves(
-                    surface: Color.alphaBlend(
-                      colors.primary.withValues(alpha: .09),
-                      colors.surfaceContainer,
-                    ),
-                    lines: colors.onSurface.withValues(alpha: .12),
-                  ),
-                  child: Center(
-                    child: FractionallySizedBox(
-                      widthFactor: .40,
-                      heightFactor: .40,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: colors.surfaceContainer,
-                        ),
-                        child: Center(
-                          child: ShizukuIcon(
-                            size: widget.size * .21,
-                            color: colors.primary,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          );
     return ExcludeSemantics(
       child: ClipRRect(
         borderRadius: BorderRadius.circular(widget._cornerRadius),
@@ -267,10 +241,81 @@ class _TrackArtworkState extends State<TrackArtwork> {
             waiting:
                 _presentedRevision != _revision ||
                 (_requested == null && widget.loading),
-            fallback: fallback,
+            fallback: widget.placeholder ?? _TrackPlaceholder(widget.size),
           ),
         ),
       ),
+    );
+  }
+}
+
+class _TrackPlaceholder extends StatelessWidget {
+  const _TrackPlaceholder(this.size, {this.expansion});
+
+  final double size;
+  final Animation<double>? expansion;
+  static const breakpoint = 70.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    Widget note() => ColoredBox(
+      color: colors.surfaceContainerHighest,
+      child: Center(
+        child: Icon(
+          Symbols.music_note_rounded,
+          size: size * .45,
+          color: colors.onSurfaceVariant,
+        ),
+      ),
+    );
+    if (size < breakpoint) return note();
+    final record = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [colors.secondaryContainer, colors.surfaceContainer],
+        ),
+      ),
+      child: Center(
+        child: FractionallySizedBox(
+          widthFactor: .84,
+          heightFactor: .84,
+          child: CustomPaint(
+            painter: RecordGrooves(
+              surface: Color.alphaBlend(
+                colors.primary.withValues(alpha: .09),
+                colors.surfaceContainer,
+              ),
+              lines: colors.onSurface.withValues(alpha: .12),
+            ),
+            child: Center(
+              child: FractionallySizedBox(
+                widthFactor: .40,
+                heightFactor: .40,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: colors.surfaceContainer,
+                  ),
+                  child: Center(
+                    child: ShizukuIcon(size: size * .21, color: colors.primary),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (expansion == null) return record;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        note(),
+        FadeTransition(opacity: expansion!, child: record),
+      ],
     );
   }
 }
@@ -284,6 +329,18 @@ class _CoverImage extends ImageProvider<_CoverKey> {
 
   final ImageProvider source;
   final int pixels;
+
+  // FileImage and MemoryImage use themselves as keys. Only borrow a decoded
+  // frame for the flight and destination, never start a second decode.
+  static _CoverImage? cached(ImageProvider source, int pixels) {
+    final status = PaintingBinding.instance.imageCache.statusForKey((
+      source: source,
+      coverPixels: pixels,
+    ));
+    return status.tracked && !status.pending
+        ? _CoverImage(source, pixels)
+        : null;
+  }
 
   @override
   Future<_CoverKey> obtainKey(ImageConfiguration configuration) => source

@@ -11,7 +11,7 @@ class CassetteArt extends StatelessWidget {
     required this.tone,
     required this.duration,
     required this.turns,
-    required this.raised,
+    required this.lift,
     required this.focused,
     required this.face,
     super.key,
@@ -20,9 +20,48 @@ class CassetteArt extends StatelessWidget {
   final AfterglowTone tone;
   final Duration duration;
   final Animation<double> turns;
-  final bool raised;
+  final double lift;
   final bool focused;
   final Widget face;
+
+  static Widget buildHeroFlight(
+    BuildContext context,
+    Animation<double> animation,
+    HeroFlightDirection direction,
+    BuildContext fromContext,
+    BuildContext toContext,
+  ) {
+    final from = (fromContext.widget as Hero).child as CassetteArt;
+    final to = (toContext.widget as Hero).child as CassetteArt;
+    final progress = direction == HeroFlightDirection.push
+        ? animation
+        : ReverseAnimation(animation);
+    // Match the departing reel phase, then shed the shortest angular
+    // difference while the destination's reels can keep spinning.
+    final offset = from.turns.value - to.turns.value;
+    final phase = offset - offset.round();
+    final turns = Animation<double>.fromValueListenable(
+      progress,
+      transformer: (t) => to.turns.value + phase * (1 - t),
+    );
+    return AnimatedBuilder(
+      animation: progress,
+      child: from.face,
+      builder: (context, face) {
+        final target = toContext.mounted
+            ? (toContext.widget as Hero).child as CassetteArt
+            : to;
+        return CassetteArt(
+          tone: from.tone,
+          duration: from.duration,
+          turns: turns,
+          lift: from.lift + (target.lift - from.lift) * progress.value,
+          focused: false,
+          face: face!,
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,18 +88,18 @@ class CassetteArt extends StatelessWidget {
         ),
       ),
     );
-    return FittedBox(
+    final shell = FittedBox(
       child: Container(
         width: 300,
         height: 300 / 1.8,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
-            if (raised)
-              const BoxShadow(
-                color: Color(0x291a071b),
+            if (lift > 0)
+              BoxShadow(
+                color: Color.lerp(null, const Color(0x291a071b), lift)!,
                 blurRadius: 10,
-                offset: Offset(0, 6),
+                offset: Offset(0, 6 * lift),
               ),
           ],
         ),
@@ -125,6 +164,10 @@ class CassetteArt extends StatelessWidget {
           ),
         ),
       ),
+    );
+    return Transform.rotate(
+      angle: -1.4 * math.pi / 180 * lift,
+      child: Transform.scale(scale: 1 - .014 * lift, child: shell),
     );
   }
 }

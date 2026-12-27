@@ -60,6 +60,14 @@ enum NavigationIndicatorSize {
   label,
 }
 
+/// Resolves one rail item's fill, on-fill ink and outline from its own
+/// selection animation, from zero (inactive) to one (active).
+typedef NavigationRailIndicatorBuilder = ({
+  Color color,
+  Color foreground,
+  ShapeBorder shape,
+}) Function(double progress);
+
 /// A single navigation destination that morphs between a vertical and a
 /// horizontal arrangement as it expands.
 ///
@@ -111,6 +119,7 @@ class NavigationDestination extends StatefulWidget {
     required this.icon,
     this.selectedIcon,
     required this.label,
+    this.railIndicatorBuilder,
     this.tooltip,
     this.disabled = false,
     this.expandAnimation = kAlwaysDismissedAnimation,
@@ -147,6 +156,7 @@ class NavigationDestination extends StatefulWidget {
     required this.icon,
     this.selectedIcon,
     required this.label,
+    this.railIndicatorBuilder,
     this.tooltip,
     this.centered = false,
     this.disabled = false,
@@ -230,6 +240,9 @@ class NavigationDestination extends StatefulWidget {
   ///
   /// When null, the Material 3 [ColorScheme.secondaryContainer] role is used.
   final Color? indicatorColor;
+
+  /// Overrides the rail-wide pill and on-pill colors for this destination.
+  final NavigationRailIndicatorBuilder? railIndicatorBuilder;
 
   /// The icon size. Material 3 specifies 24dp for navigation icons.
   final double iconSize;
@@ -546,10 +559,15 @@ class _NavigationDestinationState extends State<NavigationDestination>
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final style = w.style;
+    final progress = w.destinationAnimation.value;
+    final indicator = style?.useIndicator == false
+        ? null
+        : w.railIndicatorBuilder?.call(progress);
     final indicatorColor = style?.useIndicator == false
         ? Colors.transparent
-        : (w.indicatorColor ?? colors.secondaryContainer);
-    final indicatorShape = style?.indicatorShape ?? const StadiumBorder();
+        : (indicator?.color ?? w.indicatorColor ?? colors.secondaryContainer);
+    final indicatorShape =
+        indicator?.shape ?? style?.indicatorShape ?? const StadiumBorder();
     final disabled = w.disabled;
     final extend = w.expandAnimation.value;
     final centered = w.centered;
@@ -563,9 +581,10 @@ class _NavigationDestinationState extends State<NavigationDestination>
         style?.disabledColor ?? colors.onSurfaceVariant.withValues(alpha: 0.38);
     final iconColor = disabled
         ? disabledColor
-        : (w.selected
-            ? (style?.activeIconColor ?? colors.onSecondaryContainer)
-            : (style?.inactiveIconColor ?? colors.onSurfaceVariant));
+        : indicator?.foreground ??
+            (w.selected
+                ? (style?.activeIconColor ?? colors.onSecondaryContainer)
+                : (style?.inactiveIconColor ?? colors.onSurfaceVariant));
     final labelColor = disabled
         ? disabledColor
         : (w.selected
@@ -573,9 +592,11 @@ class _NavigationDestinationState extends State<NavigationDestination>
             : (style?.inactiveLabelColor ?? colors.onSurfaceVariant));
     // The horizontal (beside) label sits inside the pill, so when selected it
     // takes the icon's color unless the style gives it its own.
-    final besideLabelColor = w.selected && !disabled
-        ? (style?.horizontalActiveLabelColor ?? iconColor)
-        : labelColor;
+    final besideLabelColor = indicator != null && !disabled
+        ? indicator.foreground
+        : w.selected && !disabled
+            ? (style?.horizontalActiveLabelColor ?? iconColor)
+            : labelColor;
     final activeWeight = w.selected ? style?.activeLabelWeight : null;
     // Per-state overrides from the style (hovered, focused, pressed, selected,
     // disabled) are merged over the resolved defaults.
@@ -590,8 +611,11 @@ class _NavigationDestinationState extends State<NavigationDestination>
             .merge(stateLabelStyle);
 
     final icon = IconTheme.merge(
-      data: IconThemeData(size: w.iconSize, color: iconColor)
-          .merge(style?.iconTheme?.resolve(states)),
+      data: IconThemeData(
+        size: w.iconSize,
+        color: iconColor,
+        fill: indicator == null ? null : progress,
+      ).merge(style?.iconTheme?.resolve(states)),
       child: w.selected ? (w.selectedIcon ?? w.icon) : w.icon,
     );
     final labelMaxLines = style?.labelMaxLines ?? _kLabelMaxLines;
@@ -721,6 +745,34 @@ class _NavigationDestinationState extends State<NavigationDestination>
       ),
     );
 
+    // NavigationIndicator has its own 100 ms fade. Ink paints on the parent
+    // Material, so that fade can cut off the middle of a longer rail exit.
+    // Drive the color and width of an opted-in pill from the rail alone.
+    final pill = indicator == null
+        ? NavigationIndicator(
+            key: _indicatorKey,
+            animation: w.destinationAnimation,
+            color: indicatorColor,
+            shape: indicatorShape,
+            width: indicatorWidth,
+            height: indicatorHeight,
+          )
+        : SizedBox(
+            key: _indicatorKey,
+            width: indicatorWidth,
+            height: indicatorHeight,
+            child: Center(
+              child: NavigationIndicator(
+                animation: kAlwaysCompleteAnimation,
+                color: indicatorColor,
+                shape: indicatorShape,
+                width: indicatorWidth *
+                    lerpDouble(.4, 1,
+                        Curves.easeInOutCubicEmphasized.transform(progress))!,
+                height: indicatorHeight,
+              ),
+            ),
+          );
     final content = ClipRect(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -737,14 +789,7 @@ class _NavigationDestinationState extends State<NavigationDestination>
                 // the whole label instead of shearing off its last letters.
                 clipBehavior: Clip.none,
                 children: [
-                  NavigationIndicator(
-                    key: _indicatorKey,
-                    animation: w.destinationAnimation,
-                    color: indicatorColor,
-                    shape: indicatorShape,
-                    width: indicatorWidth,
-                    height: indicatorHeight,
-                  ),
+                  pill,
                   SizedBox(
                       width: w.collapsedIndicatorWidth,
                       child: Center(child: icon)),
@@ -982,6 +1027,7 @@ class NavigationDestinationLayout extends InheritedWidget {
         labelBehavior: labelBehavior,
         indicatorSize: indicatorSize,
         indicatorColor: indicatorColor,
+        railIndicatorBuilder: destination.railIndicatorBuilder,
         iconSize: iconSize,
         minWidth: minWidth,
         expandedWidth: expandedWidth,

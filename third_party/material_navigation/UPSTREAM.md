@@ -11,7 +11,8 @@ modal dismissal and focus lifecycle.
 
 ## Local patch
 
-Local changes in `lib/src/navigation_rail.dart` and `lib/src/navigation_motion.dart`:
+Local changes in `lib/src/navigation_rail.dart`, `lib/src/navigation_motion.dart`
+and `lib/src/navigation_destination.dart`:
 
 - The spring uses Flutter's `snapToEnd` to finish at the exact target. This preserves
   overshoot during motion and prevents residual rail width from affecting layout
@@ -31,11 +32,18 @@ Local changes in `lib/src/navigation_rail.dart` and `lib/src/navigation_motion.d
 - `pinLeading` defaults to the upstream pinned header. Disabling it gives the leading
   widget the current rail width so an end-aligned button stays inside the hit-test
   bounds of both the inline rail and the modal overlay.
+- An optional `railIndicatorBuilder` resolves the indicator and its foreground from
+  each destination's selection progress. The same controller drives width, opacity
+  and icon fill. Keep the ink response bounds fixed and bypass the indicator's
+  separate 100 ms fade, which can retire the ink before a 200 ms exit finishes.
+  Destinations without a builder retain the upstream indicator.
+- Setting the selection duration to zero also completes an in-progress selection.
 
 Upstream 0.1.1 filters spring overshoot from the inline width and public expansion progress.
 Its public motion/style configuration cannot opt into unfiltered spatial progress. This patch
 keeps that change at the component boundary rather than adding another application controller.
 
-Remove this copy when an upstream release supports equivalent spatial geometry and full-width headers.
+Remove this copy when an upstream release supports equivalent spatial geometry, full-width headers
+and independent destination indicators.
 Restore the hosted dependency and verify inline/modal expansion, reversal, slot layout,
 keyboard focus and reduced motion before removing the patch.

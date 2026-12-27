@@ -48,12 +48,32 @@ class _RecordArtworkState extends State<RecordArtwork>
     duration: Durations.long2,
   );
   late final _drag = AnimationController.unbounded(vsync: this);
-  late final _motion = Listenable.merge([_turn, _drag]);
+  late final _lift = AnimationController(
+    vsync: this,
+    duration: Durations.medium2,
+  );
+  late final _motion = Listenable.merge([_turn, _drag, _lift]);
   double _startDepth = 0;
   double? _dragDistance;
   bool _hover = false;
   bool _focus = false;
   bool _reduced = false;
+
+  double get _pull => Curves.easeInOut.transform(_lift.value);
+  double get _angle => -.122 + .07 * (_pull + _depth);
+
+  void _updateLift({bool? hover, bool? focus}) {
+    _hover = hover ?? _hover;
+    _focus = focus ?? _focus;
+    final raised = _hover || _focus;
+    if (_reduced) {
+      _lift.value = raised ? 1 : 0;
+    } else if (raised) {
+      _lift.forward();
+    } else {
+      _lift.reverse();
+    }
+  }
 
   // The disc tucks behind the sleeve before springing back. A new turn
   // starts at the depth already on screen, including during the rebound.
@@ -82,6 +102,7 @@ class _RecordArtworkState extends State<RecordArtwork>
     if (_reduced) {
       _turn.value = 1;
       if (_dragDistance == null) _drag.value = 0;
+      _updateLift();
     }
     _syncSpin();
   }
@@ -105,6 +126,7 @@ class _RecordArtworkState extends State<RecordArtwork>
     _spin.dispose();
     _turn.dispose();
     _drag.dispose();
+    _lift.dispose();
     super.dispose();
   }
 
@@ -168,7 +190,7 @@ class _RecordArtworkState extends State<RecordArtwork>
   }
 
   // Keep the flight bounds axis-aligned. Only the cover inside rotates.
-  Widget _sleeve(Widget jacket, double angle, double radius) {
+  Widget _sleeve(Widget jacket, double radius) {
     final path = widget.album.artwork;
     return HeroMode(
       enabled: widget.heroTag != null,
@@ -176,7 +198,9 @@ class _RecordArtworkState extends State<RecordArtwork>
         tag: widget.heroTag ?? widget.album.key,
         curve: Curves.easeInOutCubicEmphasized,
         flightShuttleBuilder: (_, animation, _, _, _) => AnimatedBuilder(
-          animation: animation,
+          // The pointer can enter or leave the destination during the flight.
+          // Both the shuttle and the resting jacket follow the same live tilt.
+          animation: Listenable.merge([animation, _motion]),
           child: CollectionArtwork(
             path: path,
             placeholder: Symbols.album_rounded,
@@ -187,7 +211,7 @@ class _RecordArtworkState extends State<RecordArtwork>
             const start = CollectionTile.coverRadius;
             final corner = start + (radius - start) * t;
             return Transform.rotate(
-              angle: angle * t,
+              angle: _angle * t,
               child: _jacket(
                 ClipRRect(
                   borderRadius: BorderRadius.circular(corner),
@@ -199,7 +223,7 @@ class _RecordArtworkState extends State<RecordArtwork>
             );
           },
         ),
-        child: Transform.rotate(angle: angle, child: jacket),
+        child: Transform.rotate(angle: _angle, child: jacket),
       ),
     );
   }
@@ -207,7 +231,6 @@ class _RecordArtworkState extends State<RecordArtwork>
   @override
   Widget build(BuildContext context) {
     final ink = widget.tone.ink;
-    final lifted = _hover || _focus;
     final title = groupName(AppLocalizations.of(context), widget.album);
     return LayoutBuilder(
       builder: (context, box) {
@@ -222,7 +245,10 @@ class _RecordArtworkState extends State<RecordArtwork>
           size: side,
           cornerRadius: corner,
           decodeSize: 512 / MediaQuery.devicePixelRatioOf(context),
-          placeholder: Symbols.album_rounded,
+          placeholder: const CollectionArtwork(
+            placeholder: Symbols.album_rounded,
+            radius: 0,
+          ),
         );
         final jacket = _jacket(cover(sleeve, radius), radius);
         final vinyl = RepaintBoundary(
@@ -304,60 +330,53 @@ class _RecordArtworkState extends State<RecordArtwork>
                   ),
                 ),
                 Center(
-                  child: TweenAnimationBuilder<double>(
-                    duration: _reduced ? Duration.zero : Durations.medium2,
-                    tween: Tween(end: lifted ? 1.0 : 0.0),
-                    curve: Curves.easeInOut,
-                    builder: (context, pull, _) => AnimatedBuilder(
-                      animation: _motion,
-                      builder: (context, _) {
-                        final depth = _depth;
-                        final angle = -.122 + .07 * pull + .07 * depth;
-                        return Transform.translate(
-                          offset: Offset(_reduced ? 0 : _drag.value * .38, 0),
-                          child: SizedBox(
-                            width: width,
-                            height: sleeve * 1.1,
-                            child: Stack(
-                              clipBehavior: Clip.none,
-                              children: [
-                                Positioned(
-                                  left:
-                                      width * (.35 + .037 * pull - depth * .14),
-                                  top: sleeve * .065,
-                                  width: disc,
-                                  height: disc,
-                                  child: Transform.rotate(
-                                    angle: .62 * pull,
-                                    child: vinyl,
-                                  ),
+                  child: AnimatedBuilder(
+                    animation: _motion,
+                    builder: (context, _) {
+                      final pull = _pull;
+                      final depth = _depth;
+                      return Transform.translate(
+                        offset: Offset(_reduced ? 0 : _drag.value * .38, 0),
+                        child: SizedBox(
+                          width: width,
+                          height: sleeve * 1.1,
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Positioned(
+                                left: width * (.35 + .037 * pull - depth * .14),
+                                top: sleeve * .065,
+                                width: disc,
+                                height: disc,
+                                child: Transform.rotate(
+                                  angle: .62 * pull,
+                                  child: vinyl,
                                 ),
-                                Positioned(
-                                  left: width * (.04 - .012 * pull),
-                                  top: sleeve * .05,
-                                  width: sleeve,
-                                  height: sleeve,
-                                  child: _sleeve(jacket, angle, radius),
-                                ),
-                              ],
-                            ),
+                              ),
+                              Positioned(
+                                left: width * (.04 - .012 * pull),
+                                top: sleeve * .05,
+                                width: sleeve,
+                                height: sleeve,
+                                child: _sleeve(jacket, radius),
+                              ),
+                            ],
                           ),
-                        );
-                      },
-                    ),
+                        ),
+                      );
+                    },
                   ),
                 ),
                 Material(
                   type: MaterialType.transparency,
                   child: MouseRegion(
-                    onEnter: (_) => setState(() => _hover = true),
-                    onExit: (_) => setState(() => _hover = false),
+                    onEnter: (_) => _updateLift(hover: true),
+                    onExit: (_) => _updateLift(hover: false),
                     child: Semantics(
                       label: widget.onOpen == null ? null : title,
                       child: InkWell(
                         onTap: widget.onOpen,
-                        onFocusChange: (value) =>
-                            setState(() => _focus = value),
+                        onFocusChange: (value) => _updateLift(focus: value),
                         focusColor: ink.withValues(alpha: .09),
                         hoverColor: Colors.transparent,
                         borderRadius: BorderRadius.circular(20),

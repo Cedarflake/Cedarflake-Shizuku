@@ -1,6 +1,7 @@
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/presentation/afterglow.dart';
 import '../../../../app/presentation/panel_header.dart';
 import '../../../../app/presentation/shape_hit_region.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -76,7 +77,7 @@ class LibraryHeader extends StatelessWidget {
             text: TextSpan(
               text: tabs.map((tab) => sectionName(s, tab)).join(),
               style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
               ),
             ),
             textScaler: scaler,
@@ -204,16 +205,7 @@ class _LibraryTabsState extends State<_LibraryTabs> {
     final colors = Theme.of(context).colorScheme;
     final reduced = reduceBrowseMotion(context);
     final duration = reduced ? Duration.zero : Durations.medium2;
-    final onChip = colors.onSurface.computeLuminance() + .05;
-    final onSelection = colors.onPrimary.computeLuminance() + .05;
-    Color inkFor(Color color) {
-      final surface = color.computeLuminance() + .05;
-      double contrast(double ink) =>
-          ink > surface ? ink / surface : surface / ink;
-      return contrast(onSelection) > contrast(onChip)
-          ? colors.onPrimary
-          : colors.onSurface;
-    }
+    final inkFor = contrastingInk(colors.onSurface, colors.onPrimary);
 
     Widget tab(LibrarySection section) {
       final selected = section == browser.section;
@@ -302,7 +294,7 @@ class _LibraryTabsState extends State<_LibraryTabs> {
                     Text(
                       label,
                       style: Theme.of(context).textTheme.titleSmall
-                          ?.copyWith(color: ink, fontWeight: FontWeight.w600),
+                          ?.copyWith(color: ink, fontWeight: FontWeight.w500),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),

@@ -110,6 +110,48 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('interrupted rail selection settles when motion is reduced', (
+    tester,
+  ) async {
+    await pumpLibrary(
+      tester,
+      BrowserGateway(browserSnapshot(SourceScanState.complete)),
+    );
+    final items = find.byType(nav.NavigationDestination);
+    Iterable<nav.NavigationDestination> destinations() =>
+        tester.widgetList<nav.NavigationDestination>(items);
+    Future<void> select(BrowseDestination target) async {
+      await tester.tap(find.byKey(ValueKey('${target.name}-destination')));
+      await tester.pump();
+    }
+
+    await select(BrowseDestination.home);
+    await tester.pump(const Duration(milliseconds: 48));
+    final home = destinations().singleWhere((item) => item.selected);
+    expect(home.destinationAnimation.isAnimating, isTrue);
+    await select(BrowseDestination.favorites);
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(home.destinationAnimation.status, AnimationStatus.reverse);
+
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(reduceMotion: true);
+    await tester.pump();
+    void expectSettled(BrowseDestination target) {
+      final selected = destinations().singleWhere((item) => item.selected);
+      expect(selected.icon.key, ValueKey('${target.name}-destination'));
+      for (final item in destinations()) {
+        expect(item.destinationAnimation.value, item.selected ? 1 : 0);
+      }
+    }
+
+    expectSettled(BrowseDestination.favorites);
+    await select(BrowseDestination.library);
+    expectSettled(BrowseDestination.library);
+    await tester.pumpAndSettle();
+    expect(find.text('星の航路').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('narrow navigation closes by Escape, selection and scrim', (
     tester,
   ) async {

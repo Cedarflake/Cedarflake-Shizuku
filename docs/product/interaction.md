@@ -48,11 +48,11 @@ components and verify the actual window against the reference at each affected d
 - The rail has a menu control and a prominent folder-import action below it, followed by a 24dp
   gap before primary destinations. The collapsed rail displays labels below icons.
   At large text sizes, keep the icons, tooltips and accessible names. Expanded
-  navigation fits the indicator to its icon and label. The menu moves beside
-  the brand while the import icon stays anchored. The import button
+  navigation fits the indicator to its icon and label. Each destination keeps its own
+  color and shape as its highlight enters or leaves, including during rapid switches.
+  The menu moves beside the brand while the import icon stays anchored. The import button
   expands to fit its icon and label. At constrained widths, expanded navigation overlays
-  content with a scrim, closes on
-  selection/Escape and restores focus.
+  content with a scrim, closes on selection or Escape and restores focus.
 - Settings has a category column beside the scrolling controls. In narrow windows
   move the categories into a single row above the controls. Keep the selected category
   while resizing, returning from a subpage or changing the interface language.
