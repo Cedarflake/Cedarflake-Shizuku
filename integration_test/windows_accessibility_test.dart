@@ -195,8 +195,17 @@ void main() {
       await settle();
       native.verify('recent tracks settled', 'Sound 1');
       await click('settings');
+      native.verify(
+        'open settings',
+        labels.settingsCategories,
+        absent: labels.recentPlayed,
+      );
       await click('settings-appearance');
-      native.verify('settings', labels.r7LyricStyle);
+      native.verify(
+        'settings',
+        labels.r7LyricStyle,
+        absent: labels.recentPlayed,
+      );
       await click('interface-font');
       native.verify('interface font', labels.r7FontSimsun);
       await dismiss();

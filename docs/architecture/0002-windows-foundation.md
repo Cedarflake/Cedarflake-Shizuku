@@ -173,6 +173,11 @@ separate [traversal boundaries](../../lib/app/presentation/overlay_semantics.dar
 Keep the trigger named and focusable when its tooltip yields to an open menu.
 Do not wrap a row's independent actions in the row's own tooltip.
 
+During a rail transition, retire the departing pane from traversal when it stops
+accepting input. Removing pointer actions alone can regroup a song and its controls
+under a temporary node. Expose the incoming pane when navigation commits, even if
+the fade reaches zero opacity on that frame. Keep the rail and player available.
+
 The [Windows bridge](https://github.com/flutter/flutter/blob/3.50.3/engine/src/flutter/shell/platform/common/accessibility_bridge.cc#L50-L119)
 detaches moved subtrees before attaching the new descendants. An invalid update
 can outlive the offending frame. Preserve the native Material controls and

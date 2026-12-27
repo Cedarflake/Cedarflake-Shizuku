@@ -262,13 +262,19 @@ class _AppBrowserState extends State<AppBrowser>
                               ),
                               child: ValueListenableBuilder(
                                 valueListenable: _leaving,
+                                // IgnorePointer alone can regroup a row into new
+                                // semantics nodes just before its page goes away.
                                 builder: (context, leaving, child) =>
-                                    IgnorePointer(
-                                      ignoring: leaving,
-                                      child: child,
+                                    ExcludeSemantics(
+                                      excluding: leaving,
+                                      child: IgnorePointer(
+                                        ignoring: leaving,
+                                        child: child,
+                                      ),
                                     ),
                                 child: FadeTransition(
                                   opacity: _opacity,
+                                  alwaysIncludeSemantics: true,
                                   child: Stack(
                                     fit: StackFit.expand,
                                     children: [

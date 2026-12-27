@@ -9,8 +9,11 @@ import 'package:material_navigation/material_navigation.dart' as nav;
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/browser_fixture.dart';
+import '../../support/desktop_semantics_binding.dart';
 
 void main() {
+  DesktopSemanticsBinding();
+
   testWidgets('scaled folders tab stays separate from settings', (
     tester,
   ) async {
@@ -125,8 +128,15 @@ void main() {
       await tester.pump();
     }
 
+    final title = find.text('星の航路');
+    final accessibleTitle = find.semantics.byLabel(RegExp('星の航路'));
+    expect(accessibleTitle, findsOneWidget);
     await select(BrowseDestination.home);
     await tester.pump(const Duration(milliseconds: 48));
+    // The outgoing page still paints, but cannot act on a screen-reader command.
+    expect(title, findsOneWidget);
+    expect(title.hitTestable(), findsNothing);
+    expect(accessibleTitle, findsNothing);
     final home = destinations().singleWhere((item) => item.selected);
     expect(home.destinationAnimation.isAnimating, isTrue);
     await select(BrowseDestination.favorites);
@@ -149,7 +159,8 @@ void main() {
     await select(BrowseDestination.library);
     expectSettled(BrowseDestination.library);
     await tester.pumpAndSettle();
-    expect(find.text('星の航路').hitTestable(), findsOneWidget);
+    expect(title.hitTestable(), findsOneWidget);
+    expect(accessibleTitle, findsOneWidget);
   });
 
   testWidgets('narrow navigation closes by Escape, selection and scrim', (
