@@ -21,7 +21,9 @@ import '../widgets/song_selection.dart';
 import 'album_detail.dart';
 
 class FavoritesPage extends StatefulWidget {
-  const FavoritesPage({super.key});
+  const FavoritesPage({required this.onGenre, super.key});
+
+  final ValueChanged<LibraryGroup> onGenre;
 
   @override
   State<FavoritesPage> createState() => _FavoritesPageState();
@@ -113,13 +115,15 @@ class _FavoritesPageState extends State<FavoritesPage> {
                                   locator: _locator,
                                   tracks: liked,
                                   selection: selection,
-                                  onAlbum: (tile, track) {
-                                    final key = PersonalLists.albumOf(track);
-                                    final album = LibraryGroup(key, track.album)
-                                      ..add(track);
+                                  onCollection: (tile, group) {
+                                    if (group.key.section ==
+                                        LibrarySection.genres) {
+                                      widget.onGenre(group);
+                                      return;
+                                    }
                                     openAlbum(
                                       tile,
-                                      album,
+                                      group,
                                       shelf: (lists) => lists.likedAlbums,
                                       shareCover: false,
                                     );

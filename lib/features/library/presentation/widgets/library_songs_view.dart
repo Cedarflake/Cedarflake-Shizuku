@@ -54,7 +54,7 @@ class LibrarySongsView extends StatelessWidget {
     this.playTrack,
     this.compact = false,
     this.animateRecent = false,
-    this.onAlbum,
+    this.onCollection,
     super.key,
   });
 
@@ -68,7 +68,7 @@ class LibrarySongsView extends StatelessWidget {
   final ValueChanged<TrackSummary>? playTrack;
   final bool compact;
   final bool animateRecent;
-  final void Function(BuildContext, TrackSummary)? onAlbum;
+  final void Function(BuildContext, LibraryGroup)? onCollection;
 
   @override
   Widget build(BuildContext context) {
@@ -79,7 +79,7 @@ class LibrarySongsView extends StatelessWidget {
       selection: selection,
       playTrack: playTrack,
       compact: compact,
-      onAlbum: onAlbum,
+      onCollection: onCollection,
     );
     final prototype = SongTile.prototype(compact: compact);
     final view = CustomScrollView(

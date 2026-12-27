@@ -538,5 +538,7 @@
   "albumTracks": "アルバムの曲",
   "savedAlbums": "お気に入りのアルバム",
   "favoriteActions": "お気に入りの操作",
-  "openAlbum": "アルバムを見る"
+  "openAlbum": "アルバムを見る",
+  "openGenre": "ジャンルを見る",
+  "chooseGenre": "ジャンルを選択"
 }

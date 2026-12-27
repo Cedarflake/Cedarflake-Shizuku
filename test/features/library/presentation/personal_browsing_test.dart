@@ -26,6 +26,13 @@ LibrarySnapshot _catalog() => LibrarySnapshot(
         path: 'song-$id.flac',
         title: 'Track $id',
         album: id >= 47 ? 'Summer' : 'Winter $id',
+        genre: switch (id) {
+          1 || 9 => 'House; R&B/Soul; house',
+          2 => ' House ',
+          29 => 'R&B/Soul',
+          7 => ' ; ',
+          _ => null,
+        },
         missing: id == 5,
       ),
   ],
@@ -304,6 +311,106 @@ void main() {
       await _tap(tester, find.byTooltip(s.goBack));
       expect(album, findsOneWidget);
       expect(_item('track-9').hitTestable(), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'genre links isolate menu and selection actions and restore the scrolled song',
+    (tester) async {
+      final players = await _pump(tester, const Size(1180, 760));
+      final multi = _item('track-genre-1');
+      final single = _item('track-genre-2');
+      final s = AppLocalizations.of(tester.element(multi));
+      final back = _item('collection-back');
+      final choice = find.text('R&B/Soul').hitTestable();
+      await _tap(tester, multi);
+      expect(choice, findsOneWidget);
+      expect(find.byType(MenuItemButton).hitTestable(), findsNWidgets(2));
+      // Dismissing over a different song must not start that song.
+      await _tap(tester, find.text('Track 2').hitTestable());
+      expect(choice, findsNothing);
+      expect(players, isEmpty);
+
+      // Arrow keys must stay in the menu, and Escape must return to its trigger.
+      Future<void> key(LogicalKeyboardKey key) async {
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+      }
+
+      await _tap(tester, multi);
+      await key(LogicalKeyboardKey.arrowDown);
+      await key(LogicalKeyboardKey.escape);
+      expect(choice, findsNothing);
+      await key(LogicalKeyboardKey.enter);
+      expect(choice, findsOneWidget);
+      await key(LogicalKeyboardKey.arrowDown);
+      await key(LogicalKeyboardKey.enter);
+      expect(_item('track-29').hitTestable(), findsOneWidget);
+      expect(_item('track-2'), findsNothing);
+      await _tap(tester, back);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await _tap(tester, multi);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await _tap(tester, single);
+      expect(find.text(s.songsSelected(2)), findsOneWidget);
+      expect(choice, findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await finishTransitions(tester);
+      await _tap(tester, single);
+      expect(back, findsOneWidget);
+      expect(_item('track-1'), findsOneWidget);
+      expect(_item('track-9'), findsOneWidget);
+      expect(_item('track-3'), findsNothing);
+      await _tap(tester, back);
+
+      final scroll = Scrollable.of(tester.element(single)).position;
+      scroll.jumpTo(1010);
+      await tester.pumpAndSettle();
+      final unknown = _item('track-genre-18').hitTestable();
+      final at = tester.getCenter(unknown);
+      await _tap(tester, unknown);
+      expect(find.text(s.unknownGenre), findsOneWidget);
+      expect(find.text(s.groupCount(44)), findsOneWidget);
+      final group = Scrollable.of(tester.element(_item('track-10'))).position;
+      group.jumpTo(group.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(_item('track-7').hitTestable(), findsOneWidget);
+      expect(_item('track-2'), findsNothing);
+      await _tap(tester, back);
+      expect(tester.getCenter(unknown), at);
+      expect(players, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'a genre from liked songs opens the whole group without replacing the queue or Songs location',
+    (tester) async {
+      final players = await _pump(tester, const Size(1180, 760));
+      final session = tester
+          .widget<ShizukuApp>(find.byType(ShizukuApp))
+          .session!;
+      await _tap(tester, _item('track-album-1'));
+      expect(_item('record-title'), findsOneWidget);
+      await _tap(tester, _item('favorites-destination'));
+      await _tap(tester, find.text('Track 2').hitTestable());
+      final queue = session.snapshot.entries;
+      final entry = session.snapshot.currentId;
+      await _tap(tester, _item('track-genre-9'));
+      await _tap(tester, find.text('R&B/Soul').hitTestable());
+      await finishTransitions(tester);
+      expect(_item('track-29').hitTestable(), findsOneWidget);
+      expect(_item('track-9').hitTestable(), findsOneWidget);
+      expect(_item('track-2').hitTestable(), findsNothing);
+      expect(session.snapshot.entries, same(queue));
+      expect(session.snapshot.currentId, entry);
+      expect(players, hasLength(1));
+      await _tap(tester, _item('collection-play'));
+      expect(session.snapshot.entries.map((e) => e.track.id), [1, 29, 9]);
+      await _tap(tester, _item('collection-back'));
+      expect(_item('track-genre-9').hitTestable(), findsOneWidget);
+      await _tap(tester, _item('library-destination'));
+      expect(_item('record-title'), findsOneWidget);
     },
   );
 

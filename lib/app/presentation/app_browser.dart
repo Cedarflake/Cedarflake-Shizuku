@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../features/library/application/library_controller.dart';
 import '../../features/library/application/browsing/library_browser.dart';
 import '../../features/library/domain/library_browse.dart';
+import '../../features/library/presentation/motion/browse_motion.dart';
 import '../../features/library/presentation/motion/collection_route.dart';
 import '../../features/library/presentation/pages/favorites_page.dart';
 import '../../features/library/presentation/pages/home_page.dart';
@@ -345,23 +346,31 @@ class _AppBrowserState extends State<AppBrowser>
             session: widget.session,
             openNowPlaying: widget.openNowPlaying,
           ),
-          BrowseDestination.favorites => const FavoritesPage(),
+          BrowseDestination.favorites => FavoritesPage(onGenre: _browser.open),
           BrowseDestination.playlists => PlaylistPage(session: widget.session),
           _ => throw StateError('Expected a personal page'),
         };
-        return Stack(
+        final linked = !_browser.searching ? _browser.current?.key : null;
+        final showLibrary = _browser.searching || linked != null;
+        final contents = Stack(
           fit: StackFit.expand,
           children: [
             Visibility(
-              visible: !_browser.searching,
+              visible: !showLibrary,
               maintainState: true,
               child: CollectionNavigator(
                 key: ValueKey(destination),
                 page: page,
               ),
             ),
-            if (_browser.searching) library!,
+            if (showLibrary) library!,
           ],
+        );
+        if (destination != BrowseDestination.favorites) return contents;
+        return BrowseTransition(
+          location: linked,
+          depth: linked == null ? 0 : 1,
+          child: contents,
         );
       },
     ),

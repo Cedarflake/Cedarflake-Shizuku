@@ -71,7 +71,12 @@ class LibraryHeader extends StatelessWidget {
     );
     final scaler = MediaQuery.textScalerOf(context);
     final scale = scaler.scale(14) / 14;
-    final labelWidth = browser.searching
+    final heading = browser.searching
+        ? _resultTitle(s)
+        : browser.destination.personal
+        ? sectionName(s, browser.sortScope)
+        : null;
+    final labelWidth = heading != null
         ? 0.0
         : TextPainter.computeWidth(
             text: TextSpan(
@@ -96,7 +101,7 @@ class LibraryHeader extends StatelessWidget {
             final symbolsOnly = spare < 118 || scaler.scale(14) > 29;
             final icons = spare >= 330 || symbolsOnly;
             final tight = spare < 185;
-            final showCount = browser.searching
+            final showCount = heading != null
                 ? box.maxWidth > 360 * scale
                 : spare >
                       (icons
@@ -108,9 +113,9 @@ class LibraryHeader extends StatelessWidget {
             return Row(
               children: [
                 Expanded(
-                  child: browser.searching
+                  child: heading != null
                       ? Text(
-                          _resultTitle(s),
+                          heading,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleLarge,

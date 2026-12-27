@@ -566,5 +566,7 @@
   "albumTracks": "Album tracks",
   "savedAlbums": "Saved albums",
   "favoriteActions": "Favorite actions",
-  "openAlbum": "View album"
+  "openAlbum": "View album",
+  "openGenre": "View genre",
+  "chooseGenre": "Choose genre"
 }

@@ -1740,4 +1740,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get openAlbum => 'アルバムを見る';
+
+  @override
+  String get openGenre => 'ジャンルを見る';
+
+  @override
+  String get chooseGenre => 'ジャンルを選択';
 }

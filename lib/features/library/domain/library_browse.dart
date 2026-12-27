@@ -36,6 +36,9 @@ CollectionKey albumKey(String? album, String trackPath) => (
   sourceId: null,
 );
 
+CollectionKey _tagKey(LibrarySection kind, String? name) =>
+    (section: kind, name: name?.toLowerCase(), directory: null, sourceId: null);
+
 abstract final class LibrarySources {
   static const liked = QueueSource('liked');
   static const savedAlbums = QueueSource('savedAlbums');
@@ -59,6 +62,9 @@ abstract final class LibrarySources {
 
 class LibraryGroup {
   LibraryGroup(this.key, this.title);
+  LibraryGroup.genre(String? name)
+    : this(_tagKey(LibrarySection.genres, name), name);
+
   final CollectionKey key;
   final String? title;
   String? artwork;
@@ -235,12 +241,7 @@ class LibraryQuery {
           if (isSearch && !matches(name)) continue;
           final key = kind == LibrarySection.albums
               ? albumKey(name, track.path)
-              : (
-                  section: kind,
-                  name: name?.toLowerCase(),
-                  directory: null,
-                  sourceId: null,
-                );
+              : _tagKey(kind, name);
           if (group != null) {
             if (key == group) songs.add(track);
           } else {
@@ -364,8 +365,8 @@ class LibraryQuery {
   Iterable<String?> _labels(TrackSummary track, LibrarySection kind) =>
       switch (kind) {
         LibrarySection.albums => [track.album],
-        LibrarySection.artists => _credits(track.artist),
-        LibrarySection.genres => _credits(track.genre),
+        LibrarySection.artists => tagNames(track.artist),
+        LibrarySection.genres => tagNames(track.genre),
         LibrarySection.songs || LibrarySection.folders => const [],
       };
 }
@@ -406,8 +407,12 @@ int _sequence(TrackSummary a, TrackSummary b) {
 int _text(String? a, String? b) =>
     (a ?? '').toLowerCase().compareTo((b ?? '').toLowerCase());
 
-Iterable<String?> _credits(String? value) {
+Iterable<String?> tagNames(String? value) {
   if (value == null) return const [null];
+  if (!value.contains(';')) {
+    final name = value.trim();
+    return [name.isEmpty ? null : name];
+  }
   // Only split explicit tag boundaries. Commas and slashes can be part of a name.
   final labels = <String, String>{};
   for (final part in value.split(';')) {

@@ -1737,4 +1737,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get openAlbum => '查看专辑';
+
+  @override
+  String get openGenre => '查看流派';
+
+  @override
+  String get chooseGenre => '选择流派';
 }

@@ -56,6 +56,8 @@ class LibraryBrowser extends ChangeNotifier {
   final _groups = <LibrarySection, LibraryResults>{};
   static const _workerThreshold = 512;
   final _locations = <LibrarySection, List<LibraryGroup>>{};
+  // Following a tag from Favorites must not replace the Songs tab's location.
+  final _personalPath = <LibraryGroup>[];
   LibrarySection _libraryTab = LibrarySection.songs;
   BrowseDestination _destination = BrowseDestination.library;
   _SearchState _search = _SearchState();
@@ -72,18 +74,16 @@ class LibraryBrowser extends ChangeNotifier {
       _destination.personal ? LibrarySection.songs : _libraryTab;
   String get text => _search.text;
   bool get searching => text.isNotEmpty;
-  List<LibraryGroup> get path => searching
-      ? _search.route
-      : _destination.personal
-      ? const []
-      : (_locations[section] ?? const []);
+  List<LibraryGroup>? get _browsePath =>
+      _destination.personal ? _personalPath : _locations[section];
+  List<LibraryGroup> get path =>
+      searching ? _search.route : _browsePath ?? const [];
   LibraryGroup? get current => path.lastOrNull;
   LibrarySection get searchType => _search.type;
 
   // At the root both choices query the same catalog, but the menu still
   // reflects the user's choice. Result details never become the search origin.
-  LibraryGroup? get _searchOrigin =>
-      _destination.personal ? null : _locations[section]?.lastOrNull;
+  LibraryGroup? get _searchOrigin => _browsePath?.lastOrNull;
   bool get searchCurrent => _search.currentOnly ?? (_searchOrigin == null);
   LibraryGroup? get searchScope => searchCurrent ? _searchOrigin : null;
   LibrarySection get sortScope =>
@@ -185,6 +185,7 @@ class LibraryBrowser extends ChangeNotifier {
   void navigate(BrowseDestination destination) {
     if (_destination == destination) return;
     _destination = destination;
+    _personalPath.clear();
     _search = _SearchState();
     _refresh();
   }
@@ -219,7 +220,7 @@ class LibraryBrowser extends ChangeNotifier {
     if (!searching) _search.currentOnly = null;
     final route = searching
         ? _search.route
-        : _locations.putIfAbsent(section, () => []);
+        : _browsePath ?? _locations.putIfAbsent(section, () => []);
     route.add(group);
     _refresh();
   }
@@ -332,7 +333,7 @@ class LibraryBrowser extends ChangeNotifier {
     _typing = null;
     _revision++;
     failed = false;
-    if (_destination.personal && !searching) {
+    if (_destination.personal && !searching && _personalPath.isEmpty) {
       results = const LibraryResults();
       loading = false;
       notifyListeners();

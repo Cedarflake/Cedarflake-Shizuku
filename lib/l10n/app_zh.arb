@@ -676,5 +676,7 @@
   "albumTracks": "专辑曲目",
   "savedAlbums": "收藏专辑",
   "favoriteActions": "收藏操作",
-  "openAlbum": "查看专辑"
+  "openAlbum": "查看专辑",
+  "openGenre": "查看流派",
+  "chooseGenre": "选择流派"
 }

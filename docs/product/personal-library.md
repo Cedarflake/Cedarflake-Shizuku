@@ -44,11 +44,18 @@ Original layout studies · [Wide Home](layouts/home.png) · [Narrow Home](layout
 ## Song lists
 
 Use flat rows with a highlight for selection. Keep a fixed index before the square artwork.
-The playing indicator replaces the number. Align the favorite action before the duration and
-truncate long text without shifting the second line or the trailing actions.
-Wide Library and Liked songs rows have an album link and, when space permits,
-a genre symbol and label. Clicking a song outside its actions plays it. During
-selection, the album link acts on the row as well.
+The playing indicator replaces the number. Truncate long text without shifting the
+second line or the trailing actions. In wide Library and Liked songs rows, reserve a
+fixed column for the heart at the end of the song information. Keep about 48 dp
+between the heart and the album icon. When the album link is hidden, keep the
+heart before the duration.
+
+When space permits, show a genre symbol and label together as one link. Open the
+library group directly for one genre or Unknown genre. For multiple genres, offer
+the distinct names in tag order. Dismissing the menu over a song must not play it.
+Opening a genre keeps the queue intact. Back restores the originating list and
+scroll position. During selection both album and genre links select the row.
+Clicking a song outside its actions plays it.
 
 Clicking the artwork flips it to the selection checkmark. Hover adds no extra circle.
 Keep normal row playback. Support Ctrl toggling, Shift ranges, Ctrl+A and Escape. In

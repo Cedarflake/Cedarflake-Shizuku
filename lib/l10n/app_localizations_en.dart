@@ -1918,4 +1918,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get openAlbum => 'View album';
+
+  @override
+  String get openGenre => 'View genre';
+
+  @override
+  String get chooseGenre => 'Choose genre';
 }

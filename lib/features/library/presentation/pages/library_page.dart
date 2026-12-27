@@ -394,13 +394,11 @@ class _LibraryPageState extends State<LibraryPage> {
           : null,
       locator: _locator,
       selection: selection,
-      onAlbum:
+      onCollection:
           !browser.searching &&
               current == null &&
               browser.section == LibrarySection.songs
-          ? (_, track) => browser.open(
-              LibraryGroup(albumKey(track.album, track.path), track.album),
-            )
+          ? (_, group) => browser.open(group)
           : null,
       listKey: browser.searching
           ? ValueKey((

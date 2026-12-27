@@ -3330,6 +3330,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'查看专辑'**
   String get openAlbum;
+
+  /// No description provided for @openGenre.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看流派'**
+  String get openGenre;
+
+  /// No description provided for @chooseGenre.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择流派'**
+  String get chooseGenre;
 }
 
 class _AppLocalizationsDelegate

@@ -191,7 +191,11 @@ class _Breadcrumbs extends StatelessWidget {
         !browser.failed &&
         browser.results.groups.isNotEmpty;
     final crumbs = [
-      browser.searching ? s.searchResults : sectionName(s, browser.section),
+      browser.searching
+          ? s.searchResults
+          : browser.destination == BrowseDestination.favorites
+          ? s.likedSongs
+          : sectionName(s, browser.section),
       for (final g in path.take(path.length - 1)) groupName(s, g),
     ];
     return LayoutBuilder(
@@ -208,7 +212,9 @@ class _Breadcrumbs extends StatelessWidget {
               if (expanded)
                 for (final (i, name) in crumbs.indexed) ...[
                   ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: box.maxWidth * .24),
+                    constraints: BoxConstraints(
+                      maxWidth: box.maxWidth * (crumbs.length == 1 ? .45 : .24),
+                    ),
                     child: TextButton(
                       style: TextButton.styleFrom(
                         minimumSize: const Size(0, _pathButtonSize),
@@ -288,6 +294,8 @@ class _PathMenu extends StatelessWidget {
       final directory = group?.key.directory;
       final icon = switch (group) {
         null when browser.searching => Symbols.search_rounded,
+        null when browser.destination == BrowseDestination.favorites =>
+          Symbols.favorite_rounded,
         null => switch (browser.section) {
           LibrarySection.songs => Symbols.music_note_rounded,
           LibrarySection.albums => Symbols.album_rounded,

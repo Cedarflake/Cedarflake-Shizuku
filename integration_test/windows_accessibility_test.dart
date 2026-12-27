@@ -96,7 +96,12 @@ void main() {
       );
       native.verify('entry', 'Sound 1');
       try {
-        await click('track-3');
+        await click('track-genre-1', hint: true);
+        // The row combines the two names. Only the menu exposes Jazz alone.
+        native.verify('genre choices', 'Jazz\n');
+        await dismiss();
+        native.verify('dismiss genre choices', 'Sound 1', absent: 'Jazz\n');
+        await clickTarget(find.text('Sound 3').hitTestable().first);
         native.verify('opening file', labels.loadingTrack);
       } finally {
         ready.complete();
@@ -304,6 +309,7 @@ LibrarySnapshot _catalog() {
           title: 'Sound $i',
           artist: 'Artist',
           album: 'Album',
+          genre: i == 1 ? 'Jazz; Ambient' : null,
           durationMs: 144000,
         ),
       TrackSummary(
