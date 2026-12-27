@@ -32,7 +32,7 @@ void main() {
       final wait = MixWait();
       bool pending(int ms, int buffered, {bool live = false}) => wait.canWait(
         now: Duration(milliseconds: ms),
-        live: live,
+        outputLead: live ? Duration.zero : null,
         manual: manual,
         buffered: buffered,
       );
@@ -51,6 +51,26 @@ void main() {
       expect(pending(7000, 191488, live: true), isTrue);
       wait.reset();
       expect(pending(7200, 191488, live: true), isTrue);
+    }
+  });
+
+  test('a seek burst gives only automatic fades extra preparation time', () {
+    for (final manual in [false, true]) {
+      final wait = MixWait();
+      // The output has accepted 580 ms before the decoder reaches the fade.
+      bool pending(int ms, int decoded) => wait.canWait(
+        now: Duration(milliseconds: ms),
+        outputLead: Duration(milliseconds: 580 - ms),
+        manual: manual,
+        buffered: decoded,
+      );
+
+      expect(pending(100, 32768), isTrue);
+      expect(pending(160, 49152), !manual);
+      expect(pending(350, 104448), !manual);
+      expect(pending(519, 190464), !manual);
+      expect(pending(520, 191488), isFalse);
+      expect(pending(620, 191744), isFalse);
     }
   });
 

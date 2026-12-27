@@ -185,6 +185,8 @@ void _run(_Start request) {
   }
 
   var rate = request.options.rate;
+  var fastestRate = rate;
+  final outputClock = Stopwatch();
   var playing = false;
   var parked = false;
   var written = 0;
@@ -222,21 +224,41 @@ void _run(_Start request) {
   }
 
   var idleDelayMs = 1;
+  Duration readDelay(int before) {
+    // Yield between batches, but only sleep when the pipe was empty.
+    final progressed = mixer!.bufferedFrames > before;
+    final delay = progressed
+        ? Duration.zero
+        : Duration(milliseconds: idleDelayMs);
+    idleDelayMs = progressed ? 1 : (idleDelayMs * 2).clamp(1, 4);
+    return delay;
+  }
+
   void pull() {
     try {
+      final buffered = mixer!.bufferedFrames;
       // mpv already buffers 100 ms of output. Keep a short native reserve
       // in front of it, independent of how often the UI reports position.
       if (writer != null &&
           writer!.bufferedFrames >= (mixRate * rate * .08).ceil()) {
-        if (playing) {
-          retry = Timer(const Duration(milliseconds: 20), pull);
-        } else {
+        if (!playing) {
           parked = true;
+          return;
         }
+        // Keep draining short decoder reads while the output is full.
+        final delay = mixer.readAhead()
+            ? readDelay(buffered)
+            : const Duration(milliseconds: 20);
+        retry = Timer(delay, pull);
         return;
       }
-      final buffered = mixer!.bufferedFrames;
-      final block = mixer.pull(live: writer != null && playing);
+      // Estimate a lower bound for preparation only. Counting pauses and
+      // charging every frame at the fastest rate can only reduce the lead.
+      final block = mixer.pull(
+        outputLead: writer != null && playing
+            ? mixTime((written / fastestRate).floor()) - outputClock.elapsed
+            : null,
+      );
       if (block != null) {
         idleDelayMs = 1;
         if (writer == null) {
@@ -255,14 +277,7 @@ void _run(_Start request) {
           replies.send(writer == null ? false : (frames: written));
         }
       } else {
-        // A small pipe may need many reads to verify the overlap. Yield to
-        // control messages between batches, but only sleep on an empty read.
-        final progressed = mixer.bufferedFrames > buffered;
-        final delay = progressed
-            ? Duration.zero
-            : Duration(milliseconds: idleDelayMs);
-        idleDelayMs = progressed ? 1 : (idleDelayMs * 2).clamp(1, 4);
-        retry = Timer(delay, pull);
+        retry = Timer(readDelay(buffered), pull);
       }
     } catch (error) {
       stop(error);
@@ -281,6 +296,7 @@ void _run(_Start request) {
         switch (message) {
           case final MixOptions options:
             rate = options.rate;
+            if (rate > fastestRate) fastestRate = rate;
             mixer!.configure(options);
           case (playing: final bool value):
             playing = value;
@@ -291,6 +307,7 @@ void _run(_Start request) {
           case final mpv.PcmWorkerWriter output:
             mpv.MpvAudioKit.ensureInitialized(hotRestartCleanup: false);
             writer = output;
+            outputClock.start();
             write(held!);
             held = null;
             pull();

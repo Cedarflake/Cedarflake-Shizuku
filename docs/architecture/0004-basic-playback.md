@@ -86,7 +86,14 @@ further production once the bounded buffer fills.
 
 The mix worker writes directly into the live PCM source. It checks native demand
 before each block, targeting 80 ms at the current rate ahead of mpv's output
-buffer. Neither supply nor a prepared transition waits for a UI frame, a timer
+buffer. While that reserve is full, the worker can drain short decoder reads
+without advancing either source. After a seek, mpv may consume a burst of PCM
+in advance. Only automatic transitions may use this extra preparation time,
+estimated conservatively from submitted frames, elapsed time and the highest
+rate since opening. Leave a reserve for uninterrupted output and shorten the
+overlap if the verified inputs are still too short.
+
+Neither supply nor a prepared transition waits for a UI frame, a timer
 on the UI isolate or a position event. Send the session timestamped markers for
 occurrence, blend and length changes. The session owns approval of successors
 and the player owns the source lifetime.
