@@ -45,6 +45,8 @@ class NativeAppearancePreferenceStore implements AppearancePreferenceStore {
     'language': value.language.name,
     'font': value.font.name,
     'coverColor': value.coverColor,
+    'accent': value.accent.name,
+    'reduceMotion': value.reduceMotion,
     'lyricFont': value.lyrics.font.name,
     'size': value.lyrics.size,
     'weight': value.lyrics.weight,
@@ -74,6 +76,12 @@ class NativeAppearancePreferenceStore implements AppearancePreferenceStore {
         defaultAppearance.language,
       ),
       font: choice(data['font'], InterfaceFont.values, defaultAppearance.font),
+      accent: choice(
+        data['accent'],
+        AppAccent.values,
+        defaultAppearance.accent,
+      ),
+      reduceMotion: data['reduceMotion'] == true,
       coverColor: switch (data['coverColor']) {
         final bool enabled => enabled,
         _ => defaultAppearance.coverColor,

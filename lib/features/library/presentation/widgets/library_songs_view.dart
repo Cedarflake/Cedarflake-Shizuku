@@ -52,6 +52,7 @@ class LibrarySongsView extends StatelessWidget {
     this.rowPadding = EdgeInsets.zero,
     this.playTrack,
     this.compact = false,
+    this.onAlbum,
     super.key,
   });
 
@@ -64,6 +65,7 @@ class LibrarySongsView extends StatelessWidget {
   final EdgeInsetsGeometry rowPadding;
   final ValueChanged<TrackSummary>? playTrack;
   final bool compact;
+  final void Function(BuildContext, TrackSummary)? onAlbum;
 
   @override
   Widget build(BuildContext context) {
@@ -89,6 +91,7 @@ class LibrarySongsView extends StatelessWidget {
                   selection: selection,
                   playTrack: playTrack,
                   compact: compact,
+                  onAlbum: onAlbum,
                 ),
                 childCount: tracks.length,
               ),

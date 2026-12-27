@@ -8,6 +8,7 @@ import '../../features/library/application/browsing/library_browser.dart';
 import '../../l10n/app_localizations.dart';
 import '../window/window_app_bar.dart';
 import '../window/window_drag_region.dart';
+import 'afterglow.dart';
 import 'shizuku_layout.dart';
 import 'shizuku_scroll_behavior.dart';
 
@@ -141,8 +142,31 @@ class _AppNavigationState extends State<AppNavigation> {
     final strings = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
     final settingsSelected = widget.selectedIndex == null;
-    final dark = colors.brightness == Brightness.dark;
-    final accent = dark ? colors.primaryContainer : colors.primaryFixedDim;
+    final destination = settingsSelected
+        ? null
+        : BrowseDestination.values[widget.selectedIndex!];
+    final tone = switch (destination) {
+      BrowseDestination.favorites => AfterglowTone.berry,
+      BrowseDestination.playlists => AfterglowTone.melon,
+      _ => null,
+    };
+    final library = destination == BrowseDestination.library;
+    final selectedInk =
+        tone?.ink ?? (library ? colors.onPrimary : colors.onSecondaryContainer);
+    final indicatorShape = switch (destination) {
+      BrowseDestination.library => const RoundedRectangleBorder(
+        borderRadius: BorderRadius.only(
+          topLeft: Radius.circular(12),
+          bottomRight: Radius.circular(12),
+          topRight: Radius.circular(22),
+          bottomLeft: Radius.circular(22),
+        ),
+      ),
+      BrowseDestination.playlists => RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+      ),
+      _ => const StadiumBorder(),
+    };
     final reducedMotion =
         MediaQuery.disableAnimationsOf(context) ||
         MediaQuery.reduceMotionOf(context);
@@ -155,6 +179,9 @@ class _AppNavigationState extends State<AppNavigation> {
       selectedIndex: widget.selectedIndex,
       onDestinationSelected: widget.onDestinationSelected,
       minWidth: navigationRailWidth,
+      labelBehavior: MediaQuery.textScalerOf(context).scale(12) > 17
+          ? nav.NavigationLabelBehavior.none
+          : nav.NavigationLabelBehavior.all,
       expandedWidth: widget.layout.expandedWidth,
       expandedIndicatorSize: nav.NavigationIndicatorSize.label,
       motion: motion,
@@ -163,7 +190,17 @@ class _AppNavigationState extends State<AppNavigation> {
           : const nav.NavigationMotion.expressive(
               spring: nav.NavigationMotion.fastSpatial,
             ),
-      style: const nav.NavigationRailStyle(
+      indicatorColor:
+          tone?.surface(context) ??
+          (library ? colors.primary : colors.secondaryContainer),
+      style: nav.NavigationRailStyle(
+        indicatorShape: indicatorShape,
+        horizontalActiveLabelColor: selectedInk,
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? IconThemeData(color: selectedInk)
+              : const IconThemeData(),
+        ),
         topSpace: 0,
         fabSpace: 0,
         headerSpace: 24,
@@ -269,15 +306,10 @@ class _AppNavigationState extends State<AppNavigation> {
                   iconSize: 24,
                   shape: const CircleBorder(),
                   backgroundColor: settingsSelected
-                      ? Color.alphaBlend(
-                          accent.withValues(alpha: 0.4),
-                          colors.secondaryContainer,
-                        )
+                      ? AfterglowTone.sea.surface(context)
                       : null,
                   foregroundColor: settingsSelected
-                      ? (dark
-                            ? colors.onPrimaryContainer
-                            : colors.onPrimaryFixed)
+                      ? AfterglowTone.sea.ink
                       : colors.onSurfaceVariant,
                 ),
                 icon: const Icon(Symbols.settings_rounded),

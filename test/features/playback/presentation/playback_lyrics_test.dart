@@ -294,15 +294,29 @@ void main() {
       await tester.pump();
     }
 
+    final jump = find.byKey(const ValueKey('lyrics-seek'));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(view));
+    addTearDown(mouse.removePointer);
+    await tester.pump();
+    expect(jump, findsNothing);
+
     await wheel(100);
     expect(scrollable.position.pixels, origin);
     await tester.pump(const Duration(milliseconds: 50));
     final intermediate = scrollable.position.pixels;
     expect(intermediate, greaterThan(origin));
     expect(intermediate, lessThan(origin + 100));
+    await tester.pump();
+    expect(jump, findsOneWidget);
+    final target = tester.getCenter(jump);
+    expect(target.dy, closeTo(tester.getCenter(view).dy, 0.1));
+    await mouse.moveTo(tester.getTopLeft(view) + const Offset(50, 12));
+    await tester.pump();
     await wheel(-60);
     await tester.pump(const Duration(milliseconds: 50));
     expect(scrollable.position.pixels, lessThan(intermediate));
+    expect(tester.getCenter(jump), target);
     final start = scrollable.position.minScrollExtent;
     scrollable.position.jumpTo(start);
     await wheel(100);

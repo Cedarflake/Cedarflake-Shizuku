@@ -1,4 +1,5 @@
 import 'package:cedarflake_shizuku/features/library/application/browsing/library_browser.dart';
+import 'package:cedarflake_shizuku/features/library/domain/library_browse.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
 import 'package:flutter/gestures.dart';
@@ -26,7 +27,14 @@ void main() {
 
     expect(find.text('星の航路').hitTestable(), findsOneWidget);
     final folders = find.byKey(const ValueKey('library-folders-tab'));
-    await tester.ensureVisible(folders);
+    for (final section in LibrarySection.values) {
+      final tab = find.byKey(ValueKey('library-${section.name}-tab'));
+      expect(tab.hitTestable(), findsOneWidget);
+      expect(
+        tester.getRect(tab).right,
+        lessThanOrEqualTo(tester.getRect(find.byType(TabBar)).right),
+      );
+    }
     await tester.pumpAndSettle();
     await tester.tap(folders);
     await tester.pumpAndSettle();

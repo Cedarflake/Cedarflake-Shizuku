@@ -15,6 +15,7 @@ import '../../../playback/presentation/widgets/playback_progress.dart'
     show playbackTime;
 import '../../domain/library_snapshot.dart';
 import 'library_item_shape.dart';
+import 'library_prints.dart';
 import 'song_actions.dart';
 import 'song_favorite_button.dart';
 import 'song_selection.dart';
@@ -27,6 +28,7 @@ class SongTile extends StatefulWidget {
     required this.playTrack,
     this.compact = false,
     this.drag,
+    this.onAlbum,
     super.key,
   });
 
@@ -36,6 +38,7 @@ class SongTile extends StatefulWidget {
   final ValueChanged<TrackSummary>? playTrack;
   final bool compact;
   final Widget? drag;
+  final void Function(BuildContext, TrackSummary)? onAlbum;
 
   static Widget prototype({bool compact = false}) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 1),
@@ -103,15 +106,41 @@ class _SongTileState extends State<SongTile> {
   Widget build(BuildContext context) {
     // Reuse the row while a rail or queue animation stays in one width range.
     final largeType = MediaQuery.textScalerOf(context).scale(14) > 22;
-    Widget row({bool cramped = true, bool heart = true, bool status = true}) =>
-        Builder(
-          builder: (context) =>
-              _tile(context, cramped: cramped, heart: heart, status: status),
-        );
+    Widget row({
+      bool cramped = true,
+      bool heart = true,
+      bool status = true,
+      double albumWidth = 0,
+      double genreWidth = 0,
+    }) => Builder(
+      builder: (context) => _tile(
+        context,
+        cramped: cramped,
+        heart: heart,
+        status: status,
+        albumWidth: albumWidth,
+        genreWidth: genreWidth,
+      ),
+    );
     late final regular = row(cramped: false);
     late final compact = row();
     late final withoutHeart = row(heart: false);
     late final minimal = row(heart: false, status: false);
+    Widget withMetadata(double width) {
+      // Reserve the middle of the row for play and selection. Keep album
+      // links on the far side of it, ahead of the fixed trailing controls.
+      const actions = 160.0;
+      final available = width * .48 - actions;
+      final genre = width >= 920 ? available * .38 : 0.0;
+      return row(
+        cramped: false,
+        albumWidth: genre > 0
+            ? available - genre
+            : math.min(width / 4, available),
+        genreWidth: genre,
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 1),
       child: Focus(
@@ -129,6 +158,8 @@ class _SongTileState extends State<SongTile> {
                   < 350 => minimal,
                   < 360 => withoutHeart,
                   < 404 => compact,
+                  >= 715 when widget.onAlbum != null && !largeType =>
+                    withMetadata(bounds.maxWidth),
                   _ => largeType ? compact : regular,
                 },
               ),
@@ -144,6 +175,8 @@ class _SongTileState extends State<SongTile> {
     required bool cramped,
     required bool heart,
     required bool status,
+    required double albumWidth,
+    required double genreWidth,
   }) {
     final track = widget.track;
     final selection = widget.selection;
@@ -168,12 +201,37 @@ class _SongTileState extends State<SongTile> {
     return ListTile(
       key: ValueKey('track-${track.id}'),
       minTileHeight: widget.compact ? 60 : 64,
-      shape: libraryItemShape,
+      shape: selected
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(
+                  selection.includesRow(widget.index - 1) ? 5 : 15,
+                ),
+                bottom: Radius.circular(
+                  selection.includesRow(widget.index + 1) ? 5 : 15,
+                ),
+              ),
+            )
+          : current && !selection.active
+          ? const RoundedRectangleBorder(
+              borderRadius: BorderRadiusDirectional.horizontal(
+                start: Radius.circular(32),
+                end: Radius.circular(18),
+              ),
+            )
+          : libraryItemShape,
       selected: selected || (current && !selection.active),
-      selectedTileColor: colors.secondaryContainer,
+      selectedTileColor: selected
+          ? colors.secondaryContainer
+          : Color.alphaBlend(
+              colors.primary.withValues(alpha: .11),
+              colors.surfaceBright,
+            ),
       selectedColor: colors.onSecondaryContainer,
       horizontalTitleGap: cramped ? 8 : 14,
-      contentPadding: const EdgeInsetsDirectional.only(end: 4),
+      contentPadding: EdgeInsetsDirectional.only(
+        end: widget.drag == null ? 4 : 0,
+      ),
       onTap: () => selection.choose(
         widget.index,
         play: canPlay
@@ -215,7 +273,7 @@ class _SongTileState extends State<SongTile> {
           else if (track.unplayable)
             s.audioPlaybackFailed,
           track.artist ?? s.unknownArtist,
-          track.album,
+          if (albumWidth == 0) track.album,
         ].whereType<String>().join(' · '),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
@@ -227,6 +285,43 @@ class _SongTileState extends State<SongTile> {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (albumWidth > 0)
+            SizedBox(
+              width: albumWidth,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: _AlbumLink(
+                  title: track.album ?? s.unknownAlbum,
+                  onTap: () => selection.choose(
+                    widget.index,
+                    play: () => widget.onAlbum!(context, track),
+                  ),
+                ),
+              ),
+            ),
+          if (genreWidth > 0)
+            SizedBox(
+              width: genreWidth,
+              child: Row(
+                children: [
+                  SizedBox.square(
+                    dimension: 27,
+                    child: GenreStamp(name: track.genre),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      track.genre ?? s.unknownGenre,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           if (heart) _heart(actions),
           if (status)
             SizedBox(
@@ -342,6 +437,48 @@ class _SongTileState extends State<SongTile> {
               ExplorerActions.item(context, track.path, trackId: track.id),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _AlbumLink extends StatelessWidget {
+  const _AlbumLink({required this.title, required this.onTap});
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Tooltip(
+      message: '${AppLocalizations.of(context).openAlbum} · $title',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(13),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 10),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Symbols.album_rounded,
+                color: theme.colorScheme.onSurfaceVariant,
+                size: 18,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

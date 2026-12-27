@@ -21,12 +21,16 @@ class PlaybackSeekTrack extends StatefulWidget {
     this.kicks = const [],
     this.phrasing,
     this.dynamics,
+    this.hoverLabel,
+    this.completedSeeks,
     super.key,
   });
 
   static const verticalOffset = 10.0;
   final bool playing;
   final Widget child;
+  final String Function(double fraction)? hoverLabel;
+  final int? completedSeeks;
   final double? bpm;
   final Duration position;
   final double rate;
@@ -40,12 +44,20 @@ class PlaybackSeekTrack extends StatefulWidget {
 }
 
 class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   final _motion = PlaybackWaveMotion();
   final _wave = ValueNotifier(const PlaybackWaveState());
   late final _ticker = createTicker(_advance);
+  late final _ripple = AnimationController(
+    vsync: this,
+    duration: Durations.medium1,
+    value: 1,
+  );
+  late final _motionPaint = Listenable.merge([_wave, _ripple]);
   Duration _lastTick = Duration.zero;
   double _visibleWaveWidth = 0;
+  Rect _track = Rect.zero;
+  final _cursor = ValueNotifier<double?>(null);
   final _signals = Queue<({Duration due, PlaybackDynamics value})>();
   final _tempos = Queue<({Duration due, double? bpm})>();
   double? _bpm;
@@ -77,7 +89,11 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
 
   late final _trackShape = _WaveTrackShape(
     wave: _wave,
-    onVisibleWidth: (width) => _visibleWaveWidth = width,
+    ripple: _ripple.drive(CurveTween(curve: Curves.easeOut)),
+    onMetrics: (width, rect) {
+      _visibleWaveWidth = width;
+      _track = rect;
+    },
   );
   late final AppLifecycleListener _lifecycle;
   bool _visible = true;
@@ -164,6 +180,13 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
   @override
   void didUpdateWidget(PlaybackSeekTrack oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.hoverLabel == null) _cursor.value = null;
+    if (_canAnimate &&
+        widget.completedSeeks != null &&
+        oldWidget.completedSeeks != null &&
+        widget.completedSeeks != oldWidget.completedSeeks) {
+      _ripple.forward(from: 0);
+    }
     if (oldWidget.delay != widget.delay ||
         oldWidget.rate != widget.rate ||
         widget.position < oldWidget.position ||
@@ -186,13 +209,18 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
     _syncMotion();
   }
 
+  bool get _canAnimate =>
+      _visible &&
+      TickerMode.valuesOf(context).enabled &&
+      !MediaQuery.disableAnimationsOf(context) &&
+      !MediaQuery.reduceMotionOf(context);
+
   void _syncMotion() {
-    final animate =
-        widget.playing &&
-        _visible &&
-        TickerMode.valuesOf(context).enabled &&
-        !MediaQuery.disableAnimationsOf(context) &&
-        !MediaQuery.reduceMotionOf(context);
+    final enabled = _canAnimate;
+    if ((!enabled || widget.completedSeeks == null) && _ripple.isAnimating) {
+      _ripple.value = 1;
+    }
+    final animate = widget.playing && enabled;
     if (animate && !_ticker.isActive) {
       _lastTick = Duration.zero;
       _ticker.start();
@@ -207,29 +235,104 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
   Widget build(BuildContext context) => RepaintBoundary(
     child: SizedBox(
       height: 40,
-      child: _WaveRepaint(
-        animation: _wave,
-        child: SliderTheme(
-          data: SliderTheme.of(context).copyWith(
-            trackHeight: 4,
-            trackShape: _trackShape,
-            showValueIndicator: ShowValueIndicator.onDrag,
-          ),
-          // Keep this portal separate from the volume slider's traversal parent.
-          child: Semantics(container: true, child: widget.child),
+      child: MouseRegion(
+        onEnter: widget.hoverLabel == null
+            ? null
+            : (event) => _cursor.value = event.localPosition.dx,
+        onHover: widget.hoverLabel == null
+            ? null
+            : (event) => _cursor.value = event.localPosition.dx,
+        onExit: (_) => _cursor.value = null,
+        child: Stack(
+          clipBehavior: Clip.none,
+          fit: StackFit.expand,
+          children: [
+            _WaveRepaint(
+              animation: _motionPaint,
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 4,
+                  trackShape: _trackShape,
+                  showValueIndicator: ShowValueIndicator.onDrag,
+                ),
+                // Keep this portal separate from the volume slider's traversal parent.
+                child: Semantics(container: true, child: widget.child),
+              ),
+            ),
+            if (widget.hoverLabel case final label?)
+              IgnorePointer(
+                child: ExcludeSemantics(
+                  child: ValueListenableBuilder<double?>(
+                    valueListenable: _cursor,
+                    builder: (context, x, _) => _hoverTime(context, label, x),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     ),
   );
+
+  Widget _hoverTime(
+    BuildContext context,
+    String Function(double) label,
+    double? x,
+  ) {
+    if (x == null || _track.isEmpty) return const SizedBox.shrink();
+    final fraction = ((x - _track.left) / _track.width).clamp(0.0, 1.0);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final theme = Theme.of(context);
+    return CustomSingleChildLayout(
+      delegate: _TimePosition(x),
+      child: Container(
+        decoration: BoxDecoration(
+          color: theme.colorScheme.inverseSurface,
+          borderRadius: BorderRadius.circular(9),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+        child: Text(
+          label(rtl ? 1 - fraction : fraction),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.labelMedium?.copyWith(
+            height: 1.15,
+            fontFeatures: const [FontFeature.tabularFigures()],
+            color: theme.colorScheme.onInverseSurface,
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   void dispose() {
     widget.dynamics?.removeListener(_dynamicsChanged);
     _lifecycle.dispose();
     _ticker.dispose();
+    _ripple.dispose();
+    _cursor.dispose();
     _wave.dispose();
     super.dispose();
   }
+}
+
+class _TimePosition extends SingleChildLayoutDelegate {
+  const _TimePosition(this.x);
+  final double x;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      constraints.loosen();
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) => Offset(
+    (x - childSize.width / 2).clamp(0.0, size.width - childSize.width),
+    size.height / 2 + PlaybackSeekTrack.verticalOffset - 12 - childSize.height,
+  );
+
+  @override
+  bool shouldRelayout(_TimePosition oldDelegate) => x != oldDelegate.x;
 }
 
 // The track reads the wave during paint. Its clock does not change Slider layout,
@@ -237,7 +340,7 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
 class _WaveRepaint extends SingleChildRenderObjectWidget {
   const _WaveRepaint({required this.animation, required super.child});
 
-  final ValueListenable<PlaybackWaveState> animation;
+  final Listenable animation;
 
   @override
   _RenderWaveRepaint createRenderObject(BuildContext context) =>
@@ -255,9 +358,9 @@ class _WaveRepaint extends SingleChildRenderObjectWidget {
 class _RenderWaveRepaint extends RenderProxyBox {
   _RenderWaveRepaint(this._animation);
 
-  ValueListenable<PlaybackWaveState> _animation;
+  Listenable _animation;
 
-  set animation(ValueListenable<PlaybackWaveState> value) {
+  set animation(Listenable value) {
     if (identical(_animation, value)) return;
     if (attached) _animation.removeListener(markNeedsPaint);
     _animation = value;
@@ -279,10 +382,15 @@ class _RenderWaveRepaint extends RenderProxyBox {
 }
 
 class _WaveTrackShape extends SliderTrackShape with BaseSliderTrackShape {
-  const _WaveTrackShape({required this.wave, required this.onVisibleWidth});
+  const _WaveTrackShape({
+    required this.wave,
+    required this.onMetrics,
+    required this.ripple,
+  });
+  final Animation<double> ripple;
 
   final ValueListenable<PlaybackWaveState> wave;
-  final ValueChanged<double> onVisibleWidth;
+  final void Function(double visibleWidth, Rect bounds) onMetrics;
 
   @override
   Rect getPreferredRect({
@@ -332,7 +440,7 @@ class _WaveTrackShape extends SliderTrackShape with BaseSliderTrackShape {
     final inset = strokeWidth / 2;
     final gap = (sliderTheme.trackGap ?? 6) + inset;
     final activeEnd = progress - gap;
-    onVisibleWidth(math.max(0, activeEnd));
+    onMetrics(math.max(0, activeEnd), rect.shift(-offset));
     final inactiveStart = progress + gap;
     final canvas = context.canvas;
     final paint = Paint()
@@ -382,5 +490,17 @@ class _WaveTrackShape extends SliderTrackShape with BaseSliderTrackShape {
       canvas.drawPath(path, paint);
     }
     canvas.restore();
+    final t = ripple.value;
+    if (t < 1 && isEnabled) {
+      canvas.drawCircle(
+        Offset(thumbCenter.dx, rect.center.dy),
+        5.6 + 13.2 * t,
+        paint
+          ..strokeWidth = 1.6
+          ..color = sliderTheme.activeTrackColor!.withValues(
+            alpha: .84 * (1 - t),
+          ),
+      );
+    }
   }
 }

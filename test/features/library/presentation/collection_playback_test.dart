@@ -214,6 +214,13 @@ void main() {
       await tap(byKey('collection-back'));
       await filter('all');
       expect(find.text('North'), findsNWidgets(2));
+      await tap(find.text('North').first);
+      final first = byKey('track-2').evaluate().isNotEmpty;
+      await tap(byKey('next-album'));
+      expect(byKey('track-2'), first ? findsNothing : findsOneWidget);
+      expect(ids(), [1, 2]);
+      await tap(byKey('collection-back'));
+      expect(find.text('North'), findsNWidgets(2));
       await filter('songs');
       expect(byKey('track-3'), findsNothing);
       await tap(byKey('library-search-menu'));

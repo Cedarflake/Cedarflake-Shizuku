@@ -35,6 +35,7 @@ class AppBrowser extends StatefulWidget {
     this.enqueue,
     this.supportingPanel,
     this.onCloseSupportingPanel,
+    this.openNowPlaying,
     this.footer,
     this.theme,
     this.nativeRegions = true,
@@ -50,6 +51,7 @@ class AppBrowser extends StatefulWidget {
   final Widget? footer;
   final Widget? supportingPanel;
   final VoidCallback? onCloseSupportingPanel;
+  final VoidCallback? openNowPlaying;
   final PlaybackSession? session;
   final EnqueueSongs? enqueue;
   final bool nativeRegions;
@@ -333,9 +335,12 @@ class _AppBrowserState extends State<AppBrowser>
           return const ShizukuLoading();
         }
         final page = switch (destination) {
-          BrowseDestination.home => HomePage(session: widget.session),
+          BrowseDestination.home => HomePage(
+            session: widget.session,
+            openNowPlaying: widget.openNowPlaying,
+          ),
           BrowseDestination.favorites => const FavoritesPage(),
-          BrowseDestination.playlists => const PlaylistPage(),
+          BrowseDestination.playlists => PlaylistPage(session: widget.session),
           _ => throw StateError('Expected a personal page'),
         };
         return Stack(

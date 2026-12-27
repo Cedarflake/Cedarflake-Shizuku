@@ -8,24 +8,9 @@ import '../../../../app/presentation/trailing_menu_anchor.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../application/browsing/library_browser.dart';
 import '../../domain/library_browse.dart';
+import '../library_labels.dart';
 import 'collection_actions.dart';
-
-String sectionName(AppLocalizations s, LibrarySection section) =>
-    switch (section) {
-      LibrarySection.songs => s.songs,
-      LibrarySection.albums => s.albums,
-      LibrarySection.artists => s.artists,
-      LibrarySection.genres => s.genres,
-      LibrarySection.folders => s.folders,
-    };
-
-String groupName(AppLocalizations s, LibraryGroup group) =>
-    group.title ??
-    switch (group.key.section) {
-      LibrarySection.albums => s.unknownAlbum,
-      LibrarySection.genres => s.unknownGenre,
-      _ => s.unknownArtist,
-    };
+import 'library_prints.dart';
 
 class LibrarySortMenu extends StatelessWidget {
   const LibrarySortMenu({required this.browser, super.key});
@@ -63,8 +48,10 @@ class SongSortMenu extends StatelessWidget {
     required this.select,
     this.orderOptions = true,
     this.restoreFavoriteOrder,
+    this.nested = false,
   });
   final VoidCallback? restoreFavoriteOrder;
+  final bool nested;
   final LibrarySort? current;
   final ValueChanged<LibrarySort> select;
   final bool orderOptions;
@@ -80,43 +67,55 @@ class SongSortMenu extends StatelessWidget {
           onPressed: pressed,
           child: Text(label),
         );
+    final options = <Widget>[
+      if (restoreFavoriteOrder case final restore?)
+        option(s.favoriteOrder, current == null, restore),
+      if (orderOptions) ...[
+        for (final order in TrackOrder.values)
+          option(
+            switch (order) {
+              TrackOrder.title => s.orderTitle,
+              TrackOrder.artist => s.orderArtist,
+              TrackOrder.album => s.orderAlbum,
+              TrackOrder.duration => s.orderDuration,
+              TrackOrder.sequence => s.orderSequence,
+            },
+            current?.order == order,
+            () => select((
+              order: order,
+              descending: current?.descending ?? false,
+            )),
+          ),
+        if (current != null) const Divider(height: 1),
+      ],
+      if (current case final sort?)
+        for (final desc in [false, true])
+          option(
+            desc ? s.descending : s.ascending,
+            sort.descending == desc,
+            () => select((order: sort.order, descending: desc)),
+          ),
+    ];
+    if (nested) {
+      return SubmenuButton(
+        leadingIcon: const Icon(Symbols.sort_rounded),
+        menuChildren: options,
+        child: Text(s.librarySort),
+      );
+    }
     return TrailingMenuAnchor(
       gap: 4,
       semanticLabel: s.librarySort,
       reservedPadding: const EdgeInsets.all(20),
-      menuChildren: [
-        if (restoreFavoriteOrder case final restore?)
-          option(s.favoriteOrder, current == null, restore),
-        if (orderOptions) ...[
-          for (final order in TrackOrder.values)
-            option(
-              switch (order) {
-                TrackOrder.title => s.orderTitle,
-                TrackOrder.artist => s.orderArtist,
-                TrackOrder.album => s.orderAlbum,
-                TrackOrder.duration => s.orderDuration,
-                TrackOrder.sequence => s.orderSequence,
-              },
-              current?.order == order,
-              () => select((
-                order: order,
-                descending: current?.descending ?? false,
-              )),
-            ),
-          if (current != null) const Divider(height: 1),
-        ],
-        if (current case final sort?)
-          for (final desc in [false, true])
-            option(
-              desc ? s.descending : s.ascending,
-              sort.descending == desc,
-              () => select((order: sort.order, descending: desc)),
-            ),
-      ],
+      menuChildren: options,
       builder: (context, menu, _) => IconButton(
         key: const ValueKey('library-sort'),
         style: IconButton.styleFrom(
           minimumSize: const Size.square(40),
+          backgroundColor: Color.alphaBlend(
+            Theme.of(context).colorScheme.primary.withValues(alpha: .11),
+            Theme.of(context).colorScheme.surfaceBright,
+          ),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
         tooltip: s.librarySort,
@@ -235,6 +234,17 @@ class _Breadcrumbs extends StatelessWidget {
                 _PathMenu(browser: browser, rootLabel: crumbs.first),
             ],
             if (expanded) const SizedBox(width: _pathInset),
+            if (available >= 154 &&
+                (path.last.key.section == LibrarySection.artists ||
+                    path.last.key.section == LibrarySection.genres)) ...[
+              SizedBox.square(
+                dimension: 32,
+                child: path.last.key.section == LibrarySection.artists
+                    ? ArtistStamp(name: path.last.title)
+                    : GenreStamp(name: path.last.title),
+              ),
+              const SizedBox(width: 8),
+            ],
             Flexible(
               child: Tooltip(
                 message: path.last.key.directory ?? label,

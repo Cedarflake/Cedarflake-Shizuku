@@ -113,6 +113,88 @@ class BrowseSwap extends StatelessWidget {
       );
 }
 
+/// The tab controls and the lists own their scroll positions. An outer PageView
+/// would also respond to ensureVisible on a button near the right edge, moving
+/// to a neighboring page without changing the active query.
+class BrowsePanes extends StatefulWidget {
+  const BrowsePanes({required this.index, required this.child, super.key});
+  final int index;
+  final Widget child;
+
+  @override
+  State<BrowsePanes> createState() => _BrowsePanesState();
+}
+
+class _BrowsePanesState extends State<BrowsePanes>
+    with SingleTickerProviderStateMixin {
+  late final _motion =
+      AnimationController(vsync: this, duration: Durations.medium2, value: 1)
+        ..addStatusListener((status) {
+          if (status == AnimationStatus.completed && _previous != null) {
+            setState(() => _previous = null);
+          }
+        });
+  final _enter = Tween<Offset>(begin: Offset.zero, end: Offset.zero);
+  final _exit = Tween<Offset>(begin: Offset.zero, end: Offset.zero);
+  late final _curve = _motion.drive(CurveTween(curve: Easing.standard));
+  BrowsePanes? _previous;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (reduceBrowseMotion(context)) _motion.value = 1;
+  }
+
+  @override
+  void didUpdateWidget(BrowsePanes oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.index == oldWidget.index || reduceBrowseMotion(context)) return;
+    final direction = Offset(widget.index > oldWidget.index ? 1 : -1, 0);
+    final start = _previous?.index == widget.index
+        ? _exit.evaluate(_curve)
+        : direction;
+    final outgoing = _enter.evaluate(_curve);
+    _enter.begin = start;
+    _exit.begin = outgoing;
+    _exit.end = -direction;
+    _previous = oldWidget;
+    _motion.forward(from: 0);
+  }
+
+  Widget _pane(BrowsePanes page, {required bool active}) => SlideTransition(
+    key: ValueKey(page.index),
+    position: _curve.drive(active ? _enter : _exit),
+    textDirection: Directionality.of(context),
+    child: ExcludeFocus(
+      excluding: !active,
+      child: IgnorePointer(
+        ignoring: !active,
+        child: ExcludeSemantics(
+          excluding: !active,
+          child: HeroMode(enabled: active, child: page.child),
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => ClipRect(
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        if (_previous case final previous?) _pane(previous, active: false),
+        _pane(widget, active: true),
+      ],
+    ),
+  );
+
+  @override
+  void dispose() {
+    _motion.dispose();
+    super.dispose();
+  }
+}
+
 /// Keep a single live list and locator, including when a query completes late.
 class BrowseTransition extends StatefulWidget {
   const BrowseTransition({

@@ -198,11 +198,14 @@ Rail destinations fade through the panel surface. Change the active destination 
 the fade boundary so only one page can handle shortcuts or own the browser. Keep the
 player, navigation and window controls outside the transition.
 
-Library and Favorites keep one [tab controller](https://pub.dev/documentation/material_ui/latest/material_ui/TabBar-class.html)
-across changes of section. TabBarView moves peer content together. Only the active section
-queries the catalog. The departing view retains its rows with a separate scroll position
-until it leaves the viewport. Selection belongs to the current section. Crossfade
-the selection toolbar independently of the rows.
+Library uses the [Material tab bar](https://pub.dev/documentation/material_ui/1.14.0/material_ui/TabBar-class.html)
+for selection and keyboard navigation. Both Library and Favorites use a clipped
+pair of [SlideTransition](https://api.flutter.dev/flutter/widgets/SlideTransition-class.html)
+panes. A horizontal page viewport can respond to a descendant's
+[ensureVisible](https://api.flutter.dev/flutter/widgets/Scrollable/ensureVisible.html)
+request and expose a different tab from the active catalog query. Only the current
+pane accepts input, focus, semantics and cover flights. A reversal continues from
+the displayed positions. Retire the departing pane when the transition ends.
 
 For albums, artists, genres and folder levels within Library or search, keep the
 heading in place. [Slide](https://api.flutter.dev/flutter/widgets/SlideTransition-class.html)
@@ -213,12 +216,14 @@ per section. While results are pending, keep the visible rows inert.
 Home keeps one scroll view per section below the pinned resume card and headings.
 As the content narrows, the active pane expands and its neighbor slides out of view.
 The same panes move horizontally between compact tabs. Only visible destinations
-participate in input, focus and shared cover flights. The album grid uses the width
-allocated by its viewport. [SliverAnimatedGrid](https://api.flutter.dev/flutter/widgets/SliverAnimatedGrid-class.html)
-animates insertions and removals. A [SliverGridLayout](https://api.flutter.dev/flutter/rendering/SliverGridLayout-class.html)
-interpolates existing albums between column counts, keeping their hit areas with
-the moving tiles and limiting layout to the viewport and cache. Reduced motion
-uses the destination geometry immediately.
+participate in input, focus and shared cover flights.
+
+Each collection grid chooses a column count from its own viewport, artwork and actions.
+Flutter's fixed-count delegate lays out settled rows. During a column change, a shared
+[SliverGridLayout](https://api.flutter.dev/flutter/rendering/SliverGridLayout-class.html)
+moves the hit areas with the tiles and limits layout to the viewport and cache.
+Keep the relative scroll position across reflow. Reduced motion uses the destination
+geometry immediately.
 
 A [local Navigator](https://docs.flutter.dev/cookbook/effects/nested-nav) limits the
 [container transform](https://m3.material.io/styles/motion/transitions/transition-patterns)
@@ -228,9 +233,13 @@ and let Hero move the cover independently. Both endpoints remain on screen, so u
 [emphasized easing](https://m3.material.io/styles/motion/easing-and-duration/applying-easing-duration)
 in each direction. Opening takes 500 ms and collapsing takes 300 ms. Match the visibility
 of the grid and details to the container bounds to keep text clear of the moving edge.
-Album and playlist details share a [pinned header](https://api.flutter.dev/flutter/widgets/SliverPersistentHeader-class.html).
-The expanded artwork is the destination of the opening flight. The scroll position drives
-the header and cover sizes together. Keep the collapsed height clear when locating a track.
+Playlist details use a [pinned header](https://api.flutter.dev/flutter/widgets/SliverPersistentHeader-class.html).
+The scroll position drives the header and cassette sizes together. Keep the collapsed height clear
+when locating a track. Album details retain the record while the track pane scrolls.
+LibraryBrowser projects the shelf and track IDs under the same catalog revision and sort.
+A filtered shelf belongs to its search. PersonalLists resolves personal albums by catalog key.
+The view owns the turn animation and decorative grooves, cassette reels and genre prints.
+No additional decoders or audio sessions are involved.
 
 Keep a single [Dialog](https://api.flutter.dev/flutter/material/Dialog-class.html) surface
 across song information and tag editing. Dialog inset animation follows system insets.

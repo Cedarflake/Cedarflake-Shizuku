@@ -2,7 +2,10 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/presentation/action_menu_button.dart';
+import '../../../../app/presentation/afterglow.dart';
 import '../../domain/library_browse.dart';
+import '../motion/browse_motion.dart';
+import '../motion/collection_grid_motion.dart';
 import 'collection_artwork.dart';
 
 /// The caption leaves space for either two lines or a row of folder actions.
@@ -11,22 +14,27 @@ class CollectionGrid extends StatelessWidget {
     required this.itemCount,
     required this.itemBuilder,
     this.withActions = false,
+    this.preferredSide,
     super.key,
   });
   final int itemCount;
   final IndexedWidgetBuilder itemBuilder;
   final bool withActions;
+  final double? preferredSide;
 
   @override
   Widget build(BuildContext context) {
     final styles = Theme.of(context).textTheme;
     final scale = MediaQuery.textScalerOf(context);
     double line(TextStyle style) =>
-        scale.scale(style.fontSize!) * (style.height ?? 1.3);
+        (scale.scale(style.fontSize!) * (style.height ?? 1.3)).ceilToDouble();
     final title = line(styles.titleSmall!);
     final labels = withActions
         ? title.clamp(ActionMenuButton.extent, double.infinity)
-        : title + line(styles.bodySmall!) + 12;
+        : (title + line(styles.bodySmall!) + 12).clamp(
+            ActionMenuButton.extent,
+            double.infinity,
+          );
     final tiles = SliverChildBuilderDelegate(
       itemBuilder,
       childCount: itemCount,
@@ -44,23 +52,23 @@ class CollectionGrid extends StatelessWidget {
         final limit = withActions
             ? (available ~/ (minWidth + gap)).clamp(1, 1000)
             : 1000;
-        final columns = (available / (maxSide + gap)).ceil().clamp(1, limit);
-        final side = (box.crossAxisExtent + gap) / columns - gap;
-        return SliverGrid(
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: columns,
-            crossAxisSpacing: gap,
-            mainAxisSpacing: gap,
-            mainAxisExtent: side + labels,
-          ),
-          delegate: tiles,
+        final columns = preferredSide != null
+            ? (available / (preferredSide! + gap)).round().clamp(1, limit)
+            : (available / (maxSide + gap)).ceil().clamp(1, limit);
+        return ReflowingGrid(
+          width: box.crossAxisExtent,
+          columns: columns,
+          gap: gap,
+          minimumWidth: withActions ? minWidth : 96,
+          heightForWidth: (side) => side + labels,
+          tiles: tiles,
         );
       },
     );
   }
 }
 
-class CollectionTile extends StatelessWidget {
+class CollectionTile extends StatefulWidget {
   const CollectionTile({
     required this.artwork,
     required this.title,
@@ -78,9 +86,9 @@ class CollectionTile extends StatelessWidget {
     required this.onOpen,
     this.subtitle,
     bool shareCover = true,
+    this.trailing,
     super.key,
-  }) : trailing = null,
-       unavailable = false,
+  }) : unavailable = false,
        heroTag = shareCover ? album.key : null,
        artwork = CollectionArtwork(
          path: album.artwork,
@@ -90,7 +98,7 @@ class CollectionTile extends StatelessWidget {
 
   static const gap = 4.0;
   static const radius = 20.0;
-  static const coverRadius = 14.0;
+  static const coverRadius = 18.0;
   final Widget artwork;
   final String title;
   final String? subtitle;
@@ -100,8 +108,40 @@ class CollectionTile extends StatelessWidget {
   final ValueChanged<BuildContext> onOpen;
 
   @override
+  State<CollectionTile> createState() => _CollectionTileState();
+}
+
+class _CollectionTileState extends State<CollectionTile> {
+  bool _hover = false;
+  bool _focus = false;
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final CollectionTile(
+      :title,
+      :subtitle,
+      :unavailable,
+      :heroTag,
+      :trailing,
+      :onOpen,
+    ) = widget;
+    final raised = _hover || _focus;
+    final reduced = reduceBrowseMotion(context);
+    final time = reduced ? Duration.zero : Durations.medium2;
+    final artwork = trailing != null && subtitle == null
+        ? AnimatedSlide(
+            duration: time,
+            curve: Easing.standard,
+            offset: raised ? const Offset(0, -.022) : Offset.zero,
+            child: widget.artwork,
+          )
+        : AnimatedScale(
+            scale: raised ? 1.035 : 1,
+            curve: Easing.standard,
+            duration: time,
+            child: widget.artwork,
+          );
     final caption = Text(
       title,
       style: unavailable
@@ -115,7 +155,9 @@ class CollectionTile extends StatelessWidget {
       type: MaterialType.transparency,
       child: InkWell(
         onTap: () => onOpen(context),
-        borderRadius: BorderRadius.circular(radius),
+        onHover: (value) => setState(() => _hover = value),
+        onFocusChange: (value) => setState(() => _focus = value),
+        borderRadius: BorderRadius.circular(CollectionTile.radius),
         child: Padding(
           padding: const EdgeInsets.all(8),
           child: Column(
@@ -140,22 +182,25 @@ class CollectionTile extends StatelessWidget {
               if (trailing case final actions?)
                 Row(
                   children: [
-                    Expanded(child: caption),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          caption,
+                          if (subtitle != null) _subtitle(theme, subtitle),
+                        ],
+                      ),
+                    ),
                     actions,
                   ],
                 )
-              else
+              else ...[
                 caption,
-              if (subtitle case final caption?) ...[
-                const SizedBox(height: 2),
-                Text(
-                  caption,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 2),
+                  _subtitle(theme, subtitle),
+                ],
               ],
             ],
           ),
@@ -163,11 +208,21 @@ class CollectionTile extends StatelessWidget {
       ),
     );
   }
+
+  Widget _subtitle(ThemeData theme, String caption) => Text(
+    caption,
+    style: theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    ),
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+  );
 }
 
 class FolderTile extends StatelessWidget {
   const FolderTile({
     required this.group,
+    required this.index,
     required this.actions,
     required this.onOpen,
     this.status,
@@ -175,6 +230,7 @@ class FolderTile extends StatelessWidget {
   });
 
   final LibraryGroup group;
+  final int index;
   final Widget actions;
   final VoidCallback onOpen;
   final String? status;
@@ -196,9 +252,9 @@ class FolderTile extends StatelessWidget {
       unavailable: group.unavailable,
       artwork: Semantics(
         label: status,
-        child: CoverMosaic(
+        child: _FolderCover(
+          tone: AfterglowTone.values[index % 4],
           paths: group.folderCovers,
-          radius: CollectionTile.coverRadius,
           placeholder: _placeholder,
         ),
       ),
@@ -206,4 +262,83 @@ class FolderTile extends StatelessWidget {
       onOpen: (_) => onOpen(),
     ),
   );
+}
+
+class _FolderCover extends StatelessWidget {
+  const _FolderCover({
+    required this.tone,
+    required this.paths,
+    required this.placeholder,
+  });
+  final AfterglowTone tone;
+  final List<String> paths;
+  final IconData Function(int) placeholder;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final stock = tone.surface(context);
+    return AspectRatio(
+      aspectRatio: 1,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final side = box.maxWidth;
+          return Stack(
+            children: [
+              PositionedDirectional(
+                start: side * .035,
+                top: side * .02,
+                height: side * .28,
+                width: side * .51,
+                child: Transform(
+                  transform: Matrix4.skewX(.38),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Color.lerp(stock, tone.ink, .18),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned.fill(
+                top: side * .13,
+                bottom: side * .02,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: stock,
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(9),
+                      topRight: Radius.circular(17),
+                      bottomLeft: Radius.circular(17),
+                      bottomRight: Radius.circular(17),
+                    ),
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.all(side * .05),
+                    child: Theme(
+                      data: theme.copyWith(
+                        colorScheme: theme.colorScheme.copyWith(
+                          surfaceContainerHighest: Color.lerp(
+                            stock,
+                            Colors.white,
+                            .27,
+                          ),
+                          onSurfaceVariant: tone.ink,
+                        ),
+                      ),
+                      child: CoverMosaic(
+                        paths: paths,
+                        radius: 11,
+                        placeholder: placeholder,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
 }

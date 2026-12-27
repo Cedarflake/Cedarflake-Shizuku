@@ -36,6 +36,8 @@ void main() {
       final track = playback.snapshot.track!;
       await tester.tap(settings);
       await finishTransitions(tester);
+      await tester.tap(find.byKey(const ValueKey('settings-appearance')));
+      await finishTransitions(tester);
 
       Future<void> choose(String label) async {
         final button = find.byKey(const ValueKey('app-language'));

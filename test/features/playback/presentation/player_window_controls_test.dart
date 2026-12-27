@@ -246,6 +246,11 @@ void main() {
     expect(host.form, PlayerForm.mini);
     expect(play, findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('mini-restore')));
+    // The native host can publish its restored bounds one or more frames later.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 64));
+    expect(tester.takeException(), isNull);
+    expect(find.byType(NowPlayingPage), findsNothing);
     tester.view.physicalSize = const Size(1100, 760);
     await tester.pump();
     await finishTransitions(tester);

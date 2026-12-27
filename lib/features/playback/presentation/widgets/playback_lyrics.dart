@@ -214,11 +214,12 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) => ScrollConfiguration(
       behavior: const LyricsScrollBehavior(),
-      child: _buildContent(context, constraints.maxHeight),
+      child: _buildContent(context, constraints),
     ),
   );
 
-  Widget _buildContent(BuildContext context, double height) {
+  Widget _buildContent(BuildContext context, BoxConstraints box) {
+    final height = box.maxHeight;
     final strings = AppLocalizations.of(context);
     if (widget.loading) {
       return const ShizukuLoading();
@@ -250,7 +251,7 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
             PlayerChrome(
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: _styleButton(strings),
+                child: Row(children: [_styleButton(strings)]),
               ),
             ),
           Expanded(
@@ -276,29 +277,34 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
     final selected = _selectedIndex;
     final media = MediaQuery.of(context);
     final seekButton = _seekButtonMetrics(context);
+    // Budget for the return action even while following. A second toolbar
+    // line would move the focus anchor just as the user starts scrolling.
+    final compact =
+        box.maxWidth < media.textScaler.scale(appearance == null ? 193 : 332);
+    final shortReturn =
+        box.maxWidth < media.textScaler.scale(appearance == null ? 320 : 495);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         PlayerChrome(
-          child: Wrap(
-            alignment: WrapAlignment.start,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
+          child: Row(
             children: [
-              if (appearance != null) _styleButton(strings),
-              TextButton.icon(
+              if (appearance != null) _styleButton(strings, compact: compact),
+              _lyricAction(
                 key: const ValueKey('lyrics-offset'),
+                label: strings.lyricsOffset,
                 focusNode: _offsetFocus,
-                label: Text(strings.lyricsOffset),
-                icon: const Icon(Symbols.timer_rounded),
+                icon: Symbols.timer_rounded,
                 onPressed: _showOffsetDialog,
+                compact: compact,
               ),
               if (!_following)
-                TextButton.icon(
+                _lyricAction(
                   key: const ValueKey('lyrics-return'),
+                  label: strings.lyricsReturnToCurrent,
+                  icon: Symbols.my_location_rounded,
                   onPressed: _resume,
-                  icon: const Icon(Symbols.my_location_rounded),
-                  label: Text(strings.lyricsReturnToCurrent),
+                  compact: shortReturn,
                 ),
             ],
           ),
@@ -403,7 +409,7 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
   }
 
   ({Size size, TextStyle style}) _seekButtonMetrics(BuildContext context) {
-    final style = Theme.of(context).textTheme.labelLarge!
+    final style = Theme.of(context).textTheme.labelMedium!
         .copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
     final document = _document!;
     final lastPosition =
@@ -418,7 +424,7 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
       painter.layout();
       return (
         size: Size(
-          painter.width + 20 + 8 + 24,
+          painter.width + 16 + 8 + 20,
           math.max(48.0, painter.height + 12),
         ),
         style: style,
@@ -443,14 +449,14 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
       children: [
         PositionedDirectional(
           end: 8,
-          top: (details.lineRect.center.dy - metrics.size.height / 2).clamp(
+          top: (details.anchorY - metrics.size.height / 2).clamp(
             0.0,
             math.max(0.0, details.viewportSize.height - metrics.size.height),
           ),
           width: metrics.size.width,
           height: metrics.size.height,
-          child: Tooltip(
-            message: AppLocalizations.of(context).lyricsSeekTo(time),
+          child: Semantics(
+            label: AppLocalizations.of(context).lyricsSeekTo(time),
             child: TextButton.icon(
               key: const ValueKey('lyrics-seek'),
               onPressed: () {
@@ -462,21 +468,22 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
                 }
               },
               style: TextButton.styleFrom(
-                foregroundColor: colors.onSurfaceVariant,
-                backgroundColor: colors.surfaceContainerHigh,
+                foregroundColor: colors.primary,
+                backgroundColor: colors.surface.withValues(alpha: .90),
+                side: BorderSide(color: colors.outlineVariant),
                 minimumSize: const Size(0, 32),
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
+                  horizontal: 10,
+                  vertical: 4,
                 ),
                 textStyle: metrics.style,
-                iconSize: 20,
+                iconSize: 16,
                 shape: const StadiumBorder(),
                 visualDensity: VisualDensity.standard,
                 tapTargetSize: MaterialTapTargetSize.padded,
               ),
-              icon: const Icon(Symbols.play_arrow_rounded),
-              label: Text(time),
+              icon: const Icon(Symbols.play_arrow_rounded, fill: 1),
+              label: ExcludeSemantics(child: Text(time)),
             ),
           ),
         ),
@@ -492,24 +499,54 @@ class _PlaybackLyricsState extends State<PlaybackLyrics> {
   String _offsetLabel(AppLocalizations strings, Duration offset) =>
       strings.lyricsOffsetValue(_offsetSeconds(offset));
 
-  Widget _styleButton(AppLocalizations strings) => TextButton.icon(
-    key: const ValueKey('lyrics-style'),
-    label: Text(strings.r7LyricStyle),
-    icon: const Icon(Symbols.tune_rounded),
-    focusNode: _styleFocus,
-    onPressed: () {
-      final appearance = AppearanceScope.of(context);
-      if (appearance == null) return;
-      _openDialog(
-        _styleFocus,
-        (_, _) => LyricStyleDialog(
-          controller: appearance,
-          playback: _document == null ? null : _controller,
-          plainText: _document == null ? widget.text : null,
-        ),
+  Widget _lyricAction({
+    required Key key,
+    required String label,
+    required IconData icon,
+    required VoidCallback onPressed,
+    required bool compact,
+    FocusNode? focusNode,
+  }) => compact
+      ? IconButton(
+          key: key,
+          tooltip: label,
+          focusNode: focusNode,
+          onPressed: onPressed,
+          icon: Icon(icon),
+        )
+      : Flexible(
+          child: TextButton.icon(
+            key: key,
+            label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+            icon: Icon(icon),
+            focusNode: focusNode,
+            onPressed: onPressed,
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        );
+
+  Widget _styleButton(AppLocalizations strings, {bool compact = false}) =>
+      _lyricAction(
+        key: const ValueKey('lyrics-style'),
+        label: strings.r7LyricStyle,
+        compact: compact,
+        icon: Symbols.tune_rounded,
+        focusNode: _styleFocus,
+        onPressed: () {
+          final appearance = AppearanceScope.of(context);
+          if (appearance == null) return;
+          _openDialog(
+            _styleFocus,
+            (_, _) => LyricStyleDialog(
+              controller: appearance,
+              playback: _document == null ? null : _controller,
+              plainText: _document == null ? widget.text : null,
+            ),
+          );
+        },
       );
-    },
-  );
 
   void _showOffsetDialog() {
     final trackKey = widget.trackKey;

@@ -97,6 +97,84 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @settingsCategories.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置分类'**
+  String get settingsCategories;
+
+  /// No description provided for @settingsAudioShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'音效'**
+  String get settingsAudioShort;
+
+  /// No description provided for @settingsAppearanceAndLyrics.
+  ///
+  /// In zh, this message translates to:
+  /// **'外观与歌词'**
+  String get settingsAppearanceAndLyrics;
+
+  /// No description provided for @settingsSyncShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'同步'**
+  String get settingsSyncShort;
+
+  /// No description provided for @settingsWindowShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'窗口'**
+  String get settingsWindowShort;
+
+  /// No description provided for @settingsGapless.
+  ///
+  /// In zh, this message translates to:
+  /// **'无缝播放'**
+  String get settingsGapless;
+
+  /// No description provided for @settingsEqualizerOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'未启用'**
+  String get settingsEqualizerOff;
+
+  /// No description provided for @settingsAccent.
+  ///
+  /// In zh, this message translates to:
+  /// **'主题色'**
+  String get settingsAccent;
+
+  /// No description provided for @settingsAccentLilac.
+  ///
+  /// In zh, this message translates to:
+  /// **'雾紫'**
+  String get settingsAccentLilac;
+
+  /// No description provided for @settingsAccentRose.
+  ///
+  /// In zh, this message translates to:
+  /// **'晚樱'**
+  String get settingsAccentRose;
+
+  /// No description provided for @settingsAccentSea.
+  ///
+  /// In zh, this message translates to:
+  /// **'松石'**
+  String get settingsAccentSea;
+
+  /// No description provided for @settingsAccentAmber.
+  ///
+  /// In zh, this message translates to:
+  /// **'琥珀'**
+  String get settingsAccentAmber;
+
+  /// No description provided for @settingsReduceMotion.
+  ///
+  /// In zh, this message translates to:
+  /// **'减少动态效果'**
+  String get settingsReduceMotion;
+
   /// No description provided for @appName.
   ///
   /// In zh, this message translates to:
@@ -678,12 +756,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'重置'**
   String get r8EqReset;
-
-  /// No description provided for @themeHelp.
-  ///
-  /// In zh, this message translates to:
-  /// **'选择明暗外观，主题色跟随 Windows'**
-  String get themeHelp;
 
   /// No description provided for @minimizeWindow.
   ///
@@ -3192,6 +3264,54 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'取消置顶'**
   String get r7UnpinMini;
+
+  /// No description provided for @previousAlbum.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一张专辑'**
+  String get previousAlbum;
+
+  /// No description provided for @nextAlbum.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一张专辑'**
+  String get nextAlbum;
+
+  /// No description provided for @showAlbumGrid.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅看封面网格'**
+  String get showAlbumGrid;
+
+  /// No description provided for @showAlbumShelf.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示黑胶唱片'**
+  String get showAlbumShelf;
+
+  /// No description provided for @albumTracks.
+  ///
+  /// In zh, this message translates to:
+  /// **'专辑曲目'**
+  String get albumTracks;
+
+  /// No description provided for @savedAlbums.
+  ///
+  /// In zh, this message translates to:
+  /// **'收藏专辑'**
+  String get savedAlbums;
+
+  /// No description provided for @favoriteActions.
+  ///
+  /// In zh, this message translates to:
+  /// **'收藏操作'**
+  String get favoriteActions;
+
+  /// No description provided for @openAlbum.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看专辑'**
+  String get openAlbum;
 }
 
 class _AppLocalizationsDelegate

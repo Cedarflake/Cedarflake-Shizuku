@@ -62,7 +62,7 @@ class MiniPlayer extends StatelessWidget {
                 center: const Alignment(-.76, -.9),
                 radius: 1.7,
                 colors: [
-                  colors.secondaryContainer.withValues(alpha: .38),
+                  colors.primary.withValues(alpha: .14),
                   colors.surfaceContainer.withValues(alpha: 0),
                 ],
               ),
@@ -184,7 +184,7 @@ class MiniPlayer extends StatelessWidget {
                           line(
                             title,
                             text.titleLarge?.copyWith(
-                              fontSize: narrow ? 20 : 24,
+                              fontSize: narrow ? 18 : 20,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -192,13 +192,8 @@ class MiniPlayer extends StatelessWidget {
                             const SizedBox(height: 4),
                             line(
                               artist,
-                              text.titleMedium?.copyWith(color: muted),
+                              text.bodyMedium?.copyWith(color: muted),
                             ),
-                            if (album != null)
-                              line(
-                                album,
-                                text.bodySmall?.copyWith(color: muted),
-                              ),
                           ],
                         ],
                       ),

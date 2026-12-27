@@ -7,6 +7,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../application/library_controller.dart';
 import '../../domain/library_browse.dart';
 import '../../domain/library_snapshot.dart';
+import '../motion/collection_grid_motion.dart';
 import 'collection_tile.dart';
 import 'library_empty_state.dart';
 
@@ -46,6 +47,7 @@ class LibrarySourcesView extends StatelessWidget {
     }
     final byId = {for (final source in sources) source.id: source};
     return CustomScrollView(
+      physics: GalleryScrollPhysics(),
       key: const PageStorageKey('library-folders'),
       slivers: [
         CollectionGrid(
@@ -56,6 +58,7 @@ class LibrarySourcesView extends StatelessWidget {
             final source = byId[group.key.sourceId]!;
             return FolderTile(
               key: ValueKey('source-${source.id}'),
+              index: index,
               group: group,
               status: switch (source.state) {
                 SourceScanState.unavailable => strings.folderUnavailable,

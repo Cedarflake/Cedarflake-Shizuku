@@ -10,6 +10,45 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
+  String get settingsCategories => '設定のカテゴリ';
+
+  @override
+  String get settingsAudioShort => '音響';
+
+  @override
+  String get settingsAppearanceAndLyrics => '外観と歌詞';
+
+  @override
+  String get settingsSyncShort => '同期';
+
+  @override
+  String get settingsWindowShort => 'ウィンドウ';
+
+  @override
+  String get settingsGapless => 'ギャップレス再生';
+
+  @override
+  String get settingsEqualizerOff => 'オフ';
+
+  @override
+  String get settingsAccent => 'テーマカラー';
+
+  @override
+  String get settingsAccentLilac => 'ライラック';
+
+  @override
+  String get settingsAccentRose => '桜';
+
+  @override
+  String get settingsAccentSea => 'ターコイズ';
+
+  @override
+  String get settingsAccentAmber => '琥珀';
+
+  @override
+  String get settingsReduceMotion => 'アニメーションを減らす';
+
+  @override
   String get appName => 'Shizuku';
 
   @override
@@ -316,9 +355,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get r8EqReset => 'リセット';
-
-  @override
-  String get themeHelp => 'ライトとダークを切り替えます。テーマカラーは Windows の設定に従います';
 
   @override
   String get minimizeWindow => '最小化';
@@ -1671,4 +1707,28 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get r7UnpinMini => '最前面表示を解除';
+
+  @override
+  String get previousAlbum => '前のアルバム';
+
+  @override
+  String get nextAlbum => '次のアルバム';
+
+  @override
+  String get showAlbumGrid => 'カバーのみ表示';
+
+  @override
+  String get showAlbumShelf => 'レコードを表示';
+
+  @override
+  String get albumTracks => 'アルバムの曲';
+
+  @override
+  String get savedAlbums => 'お気に入りのアルバム';
+
+  @override
+  String get favoriteActions => 'お気に入りの操作';
+
+  @override
+  String get openAlbum => 'アルバムを見る';
 }

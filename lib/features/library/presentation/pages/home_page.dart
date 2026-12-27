@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,25 +11,26 @@ import '../../../playback/presentation/widgets/playback_progress.dart'
     show playbackTime;
 import '../../domain/library_browse.dart';
 import '../../domain/library_snapshot.dart';
-import 'album_detail.dart';
+import '../library_labels.dart';
 import '../motion/browse_motion.dart';
 import '../widgets/collection_artwork.dart';
-import '../widgets/collection_header.dart';
 import '../widgets/collection_tile.dart';
 import '../widgets/expanding_play_button.dart';
 import '../widgets/home_album_grid.dart';
 import '../widgets/home_sections.dart';
 import '../widgets/library_empty_state.dart';
 import '../widgets/library_songs_view.dart';
-import 'personal_songs.dart';
 import '../widgets/song_actions.dart';
 import '../widgets/song_selection.dart';
+import 'album_detail.dart';
+import 'personal_songs.dart';
 
 enum _HomeView { recent, added }
 
 class HomePage extends StatefulWidget {
-  const HomePage({required this.session, super.key});
+  const HomePage({required this.session, this.openNowPlaying, super.key});
   final PlaybackSession? session;
+  final VoidCallback? openNowPlaying;
   @override
   State<HomePage> createState() => _HomePageState();
 }
@@ -54,6 +57,7 @@ class _HomePageState extends State<HomePage> {
       return PersonalSongs(
         key: ValueKey(view),
         title: title,
+        albums: view == _HomeView.added ? lists.newestAlbums : null,
         tracks: tracks,
         onBack: () => setState(() => _view = null),
       );
@@ -102,59 +106,45 @@ class _HomePageState extends State<HomePage> {
               overflow: TextOverflow.ellipsis,
             ),
           );
-          return Column(
-            children: [
-              if (reduceBrowseMotion(context))
-                toolbar ?? const SizedBox.shrink()
-              else
-                AnimatedSize(
-                  alignment: Alignment.topCenter,
-                  curve: Easing.standard,
-                  duration: Durations.short3,
-                  child: toolbar ?? const SizedBox.shrink(),
-                ),
-              Expanded(
-                child: ScrollTooltipDismissal(
-                  child: Padding(
-                    padding: EdgeInsetsDirectional.only(
-                      start: 16,
-                      top: compact ? 8 : 16,
-                      bottom: compact ? 8 : 18,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (canResume) ...[
-                          Padding(
-                            padding: const EdgeInsetsDirectional.only(end: 16),
-                            child: ListenableBuilder(
-                              listenable: session.playback.controls,
-                              builder: (context, _) => _ResumeCard(
-                                session: session,
-                                wide: wide,
-                                compact: compact,
-                              ),
-                            ),
-                          ),
-                          if (!compact) const SizedBox(height: 6),
-                        ],
-                        Expanded(
-                          child: HomeSections(
-                            paired: wide,
-                            showAdded: _showAdded,
-                            onTab: (added) =>
-                                setState(() => _showAdded = added),
-                            recent: recentView,
-                            gallery: gallery,
-                            more: more,
-                          ),
+          return ScrollTooltipDismissal(
+            child: Padding(
+              padding: EdgeInsetsDirectional.only(
+                start: 16,
+                top: compact ? 8 : 16,
+                bottom: compact ? 8 : 18,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (canResume) ...[
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 16),
+                      child: ListenableBuilder(
+                        listenable: session.playback.controls,
+                        builder: (context, _) => _ResumeCard(
+                          session: session,
+                          openNowPlaying: widget.openNowPlaying,
+                          wide: wide,
+                          compact: compact,
                         ),
-                      ],
+                      ),
+                    ),
+                    if (!compact) const SizedBox(height: 6),
+                  ],
+                  Expanded(
+                    child: HomeSections(
+                      paired: wide,
+                      selectionBar: toolbar,
+                      showAdded: _showAdded,
+                      onTab: (added) => setState(() => _showAdded = added),
+                      recent: recentView,
+                      gallery: gallery,
+                      more: more,
                     ),
                   ),
-                ),
+                ],
               ),
-            ],
+            ),
           );
         },
       );
@@ -181,10 +171,12 @@ class _HomePageState extends State<HomePage> {
 class _ResumeCard extends StatelessWidget {
   const _ResumeCard({
     required this.session,
+    required this.openNowPlaying,
     required this.wide,
     required this.compact,
   });
   final PlaybackSession session;
+  final VoidCallback? openNowPlaying;
   final bool wide;
   final bool compact;
 
@@ -220,7 +212,7 @@ class _ResumeCard extends StatelessWidget {
     final side = compact
         ? 56.0
         : wide
-        ? 92.0
+        ? 98.0
         : 74.0;
     final titleStyle = compact
         ? theme.textTheme.titleSmall?.copyWith(height: 1.2)
@@ -234,88 +226,199 @@ class _ResumeCard extends StatelessWidget {
         ? Duration.zero
         : Durations.medium1;
     return Card.filled(
-      color: colors.secondaryContainer.withValues(alpha: 0.56),
+      color: Color.alphaBlend(
+        colors.primary.withValues(alpha: .11),
+        colors.surfaceBright,
+      ),
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      child: Padding(
-        padding: compact
-            ? const EdgeInsetsDirectional.fromSTEB(12, 6, 16, 6)
-            : const EdgeInsetsDirectional.fromSTEB(12, 12, 16, 12),
-        child: Row(
-          children: [
-            AnimatedContainer(
-              duration: time,
-              curve: Easing.standard,
-              width: side,
-              height: side,
-              child: CollectionArtwork(path: track.artworkPath),
-            ),
-            AnimatedContainer(
-              duration: time,
-              curve: Easing.standard,
-              width: wide ? 18 : 12,
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (!compact) ...[
-                    Text(
-                      source,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: colors.primary,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 4),
-                  ],
-                  Text(
-                    track.title,
-                    style: titleStyle?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: colors.onSurface,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 3),
-                  ListenableBuilder(
-                    listenable: session.playback,
-                    builder: (context, _) => Text(
-                      [
-                        track.artist ?? s.unknownArtist,
-                        s.listenedTo(
-                          playbackTime(session.playback.snapshot.position),
-                        ),
-                        if (compact) source,
-                      ].join('  ·  '),
-                      style: subtitleStyle?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      child: Stack(
+        alignment: AlignmentDirectional.centerEnd,
+        children: [
+          Positioned.fill(
+            child: FractionallySizedBox(
+              alignment: AlignmentDirectional.centerEnd,
+              widthFactor: .62,
+              child: RepaintBoundary(
+                child: CustomPaint(painter: _TidePrint(colors.primary)),
               ),
             ),
-            const SizedBox(width: 12),
-            ExpandingPlayButton(
-              key: const ValueKey('home-resume'),
-              expanded: wide,
-              icon: icon,
-              label: label,
-              onPressed: play,
-              minimumHeight: 44,
-              loading: state.phase == PlaybackPhase.loading,
+          ),
+          Padding(
+            padding: compact
+                ? const EdgeInsetsDirectional.fromSTEB(12, 6, 16, 6)
+                : const EdgeInsetsDirectional.fromSTEB(14, 14, 18, 14),
+            child: Row(
+              children: [
+                AnimatedContainer(
+                  duration: time,
+                  curve: Easing.standard,
+                  width: side,
+                  height: side,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(15),
+                    boxShadow: [
+                      BoxShadow(
+                        color: colors.shadow.withValues(alpha: .2),
+                        blurRadius: 15,
+                        spreadRadius: -6,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      CollectionArtwork(path: track.artworkPath, radius: 15),
+                      Material(
+                        type: MaterialType.transparency,
+                        child: Tooltip(
+                          message: s.openNowPlaying,
+                          child: InkWell(
+                            key: const ValueKey('home-open-player'),
+                            borderRadius: BorderRadius.circular(15),
+                            onTap: openNowPlaying,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                AnimatedContainer(
+                  duration: time,
+                  curve: Easing.standard,
+                  width: wide ? 18 : 12,
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (!compact) ...[
+                        Text(
+                          source,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: colors.primary,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                      ],
+                      Text(
+                        track.title,
+                        style: titleStyle?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: colors.onSurface,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 3),
+                      ListenableBuilder(
+                        listenable: session.playback,
+                        builder: (context, _) => Text(
+                          [
+                            track.artist ?? s.unknownArtist,
+                            s.listenedTo(
+                              playbackTime(session.playback.snapshot.position),
+                            ),
+                            if (compact) source,
+                          ].join('  ·  '),
+                          style: subtitleStyle?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                ExpandingPlayButton(
+                  key: const ValueKey('home-resume'),
+                  expanded: wide,
+                  icon: icon,
+                  label: label,
+                  onPressed: play,
+                  minimumHeight: 44,
+                  loading: state.phase == PlaybackPhase.loading,
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
+}
+
+class _TidePrint extends CustomPainter {
+  const _TidePrint(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final width = size.width;
+    final height = size.height;
+    final sun = Offset(width * .55, height * .51);
+    final radius = math.min(height * .33, width * .21);
+    final brush = Paint()..color = color.withValues(alpha: .10);
+    canvas.drawCircle(sun, radius, brush);
+    brush
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    for (final scale in [1.22, 1.43]) {
+      brush.color = color.withValues(alpha: scale == 1.22 ? .22 : .13);
+      canvas.drawCircle(sun, radius * scale, brush);
+    }
+    brush
+      ..strokeWidth = 1.3
+      ..color = color.withValues(alpha: .48);
+    for (final (x, y, span) in [(.36, .31, 7.0), (.40, .24, 5.0)]) {
+      final left = width * x, top = height * y;
+      canvas.drawPath(
+        Path()
+          ..moveTo(left, top)
+          ..relativeQuadraticBezierTo(span * .7, 0, span, span * .6)
+          ..relativeQuadraticBezierTo(span * .3, -span * .6, span, -span * .75),
+        brush,
+      );
+    }
+    brush.strokeWidth = .9;
+    for (var i = 0; i < 21; i++) {
+      final y = height * (.44 + i * .036);
+      final bend = height * (.36 - i * .023);
+      final ink = color.withValues(alpha: .09 + i * .008);
+      brush.shader = LinearGradient(
+        colors: [ink.withValues(alpha: 0), ink],
+        stops: const [0, .45],
+      ).createShader(Offset.zero & size);
+      canvas.drawPath(
+        Path()
+          ..moveTo(-width * .05, y + height * .12)
+          ..quadraticBezierTo(width * .16, y - bend, width * .375, y)
+          ..quadraticBezierTo(
+            width * .59,
+            y + bend,
+            width * .78,
+            y - height * .1,
+          )
+          ..quadraticBezierTo(
+            width * .97,
+            y - height * .2 - bend,
+            width * 1.17,
+            y - height * .12,
+          ),
+        brush,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TidePrint oldDelegate) => color != oldDelegate.color;
 }
 
 class _RecentSongs extends StatelessWidget {

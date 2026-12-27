@@ -2,6 +2,7 @@ import 'package:cedarflake_shizuku/app/presentation/shizuku_theme.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
 import 'package:cedarflake_shizuku/features/playback/presentation/widgets/playback_progress.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -61,6 +62,41 @@ double _value(WidgetTester tester) =>
     tester.widget<Slider>(find.byKey(const ValueKey('playback-seek'))).value;
 
 void main() {
+  testWidgets(
+    'a pointer can preview the seek destination without moving playback',
+    (tester) async {
+      final state = ValueNotifier(_snapshot(5000, phase: PlaybackPhase.paused));
+      addTearDown(state.dispose);
+      final seeks = <Duration>[];
+      await tester.pumpWidget(_scene(state, onSeek: seeks.add));
+      await tester.pumpAndSettle();
+      final slider = find.byKey(const ValueKey('playback-seek'));
+      final bounds = tester.getRect(slider);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(bounds.center);
+      await tester.pumpAndSettle();
+      expect(find.text('0:30 / 1:00'), findsOneWidget);
+      await mouse.moveTo(bounds.centerRight - const Offset(1, 0));
+      await tester.pump();
+      expect(
+        tester.getRect(find.text('1:00 / 1:00')).right,
+        lessThanOrEqualTo(bounds.right),
+      );
+      expect(_value(tester), 5000);
+      expect(seeks, isEmpty);
+      await mouse.down(bounds.centerRight - const Offset(1, 0));
+      await tester.pump();
+      expect(find.text('1:00 / 1:00'), findsNothing);
+      await mouse.moveTo(bounds.center);
+      await tester.pump();
+      await mouse.up();
+      await mouse.removePointer();
+      await tester.pumpAndSettle();
+      expect(seeks.single.inMilliseconds, closeTo(30000, 1));
+    },
+  );
+
   testWidgets(
     'progress advances between samples without jumps or volume resets',
     (tester) async {

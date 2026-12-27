@@ -24,6 +24,7 @@ enum BrowseDestination {
 class _SearchState {
   String text = '';
   final route = <LibraryGroup>[];
+  List<LibraryGroup> albums = const [];
   LibrarySection type = LibrarySection.songs;
   bool? currentOnly;
 }
@@ -88,6 +89,29 @@ class LibraryBrowser extends ChangeNotifier {
       current?.key.section ?? (searching ? searchType : section);
   LibrarySort get sort => _orders[sortScope]!;
 
+  List<LibraryGroup> get albumShelf => searching
+      ? _search.albums
+      : _groups[LibrarySection.albums]?.groups ?? const [];
+
+  List<TrackSummary> albumTracks(CollectionKey key) {
+    final ids = _groups[LibrarySection.albums]?.albumTrackIds[key];
+    return ids == null ? const [] : _library.lists.ordered(ids);
+  }
+
+  // Turning a record in the detail pane replaces the album, not the route.
+  // Back still leads directly to the same album grid.
+  void changeAlbum(LibraryGroup album) {
+    if (loading ||
+        failed ||
+        current?.key.section != LibrarySection.albums ||
+        !albumShelf.contains(album) ||
+        current?.key == album.key) {
+      return;
+    }
+    path.last = album;
+    _refresh();
+  }
+
   LibrarySelection? selectAll({required bool shuffle}) => loading || failed
       ? null
       : results.selectAll(shuffle: shuffle, origin: current?.title);
@@ -128,6 +152,7 @@ class LibraryBrowser extends ChangeNotifier {
     final oldSources = _catalog.sources;
     _catalog = next;
     _groups.clear();
+    _search.albums = const [];
     for (final route in [_search.route, ..._locations.values]) {
       final id = route.firstOrNull?.key.sourceId;
       if (id != null &&
@@ -243,6 +268,7 @@ class LibraryBrowser extends ChangeNotifier {
     final saved = _preferences?.save(target, order) ?? true;
     _orders[target] = order;
     _groups.remove(target);
+    if (target == LibrarySection.albums) _search.albums = const [];
     _refresh();
     return saved;
   }
@@ -251,15 +277,34 @@ class LibraryBrowser extends ChangeNotifier {
 
   LibraryResults? _reuse(LibraryQuery query) {
     if (searching) return null;
-    final root = _groups[query.section];
+    final root = _groups[query.group?.section ?? query.section];
     if (query.isRoot) return root;
     final ids = root?.albumTrackIds[query.group];
     if (ids == null || ids.length >= _workerThreshold) return null;
-    final tracks = _library.lists.ordered(ids)..sort(query.sort.compareTracks);
+    final tracks = _library.lists.ordered(ids);
     return LibraryResults(songs: tracks);
   }
 
-  void _publish(LibraryQuery query, LibraryResults value) {
+  _ProjectionInput _request(LibraryQuery query) => (
+    query: query,
+    catalog: _catalog,
+    rebuildShelf:
+        query.group?.section == LibrarySection.albums && albumShelf.isEmpty,
+  );
+
+  void _publish(LibraryQuery query, _Projection projection) {
+    final (value, shelf) = projection;
+    if (query.isSearch) {
+      _search.albums = query.section == LibrarySection.albums
+          ? value.groups
+          : const [];
+    } else if (shelf != null) {
+      if (searching) {
+        _search.albums = shelf.groups;
+      } else {
+        _groups[LibrarySection.albums] = shelf;
+      }
+    }
     if (query.isRoot && value.groups.isNotEmpty) {
       _groups[query.section] = value;
     }
@@ -286,7 +331,10 @@ class LibraryBrowser extends ChangeNotifier {
         sort.order == TrackOrder.title &&
         !sort.descending;
     if (cached != null || simple || _catalog.total < _workerThreshold) {
-      _publish(query, cached ?? query.evaluate(_catalog));
+      _publish(
+        query,
+        cached == null ? _project(_request(query)) : (cached, null),
+      );
     } else {
       loading = true;
       if (debounce) {
@@ -318,10 +366,11 @@ class LibraryBrowser extends ChangeNotifier {
         final revision = _revision;
         try {
           final query = _query;
-          final value = await compute(_project, (
-            query,
-            _catalog,
-          ), debugLabel: 'Library query');
+          final value = await compute(
+            _project,
+            _request(query),
+            debugLabel: 'Library query',
+          );
           if (_disposed || revision != _revision) continue;
           _publish(query, value);
         } catch (_) {
@@ -345,5 +394,24 @@ class LibraryBrowser extends ChangeNotifier {
   }
 }
 
-LibraryResults _project((LibraryQuery, LibrarySnapshot) input) =>
-    input.$1.evaluate(input.$2);
+typedef _ProjectionInput = ({
+  LibraryQuery query,
+  LibrarySnapshot catalog,
+  bool rebuildShelf,
+});
+typedef _Projection = (LibraryResults, LibraryResults?);
+
+_Projection _project(_ProjectionInput input) {
+  final result = input.query.evaluate(input.catalog);
+  // Catalog and sort changes invalidate the album index even when a detail
+  // pane is open. Refresh its neighbors under the same revision as the rows.
+  final shelf = input.rebuildShelf
+      ? LibraryQuery(
+          LibrarySection.albums,
+          input.query.sort,
+          search: input.query.search,
+          scope: input.query.scope,
+        ).evaluate(input.catalog)
+      : null;
+  return (result, shelf);
+}

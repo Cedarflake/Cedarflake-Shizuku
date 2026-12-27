@@ -2,28 +2,24 @@ import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/presentation/app_notifications.dart';
 import '../../../app/presentation/shizuku_licenses.dart';
 import '../../../app/presentation/shizuku_scroll_behavior.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../playback/presentation/widgets/wave_sync_scope.dart';
 import '../../playback/application/audio/playback_audio.dart';
-import '../application/appearance_controller.dart';
+import '../../playback/presentation/widgets/wave_sync_scope.dart';
 import '../application/theme_controller.dart';
-import '../domain/app_theme_mode.dart';
-import '../domain/appearance_preferences.dart';
 import 'appearance_scope.dart';
+import 'appearance_settings.dart';
 import 'equalizer.dart';
-import 'lyric_style_dialog.dart';
 import 'output_device_setting.dart';
 import 'playback_preferences.dart';
-import 'settings_choice_button.dart';
+import 'settings_navigation.dart';
 import 'settings_section.dart';
 import 'update_settings.dart';
 import 'wave_sync_setting.dart';
 
 typedef SettingsBehavior = ({
-  Widget Function(VoidCallback openShortcuts) section,
+  Widget Function(VoidCallback openShortcuts, FocusNode shortcutFocus) section,
   Widget Function(VoidCallback onBack) shortcuts,
 });
 
@@ -41,16 +37,41 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
+  static const _categoryKey = ValueKey('settings-category');
   final _contentFocus = FocusNode(skipTraversal: true);
+  final _opener = FocusNode();
   _SettingsView _view = _SettingsView.main;
+  SettingsCategory? _category;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _category ??= PageStorage.maybeOf(
+      context,
+    )?.readState(context, identifier: _categoryKey) as SettingsCategory?;
+  }
+
+  void _selectCategory(SettingsCategory category) {
+    PageStorage.maybeOf(context)
+        ?.writeState(context, category, identifier: _categoryKey);
+    setState(() => _category = category);
+  }
 
   void _selectPage(_SettingsView view) {
     _contentFocus.requestFocus();
     setState(() => _view = view);
+    if (view == _SettingsView.main) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _view == view && _opener.context != null) {
+          _opener.requestFocus();
+        }
+      });
+    }
   }
 
   @override
   void dispose() {
+    _opener.dispose();
     _contentFocus.dispose();
     super.dispose();
   }
@@ -101,259 +122,204 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  Widget _sections(BuildContext context) {
-    final strings = AppLocalizations.of(context);
+  Widget _settings(BuildContext context) {
+    final s = AppLocalizations.of(context);
     final appearance = AppearanceScope.of(context);
     final audio = widget.audio;
-    final build = UpdateScope.of(context)?.build;
-    final outputRows = <Widget>[
+    final sync = WaveSyncScope.of(context);
+    final behavior = widget.behavior;
+    final categories = <SettingsCategory, SettingsLabels>{
       if (audio != null)
-        if (audio.output case final output?)
-          OutputDeviceSetting(output: output, onChanged: audio.selectOutput),
-      if (WaveSyncScope.of(context) case final sync?)
-        WaveSyncSetting(sync: sync, showDeviceName: audio?.output == null),
-    ];
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 28,
-      children: [
-        if (audio != null)
-          PlaybackPreferences(
-            audio: audio,
-            openEqualizer: () => _selectPage(_SettingsView.equalizer),
-          ),
-        if (outputRows.isNotEmpty)
-          SettingsSection(
-            title: strings.settingsOutputAndSync,
-            children: outputRows,
-          ),
-        if (widget.theme != null || appearance != null)
-          SettingsSection(
-            title: strings.settingsAppearance,
-            children: [
-              if (widget.theme case final controller?)
-                _ThemeSetting(controller: controller),
-              if (appearance != null)
-                ..._appearanceSettings(context, appearance),
-            ],
-          ),
-        if (widget.behavior case final behavior?)
-          behavior.section(() => _selectPage(_SettingsView.shortcuts)),
-        SettingsSection(
-          title: strings.settingsAbout,
-          children: [
-            SettingsRow(
-              icon: Symbols.info_rounded,
-              title: strings.settingsVersion,
-              subtitle: Text(
-                build == null
-                    ? '${strings.appName} $shizukuVersion'
-                    : '${strings.appName} $shizukuVersion · ${build.distribution.label} · ${build.commit.substring(0, 8)}',
-              ),
-            ),
-            ...updateSettings(context),
-            SettingsRow(
-              key: const ValueKey('open-source-licenses'),
-              icon: Symbols.code_rounded,
-              title: strings.openSourceLicenses,
-              subtitle: Text(strings.openSourceLicensesHelp),
-              trailing: const Icon(Symbols.chevron_right_rounded),
-              onTap: () => showShizukuLicenses(context),
-            ),
-          ],
+        SettingsCategory.audio: (
+          title: s.settingsPlaybackAndEffects,
+          short: s.settingsAudioShort,
         ),
-      ],
-    );
-  }
-
-  Widget _settings(BuildContext context) {
-    final strings = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    return CustomScrollView(
-      key: const PageStorageKey('settings'),
-      slivers: [
-        SliverPadding(
-          padding: ShizukuScrollBehavior.contentPadding(
-            horizontal: 32,
-            top: 24,
-            bottom: 64,
-          ),
-          sliver: SliverToBoxAdapter(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 980),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(Symbols.settings_rounded, size: 30),
-                        const SizedBox(width: 12),
-                        Text(
-                          strings.settings,
-                          style: theme.textTheme.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.w400,
+      if (widget.theme != null || appearance != null)
+        SettingsCategory.appearance: (
+          title: appearance == null
+              ? s.settingsAppearance
+              : s.settingsAppearanceAndLyrics,
+          short: s.settingsAppearance,
+        ),
+      if (audio?.output != null || sync != null)
+        SettingsCategory.sync: (
+          title: s.settingsOutputAndSync,
+          short: s.settingsSyncShort,
+        ),
+      SettingsCategory.window: behavior == null
+          ? (title: s.settingsAbout, short: s.settingsAbout)
+          : (title: s.settingsWindowAndShortcuts, short: s.settingsWindowShort),
+    };
+    final selected = categories.containsKey(_category)
+        ? _category!
+        : categories.keys.first;
+    final panel = switch (selected) {
+      SettingsCategory.audio => PlaybackPreferences(
+        audio: audio!,
+        equalizerFocus: _opener,
+        openEqualizer: () => _selectPage(_SettingsView.equalizer),
+      ),
+      SettingsCategory.appearance => AppearanceSettings(
+        theme: widget.theme,
+        appearance: appearance,
+      ),
+      SettingsCategory.sync => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 9,
+        children: [
+          if (sync != null)
+            WaveSyncSetting(sync: sync, showDeviceName: audio?.output == null),
+          if (audio?.output case final output?)
+            SettingsSection(
+              children: [
+                OutputDeviceSetting(
+                  output: output,
+                  onChanged: audio!.selectOutput,
+                ),
+              ],
+            ),
+        ],
+      ),
+      SettingsCategory.window => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 24,
+        children: [
+          if (behavior != null)
+            behavior.section(
+              () => _selectPage(_SettingsView.shortcuts),
+              _opener,
+            ),
+          _about(context, showHeading: behavior != null),
+        ],
+      ),
+    };
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final reduced =
+            MediaQuery.disableAnimationsOf(context) ||
+            MediaQuery.reduceMotionOf(context);
+        final compact =
+            bounds.maxWidth <= 618 ||
+            MediaQuery.textScalerOf(context).scale(14) > 20;
+        final dense = bounds.maxWidth <= 770;
+        final gutter = compact
+            ? 12.0
+            : dense
+            ? 16.0
+            : 24.0;
+        final showNavigation = categories.length > 1;
+        return Flex(
+          direction: compact ? Axis.vertical : Axis.horizontal,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (showNavigation)
+              Padding(
+                padding: compact
+                    ? const EdgeInsets.fromLTRB(12, 14, 12, 5)
+                    : EdgeInsetsDirectional.fromSTEB(
+                        gutter,
+                        21,
+                        dense ? 12 : 22,
+                        19,
+                      ),
+                child: SizedBox(
+                  width: compact
+                      ? null
+                      : dense
+                      ? 156
+                      : (bounds.maxWidth * .24).clamp(179.0, 232.0),
+                  child: SettingsNavigation(
+                    categories: categories,
+                    selected: selected,
+                    compact: compact,
+                    dense: dense,
+                    onSelected: _selectCategory,
+                  ),
+                ),
+              ),
+            Expanded(
+              child: TweenAnimationBuilder<double>(
+                key: ValueKey(selected),
+                tween: Tween(begin: .45, end: 1),
+                duration: reduced ? Duration.zero : Durations.short4,
+                curve: Easing.standardDecelerate,
+                builder: (_, opacity, child) =>
+                    Opacity(opacity: opacity, child: child),
+                child: SingleChildScrollView(
+                  key: PageStorageKey(selected),
+                  padding: ShizukuScrollBehavior.contentPadding(
+                    horizontal: gutter,
+                    top: compact ? 8 : 21,
+                    bottom: 24,
+                  ).copyWith(start: compact || !showNavigation ? gutter : 0),
+                  child: Align(
+                    alignment: showNavigation
+                        ? AlignmentDirectional.topStart
+                        : AlignmentDirectional.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 980),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: EdgeInsetsDirectional.fromSTEB(
+                              2,
+                              3,
+                              0,
+                              compact ? 10 : 20,
+                            ),
+                            child: Semantics(
+                              header: true,
+                              child: Text(
+                                categories[selected]!.title,
+                                style: Theme.of(context).textTheme.titleLarge
+                                    ?.copyWith(
+                                      fontSize: compact ? 20 : 23,
+                                      height: 1.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                              ),
+                            ),
                           ),
-                        ),
-                      ],
+                          panel,
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 36),
-                    _sections(context),
-                  ],
+                  ),
                 ),
               ),
             ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _about(BuildContext context, {required bool showHeading}) {
+    final strings = AppLocalizations.of(context);
+    final build = UpdateScope.of(context)?.build;
+    return SettingsSection(
+      title: showHeading ? strings.settingsAbout : null,
+      children: [
+        SettingsRow(
+          icon: Symbols.info_rounded,
+          title: strings.settingsVersion,
+          subtitle: Text(
+            build == null
+                ? '${strings.appName} $shizukuVersion'
+                : '${strings.appName} $shizukuVersion · ${build.distribution.label} · ${build.commit.substring(0, 8)}',
           ),
+        ),
+        ...updateSettings(context),
+        SettingsRow(
+          key: const ValueKey('open-source-licenses'),
+          icon: Symbols.code_rounded,
+          title: strings.openSourceLicenses,
+          subtitle: Text(strings.openSourceLicensesHelp),
+          trailing: const Icon(Symbols.chevron_right_rounded),
+          onTap: () => showShizukuLicenses(context),
         ),
       ],
     );
   }
-}
-
-void _saveSetting(
-  BuildContext context,
-  bool Function() change,
-  bool Function() retry,
-  String Function(AppLocalizations) error,
-) {
-  if (change()) return;
-  final notifications = AppNotifications.of(context);
-  void showError() {
-    if (!notifications.mounted) return;
-    final strings = AppLocalizations.of(notifications.context);
-    notifications.show(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        hitTestBehavior: HitTestBehavior.deferToChild,
-        content: Text(error(strings)),
-        persist: false,
-        action: SnackBarAction(
-          label: strings.retry,
-          onPressed: () {
-            if (notifications.mounted && !retry()) showError();
-          },
-        ),
-      ),
-    );
-  }
-
-  // A rejected language save still changes the active locale on the next build.
-  WidgetsBinding.instance.addPostFrameCallback((_) => showError());
-  WidgetsBinding.instance.ensureVisualUpdate();
-}
-
-class _ThemeSetting extends StatelessWidget {
-  const _ThemeSetting({required this.controller});
-
-  final ThemeController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = AppLocalizations.of(context);
-    return SettingsRow(
-      icon: Symbols.palette_rounded,
-      title: strings.theme,
-      subtitle: Text(strings.themeHelp),
-      trailing: SettingsChoiceButton<AppThemeMode>(
-        buttonKey: const ValueKey('theme-mode'),
-        label: strings.theme,
-        value: controller.mode,
-        labels: {
-          AppThemeMode.system: strings.themeSystem,
-          AppThemeMode.light: strings.themeLight,
-          AppThemeMode.dark: strings.themeDark,
-        },
-        onSelected: (mode) => _saveSetting(
-          context,
-          () => controller.selectMode(mode),
-          () => controller.selectMode(controller.mode),
-          (s) => s.themeSaveFailed,
-        ),
-      ),
-    );
-  }
-}
-
-List<Widget> _appearanceSettings(
-  BuildContext context,
-  AppearanceController appearance,
-) {
-  final strings = AppLocalizations.of(context);
-  final lyrics = appearance.lyrics;
-  final lyricFont = lyricFontLabels(strings)[lyrics.font]!;
-  final theme = Theme.of(context);
-  final titleStyle = theme.textTheme.bodyLarge?.copyWith(
-    fontWeight: FontWeight.w600,
-  );
-  const padding = EdgeInsets.symmetric(horizontal: 20, vertical: 8);
-  void save(bool Function() change) => _saveSetting(
-    context,
-    change,
-    appearance.save,
-    (s) => s.r7AppearanceSaveFailed,
-  );
-
-  return [
-    SettingsRow(
-      icon: Symbols.language_rounded,
-      title: strings.settingsLanguage,
-      subtitle: Text(strings.settingsLanguageHelp),
-      trailing: SettingsChoiceButton<AppLanguage>(
-        buttonKey: const ValueKey('app-language'),
-        label: strings.settingsLanguage,
-        value: appearance.language,
-        labels: {
-          AppLanguage.system: strings.languageSystem,
-          AppLanguage.zh: strings.languageChinese,
-          AppLanguage.en: strings.languageEnglish,
-          AppLanguage.ja: strings.languageJapanese,
-        },
-        onSelected: (value) => save(() => appearance.setLanguage(value)),
-      ),
-    ),
-    SwitchListTile(
-      contentPadding: padding,
-      minLeadingWidth: 24,
-      horizontalTitleGap: 20,
-      secondary: const Icon(Symbols.colors_rounded),
-      title: Text(strings.r7CoverColor, style: titleStyle),
-      subtitle: Padding(
-        padding: const EdgeInsets.only(top: 4),
-        child: Text(
-          strings.r7CoverColorHelp,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ),
-      value: appearance.coverColor,
-      onChanged: (value) => save(() => appearance.setCoverColor(value)),
-    ),
-    ListTile(
-      contentPadding: padding,
-      minLeadingWidth: 24,
-      horizontalTitleGap: 20,
-      leading: const Icon(Symbols.text_fields_rounded),
-      title: Text(strings.r7InterfaceFont, style: titleStyle),
-      trailing: SettingsChoiceButton<InterfaceFont>(
-        buttonKey: const ValueKey('interface-font'),
-        label: strings.r7InterfaceFont,
-        value: appearance.font,
-        labels: {
-          InterfaceFont.system: strings.r7FontDefault,
-          InterfaceFont.yahei: strings.r7FontYahei,
-          InterfaceFont.dengxian: strings.r7FontDengxian,
-        },
-        onSelected: (value) => save(() => appearance.setFont(value)),
-      ),
-    ),
-    SettingsRow(
-      icon: Symbols.lyrics_rounded,
-      title: strings.r7LyricStyle,
-      subtitle: Text('$lyricFont · ${lyrics.size}'),
-      trailing: const Icon(Symbols.chevron_right_rounded),
-      onTap: () => showLyricStyleDialog(context),
-    ),
-  ];
 }

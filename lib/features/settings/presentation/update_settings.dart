@@ -78,15 +78,12 @@ List<Widget> updateSettings(BuildContext context) {
           : null,
     ),
     if (build.direct)
-      SettingsRow(
+      SettingsToggle(
         icon: Symbols.sync_rounded,
         title: strings.updateAutomatic,
         subtitle: Text(strings.updateAutomaticHelp),
-        trailing: Switch(
-          value: updates.automatic,
-          onChanged: updates.setAutomatic,
-        ),
-        onTap: () => updates.setAutomatic(!updates.automatic),
+        value: updates.automatic,
+        onChanged: updates.setAutomatic,
       ),
   ];
 }

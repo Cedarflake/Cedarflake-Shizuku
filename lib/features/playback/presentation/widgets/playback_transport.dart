@@ -105,7 +105,9 @@ class PlaybackTransport extends StatelessWidget {
               style: ButtonStyle(
                 sizeVariant: ButtonSizeVariant.medium,
                 iconButtonWidth: IconButtonWidthVariant.wide,
-                shapeVariant: ButtonShapeVariant.round,
+                shapeVariant: state.playWhenReady && !failed
+                    ? ButtonShapeVariant.square
+                    : ButtonShapeVariant.round,
                 backgroundColor: busy
                     ? WidgetStatePropertyAll(colors.primary)
                     : null,

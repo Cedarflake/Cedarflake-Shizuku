@@ -65,6 +65,7 @@ class PlaylistArtwork extends StatefulWidget {
     this.playlist,
     this.replacement,
     this.reset = false,
+    this.cassette = false,
     this.radius = 14,
     super.key,
   });
@@ -73,6 +74,7 @@ class PlaylistArtwork extends StatefulWidget {
   final List<TrackSummary> tracks;
   final Uint8List? replacement;
   final bool reset;
+  final bool cassette;
   final double radius;
 
   @override
@@ -114,16 +116,34 @@ class _PlaylistArtworkState extends State<PlaylistArtwork> {
     }
     if (_custom != null && !widget.reset) {
       return FutureBuilder<Uint8List?>(
+        key: ValueKey(widget.playlist?.id),
         future: _custom,
-        builder: (context, snapshot) =>
-            CollectionArtwork(bytes: snapshot.data, radius: widget.radius),
+        builder: (context, snapshot) => widget.cassette && !snapshot.hasData
+            ? const SizedBox.expand()
+            : CollectionArtwork(bytes: snapshot.data, radius: widget.radius),
       );
     }
     final covers = PersonalLists.covers(widget.tracks, limit: 4);
+    if (widget.cassette && covers.isEmpty) return const SizedBox.expand();
     if (covers.length < 4) {
       return CollectionArtwork(
         path: covers.firstOrNull?.artworkPath,
         radius: widget.radius,
+      );
+    }
+    if (widget.cassette) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final track in covers)
+            Expanded(
+              child: CollectionArtwork(
+                path: track.artworkPath,
+                radius: 0,
+                cacheWidth: 180,
+              ),
+            ),
+        ],
       );
     }
     return CoverMosaic(

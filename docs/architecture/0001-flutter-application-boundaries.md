@@ -94,7 +94,10 @@ Material's `ThemeMode` and delegates system-brightness updates to `MaterialApp`.
 The composition-owned native accent source exposes a `ValueListenable<Color>` to presentation;
 its Windows channel transports DWM colorization values and change notifications. A newer change
 supersedes an outstanding initial read, and disposal removes the handler and prevents late updates.
-Material generates both brightness schemes from that seed without replacing the playback session.
+AppearanceController persists the accent independently of brightness. The system choice
+uses the host seed. For a named palette, presentation derives Material roles from its seed
+and applies the selected light and dark surface and ink colors. Changing palettes keeps
+the same playback session. The app and system reduced-motion settings combine inclusively.
 
 `ThemePreferenceStore` isolates the existing nativeapi preferences capability. The Windows adapter
 stores only the mode name in the Shizuku application scope, closes each short-lived native handle,

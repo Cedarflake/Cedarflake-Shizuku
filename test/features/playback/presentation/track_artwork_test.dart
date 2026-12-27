@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:cedarflake_shizuku/app/presentation/shizuku_icon.dart';
 import 'package:cedarflake_shizuku/features/playback/presentation/widgets/track_artwork.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as image;
@@ -43,11 +44,11 @@ void main() {
       final first = await _source(1);
       final second = await _source(2, image: image);
       await tester.pumpWidget(_view(bytes: first.bytes));
-      expect(find.byType(Icon), findsOneWidget);
+      expect(find.byType(ShizukuIcon), findsOneWidget);
       first.completer.complete(image);
       await tester.pump();
       await tester.pump();
-      expect(find.byType(Icon), findsNothing);
+      expect(find.byType(ShizukuIcon), findsNothing);
       expect(_displayed(tester), [first.provider]);
 
       await tester.pumpWidget(_view(loading: true));
@@ -67,8 +68,8 @@ void main() {
       expect(_displayed(tester), [second.provider]);
       await tester.pumpWidget(_view());
       await tester.pumpAndSettle();
-      expect(find.byType(Image), findsNothing);
-      expect(find.byType(Icon), findsOneWidget);
+      expect(_displayed(tester), isEmpty);
+      expect(find.byType(ShizukuIcon), findsOneWidget);
     },
   );
 
@@ -127,8 +128,8 @@ void main() {
       expect(_displayed(tester), [local.provider]);
       missing.completer.fail();
       await tester.pumpAndSettle();
-      expect(find.byType(Image), findsNothing);
-      expect(find.byType(Icon), findsOneWidget);
+      expect(_displayed(tester), isEmpty);
+      expect(find.byType(ShizukuIcon), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -149,6 +150,7 @@ Widget _view({Uint8List? bytes, String? path, bool loading = false}) =>
 List<ImageProvider> _displayed(WidgetTester tester) => tester
     .widgetList<Image>(find.byType(Image))
     .map((image) => image.image)
+    .where((provider) => provider is! AssetImage)
     .toList();
 
 Future<ui.Image> _fixture(WidgetTester tester) async {

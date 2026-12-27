@@ -5,7 +5,9 @@ import 'dart:ui' as ui;
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/presentation/afterglow.dart';
 import '../../../../app/presentation/artwork_provider.dart';
+import '../../../../app/presentation/shizuku_icon.dart';
 import '../motion/track_change_transition.dart';
 
 class TrackArtwork extends StatefulWidget {
@@ -27,7 +29,7 @@ class TrackArtwork extends StatefulWidget {
   /// Logical decode size, independent of an animated display size.
   final double? decodeSize;
 
-  static const thumbnailRadius = 10.0;
+  static const thumbnailRadius = 12.0;
 
   // Leave room for downsampling fine detail in the two small current-track views.
   static const thumbnailScale = 2.0;
@@ -199,16 +201,59 @@ class _TrackArtworkState extends State<TrackArtwork> {
   Widget build(BuildContext context) {
     final displayed = _displayed;
     final colors = Theme.of(context).colorScheme;
-    final fallback = ColoredBox(
-      color: colors.surfaceContainerHighest,
-      child: Center(
-        child: Icon(
-          Symbols.music_note_rounded,
-          size: widget.size * 0.45,
-          color: colors.onSurfaceVariant,
-        ),
-      ),
-    );
+    final fallback = widget.size < 70
+        ? ColoredBox(
+            color: colors.surfaceContainerHighest,
+            child: Center(
+              child: Icon(
+                Symbols.music_note_rounded,
+                size: widget.size * .45,
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          )
+        : DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [colors.secondaryContainer, colors.surfaceContainer],
+              ),
+            ),
+            child: Center(
+              child: FractionallySizedBox(
+                widthFactor: .84,
+                heightFactor: .84,
+                child: CustomPaint(
+                  painter: RecordGrooves(
+                    surface: Color.alphaBlend(
+                      colors.primary.withValues(alpha: .09),
+                      colors.surfaceContainer,
+                    ),
+                    lines: colors.onSurface.withValues(alpha: .12),
+                  ),
+                  child: Center(
+                    child: FractionallySizedBox(
+                      widthFactor: .40,
+                      heightFactor: .40,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: colors.surfaceContainer,
+                        ),
+                        child: Center(
+                          child: ShizukuIcon(
+                            size: widget.size * .21,
+                            color: colors.primary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
     return ExcludeSemantics(
       child: ClipRRect(
         borderRadius: BorderRadius.circular(widget._cornerRadius),

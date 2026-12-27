@@ -270,10 +270,14 @@ void main() {
             widget is Focus && (widget.focusNode?.hasPrimaryFocus ?? false),
       ),
     );
-    for (var step = 0; step < 100 && focusedSlider.evaluate().isEmpty; step++) {
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.pump();
-    }
+    expect(focusedSlider, findsOneWidget);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pump();
+    expect(focusedSlider, findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
     expect(focusedSlider, findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await finishTransitions(tester);

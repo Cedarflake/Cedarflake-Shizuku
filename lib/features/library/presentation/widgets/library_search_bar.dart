@@ -7,7 +7,7 @@ import '../../../../app/presentation/trailing_menu_anchor.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../application/browsing/library_browser.dart';
 import '../../domain/library_browse.dart';
-import 'collection_header.dart';
+import '../library_labels.dart';
 
 const _searchEndPadding = 4.0;
 

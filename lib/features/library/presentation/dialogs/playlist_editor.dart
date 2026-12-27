@@ -9,8 +9,9 @@ import '../../application/collections/library_collections.dart';
 import '../../application/library_controller.dart';
 import '../../application/library_failure.dart';
 import '../../domain/personal_library.dart';
+import '../../domain/personal_lists.dart';
+import '../widgets/playlist_cassette.dart';
 import 'album_picker.dart';
-import '../widgets/collection_artwork.dart';
 
 Future<int?> editPlaylist(
   BuildContext context,
@@ -46,6 +47,8 @@ class _PlaylistEditorState extends State<_PlaylistEditor> {
   late final _songs = widget.playlist == null
       ? widget.initial.tracks
       : widget.library.lists.ordered(widget.playlist!.trackIds);
+  late final _art = PersonalLists.covers(_songs, limit: 4);
+  late final _duration = playlistDuration(_songs);
   bool _pick = false;
   bool _busy = false;
   bool _reset = false;
@@ -121,7 +124,7 @@ class _PlaylistEditorState extends State<_PlaylistEditor> {
         _cover != null || (!_reset && widget.playlist?.customCover == true);
     final canPick = widget.library.media != null;
     final compact =
-        MediaQuery.sizeOf(context).width < 600 ||
+        MediaQuery.sizeOf(context).width < 544 ||
         MediaQuery.textScalerOf(context).scale(14) > 19;
     const spacing = SizedBox(height: 18);
     final choose = Wrap(
@@ -147,23 +150,26 @@ class _PlaylistEditorState extends State<_PlaylistEditor> {
           ),
       ],
     );
-    final picture = Tooltip(
-      message: s.coverChoose,
-      child: InkWell(
-        key: const ValueKey('playlist-cover'),
-        borderRadius: BorderRadius.circular(16),
-        onTap: !canPick || _busy ? null : _local,
-        child: SizedBox.square(
-          dimension: compact ? 112 : 150,
-          child: PlaylistArtwork(
+    final picture = SizedBox(
+      width: compact ? 164 : 192,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 8,
+        children: [
+          PlaylistCassette(
+            key: const ValueKey('playlist-cover'),
+            preview: true,
             library: widget.library,
             playlist: widget.playlist,
-            tracks: _songs,
+            tracks: _art,
+            duration: _duration,
+            tooltip: s.coverChoose,
+            onPressed: !canPick || _busy ? null : _local,
             replacement: _cover,
             reset: _reset,
-            radius: 16,
           ),
-        ),
+          choose,
+        ],
       ),
     );
     final fields = Column(
@@ -241,12 +247,12 @@ class _PlaylistEditorState extends State<_PlaylistEditor> {
                       children: [
                         Text(
                           title,
-                          style: Theme.of(context).textTheme.headlineSmall,
+                          style: Theme.of(context).textTheme.headlineSmall
+                              ?.copyWith(fontWeight: FontWeight.w700),
                         ),
                         const SizedBox(height: 24),
                         if (compact) ...[
                           Center(child: picture),
-                          Center(child: choose),
                           spacing,
                           fields,
                         ] else
@@ -254,7 +260,7 @@ class _PlaylistEditorState extends State<_PlaylistEditor> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               picture,
-                              const SizedBox(width: 22),
+                              const SizedBox(width: 20),
                               Expanded(child: fields),
                             ],
                           ),
@@ -266,21 +272,7 @@ class _PlaylistEditorState extends State<_PlaylistEditor> {
                             ),
                           ),
                         const SizedBox(height: 20),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            if (!compact)
-                              Flexible(
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    minWidth: 150,
-                                  ),
-                                  child: Center(widthFactor: 1, child: choose),
-                                ),
-                              ),
-                            Expanded(child: buttons),
-                          ],
-                        ),
+                        buttons,
                       ],
                     ),
                   ),

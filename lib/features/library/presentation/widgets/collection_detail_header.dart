@@ -3,12 +3,13 @@ import 'dart:ui' show lerpDouble;
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/presentation/afterglow.dart';
 import '../../../../app/presentation/track_list_physics.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../domain/library_browse.dart';
 import '../../domain/library_snapshot.dart';
+import '../library_labels.dart';
 import '../motion/browse_motion.dart';
-import 'collection_actions.dart';
+import 'printed_playback.dart';
 import 'song_actions.dart';
 
 class CollectionScrollPhysics extends TrackListPhysics {
@@ -70,23 +71,19 @@ class CollectionDetailHeader extends SliverPersistentHeaderDelegate {
   CollectionDetailHeader({
     required this.title,
     this.trailing = const [],
-    this.album = false,
+    required this.tone,
+    required this.duration,
     this.description = '',
     required this.tracks,
     required this.onBack,
     required this.artwork,
     required this.locator,
-  }) : _duration = Duration(
-         milliseconds: tracks.fold<int>(
-           0,
-           (sum, t) => sum + (t.durationMs ?? 0),
-         ),
-       );
+  });
 
   final String title;
   final String description;
   final List<Widget> trailing;
-  final bool album;
+  final AfterglowTone tone;
 
   SliverPersistentHeader pinned(Widget? toolbar) => SliverPersistentHeader(
     pinned: true,
@@ -94,24 +91,9 @@ class CollectionDetailHeader extends SliverPersistentHeaderDelegate {
   );
   final List<TrackSummary> tracks;
   final VoidCallback onBack;
-  final Duration _duration;
+  final Duration duration;
   final Widget artwork;
   final Widget locator;
-
-  String _durationLabel(AppLocalizations s) {
-    final hours = _duration.inHours;
-    final minutes = _duration.inMinutes % Duration.minutesPerHour;
-    final seconds = _duration.inSeconds % Duration.secondsPerMinute;
-    if (hours > 0) {
-      return minutes == 0
-          ? s.collectionHours(hours)
-          : s.collectionHoursMinutes(hours, minutes);
-    }
-    if (minutes == 0) return s.collectionSeconds(seconds);
-    return seconds == 0
-        ? s.collectionMinutes(minutes)
-        : s.collectionMinutesSeconds(minutes, seconds);
-  }
 
   @override
   double get minExtent => CollectionScrollPhysics.collapsed;
@@ -126,101 +108,186 @@ class CollectionDetailHeader extends SliverPersistentHeaderDelegate {
   ) {
     final s = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final surface = theme.colorScheme.surfaceBright;
     final progress = (shrinkOffset / (maxExtent - minExtent)).clamp(0.0, 1.0);
-    final side = lerpDouble(96, 40, progress)!;
-    final font = lerpDouble(26, 17, progress)!;
-    final scale = MediaQuery.textScalerOf(context);
+    final ink = tone;
     return BrowseSwap(
       identity: false,
       child: ColoredBox(
-        color: theme.colorScheme.surfaceBright,
-        child: Column(
-          children: [
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, bounds) {
-                  final showInfo = bounds.maxHeight >= scale.scale(54);
-                  final showDescription =
-                      description.isNotEmpty &&
-                      bounds.maxHeight >= scale.scale(105);
-                  final heading = Row(
-                    children: [
-                      const SizedBox(width: 12),
-                      IconButton(
-                        tooltip: s.goBack,
-                        onPressed: onBack,
-                        icon: const Icon(Symbols.arrow_back_rounded),
-                      ),
-                      const SizedBox(width: 8),
-                      SizedBox.square(dimension: side, child: artwork),
-                      SizedBox(width: lerpDouble(18, 12, progress)),
-                      Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                title,
-                                style: theme.textTheme.titleLarge?.copyWith(
-                                  fontSize: font,
-                                  height: 1.2,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            if (showInfo) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                [
-                                  s.groupCount(tracks.length),
-                                  if (_duration.inSeconds > 0)
-                                    _durationLabel(s),
-                                ].join(' · '),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodyMedium,
-                              ),
-                            ],
-                            if (showDescription) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                description,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
+        color: surface,
+        child: Container(
+          width: double.infinity,
+          height: double.infinity,
+          margin: EdgeInsetsDirectional.fromSTEB(
+            12,
+            6 * (1 - progress),
+            0,
+            6 * (1 - progress),
+          ),
+          decoration: BoxDecoration(
+            color: Color.lerp(surface, ink.surface(context), .14),
+            borderRadius: BorderRadius.circular(22 - 6 * progress),
+          ),
+          child: LayoutBuilder(
+            builder: (context, bounds) {
+              final width = bounds.maxWidth;
+              final narrow = width <= 518;
+              final split = narrow && bounds.maxHeight >= 108;
+              final actionBar = _playlistActions(context, ink, width, split);
+              final coverWidth = split
+                  ? 99.0
+                  : lerpDouble(width <= 755 ? 138 : 165, 80, progress)!;
+              final font = lerpDouble(
+                narrow
+                    ? 18
+                    : width <= 755
+                    ? 22
+                    : 29,
+                17,
+                progress,
+              )!;
+              return Padding(
+                padding: EdgeInsetsDirectional.only(start: narrow ? 4 : 12),
+                child: Flex(
+                  direction: split ? Axis.vertical : Axis.horizontal,
+                  crossAxisAlignment: split
+                      ? CrossAxisAlignment.end
+                      : CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Row(
+                        children: [
+                          IconButton(
+                            tooltip: s.goBack,
+                            onPressed: onBack,
+                            icon: const Icon(Symbols.arrow_back_rounded),
+                          ),
+                          if (!narrow || split) ...[
+                            SizedBox(width: narrow ? 4 : 8),
+                            SizedBox(width: coverWidth, child: artwork),
+                            SizedBox(width: width <= 755 ? 10 : 16),
                           ],
-                        ),
+                          Expanded(
+                            child: LayoutBuilder(
+                              builder: (context, textBounds) =>
+                                  _heading(context, textBounds.maxHeight, font),
+                            ),
+                          ),
+                        ],
                       ),
-                      locator,
-                      const SizedBox(width: 8),
-                      CollectionActions(
-                        availableWidth: bounds.maxWidth,
-                        onPlay: SongActions.of(context).play,
-                        select: ({required shuffle}) =>
-                            LibraryResults(songs: tracks)
-                                .selectAll(shuffle: shuffle, origin: title),
-                        tracks: album ? tracks : const [],
-                        album: album,
+                    ),
+                    Padding(
+                      padding: EdgeInsets.only(bottom: split ? 4 : 0),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          locator,
+                          if (!narrow) const SizedBox(width: 8),
+                          actionBar,
+                          ...trailing,
+                        ],
                       ),
-                      ...trailing,
-                      if (trailing.isEmpty) const SizedBox(width: 12),
-                    ],
-                  );
-                  return heading;
-                },
-              ),
-            ),
-            const Divider(height: 1),
-          ],
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
         ),
       ),
+    );
+  }
+
+  Widget _heading(BuildContext context, double height, double font) {
+    final theme = Theme.of(context);
+    final s = AppLocalizations.of(context);
+    final scale = MediaQuery.textScalerOf(context);
+    final spare = height - scale.scale(font) * 1.25;
+    final info = scale.scale(13) * 1.4 + 5;
+    final detail = theme.textTheme.bodySmall?.copyWith(
+      fontSize: 13,
+      height: 1.4,
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 4,
+      children: [
+        Flexible(
+          child: Tooltip(
+            message: title,
+            child: Text(
+              title,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontSize: font,
+                height: 1.2,
+                fontWeight: FontWeight.w700,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ),
+        if (description.isNotEmpty && spare >= info * 2 && height > 80)
+          Tooltip(
+            message: description,
+            child: Text(
+              description,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: detail,
+            ),
+          ),
+        if (spare >= info && height > 64)
+          Text(
+            [
+              s.groupCount(tracks.length),
+              if (duration.inSeconds > 0) collectionDuration(s, duration),
+            ].join(' · '),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: detail,
+          ),
+      ],
+    );
+  }
+
+  Widget _playlistActions(
+    BuildContext context,
+    AfterglowTone tone,
+    double width,
+    bool split,
+  ) {
+    final actions = SongActions.of(context);
+    final scale = MediaQuery.textScalerOf(context);
+    final label = width >= scale.scale(split ? 350 : 735);
+    final extras = width >= (split ? 410 : 735);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: label ? 48 + scale.scale(128) : 84,
+          ),
+          child: PrintedPlayback(
+            tone: tone,
+            tracks: tracks,
+            origin: title,
+            compact: !label,
+            onPaper: false,
+          ),
+        ),
+        if (extras && actions.enqueue != null) AddToQueueButton(tracks: tracks),
+        if (extras && actions.addToPlaylist != null)
+          IconButton(
+            tooltip: AppLocalizations.of(context).addToPlaylist,
+            onPressed: tracks.isEmpty
+                ? null
+                : () => actions.addToPlaylist!(context, tracks),
+            icon: const Icon(Symbols.playlist_add_rounded),
+          ),
+      ],
     );
   }
 

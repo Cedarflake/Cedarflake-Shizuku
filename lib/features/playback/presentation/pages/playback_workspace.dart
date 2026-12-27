@@ -7,20 +7,21 @@ import '../../../../app/presentation/app_notifications.dart';
 import '../../../../app/presentation/artwork_provider.dart';
 import '../../../../app/presentation/track_list_locator.dart';
 import '../../../../app/window/player_window.dart';
+import '../../../../app/window/window_placement.dart';
 import '../../../settings/presentation/appearance_scope.dart';
 import '../../application/listening/listening_controller.dart';
-import '../../application/timing/playback_tempo.dart';
 import '../../application/playback_session.dart';
+import '../../application/timing/playback_tempo.dart';
 import '../../domain/playback_state.dart';
-import '../widgets/artwork_colors.dart';
-import 'mini_player.dart';
-import 'now_playing_page.dart';
 import '../motion/now_playing_route.dart';
+import '../motion/player_form_motion.dart';
+import '../widgets/artwork_colors.dart';
 import '../widgets/playback_bar.dart';
 import '../widgets/playback_feedback.dart';
 import '../widgets/playback_queue_panel.dart';
 import '../widgets/player_chrome.dart';
-import '../motion/player_form_motion.dart';
+import 'mini_player.dart';
+import 'now_playing_page.dart';
 
 class PlaybackWorkspace extends StatefulWidget {
   const PlaybackWorkspace({
@@ -43,6 +44,7 @@ class PlaybackWorkspace extends StatefulWidget {
     Widget? footer,
     Widget? supportingPanel,
     VoidCallback onCloseSupportingPanel,
+    VoidCallback openNowPlaying,
   )
   browserBuilder;
   @override
@@ -79,6 +81,7 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
   bool _coverColor = true;
   bool _alternateForm = false;
   Size? _regularSize;
+  bool _displayingMini = false;
   PageRoute<void>? _playerRoute;
   Rect? _browserBarBounds;
 
@@ -98,12 +101,7 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
     super.didChangeDependencies();
     final window = PlayerWindowScope.maybeOf(context);
     final alternate = window != null && (window.mini || window.fullscreen);
-    if (_alternateForm && !alternate) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !_nowPlaying.value || _alternateForm) return;
-        (_queueOpen.value ? _queueCloseFocus : _backFocus).requestFocus();
-      });
-    }
+    if (_alternateForm && !alternate && !_displayingMini) _returnFocus();
     _alternateForm = alternate;
     _coverColor = AppearanceScope.of(context)?.coverColor ?? true;
     _updateArtwork();
@@ -121,6 +119,15 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
       widget.listening?.addListener(_updateArtwork);
     }
     _updateArtwork();
+  }
+
+  void _returnFocus() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_nowPlaying.value || _alternateForm || _displayingMini) {
+        return;
+      }
+      (_queueOpen.value ? _queueCloseFocus : _backFocus).requestFocus();
+    });
   }
 
   void _updateArtwork() => _artworkColors.select(
@@ -325,8 +332,15 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
           autofocus: true,
           child: LayoutBuilder(
             builder: (context, bounds) {
-              // Retain the live route and its geometry while the native host shrinks.
-              final mini = window?.mini ?? false;
+              // The host can report a restored form before publishing its new
+              // viewport. Keep the live route at its previous regular size.
+              final pendingResize =
+                  _displayingMini &&
+                  bounds.maxWidth <= WindowPlacement.miniMaximum.width &&
+                  bounds.maxHeight <= WindowPlacement.miniMaximum.height;
+              final mini = window != null && (window.mini || pendingResize);
+              if (_displayingMini && !mini) _returnFocus();
+              _displayingMini = mini;
               if (!mini) _regularSize = bounds.biggest;
               final frozen = mini ? _regularSize : null;
               return Stack(
@@ -402,6 +416,7 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
                               : _queuePanel(),
                         ),
                   () => _showQueue(false),
+                  _openNowPlaying,
                 ),
               ),
             ),

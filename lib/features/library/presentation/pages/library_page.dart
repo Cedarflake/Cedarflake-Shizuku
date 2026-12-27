@@ -12,14 +12,16 @@ import '../../application/library_controller.dart';
 import '../../application/library_failure.dart';
 import '../../domain/library_browse.dart';
 import '../../domain/library_snapshot.dart';
+import '../dialogs/scan_issues_dialog.dart';
 import '../motion/browse_motion.dart';
+import '../motion/collection_grid_motion.dart';
+import '../widgets/album_record.dart';
 import '../widgets/collection_header.dart';
 import '../widgets/library_empty_state.dart';
 import '../widgets/library_groups.dart';
 import '../widgets/library_header.dart';
-import '../widgets/library_sources_view.dart';
-import '../dialogs/scan_issues_dialog.dart';
 import '../widgets/library_songs_view.dart';
+import '../widgets/library_sources_view.dart';
 import '../widgets/song_selection.dart';
 
 class LibraryPage extends StatefulWidget {
@@ -49,6 +51,8 @@ class _LibraryPageState extends State<LibraryPage> {
   LibrarySongLocator get _locator =>
       _locators.putIfAbsent(browser.section, LibrarySongLocator.new);
   LibraryGroup? _revealIn;
+  bool _showRecord = true;
+  CollectionKey? _recordKey;
   LibraryController get controller => widget.controller;
   LibraryBrowser get browser => widget.browser;
 
@@ -109,7 +113,15 @@ class _LibraryPageState extends State<LibraryPage> {
             browser.destination == BrowseDestination.library;
         final index = LibraryHeader.tabs.indexOf(browser.section);
         Widget content(Widget body) =>
-            tabbed ? _LibraryTabs(index: index, body: body) : body;
+            tabbed ? BrowsePanes(index: index, child: body) : body;
+        final albums = tabbed && browser.section == LibrarySection.albums;
+        final shelf = albums || detail == LibrarySection.albums
+            ? browser.albumShelf
+            : const <LibraryGroup>[];
+        final showRecord =
+            shelf.isNotEmpty &&
+            (detail == LibrarySection.albums ||
+                albums && _showRecord && shelf.length > 1);
         final kind = browser.results.groups.firstOrNull?.key.section;
         final grid =
             browser.results.songs.isEmpty &&
@@ -138,10 +150,15 @@ class _LibraryPageState extends State<LibraryPage> {
                       : LibraryHeader(
                           browser: browser,
                           locateButton: _locateButton(s),
+                          showRecord: _showRecord,
+                          toggleRecord:
+                              albums && detail == null && shelf.length > 1
+                              ? () => setState(() => _showRecord = !_showRecord)
+                              : null,
                           enabled: loaded && !empty,
                         ),
                 ),
-                if (detail != null)
+                if (detail != null && !showRecord)
                   SizedBox(
                     height: PanelHeader.extent,
                     child: BrowseSwap(
@@ -167,7 +184,9 @@ class _LibraryPageState extends State<LibraryPage> {
                   child: content(
                     BrowseTransition(
                       key: ValueKey((browser.destination, browser.section)),
-                      location: browser.current?.key,
+                      location: showRecord
+                          ? LibrarySection.albums
+                          : browser.current?.key,
                       depth: browser.path.length,
                       search: browser.searching
                           ? (
@@ -178,7 +197,9 @@ class _LibraryPageState extends State<LibraryPage> {
                           : null,
                       loading: browser.loading,
                       child: Padding(
-                        padding: waiting || browser.loading
+                        padding: showRecord
+                            ? const EdgeInsetsDirectional.only(start: 18)
+                            : waiting || browser.loading
                             ? const EdgeInsets.symmetric(horizontal: 24)
                             : ShizukuScrollBehavior.contentPadding(
                                 horizontal: grid ? 16 : 12,
@@ -191,6 +212,15 @@ class _LibraryPageState extends State<LibraryPage> {
                               ? const ShizukuLoading()
                               : !loaded || browser.failed
                               ? _error(context, s)
+                              : showRecord
+                              ? _records(
+                                  context,
+                                  s,
+                                  data,
+                                  selection,
+                                  toolbar,
+                                  shelf,
+                                )
                               : _body(context, s, data, selection),
                         ),
                       ),
@@ -213,6 +243,70 @@ class _LibraryPageState extends State<LibraryPage> {
           child: page,
         );
       },
+    );
+  }
+
+  Widget _records(
+    BuildContext context,
+    AppLocalizations s,
+    LibrarySnapshot data,
+    SongSelectionState selection,
+    Widget? toolbar,
+    List<LibraryGroup> shelf,
+  ) {
+    final current = browser.current;
+    final key = current?.key ?? _recordKey;
+    final index = key == null
+        ? 0
+        : shelf.indexWhere((album) => album.key == key);
+    // A rescan can remove the open album. Do not pair its empty track
+    // list with another record or redirect playback to that record.
+    final position = index < 0 ? 0 : index;
+    final album = current != null && index < 0 ? current : shelf[position];
+    final tracks = current == null
+        ? browser.albumTracks(album.key)
+        : browser.results.songs;
+    void turn(int delta) {
+      final next = shelf[(position + delta) % shelf.length];
+      if (!browser.searching) setState(() => _recordKey = next.key);
+      if (current != null) browser.changeAlbum(next);
+    }
+
+    void open(LibraryGroup group) {
+      _recordKey = group.key;
+      browser.open(group);
+    }
+
+    return AlbumRecord(
+      album: album,
+      tracks: tracks,
+      position: position,
+      total: shelf.length,
+      onTurn: shelf.length > 1 && (current == null || index >= 0) ? turn : null,
+      onOpen: current == null ? () => open(album) : null,
+      child: BrowseTransition(
+        location: current?.key,
+        depth: current == null ? 0 : 1,
+        child: current == null
+            ? CustomScrollView(
+                physics: GalleryScrollPhysics(),
+                key: const PageStorageKey('album-neighbors'),
+                primary: false,
+                slivers: [
+                  GroupSliver(
+                    groups: shelf,
+                    skipAlbum: position,
+                    onOpen: (_, group) => open(group),
+                  ),
+                ],
+              )
+            : RecordTracks(
+                tracks: tracks,
+                selectionBar: toolbar,
+                onBack: () => browser.backTo(0),
+                child: _body(context, s, data, selection),
+              ),
+      ),
     );
   }
 
@@ -305,8 +399,19 @@ class _LibraryPageState extends State<LibraryPage> {
     final tracks = results.songs;
     final play = widget.playCollection;
     return LibrarySongsView(
+      physics: results.groups.isNotEmpty && tracks.isEmpty
+          ? GalleryScrollPhysics()
+          : null,
       locator: _locator,
       selection: selection,
+      onAlbum:
+          !browser.searching &&
+              current == null &&
+              browser.section == LibrarySection.songs
+          ? (_, track) => browser.open(
+              LibraryGroup(albumKey(track.album, track.path), track.album),
+            )
+          : null,
       listKey: browser.searching
           ? ValueKey((
               browser.text,
@@ -372,49 +477,5 @@ class _LibraryPageState extends State<LibraryPage> {
     if (confirmed == true && context.mounted) {
       await controller.cleanIssues(source, kind, count);
     }
-  }
-}
-
-// Only the active section queries the catalog. Each visible tab keeps its
-// previous rows while it slides away, including during a pending query.
-class _LibraryTabs extends InheritedWidget {
-  _LibraryTabs({required this.index, required this.body})
-    : super(
-        child: TabBarView(
-          physics: const NeverScrollableScrollPhysics(),
-          children: [
-            for (var i = 0; i < LibraryHeader.tabs.length; i++) _LibraryTab(i),
-          ],
-        ),
-      );
-
-  final int index;
-  final Widget body;
-
-  @override
-  bool updateShouldNotify(_LibraryTabs oldWidget) =>
-      index != oldWidget.index || body != oldWidget.body;
-}
-
-class _LibraryTab extends StatefulWidget {
-  const _LibraryTab(this.index);
-  final int index;
-
-  @override
-  State<_LibraryTab> createState() => _LibraryTabState();
-}
-
-class _LibraryTabState extends State<_LibraryTab> {
-  Widget? _body;
-
-  @override
-  Widget build(BuildContext context) {
-    final tabs = context.dependOnInheritedWidgetOfExactType<_LibraryTabs>()!;
-    final active = tabs.index == widget.index;
-    if (active) _body = tabs.body;
-    return ExcludeFocus(
-      excluding: !active,
-      child: IgnorePointer(ignoring: !active, child: _body),
-    );
   }
 }

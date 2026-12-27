@@ -154,10 +154,20 @@ void main() {
     });
 
     browser.selectTab(LibrarySection.albums);
+    Iterable<int> recordIds() => browser
+        .albumTracks(browser.albumShelf.first.key)
+        .map((track) => track.id);
+    expect(recordIds(), [2, 1]);
     browser.open(browser.results.groups.first);
+    browser.changeAlbum(browser.albumShelf.last);
+    expect(browser.results.songs.single.id, 3);
+    expect(browser.path, hasLength(1));
+    browser.changeAlbum(browser.albumShelf.first);
     expect(browser.results.songs.map((t) => t.id), [2, 1]);
-    browser.backTo(0);
     browser.reorder((order: TrackOrder.sequence, descending: true));
+    expect(browser.results.songs.map((t) => t.id), [1, 2]);
+    expect(browser.albumShelf.map((g) => g.title), ['B', 'A']);
+    browser.backTo(0);
     expect(browser.results.groups.map((g) => g.title), ['B', 'A']);
     browser.open(browser.results.groups.last);
     expect(browser.results.songs.map((t) => t.id), [1, 2]);
@@ -171,6 +181,16 @@ void main() {
     expect(browser.results.groups.map((g) => g.title), ['C', 'A']);
     browser.open(browser.results.groups.last);
     expect(browser.results.songs.single.id, 4);
+    browser.filterSearch(type: LibrarySection.albums, currentOnly: false);
+    browser.search('A');
+    expect(browser.albumShelf.single.title, 'A');
+    browser.open(browser.albumShelf.single);
+    expect(browser.results.songs.single.id, 4);
+    browser.reorder((order: TrackOrder.sequence, descending: false));
+    expect(browser.albumShelf.single.title, 'A');
+    browser.resetSearch();
+    expect(browser.albumShelf.map((g) => g.title), ['A', 'C']);
+    expect(recordIds(), [4]);
   });
 
   test('history refresh reuses albums until the catalog changes', () async {

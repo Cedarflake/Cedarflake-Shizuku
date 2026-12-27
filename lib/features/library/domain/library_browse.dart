@@ -141,7 +141,7 @@ class LibraryQuery {
     final descendants = <TrackSummary>[];
     final groups = <CollectionKey, LibraryGroup>{};
     final folders = <CollectionKey, _Folder>{};
-    final albumTrackIds = <CollectionKey, List<int>>{};
+    final albumTracks = <CollectionKey, List<TrackSummary>>{};
     final folder = isFolder ? group!.directory : null;
     final folderPrefix = folder == null
         ? null
@@ -202,7 +202,7 @@ class LibraryQuery {
           } else {
             (groups[key] ??= LibraryGroup(key, name)).add(track);
             if (isRoot && kind == LibrarySection.albums) {
-              (albumTrackIds[key] ??= []).add(track.id);
+              (albumTracks[key] ??= []).add(track);
             }
           }
         }
@@ -225,7 +225,15 @@ class LibraryQuery {
     return LibraryResults(
       songs: songs,
       groups: listing,
-      albumTrackIds: albumTrackIds,
+      // Both the displayed record and its detail rows use the same order.
+      // Large groups are sorted once in the query worker, never on hover.
+      albumTrackIds: {
+        for (final entry in albumTracks.entries)
+          entry.key: [
+            for (final track in (entry.value..sort(sort.compareTracks)))
+              track.id,
+          ],
+      },
       descendants: descendants,
     );
   }

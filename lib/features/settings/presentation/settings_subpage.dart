@@ -15,8 +15,8 @@ class SettingsSubpage extends StatelessWidget {
   final VoidCallback onBack;
   final Widget child;
 
-  Widget _header(BuildContext context) => SizedBox(
-    height: kToolbarHeight,
+  Widget _header(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: kToolbarHeight),
     child: Row(
       children: [
         IconButton(
@@ -25,13 +25,21 @@ class SettingsSubpage extends StatelessWidget {
           icon: const Icon(Symbols.arrow_back_rounded),
         ),
         const SizedBox(width: 8),
-        Text(title, style: Theme.of(context).textTheme.titleLarge),
+        Expanded(
+          child: Text(
+            title,
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(fontWeight: FontWeight.w700),
+          ),
+        ),
       ],
     ),
   );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(builder: _buildPage);
+
+  Widget _buildPage(BuildContext context, BoxConstraints bounds) {
     return SingleChildScrollView(
       padding: const EdgeInsets.only(bottom: 36),
       child: Column(
@@ -43,12 +51,12 @@ class SettingsSubpage extends StatelessWidget {
           ),
           Padding(
             padding: ShizukuScrollBehavior.contentPadding(
-              horizontal: 32,
+              horizontal: bounds.maxWidth < 560 ? 12 : 24,
               top: 4,
             ),
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 800),
+                constraints: const BoxConstraints(maxWidth: 900),
                 child: child,
               ),
             ),

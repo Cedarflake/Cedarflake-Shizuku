@@ -233,7 +233,7 @@ void main() {
       await finishTransitions(tester);
       expect(album, findsOneWidget);
       await _tap(tester, _item('favorites-destination'));
-      await _tap(tester, find.text(s.albums));
+      await _tap(tester, _item('favorites-albums'));
       await _tap(tester, album);
       expect(_item('track-47').hitTestable(), findsOneWidget);
       await _tap(tester, find.byTooltip(s.goBack));

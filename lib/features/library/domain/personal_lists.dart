@@ -12,6 +12,15 @@ class _CatalogTracks {
   // AUTOINCREMENT IDs retain the import order across scans and file moves.
   late final added = tracks.toList()..sort((a, b) => b.id.compareTo(a.id));
   late final newestAlbums = PersonalLists._groups(added);
+  late final albums = _indexAlbums();
+
+  Map<CollectionKey, List<TrackSummary>> _indexAlbums() {
+    final result = <CollectionKey, List<TrackSummary>>{};
+    for (final track in tracks) {
+      (result[PersonalLists.albumOf(track)] ??= []).add(track);
+    }
+    return result;
+  }
 }
 
 /// Reading recent activity never changes the order captured in a playback selection.
@@ -37,6 +46,7 @@ class PersonalLists {
   ];
 
   late final liked = ordered(snapshot.personal.liked);
+  late final likedAlbums = _groups(liked);
 
   late final recent =
       ordered(
@@ -52,6 +62,9 @@ class PersonalLists {
   List<TrackSummary> get added => _catalog.added;
   List<LibraryGroup> get newestAlbums => _catalog.newestAlbums;
   late final savedAlbums = _groups(ordered(snapshot.personal.savedAlbumTracks));
+  late final savedAlbumSongs = [
+    for (final group in savedAlbums) ...album(group.key),
+  ];
 
   static CollectionKey albumOf(TrackSummary track) =>
       albumKey(track.album, track.path);
@@ -67,8 +80,7 @@ class PersonalLists {
 
   List<TrackSummary> album(CollectionKey key) {
     const order = (order: TrackOrder.sequence, descending: false);
-    return snapshot.tracks.where((t) => albumOf(t) == key).toList()
-      ..sort(order.compareTracks);
+    return <TrackSummary>[...?_catalog.albums[key]]..sort(order.compareTracks);
   }
 
   static List<TrackSummary> covers(
