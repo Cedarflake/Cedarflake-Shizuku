@@ -27,6 +27,11 @@ when they fit or in separate tabs in a narrow window. Each section retains its s
 position across tab switches. Selecting a song queues the full Recently played order,
 starting at that song. Later history updates leave the queue intact.
 
+When a song moves to the top of Recently played, move its artwork, title and actions
+together and slide intervening rows down. Keep the current scroll position when
+browsing older songs. Apply the same behavior in View all. With reduced motion,
+show the updated order immediately.
+
 Count actual listening time. Five seconds qualifies a song for Recently played. Reaching
 half the duration or four minutes, whichever comes first, counts one play. A short track
 played to completion also counts. Pauses, buffering, seeks and restored position contribute

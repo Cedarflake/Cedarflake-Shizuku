@@ -440,6 +440,7 @@ class _RecentSongs extends StatelessWidget {
     return LibrarySongsView(
       listKey: const PageStorageKey('home-recent'),
       tracks: tracks,
+      animateRecent: true,
       selection: selection,
       compact: true,
       playTrack: (song) => actions.play?.call(

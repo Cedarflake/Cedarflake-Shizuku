@@ -236,6 +236,17 @@ As the content narrows, the active pane expands and its neighbor slides out of v
 The same panes move horizontally between compact tabs. Only visible destinations
 participate in input, focus and shared cover flights.
 
+Recently played uses the same prototype row and lazy list as other song lists.
+On promotion, [remap mounted rows by song ID](https://api.flutter.dev/flutter/widgets/SliverChildBuilderDelegate/findChildIndexCallback.html)
+and translate their hit regions with the painted rows. Limit motion to the visible
+prefix and its cache. Reuse a single row per song so menus, selection and accessible
+actions remain attached to the same track.
+
+For shaped controls, `ShapeHitRegion` filters pointer input before the original
+control handles it. Use the control's own shape or, for a tab strip with shared
+input handling, the [painted decorations](https://api.flutter.dev/flutter/painting/BoxDecoration/hitTest.html).
+The native widget retains gesture recognition, keyboard focus and semantics.
+
 Each collection grid chooses a column count from its own viewport, artwork and actions.
 Flutter's fixed-count delegate lays out settled rows. During a column change, a shared
 [SliverGridLayout](https://api.flutter.dev/flutter/rendering/SliverGridLayout-class.html)

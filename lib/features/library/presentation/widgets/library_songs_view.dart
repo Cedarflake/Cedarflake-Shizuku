@@ -6,6 +6,7 @@ import '../../../../app/presentation/track_list_locator.dart';
 import '../../../../app/presentation/track_list_physics.dart';
 import '../../domain/library_browse.dart';
 import '../../domain/library_snapshot.dart';
+import '../motion/recent_song_motion.dart';
 import 'song_selection.dart';
 import 'song_tile.dart';
 
@@ -52,6 +53,7 @@ class LibrarySongsView extends StatelessWidget {
     this.rowPadding = EdgeInsets.zero,
     this.playTrack,
     this.compact = false,
+    this.animateRecent = false,
     this.onAlbum,
     super.key,
   });
@@ -65,10 +67,21 @@ class LibrarySongsView extends StatelessWidget {
   final EdgeInsetsGeometry rowPadding;
   final ValueChanged<TrackSummary>? playTrack;
   final bool compact;
+  final bool animateRecent;
   final void Function(BuildContext, TrackSummary)? onAlbum;
 
   @override
   Widget build(BuildContext context) {
+    Widget song(BuildContext context, int index) => SongTile(
+      key: ValueKey(tracks[index].id),
+      track: tracks[index],
+      index: index,
+      selection: selection,
+      playTrack: playTrack,
+      compact: compact,
+      onAlbum: onAlbum,
+    );
+    final prototype = SongTile.prototype(compact: compact);
     final view = CustomScrollView(
       key: listKey,
       primary: false,
@@ -80,22 +93,21 @@ class LibrarySongsView extends StatelessWidget {
         if (tracks.isNotEmpty)
           SliverPadding(
             padding: rowPadding,
-            sliver: SliverPrototypeExtentList(
-              key: locator?.rows,
-              prototypeItem: SongTile.prototype(compact: compact),
-              delegate: SliverChildBuilderDelegate(
-                (context, index) => SongTile(
-                  key: ValueKey(tracks[index].id),
-                  track: tracks[index],
-                  index: index,
-                  selection: selection,
-                  playTrack: playTrack,
-                  compact: compact,
-                  onAlbum: onAlbum,
-                ),
-                childCount: tracks.length,
-              ),
-            ),
+            sliver: animateRecent
+                ? RecentSongSliver(
+                    key: locator?.rows,
+                    tracks: tracks,
+                    prototypeItem: prototype,
+                    itemBuilder: song,
+                  )
+                : SliverPrototypeExtentList(
+                    key: locator?.rows,
+                    prototypeItem: prototype,
+                    delegate: SliverChildBuilderDelegate(
+                      song,
+                      childCount: tracks.length,
+                    ),
+                  ),
           ),
       ],
     );

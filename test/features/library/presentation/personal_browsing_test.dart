@@ -56,7 +56,11 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await finishPlayback(tester, session.playback);
 }
 
-Future<List<FakePlaybackBackend>> _pump(WidgetTester tester, Size size) async {
+Future<List<FakePlaybackBackend>> _pump(
+  WidgetTester tester,
+  Size size, {
+  BrowserGateway? gateway,
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetDevicePixelRatio);
@@ -65,7 +69,8 @@ Future<List<FakePlaybackBackend>> _pump(WidgetTester tester, Size size) async {
   await pumpPlayer(
     tester,
     null,
-    catalog: _catalog(),
+    gateway: gateway,
+    catalog: gateway == null ? _catalog() : null,
     factory: () async {
       final next = FakePlaybackBackend();
       players.add(next);
@@ -299,6 +304,46 @@ void main() {
       await _tap(tester, find.byTooltip(s.goBack));
       expect(album, findsOneWidget);
       expect(_item('track-9').hitTestable(), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Recently played keeps the promoted song tappable and preserves the captured queue',
+    (tester) async {
+      final catalog = _catalog();
+      final gateway = BrowserGateway(catalog);
+      await _pump(tester, const Size(1100, 760), gateway: gateway);
+      await _tap(tester, _item('home-destination'));
+      final promoted = _item('track-3');
+      final prior = _item('track-9');
+      await _tap(tester, promoted);
+      final app = tester.widget<ShizukuApp>(find.byType(ShizukuApp));
+      final session = app.session!;
+      Iterable<int?> queue() => session.snapshot.entries.map((e) => e.track.id);
+      final top = tester.getCenter(prior);
+      final second = tester.getCenter(promoted);
+      final element = promoted.evaluate().single;
+
+      gateway.value = LibrarySnapshot(
+        tracks: catalog.tracks,
+        personal: catalog.personal,
+        history: {...catalog.history, 3: (lastPlayed: 120, plays: 2)},
+      );
+      await app.library!.refresh();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 32));
+      expect(promoted.evaluate().single, same(element));
+      final moving = tester.getCenter(promoted);
+      expect(moving.dy, inExclusiveRange(top.dy, second.dy));
+      expect(tester.getCenter(prior).dy, inExclusiveRange(top.dy, second.dy));
+      expect(queue(), _recentIds);
+
+      await tester.tapAt(moving);
+      await finishPlayback(tester, session.playback);
+      expect(session.playback.snapshot.track?.id, 3);
+      expect(queue(), [3, 9, ..._recentIds.skip(2)]);
+      expect(tester.getCenter(promoted), top);
+      expect(tester.getCenter(prior), second);
     },
   );
 

@@ -79,6 +79,7 @@ class _PersonalSongsState extends State<PersonalSongs> {
                   child: LibrarySongsView(
                     listKey: PageStorageKey(('personal', title)),
                     tracks: songs,
+                    animateRecent: groups == null,
                     locator: _locator,
                     selection: selection,
                     playTrack: (song) =>

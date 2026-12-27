@@ -1,11 +1,14 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:cedarflake_shizuku/app/presentation/explorer_actions.dart';
+import 'package:cedarflake_shizuku/app/presentation/shizuku_app.dart';
 import 'package:cedarflake_shizuku/app/window/player_window.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
 import 'package:cedarflake_shizuku/features/library/presentation/widgets/collection_tile.dart';
 import 'package:cedarflake_shizuku/features/library/presentation/widgets/library_songs_view.dart';
+import 'package:cedarflake_shizuku/features/playback/application/ports/playback_backend.dart';
 import 'package:cedarflake_shizuku/features/settings/application/appearance_controller.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
 import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
@@ -39,10 +42,13 @@ void main() {
       addTearDown(appearance.dispose);
       final window = PlayerWindow(FakePlayerWindowHost());
       addTearDown(window.dispose);
+      final ready = Completer<void>();
+      final backend = FakePlaybackBackend()..onOpen = () => ready.future;
+      final catalog = PlayerCatalog(0, _catalog());
       final play = await pumpPlayer(
         tester,
-        FakePlaybackBackend(),
-        catalog: _catalog(),
+        backend,
+        gateway: catalog,
         appearance: appearance,
         playerWindow: window,
       );
@@ -89,9 +95,25 @@ void main() {
         tester.element(key('library-folders-tab')),
       );
       native.verify('entry', 'Sound 1');
-      await click('track-3');
-      await finishPlayback(tester, play);
-      native.verify('songs', 'Sound 3');
+      try {
+        await click('track-3');
+        native.verify('opening file', labels.loadingTrack);
+      } finally {
+        ready.complete();
+        await finishPlayback(tester, play);
+      }
+      native.verify('songs', 'Sound 3', absent: labels.loadingTrack);
+      await hover(key('playback-seek'));
+      backend.events.add(const PlaybackUpdate(playing: false, buffering: true));
+      await settle();
+      native.verify('waiting for audio', labels.bufferingTrack);
+      backend.events.add(const PlaybackUpdate(playing: true, buffering: false));
+      await settle();
+      native.verify(
+        'progress restored',
+        'Sound 3',
+        absent: labels.bufferingTrack,
+      );
       await click('library-folders-tab');
       native.verify('folders', 'Test Music');
       await hover(key('source-menu-1'));
@@ -156,6 +178,22 @@ void main() {
       native.verify('filter', labels.searchHere);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await settle();
+      final app = tester.widget<ShizukuApp>(find.byType(ShizukuApp));
+      await click('home-destination');
+      await hover(key('track-menu-3'));
+      native.verify('recent track menu hint', labels.trackActions);
+      final old = catalog.value;
+      catalog.value = LibrarySnapshot(
+        sources: old.sources,
+        tracks: old.tracks,
+        history: {...old.history, 3: (lastPlayed: 4, plays: 2)},
+      );
+      await app.library!.refresh();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 64));
+      native.verify('recent tracks moving', 'Sound 2');
+      await settle();
+      native.verify('recent tracks settled', 'Sound 1');
       await click('settings');
       await click('settings-appearance');
       native.verify('settings', labels.r7LyricStyle);
@@ -228,6 +266,11 @@ LibrarySnapshot _catalog() {
   final root = p.absolute('Test Music');
   final other = p.absolute('Test Others');
   return LibrarySnapshot(
+    history: const {
+      1: (lastPlayed: 3, plays: 1),
+      3: (lastPlayed: 2, plays: 1),
+      2: (lastPlayed: 1, plays: 1),
+    },
     sources: [
       SourceSummary(
         id: 1,
