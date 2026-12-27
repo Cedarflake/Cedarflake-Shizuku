@@ -197,14 +197,10 @@ class PlaybackOptionsButton extends StatelessWidget {
               child: Text(strings.r8Equalizer),
             ),
           ],
-          builder: (context, menu, _) => IconButton(
-            key: const ValueKey('playback-more'),
-            tooltip: strings.morePlayback,
-            isSelected:
-                enabled || queue.shuffle || loop != PlaybackRepeatMode.off,
-            onPressed: () => menu.isOpen ? menu.close() : menu.open(),
-            icon: const Icon(Symbols.more_horiz_rounded),
-          ),
+          buttonKey: const ValueKey('playback-more'),
+          isSelected:
+              enabled || queue.shuffle || loop != PlaybackRepeatMode.off,
+          icon: const Icon(Symbols.more_horiz_rounded),
         );
       },
     );

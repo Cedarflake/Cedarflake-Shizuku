@@ -39,13 +39,7 @@ class _ActionMenuButtonState extends State<ActionMenuButton> {
         childFocusNode: _focus,
         controller: widget.controller,
         menuChildren: widget.children,
-        builder: (context, controller, _) => IconButton(
-          focusNode: _focus,
-          tooltip: widget.tooltip,
-          onPressed: () =>
-              controller.isOpen ? controller.close() : controller.open(),
-          icon: widget.icon,
-        ),
+        icon: widget.icon,
       ),
     ),
   );

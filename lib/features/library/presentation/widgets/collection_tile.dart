@@ -75,6 +75,7 @@ class CollectionTile extends StatefulWidget {
     required this.onOpen,
     this.subtitle,
     this.heroTag,
+    this.tooltip,
     this.trailing,
     this.unavailable = false,
     super.key,
@@ -89,6 +90,7 @@ class CollectionTile extends StatefulWidget {
     this.trailing,
     super.key,
   }) : unavailable = false,
+       tooltip = null,
        heroTag = shareCover ? album.key : null,
        artwork = CollectionArtwork(
          path: album.artwork,
@@ -103,6 +105,7 @@ class CollectionTile extends StatefulWidget {
   final String title;
   final String? subtitle;
   final Object? heroTag;
+  final String? tooltip;
   final Widget? trailing;
   final bool unavailable;
   final ValueChanged<BuildContext> onOpen;
@@ -154,13 +157,29 @@ class _CollectionTileState extends State<CollectionTile> {
             duration: time,
             child: cover,
           );
-    final caption = Text(
-      title,
-      style: unavailable
-          ? theme.textTheme.titleSmall?.copyWith(color: theme.disabledColor)
-          : theme.textTheme.titleSmall,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
+    // Keep the path hint outside the action buttons. Otherwise it reappears
+    // over their open menu and intercepts the first Escape.
+    Widget withHint(Widget child, {bool decorative = false}) {
+      final hint = widget.tooltip;
+      return hint == null
+          ? child
+          : Tooltip(
+              message: hint,
+              excludeFromSemantics: decorative,
+              child: child,
+            );
+    }
+
+    final caption = withHint(
+      Text(
+        title,
+        style: unavailable
+            ? theme.textTheme.titleSmall?.copyWith(color: theme.disabledColor)
+            : theme.textTheme.titleSmall,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      decorative: true,
     );
     // Paint ink inside the scroll viewport, below its pinned header.
     return Material(
@@ -176,10 +195,9 @@ class _CollectionTileState extends State<CollectionTile> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (unavailable)
-                Opacity(opacity: .5, child: artwork)
-              else
-                artwork,
+              withHint(
+                unavailable ? Opacity(opacity: .5, child: artwork) : artwork,
+              ),
               if (trailing == null) const SizedBox(height: 8),
               if (trailing case final actions?)
                 Row(
@@ -247,22 +265,20 @@ class FolderTile extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Tooltip(
-    message: group.key.directory!,
-    child: CollectionTile(
-      title: group.title!,
-      unavailable: group.unavailable,
-      artwork: Semantics(
-        label: status,
-        child: _FolderCover(
-          tone: AfterglowTone.values[index % 4],
-          paths: group.folderCovers,
-          placeholder: _placeholder,
-        ),
+  Widget build(BuildContext context) => CollectionTile(
+    tooltip: group.key.directory!,
+    title: group.title!,
+    unavailable: group.unavailable,
+    artwork: Semantics(
+      label: status,
+      child: _FolderCover(
+        tone: AfterglowTone.values[index % 4],
+        paths: group.folderCovers,
+        placeholder: _placeholder,
       ),
-      trailing: actions,
-      onOpen: (_) => onOpen(),
     ),
+    trailing: actions,
+    onOpen: (_) => onOpen(),
   );
 }
 

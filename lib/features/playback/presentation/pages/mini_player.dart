@@ -234,6 +234,7 @@ class _MiniControlsState extends State<_MiniControls>
     vsync: this,
     duration: const Duration(milliseconds: 310),
   );
+  final _controlsFocus = FocusNode(canRequestFocus: false);
   final _volumeButton = FocusNode();
   final _volumeSlider = FocusNode();
   bool _adjusting = false;
@@ -241,7 +242,6 @@ class _MiniControlsState extends State<_MiniControls>
   Timer? _leaving;
   bool _revealed = false;
   bool _hovering = false;
-  bool _focused = false;
 
   void _reveal() {
     _leaving?.cancel();
@@ -256,12 +256,15 @@ class _MiniControlsState extends State<_MiniControls>
     if (!_revealed ||
         _hovering ||
         _dragging ||
-        (_focused &&
+        (_controlsFocus.hasFocus &&
             FocusManager.instance.highlightMode ==
                 FocusHighlightMode.traditional)) {
       return;
     }
     _leaving = Timer(const Duration(milliseconds: 210), () {
+      // A pointer reversal can focus the volume button just before retiring
+      // the controls. Tab must re-enter at the first visible action.
+      if (_controlsFocus.hasFocus) Focus.of(context).requestFocus();
       setState(() {
         _revealed = false;
         _adjusting = false;
@@ -278,7 +281,7 @@ class _MiniControlsState extends State<_MiniControls>
   // A hovered Tooltip otherwise consumes Escape before the controls receive it.
   KeyEventResult _handleVolumeEscape(KeyEvent event) {
     if (!_adjusting ||
-        !_focused ||
+        !_controlsFocus.hasFocus ||
         event is! KeyDownEvent ||
         event.logicalKey != LogicalKeyboardKey.escape ||
         ModalRoute.isCurrentOf(context) == false) {
@@ -316,6 +319,7 @@ class _MiniControlsState extends State<_MiniControls>
     FocusManager.instance.removeEarlyKeyEventHandler(_handleVolumeEscape);
     _expansion.dispose();
     _volumeSlider.dispose();
+    _controlsFocus.dispose();
     _volumeButton.dispose();
     _leaving?.cancel();
     super.dispose();
@@ -427,21 +431,26 @@ class _MiniControlsState extends State<_MiniControls>
         MediaQuery.reduceMotionOf(context);
     Widget swap({required bool controls, required Widget child}) {
       final visible = controls == _revealed;
-      return IgnorePointer(
-        ignoring: !visible,
-        child: AnimatedSlide(
-          duration: reduced ? Duration.zero : const Duration(milliseconds: 320),
-          curve: Curves.easeOutCubic,
-          offset: visible ? Offset.zero : Offset(0, controls ? .1 : -.1),
-          child: AnimatedOpacity(
-            opacity: visible ? 1 : 0,
-            onEnd: () {
-              if (controls && !_revealed) _expansion.reset();
-            },
+      return ExcludeSemantics(
+        excluding: !visible,
+        child: IgnorePointer(
+          ignoring: !visible,
+          child: AnimatedSlide(
             duration: reduced
                 ? Duration.zero
-                : const Duration(milliseconds: 160),
-            child: child,
+                : const Duration(milliseconds: 320),
+            curve: Curves.easeOutCubic,
+            offset: visible ? Offset.zero : Offset(0, controls ? .1 : -.1),
+            child: AnimatedOpacity(
+              opacity: visible ? 1 : 0,
+              onEnd: () {
+                if (controls && !_revealed) _expansion.reset();
+              },
+              duration: reduced
+                  ? Duration.zero
+                  : const Duration(milliseconds: 160),
+              child: child,
+            ),
           ),
         ),
       );
@@ -459,13 +468,12 @@ class _MiniControlsState extends State<_MiniControls>
         _release();
       },
       child: Focus(
-        canRequestFocus: false,
+        focusNode: _controlsFocus,
         onKeyEvent: (_, _) {
           _reveal();
           return KeyEventResult.ignored;
         },
         onFocusChange: (focused) {
-          _focused = focused;
           if (focused) {
             _reveal();
           } else {

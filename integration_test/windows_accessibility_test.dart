@@ -1,0 +1,281 @@
+import 'dart:io';
+import 'dart:ui' show PointerDeviceKind;
+
+import 'package:cedarflake_shizuku/app/presentation/explorer_actions.dart';
+import 'package:cedarflake_shizuku/app/window/player_window.dart';
+import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
+import 'package:cedarflake_shizuku/features/library/presentation/widgets/collection_tile.dart';
+import 'package:cedarflake_shizuku/features/library/presentation/widgets/library_songs_view.dart';
+import 'package:cedarflake_shizuku/features/settings/application/appearance_controller.dart';
+import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
+import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+
+import '../test/features/settings/support/appearance_store.dart';
+import '../test/support/fake_playback_backend.dart';
+import '../test/support/fake_window_backend.dart';
+import '../test/support/player_fixture.dart';
+import 'support/windows_accessibility.dart';
+
+void main() {
+  if (!Platform.isWindows) return;
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  late WindowsAccessibility native;
+  setUpAll(() async {
+    native = await WindowsAccessibility.connect();
+  });
+  testWidgets(
+    'Windows reads songs, folders and playback actions after hovering and switching panels',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1180, 760);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final appearance = AppearanceController(MemoryAppearanceStore());
+      addTearDown(appearance.dispose);
+      final window = PlayerWindow(FakePlayerWindowHost());
+      addTearDown(window.dispose);
+      final play = await pumpPlayer(
+        tester,
+        FakePlaybackBackend(),
+        catalog: _catalog(),
+        appearance: appearance,
+        playerWindow: window,
+      );
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(48, 39));
+      addTearDown(mouse.removePointer);
+      Finder key(String name) => find.byKey(ValueKey(name)).hitTestable().first;
+      Future<void> settle() async {
+        for (int i = 0; i < 7; i++) {
+          await tester.pump(const Duration(milliseconds: 65));
+        }
+      }
+
+      Future<void> hover(Finder target) async {
+        await mouse.moveTo(tester.getCenter(target));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 640));
+        await tester.pump(const Duration(milliseconds: 180));
+      }
+
+      Future<void> clickTarget(Finder target, {bool hint = false}) async {
+        if (hint) await hover(target);
+        final loc = tester.getCenter(target);
+        await mouse.moveTo(loc);
+        await mouse.down(loc);
+        await tester.pump(const Duration(milliseconds: 32));
+        await mouse.up();
+        await tester.pump();
+        await settle();
+      }
+
+      Future<void> click(String name, {bool hint = false}) =>
+          clickTarget(key(name), hint: hint);
+
+      Future<void> dismiss() async {
+        await mouse.moveTo(const Offset(4, 4));
+        await tester.pump(const Duration(milliseconds: 220));
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await settle();
+      }
+
+      await settle();
+      final labels = AppLocalizations.of(
+        tester.element(key('library-folders-tab')),
+      );
+      native.verify('entry', 'Sound 1');
+      await click('track-3');
+      await finishPlayback(tester, play);
+      native.verify('songs', 'Sound 3');
+      await click('library-folders-tab');
+      native.verify('folders', 'Test Music');
+      await hover(key('source-menu-1'));
+      native.verify('tooltip', labels.sourceActions);
+      await click('source-menu-1');
+      native.verify('menu', labels.scanAgain);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle();
+      await click('source-problems-1', hint: true);
+      native.verify('issues', labels.seeScanIssues, absent: labels.scanAgain);
+      await dismiss();
+      await click('source-menu-3', hint: true);
+      native.verify(
+        'offline source',
+        labels.locateSource,
+        absent: labels.seeScanIssues,
+      );
+      await dismiss();
+      await click('source-1', hint: true);
+      native.verify('mixed', 'Sound 1', absent: labels.scanAgain);
+      await hover(key('track-menu-1'));
+      native.verify('song actions', labels.trackActions);
+      final songs = find.byType(LibrarySongsView).hitTestable();
+      await tester.drag(songs, const Offset(0, -865));
+      await settle();
+      native.verify('scrolled songs', 'Test Music', absent: 'Sound 1\n');
+      await click('collection-subfolders', hint: true);
+      native.verify('subfolders', 'Nested');
+      final nested = find.text('Nested').hitTestable().first;
+      await hover(nested);
+      native.verify('subfolder actions', labels.openInFileManager);
+      await hover(find.byTooltip(labels.openInFileManager).hitTestable().first);
+      native.verify('subfolder Explorer hint', 'Nested');
+      await clickTarget(nested);
+      native.verify('leaf', 'Another title');
+      await click('collection-back');
+      await click('collection-back');
+      await click('source-2', hint: true);
+      native.verify('parents', 'Inside');
+      await clickTarget(
+        find.byType(FolderTile).hitTestable().first,
+        hint: true,
+      );
+      native.verify('nested', 'Subtitle');
+      await click('library-songs-tab');
+      await click('library-folders-tab');
+      native.verify('reopen folders', labels.folders, absent: labels.scanAgain);
+      await click('library-songs-tab');
+      await click('open-queue', hint: true);
+      native.verify('queue', labels.closeQueue);
+      await click('close-queue', hint: true);
+      await hover(key('library-sort'));
+      native.verify(
+        'queue-closed',
+        labels.librarySort,
+        absent: labels.closeQueue,
+      );
+      await click('library-sort');
+      native.verify('sort', labels.ascending);
+      await dismiss();
+      await click('library-search-menu', hint: true);
+      native.verify('filter', labels.searchHere);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle();
+      await click('settings');
+      await click('settings-appearance');
+      native.verify('settings', labels.r7LyricStyle);
+      await click('interface-font');
+      native.verify('interface font', labels.r7FontSimsun);
+      await dismiss();
+      await clickTarget(find.text(labels.r7LyricStyle).hitTestable().first);
+      native.verify('style dialog', labels.r7ResetLyricStyle);
+      await clickTarget(find.text(labels.done).hitTestable().first);
+      native.verify(
+        'return to settings',
+        labels.r7LyricStyle,
+        absent: labels.r7ResetLyricStyle,
+      );
+      await click('library-destination');
+      native.verify('return', 'Sound 1', absent: labels.r7LyricStyle);
+      await click('playback-rate', hint: true);
+      native.verify('rate', labels.resetPlaybackRate);
+      await dismiss();
+      tester.view.physicalSize = const Size(800, 600);
+      await settle();
+      await click('playback-more', hint: true);
+      native.verify('compact controls', labels.r8Equalizer);
+      await dismiss();
+      await click('volume-settings', hint: true);
+      native.verify('volume', labels.mute);
+      await dismiss();
+      tester.view.physicalSize = const Size(1180, 760);
+      await settle();
+      await click('now-playing-entry');
+      await tester.tap(
+        find.byType(SelectionArea).hitTestable().first,
+        buttons: kSecondaryMouseButton,
+        kind: PointerDeviceKind.mouse,
+      );
+      await settle();
+      expect(find.text(labels.copySongInfo).hitTestable(), findsOneWidget);
+      native.verify('song context menu', labels.copySongInfo);
+      await dismiss();
+      await click('fullscreen-player');
+      native.verify('fullscreen', labels.r7ExitFullscreen);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle();
+      await click('mini-player');
+      tester.view.physicalSize = const Size(368, 177);
+      await settle();
+      await mouse.moveTo(const Offset(250, 65));
+      await settle();
+      native.verify('mini player', labels.r7ShowVolume);
+      await click('mini-volume', hint: true);
+      native.verify('mini volume', labels.r7ShowTransport);
+      await click('mini-restore');
+      tester.view.physicalSize = const Size(1180, 760);
+      await settle();
+      native.verify(
+        'normal view',
+        labels.r7MiniPlayer,
+        absent: labels.r7ShowTransport,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      debugPrint('Windows accessibility traversal complete');
+    },
+  );
+}
+
+// Exercise asynchronous browsing, including direct tracks, subfolders and an
+// unavailable source. No user files or audio devices are required.
+LibrarySnapshot _catalog() {
+  final root = p.absolute('Test Music');
+  final other = p.absolute('Test Others');
+  return LibrarySnapshot(
+    sources: [
+      SourceSummary(
+        id: 1,
+        path: root,
+        state: SourceScanState.complete,
+        hasIssues: true,
+        missingCount: 1,
+      ),
+      SourceSummary(id: 2, path: other, state: SourceScanState.complete),
+      SourceSummary(
+        id: 3,
+        path: p.absolute('Offline'),
+        state: SourceScanState.unavailable,
+      ),
+    ],
+    tracks: [
+      for (int i = 1; i <= 124; i++)
+        TrackSummary(
+          id: i,
+          sourceId: 1,
+          path: p.join(root, '$i.wav'),
+          title: 'Sound $i',
+          artist: 'Artist',
+          album: 'Album',
+          durationMs: 144000,
+        ),
+      TrackSummary(
+        id: 125,
+        sourceId: 1,
+        path: p.join(root, 'Nested', '125.wav'),
+        title: 'Another title',
+        durationMs: 123000,
+      ),
+      for (int i = 127; i <= 4150; i++)
+        TrackSummary(
+          id: i,
+          sourceId: 2,
+          path: p.join(other, 'Inside', '$i.wav'),
+          title: 'Zed $i',
+          durationMs: 123000,
+        ),
+      TrackSummary(
+        id: 126,
+        sourceId: 2,
+        path: p.join(other, 'Inside', '126.wav'),
+        title: 'Subtitle',
+        durationMs: 123000,
+      ),
+    ],
+  );
+}

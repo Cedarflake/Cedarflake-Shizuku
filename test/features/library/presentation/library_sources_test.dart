@@ -5,10 +5,14 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 
+import '../../../support/desktop_semantics_binding.dart';
 import '../../../support/browser_fixture.dart';
 
 void main() {
+  DesktopSemanticsBinding();
+
   testWidgets('cancelled folder picker can reopen and submit a later choice', (
     tester,
   ) async {
@@ -92,8 +96,22 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('library-folders-tab')));
     await tester.pumpAndSettle();
     final menu = find.byKey(const ValueKey('source-menu-1'));
-    await tester.tap(menu);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(menu));
+    addTearDown(mouse.removePointer);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 650));
     await tester.pumpAndSettle();
+    final trigger = find.descendant(
+      of: menu,
+      matching: find.byType(IconButton),
+    );
+    final name = tester.getSemantics(trigger).getSemanticsData().tooltip;
+    expect(name, isNotEmpty);
+    await mouse.down(tester.getCenter(menu));
+    await mouse.up();
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(trigger).getSemanticsData().tooltip, name);
     expect(find.byKey(const ValueKey('source-rescan-1')), findsOneWidget);
     expect(find.byKey(const ValueKey('source-issues-1')), findsNothing);
     expect(find.byKey(const ValueKey('source-remove-1')), findsOneWidget);
@@ -101,9 +119,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('source-remove-1')), findsNothing);
-    final button = tester.widget<IconButton>(
-      find.descendant(of: menu, matching: find.byType(IconButton)),
-    );
+    final button = tester.widget<IconButton>(trigger);
     expect(button.focusNode?.hasFocus, isTrue);
     expect(gateway.removedSourceIds, isEmpty);
 
@@ -118,4 +134,64 @@ void main() {
     expect(menu, findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'keyboard opens the focused subfolder in Explorer without entering it',
+    (tester) async {
+      final root = p.absolute('Music');
+      final catalog = LibrarySnapshot(
+        sources: [
+          SourceSummary(id: 1, path: root, state: SourceScanState.complete),
+        ],
+        tracks: [
+          TrackSummary(
+            id: 1,
+            sourceId: 1,
+            path: p.join(root, 'song.wav'),
+            title: 'Song',
+          ),
+          for (var index = 0; index < 60; index++)
+            TrackSummary(
+              id: index + 2,
+              sourceId: 1,
+              path: p.join(root, 'Disc $index', 'song.wav'),
+              title: 'Track $index',
+            ),
+        ],
+      );
+      final opened = <String>[];
+      await pumpLibrary(
+        tester,
+        BrowserGateway(catalog),
+        explorer: (path, {required select}) async {
+          expect(select, isFalse);
+          opened.add(path);
+          return true;
+        },
+      );
+      for (final key in [
+        'library-folders-tab',
+        'source-1',
+        'collection-subfolders',
+      ]) {
+        await tester.tap(find.byKey(ValueKey(key)));
+        await tester.pumpAndSettle();
+      }
+      for (final key in [
+        LogicalKeyboardKey.arrowDown,
+        LogicalKeyboardKey.tab,
+        LogicalKeyboardKey.enter,
+      ]) {
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+      }
+      expect(opened, [p.join(root, 'Disc 0')]);
+      expect(find.text('Disc 0'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('track-1')).hitTestable(),
+        findsOneWidget,
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
 }

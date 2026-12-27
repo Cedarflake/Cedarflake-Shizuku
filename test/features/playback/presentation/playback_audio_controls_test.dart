@@ -7,10 +7,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/desktop_semantics_binding.dart';
 import '../../../support/fake_playback_backend.dart';
 import '../../../support/player_fixture.dart';
 
 void main() {
+  DesktopSemanticsBinding();
+
   testWidgets(
     'the crossfade switch retains the last keyboard duration while disabled',
     (tester) async {

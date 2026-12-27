@@ -18,7 +18,12 @@ function Get-ShizukuChangedPaths([string]$Base) {
 
 function Get-ShizukuQualityScope([string[]]$Paths) {
     $allTests = @('test', 'third_party/mpv_audio_kit/test')
-    $full = [pscustomobject]@{ Windows = 'full'; Desktop = @('linux', 'macos'); Tests = $allTests }
+    $full = [pscustomobject]@{
+        Windows = 'full'
+        Integration = 'hosted'
+        Desktop = @('linux', 'macos')
+        Tests = $allTests
+    }
     if (!$Paths.Count) { return $full }
 
     $windows = 'skip'
@@ -58,6 +63,7 @@ function Get-ShizukuQualityScope([string[]]$Paths) {
     if ($tests.Count -and $windows -eq 'skip') { $windows = 'tests' }
     return [pscustomobject]@{
         Windows = $windows
+        Integration = if ($windows -eq 'full') { 'hosted' } elseif ($presentation) { 'accessibility' } else { 'skip' }
         Desktop = @($desktop | Sort-Object -Unique)
         Tests = $tests
     }

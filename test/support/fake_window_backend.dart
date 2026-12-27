@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cedarflake_shizuku/app/window/player_window.dart';
 import 'package:cedarflake_shizuku/app/window/window_controller.dart';
 
 class FakeWindowBackend implements WindowBackend {
@@ -45,4 +46,18 @@ class FakeWindowBackend implements WindowBackend {
     await changes.close();
     await closes.close();
   }
+}
+
+class FakePlayerWindowHost implements PlayerWindowHost {
+  PlayerForm form = PlayerForm.regular;
+  bool pinned = false;
+
+  @override
+  void changeForm(PlayerForm form, {required bool pinned}) {
+    this.form = form;
+    this.pinned = form == PlayerForm.mini && pinned;
+  }
+
+  @override
+  void pinMini(bool pinned) => this.pinned = pinned;
 }

@@ -160,6 +160,22 @@ The current `window_manager` major version uses `nativeapi`; its locked native a
 runtime behavior require an actual Windows build and interaction check. Windows 10 compatibility
 and clean-machine distribution still require R9 qualification.
 
+## Windows overlay accessibility
+
+Keep the SDK accessibility bridge active. An [OverlayPortal](https://api.flutter.dev/flutter/widgets/OverlayPortal-class.html)
+paints in an overlay but participates in traversal at its anchor. Merging a menu
+and its button tooltip can discard a portal identifier. Give competing portals
+separate [traversal boundaries](../../lib/app/presentation/overlay_semantics.dart).
+Keep the trigger named and focusable when its tooltip yields to an open menu.
+Do not wrap a row's independent actions in the row's own tooltip.
+
+The [Windows bridge](https://github.com/flutter/flutter/blob/3.50.3/engine/src/flutter/shell/platform/common/accessibility_bridge.cc#L50-L119)
+detaches moved subtrees before attaching the new descendants. An invalid update
+can outlive the offending frame. Preserve the native Material controls and
+verify both incremental updates and the [tree Windows can read](../development/verification.md#windows-accessibility).
+Reconsider local boundaries when the pinned SDK handles simultaneous portals
+and their removal through the same checks.
+
 ## Validation and replacement
 
 Formatting, analysis, controller/widget checks, Windows shell interaction and Release launch/close

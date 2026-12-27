@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/browser_fixture.dart';
+import '../../../support/desktop_semantics_binding.dart';
 import '../../../support/fake_playback_backend.dart';
 import '../../../support/player_fixture.dart'
     show finishPlayback, finishTransitions, pumpPlayer;
@@ -75,6 +76,8 @@ Future<List<FakePlaybackBackend>> _pump(WidgetTester tester, Size size) async {
 }
 
 void main() {
+  DesktopSemanticsBinding();
+
   testWidgets('first history entry leaves Escape with the open search menu', (
     tester,
   ) async {

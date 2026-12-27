@@ -39,5 +39,15 @@ target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
 target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib" "advapi32.lib" "comctl32.lib" "cfgmgr32.lib")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
+# The MSAA probe belongs to flutter test's generated desktop listener only.
+get_directory_property(TEST_ENV DIRECTORY "${FLUTTER_MANAGED_DIR}"
+  DEFINITION FLUTTER_TOOL_ENVIRONMENT)
+string(REPLACE "\\" "/" TEST_ENV "${TEST_ENV}")
+if(TEST_ENV MATCHES "(^|;)FLUTTER_TARGET=([^;]*/)?build/test/")
+  target_sources(${BINARY_NAME} PRIVATE
+    "$<$<CONFIG:Debug>:${CMAKE_SOURCE_DIR}/../integration_test/support/windows_accessibility.cpp>")
+  target_link_libraries(${BINARY_NAME} PRIVATE "$<$<CONFIG:Debug>:oleacc.lib>")
+endif()
+
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)

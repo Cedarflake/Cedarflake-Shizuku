@@ -20,6 +20,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       windows: ${{ steps.select.outputs.windows }}
+      integration: ${{ steps.select.outputs.integration }}
       tests: ${{ steps.select.outputs.tests }}
       desktop: ${{ steps.select.outputs.desktop }}
     steps:
@@ -43,11 +44,13 @@ jobs:
           $runners = @{ linux = 'ubuntu-24.04'; macos = 'macos-15' }
           $desktop = @($scope.Desktop | ForEach-Object { @{ os = $runners[$_]; target = $_ } })
           "windows=$($scope.Windows)" >> $env:GITHUB_OUTPUT
+          "integration=$($scope.Integration)" >> $env:GITHUB_OUTPUT
           "tests=$(ConvertTo-Json -InputObject $scope.Tests -Compress)" >> $env:GITHUB_OUTPUT
           "desktop=$(ConvertTo-Json -InputObject $desktop -Compress)" >> $env:GITHUB_OUTPUT
           $checks = @('Documentation')
           if ($scope.Windows -eq 'full') { $checks += 'Windows' }
           if ($scope.Windows -eq 'tests') { $checks += 'Selected Windows tests' }
+          if ($scope.Integration -eq 'accessibility') { $checks += 'Windows accessibility' }
           ($checks + $scope.Desktop) -join ' · ' >> $env:GITHUB_STEP_SUMMARY
 
   windows:
@@ -76,16 +79,12 @@ jobs:
           $suites = @($env:TEST_SUITES | ConvertFrom-Json)
           if (!$suites.Count) { throw 'No Flutter suites selected' }
           flutter test --no-pub @suites
-      - name: Test hosted Windows workflows with timed null audio
-        if: needs.scope.outputs.windows == 'full'
+      - name: Check Windows accessibility and selected desktop workflows
+        if: needs.scope.outputs.integration != 'skip'
         env:
-          SHIZUKU_DATA_DIRECTORY: ${{ runner.temp }}\shizuku-integration
+          TEST_SCOPE: ${{ needs.scope.outputs.integration }}
         shell: pwsh
-        run: |
-          # The tray workflow needs an interactive Explorer session.
-          $suites = @(git ls-files -- 'integration_test/*_test.dart' ':(exclude)integration_test/desktop_flow_test.dart')
-          if ($LASTEXITCODE -ne 0 -or !$suites.Count) { throw 'No Windows integration suites found' }
-          flutter test @suites -d windows --no-pub --dart-define=SHIZUKU_TEST_NULL_AUDIO=true
+        run: ./tool/windows/test_workflows.ps1 -Scope $env:TEST_SCOPE
       - run: flutter build windows --release
         if: needs.scope.outputs.windows == 'full'
       - name: Assemble and verify the Windows installer, portable update and test MSIX

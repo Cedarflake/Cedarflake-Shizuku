@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/presentation/app_notifications.dart';
 import '../../../../app/presentation/explorer_actions.dart';
+import '../../../../app/presentation/overlay_semantics.dart';
 import '../../../../app/presentation/song_information.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/playback_state.dart';
@@ -77,13 +78,17 @@ class _SongInfoSelectionState extends State<SongInfoSelection> {
             left: _anchor.dx,
             top: _anchor.dy,
             child: SelectionContainer.disabled(
-              child: MenuAnchor(
-                controller: _menu,
-                animated:
-                    !MediaQuery.disableAnimationsOf(context) &&
-                    !MediaQuery.reduceMotionOf(context),
-                menuChildren: _commands(context, song),
-                child: const SizedBox.shrink(),
+              child: OverlayTraversalBoundary(
+                child: MenuAnchor(
+                  controller: _menu,
+                  style: const MenuStyle(alignment: Alignment.topLeft),
+                  animated:
+                      !MediaQuery.disableAnimationsOf(context) &&
+                      !MediaQuery.reduceMotionOf(context),
+                  menuChildren: _commands(context, song),
+                  // A zero-sized anchor drops the menu from the Windows tree.
+                  child: const SizedBox.square(dimension: 1),
+                ),
               ),
             ),
           ),

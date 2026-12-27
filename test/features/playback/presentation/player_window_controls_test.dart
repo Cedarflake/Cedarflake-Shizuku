@@ -7,15 +7,19 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/desktop_semantics_binding.dart';
 import '../../../support/fake_playback_backend.dart';
+import '../../../support/fake_window_backend.dart';
 import '../../../support/window_hit_testing.dart';
 import '../../../support/player_fixture.dart';
 
 void main() {
+  DesktopSemanticsBinding();
+
   testWidgets('a delayed resize does not consume the player transition', (
     tester,
   ) async {
-    final window = PlayerWindow(_FormHost());
+    final window = PlayerWindow(FakePlayerWindowHost());
     addTearDown(window.dispose);
     const cover = ValueKey('moving-cover');
     Widget example({bool reduced = false}) => MediaQuery(
@@ -68,7 +72,7 @@ void main() {
   testWidgets(
     'fullscreen keeps seek active and dismisses the queue before leaving',
     (tester) async {
-      final host = _FormHost();
+      final host = FakePlayerWindowHost();
       final window = PlayerWindow(host);
       addTearDown(window.dispose);
       final backend = FakePlaybackBackend();
@@ -111,7 +115,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final host = _FormHost();
+    final host = FakePlayerWindowHost();
     final window = PlayerWindow(host);
     addTearDown(window.dispose);
     final backend = FakePlaybackBackend();
@@ -185,6 +189,14 @@ void main() {
     await finishTransitions(tester);
     expect(tester.widget<IconButton>(shuffle).isSelected, isTrue);
     expect(tester.widget<IconButton>(repeat).isSelected, isTrue);
+    // Reverse while the hovered button is moving focus to the slider.
+    await mouse.moveTo(tester.getCenter(toggle));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 650));
+    await tester.tap(toggle);
+    await tester.pump(const Duration(milliseconds: 70));
+    await tester.tap(toggle);
+    await tester.pump(const Duration(milliseconds: 65));
     await tester.tap(toggle);
     await finishTransitions(tester);
     expect(player.snapshot.volume, level);
@@ -264,18 +276,4 @@ void main() {
     await finishTransitions(tester);
     expect(find.byType(NowPlayingPage), findsNothing);
   });
-}
-
-class _FormHost implements PlayerWindowHost {
-  PlayerForm form = PlayerForm.regular;
-  bool pinned = false;
-
-  @override
-  void changeForm(PlayerForm form, {required bool pinned}) {
-    this.form = form;
-    this.pinned = form == PlayerForm.mini && pinned;
-  }
-
-  @override
-  void pinMini(bool pinned) => this.pinned = pinned;
 }

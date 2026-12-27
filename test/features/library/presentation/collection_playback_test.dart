@@ -1,15 +1,20 @@
+import 'package:cedarflake_shizuku/app/presentation/explorer_actions.dart';
 import 'package:cedarflake_shizuku/app/presentation/shizuku_app.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../support/desktop_semantics_binding.dart';
 import '../../../support/fake_playback_backend.dart';
 import '../../../support/player_fixture.dart';
 
 void main() {
+  DesktopSemanticsBinding();
+
   testWidgets(
     'folder playback, album order and search each build the displayed collection',
     (tester) async {
@@ -127,8 +132,26 @@ void main() {
       await tap(byKey('collection-shuffle'));
       expect(ids(), unorderedEquals([1, 2, 3]));
       expect(session.snapshot.shuffle, isTrue);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(subfolders));
+      await finishTransitions(tester);
       await tap(subfolders);
-      await tap(find.text('CD'));
+      final child = find.text('CD').hitTestable();
+      await mouse.moveTo(tester.getCenter(child));
+      await finishTransitions(tester);
+      final open = find.byTooltip(s.openInFileManager).hitTestable();
+      expect(open, findsOneWidget);
+      await mouse.moveTo(tester.getCenter(open));
+      await finishTransitions(tester);
+      expect(
+        tester.getSemantics(open).getSemanticsData().tooltip,
+        s.openInFileManager,
+      );
+      await mouse.moveTo(tester.getCenter(child));
+      await tester.pump();
+      await tester.tap(child);
+      await finishPlayback(tester, playback);
+      await mouse.removePointer();
       expect(subfolders, findsNothing);
       expect(byKey('track-2'), findsOneWidget);
       await tap(byKey('collection-play'));
