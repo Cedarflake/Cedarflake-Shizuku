@@ -13,9 +13,12 @@ Experiments in the development blog are outside this list.
 
 ## Shizuku player and library
 
-[shizuku-showcase.webp](https://github.com/Cedarflake/Cedarflake-Shizuku/blob/bfd6093b138c027dac564e5d7ba4afb3cecd8073/docs/images/shizuku-showcase.webp) · SHA-256 `f4d75e74d54b431df6ed2fa2477b7ac54e1dd4b3297015b953b8dfefe0833b74`
+- [English](https://github.com/Cedarflake/Cedarflake-Shizuku/blob/e78d52621ca569de3227a63f3ab89f96c914ff79/docs/images/shizuku-showcase.webp) · SHA-256 `98c3e13b37193affa7ef502d43faffc6f771e5254d0c0711996efcef4a99e51c`
+- [简体中文](https://github.com/Cedarflake/Cedarflake-Shizuku/blob/e78d52621ca569de3227a63f3ab89f96c914ff79/docs/images/shizuku-showcase.zh-Hans.webp) · SHA-256 `21f2af347991b4c6d3d5ae08a2b543c8f9ba3697081e13b798f9b3f3500fbfd2`
+- [日本語](https://github.com/Cedarflake/Cedarflake-Shizuku/blob/e78d52621ca569de3227a63f3ab89f96c914ff79/docs/images/shizuku-showcase.ja.webp) · SHA-256 `1b67cd402873d63dbd0bf86ed01ca6542440cc35482a52b98d525660d6b8b6d1`
+- [Previous Chinese gallery](https://github.com/Cedarflake/Cedarflake-Shizuku/blob/bfd6093b138c027dac564e5d7ba4afb3cecd8073/docs/images/shizuku-showcase.webp) · SHA-256 `f4d75e74d54b431df6ed2fa2477b7ac54e1dd4b3297015b953b8dfefe0833b74`
 
-These six screens use a sample library and simulated playback. The moonlit
+Each gallery shows six screens with a sample library and simulated playback. The moonlit
 cover was made for the preview. The lyrics view shows lines from Zhang Ruoxu's
 classical poem *春江花月夜*.
 The other covers use paintings from [The Met Open Access program](https://www.metmuseum.org/policies/frequently-asked-questions-image-and-data-resources)
