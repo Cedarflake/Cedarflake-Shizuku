@@ -88,7 +88,11 @@ void main() {
         await tap(byKey('search-$choice'));
       }
 
-      await tap(byKey('library-folders-tab'));
+      final folders = byKey('library-folders-tab');
+      await tester.tapAt(tester.getTopRight(folders) + const Offset(-3, 6));
+      await finishTransitions(tester);
+      expect(byKey('track-1').hitTestable(), findsOneWidget);
+      await tap(folders);
       await tester.enterText(field, 'iR');
       await finishTransitions(tester);
       await filter('all');
@@ -161,7 +165,11 @@ void main() {
       await tap(byKey('library-albums-tab'));
       expect(find.text('North'), findsNWidgets(2));
       await tap(find.text('North').first);
-      await tap(byKey('collection-play'));
+      final playAlbum = byKey('collection-play');
+      await tester.tapAt(tester.getTopLeft(playAlbum) + const Offset(2, 2));
+      await finishPlayback(tester, playback);
+      expect(ids(), [2]);
+      await tap(playAlbum);
       expect(ids(), [3, 1]);
       await tap(append);
       expect(ids(), [3, 1, 3, 1]);

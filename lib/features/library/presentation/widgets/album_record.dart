@@ -4,6 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/presentation/afterglow.dart';
+import '../../../../app/presentation/shape_hit_region.dart';
 import '../../../../app/presentation/shizuku_scroll_behavior.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../playback/domain/playback_state.dart';
@@ -59,46 +60,57 @@ class AlbumRecord extends StatelessWidget {
     final scaler = MediaQuery.textScalerOf(context);
     final reduced = reduceBrowseMotion(context);
 
-    Widget turnButton(bool back) => IconButton(
-      key: ValueKey(back ? 'previous-album' : 'next-album'),
-      tooltip: back ? s.previousAlbum : s.nextAlbum,
-      onPressed: onTurn == null ? null : () => onTurn!(back ? -1 : 1),
-      style: IconButton.styleFrom(
-        backgroundColor: ink.withValues(alpha: .1),
-        foregroundColor: ink,
-        disabledForegroundColor: ink.withValues(alpha: .45),
-        fixedSize: const Size.square(40),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadiusDirectional.horizontal(
-            start: Radius.circular(back ? 22 : 7),
-            end: Radius.circular(back ? 7 : 22),
+    Widget turnButton(bool back) {
+      final shape = RoundedRectangleBorder(
+        borderRadius: BorderRadiusDirectional.horizontal(
+          start: Radius.circular(back ? 22 : 7),
+          end: Radius.circular(back ? 7 : 22),
+        ),
+      );
+      return ShapeHitRegion(
+        shape: shape,
+        child: IconButton(
+          key: ValueKey(back ? 'previous-album' : 'next-album'),
+          tooltip: back ? s.previousAlbum : s.nextAlbum,
+          onPressed: onTurn == null ? null : () => onTurn!(back ? -1 : 1),
+          style: IconButton.styleFrom(
+            backgroundColor: ink.withValues(alpha: .1),
+            foregroundColor: ink,
+            disabledForegroundColor: ink.withValues(alpha: .45),
+            fixedSize: const Size.square(40),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            shape: shape,
+          ),
+          icon: Icon(
+            back ? Symbols.chevron_left_rounded : Symbols.chevron_right_rounded,
           ),
         ),
-      ),
-      icon: Icon(
-        back ? Symbols.chevron_left_rounded : Symbols.chevron_right_rounded,
-      ),
-    );
+      );
+    }
 
     final turns = Row(
       mainAxisSize: MainAxisSize.min,
       children: [turnButton(true), const SizedBox(width: 3), turnButton(false)],
     );
-    final favorite = IconButton(
-      key: const ValueKey('record-favorite'),
-      isSelected: saved,
-      tooltip: saved ? s.unsaveAlbum : s.saveAlbum,
-      onPressed: tracks.isEmpty
-          ? null
-          : () => actions.favorite(context, tracks, album: true),
-      style: IconButton.styleFrom(
-        foregroundColor: ink,
-        disabledForegroundColor: ink.withValues(alpha: .45),
-        minimumSize: const Size.square(40),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    Widget favorite(bool compact) => ShapeHitRegion(
+      shape: const CircleBorder(),
+      child: IconButton(
+        key: const ValueKey('record-favorite'),
+        isSelected: saved,
+        tooltip: saved ? s.unsaveAlbum : s.saveAlbum,
+        onPressed: tracks.isEmpty
+            ? null
+            : () => actions.favorite(context, tracks, album: true),
+        style: IconButton.styleFrom(
+          backgroundColor: saved ? ink : ink.withValues(alpha: .12),
+          foregroundColor: saved ? tone.surface(context) : ink,
+          disabledForegroundColor: ink.withValues(alpha: .45),
+          fixedSize: Size.square(PrintedPlayback.buttonSize(compact)),
+          shape: const CircleBorder(),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        icon: Icon(Symbols.favorite_rounded, fill: saved ? 1 : 0),
       ),
-      icon: Icon(Symbols.favorite_rounded, fill: saved ? 1 : 0),
     );
     Widget cover(bool playing) => RecordArtwork(
       album: album,
@@ -227,7 +239,7 @@ class AlbumRecord extends StatelessWidget {
                             const Spacer(),
                             actions,
                             const SizedBox(width: 4),
-                            favorite,
+                            favorite(compact),
                           ],
                         ),
                       ],
@@ -295,7 +307,7 @@ class AlbumRecord extends StatelessWidget {
                           ),
                         ),
                       ),
-                      favorite,
+                      favorite(compact),
                     ],
                   ),
                 ),

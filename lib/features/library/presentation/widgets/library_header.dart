@@ -2,6 +2,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/presentation/panel_header.dart';
+import '../../../../app/presentation/shape_hit_region.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../application/browsing/library_browser.dart';
 import '../../domain/library_browse.dart';
@@ -113,7 +114,13 @@ class LibraryHeader extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleLarge,
                         )
-                      : _tabs(context, s, chip, icons, tight, symbolsOnly),
+                      : _LibraryTabs(
+                          browser: browser,
+                          chip: chip,
+                          icons: icons,
+                          tight: tight,
+                          symbolsOnly: symbolsOnly,
+                        ),
                 ),
                 if (enabled) ...[
                   if (showCount) ?count,
@@ -148,15 +155,52 @@ class LibraryHeader extends StatelessWidget {
     final scope = browser.searchScope;
     return scope == null ? label : s.scopedResults(label, groupName(s, scope));
   }
+}
 
-  Widget _tabs(
-    BuildContext context,
-    AppLocalizations s,
-    Color chip,
-    bool icons,
-    bool tight,
-    bool symbolsOnly,
-  ) {
+class _LibraryTabs extends StatefulWidget {
+  const _LibraryTabs({
+    required this.browser,
+    required this.chip,
+    required this.icons,
+    required this.tight,
+    required this.symbolsOnly,
+  });
+
+  final LibraryBrowser browser;
+  final Color chip;
+  final bool icons;
+  final bool tight;
+  final bool symbolsOnly;
+
+  @override
+  State<_LibraryTabs> createState() => _LibraryTabsState();
+}
+
+class _LibraryTabsState extends State<_LibraryTabs> {
+  final _surfaces = [for (final _ in LibraryHeader.tabs) GlobalKey()];
+  LibrarySection? _hovered;
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addHighlightModeListener(_highlightChanged);
+  }
+
+  void _highlightChanged(FocusHighlightMode mode) {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeHighlightModeListener(_highlightChanged);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const tabs = LibraryHeader.tabs;
+    final _LibraryTabs(:browser, :chip, :icons, :tight, :symbolsOnly) = widget;
+    final s = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
     final reduced = reduceBrowseMotion(context);
     final duration = reduced ? Duration.zero : Durations.medium2;
@@ -201,6 +245,14 @@ class LibraryHeader extends StatelessWidget {
             // before the animation has finished.
             final radius = Radius.circular(9 + 12 * t);
             const cap = Radius.circular(21);
+            final corners = BorderRadiusDirectional.horizontal(
+              start: section == tabs.first ? cap : radius,
+              end: section == tabs.last ? cap : radius,
+            );
+            final focused =
+                Focus.of(context).hasPrimaryFocus &&
+                FocusManager.instance.highlightMode ==
+                    FocusHighlightMode.traditional;
             final background = Color.lerp(chip, colors.primary, t)!;
             // Keep the title legible when the fill crosses from dark to light.
             final ink = inkFor(background);
@@ -210,15 +262,34 @@ class LibraryHeader extends StatelessWidget {
               color: ink,
               fill: t,
             );
-            return Container(
-              padding: EdgeInsets.symmetric(horizontal: inset),
-              margin: const EdgeInsets.symmetric(horizontal: 1.5, vertical: 3),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: background,
-                borderRadius: BorderRadiusDirectional.horizontal(
-                  start: section == tabs.first ? cap : radius,
-                  end: section == tabs.last ? cap : radius,
+            return TweenAnimationBuilder<double>(
+              duration: reduced ? Duration.zero : Durations.short3,
+              tween: Tween(end: _hovered == section ? .08 : 0),
+              builder: (context, highlight, child) => Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 1.5,
+                  vertical: 3,
+                ),
+                child: DecoratedBox(
+                  key: _surfaces[section.index],
+                  decoration: BoxDecoration(
+                    color: Color.alphaBlend(
+                      ink.withValues(alpha: highlight),
+                      background,
+                    ),
+                    borderRadius: corners,
+                  ),
+                  child: Container(
+                    padding: EdgeInsets.symmetric(horizontal: inset),
+                    alignment: Alignment.center,
+                    foregroundDecoration: focused
+                        ? BoxDecoration(
+                            borderRadius: corners,
+                            border: Border.all(color: ink, width: 2),
+                          )
+                        : null,
+                    child: child,
+                  ),
                 ),
               ),
               child: Row(
@@ -251,15 +322,24 @@ class LibraryHeader extends StatelessWidget {
       initialIndex: tabs.indexOf(browser.section),
       length: tabs.length,
       animationDuration: duration,
-      child: TabBar(
-        isScrollable: true,
-        tabAlignment: TabAlignment.start,
-        dividerHeight: 0,
-        indicator: const BoxDecoration(),
-        splashBorderRadius: BorderRadius.circular(22),
-        labelPadding: EdgeInsets.zero,
-        onTap: (i) => browser.selectTab(tabs[i]),
-        tabs: [for (final section in tabs) tab(section)],
+      child: ShapeHitRegion.group(
+        surfaces: _surfaces,
+        child: TabBar(
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          dividerHeight: 0,
+          indicator: const BoxDecoration(),
+          splashBorderRadius: BorderRadius.circular(22),
+          overlayColor: const WidgetStateProperty<Color?>.fromMap({
+            WidgetState.hovered: Colors.transparent,
+            WidgetState.focused: Colors.transparent,
+          }),
+          onHover: (over, i) =>
+              setState(() => _hovered = over ? tabs[i] : null),
+          labelPadding: EdgeInsets.zero,
+          onTap: (i) => browser.selectTab(tabs[i]),
+          tabs: [for (final section in tabs) tab(section)],
+        ),
       ),
     );
   }

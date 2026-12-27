@@ -128,14 +128,24 @@ class _CategoryButtonState extends State<_CategoryButton> {
 
   @override
   Widget build(BuildContext context) {
+    final reduced =
+        MediaQuery.disableAnimationsOf(context) ||
+        MediaQuery.reduceMotionOf(context);
+    final duration = reduced ? Duration.zero : Durations.medium1;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: widget.selected ? 1.0 : 0.0),
+      duration: duration,
+      curve: Easing.standard,
+      builder: (context, selection, _) => _button(context, selection, duration),
+    );
+  }
+
+  Widget _button(BuildContext context, double selection, Duration duration) {
     final colors = Theme.of(context).colorScheme;
     final category = widget.category;
     final selected = widget.selected;
     final compact = widget.compact;
     final dense = widget.dense;
-    final reduced =
-        MediaQuery.disableAnimationsOf(context) ||
-        MediaQuery.reduceMotionOf(context);
     final start = Radius.circular(widget.first ? 27 : 12);
     final end = Radius.circular(widget.last ? 27 : 12);
     final radius = selected
@@ -143,7 +153,8 @@ class _CategoryButtonState extends State<_CategoryButton> {
         : compact
         ? BorderRadius.horizontal(left: start, right: end)
         : BorderRadius.vertical(top: start, bottom: end);
-    final size = dense ? (selected ? 41.0 : 37.0) : (selected ? 52.0 : 44.0);
+    // Let the row and its badge guide the label together on both axes.
+    final size = dense ? 37.0 + 4 * selection : 44.0 + 8 * selection;
     final icon = Icon(
       category.icon,
       color: compact ? null : category.tone.ink,
@@ -174,16 +185,9 @@ class _CategoryButtonState extends State<_CategoryButton> {
                   : 13,
               vertical: compact ? 4 : 8,
             ),
-            minimumSize: Size(
-              0,
-              compact
-                  ? 44
-                  : selected
-                  ? 87
-                  : 73,
-            ),
+            minimumSize: Size(0, compact ? 44 : 73 + 14 * selection),
             shape: RoundedRectangleBorder(borderRadius: radius),
-            animationDuration: reduced ? Duration.zero : Durations.medium1,
+            animationDuration: duration,
             textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
               fontSize: dense ? 14 : 15,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
@@ -219,7 +223,7 @@ class _CategoryButtonState extends State<_CategoryButton> {
                           Positioned.fill(
                             child: AnimatedRotation(
                               turns: _hovered ? .09 : 0,
-                              duration: reduced
+                              duration: duration == Duration.zero
                                   ? Duration.zero
                                   : Durations.long1,
                               curve: Easing.emphasizedDecelerate,

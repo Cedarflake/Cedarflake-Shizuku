@@ -10,6 +10,7 @@ import '../../domain/library_browse.dart';
 import '../library_labels.dart';
 import '../motion/browse_motion.dart';
 import 'collection_artwork.dart';
+import 'collection_tile.dart';
 
 /// The gesture is confined to the sleeve. The rest of the panel keeps its
 /// normal focus traversal, including when the record is turned rapidly.
@@ -130,6 +131,42 @@ class _RecordArtworkState extends State<RecordArtwork>
     widget.onTurn?.call(direction.isNegative ? 1 : -1);
   }
 
+  Widget _jacket(Widget cover, double radius, {double lift = 1}) {
+    final corners = BorderRadius.circular(radius);
+    Color tint(Color color) => Color.lerp(null, color, lift)!;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: corners,
+        boxShadow: [
+          BoxShadow(
+            color: tint(const Color(0x50220d2f)),
+            blurRadius: 17,
+            spreadRadius: -5,
+            offset: Offset(0, 11 * lift),
+          ),
+          BoxShadow(
+            color: tint(const Color(0x3921102d)),
+            blurRadius: 2,
+            offset: Offset(0, 2 * lift),
+          ),
+        ],
+      ),
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          borderRadius: corners,
+          border: Border.all(color: tint(const Color(0x38ffffff))),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: const Alignment(.2, .4),
+            colors: [tint(const Color(0x24ffffff)), const Color(0x00ffffff)],
+          ),
+        ),
+        child: cover,
+      ),
+    );
+  }
+
   // Keep the flight bounds axis-aligned. Only the cover inside rotates.
   Widget _sleeve(Widget jacket, double angle, double radius) {
     final path = widget.album.artwork;
@@ -143,10 +180,24 @@ class _RecordArtworkState extends State<RecordArtwork>
           child: CollectionArtwork(
             path: path,
             placeholder: Symbols.album_rounded,
-            radius: radius,
+            radius: 0,
           ),
-          builder: (_, child) =>
-              Transform.rotate(angle: angle * animation.value, child: child),
+          builder: (_, child) {
+            final t = animation.value;
+            const start = CollectionTile.coverRadius;
+            final corner = start + (radius - start) * t;
+            return Transform.rotate(
+              angle: angle * t,
+              child: _jacket(
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(corner),
+                  child: child,
+                ),
+                corner,
+                lift: t,
+              ),
+            );
+          },
         ),
         child: Transform.rotate(angle: angle, child: jacket),
       ),
@@ -173,37 +224,7 @@ class _RecordArtworkState extends State<RecordArtwork>
           decodeSize: 512 / MediaQuery.devicePixelRatioOf(context),
           placeholder: Symbols.album_rounded,
         );
-        final jacket = DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(radius),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x50220d2f),
-                blurRadius: 17,
-                spreadRadius: -5,
-                offset: Offset(0, 11),
-              ),
-              BoxShadow(
-                color: Color(0x3921102d),
-                blurRadius: 2,
-                offset: Offset(0, 2),
-              ),
-            ],
-          ),
-          child: DecoratedBox(
-            position: DecorationPosition.foreground,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(radius),
-              border: Border.all(color: const Color(0x38ffffff)),
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment(.2, .4),
-                colors: [Color(0x24ffffff), Color(0x00ffffff)],
-              ),
-            ),
-            child: cover(sleeve, radius),
-          ),
-        );
+        final jacket = _jacket(cover(sleeve, radius), radius);
         final vinyl = RepaintBoundary(
           child: CustomPaint(
             painter: const RecordGrooves(),

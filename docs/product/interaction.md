@@ -103,6 +103,9 @@ components and verify the actual window against the reference at each affected d
   keyboard focus cues remain active.
 - Pointer clicks retain logical focus for return paths without keeping a keyboard focus highlight.
   Keyboard input restores visible focus cues; hovering does not change the input mode.
+  On Library tabs and the record's playback, paging and favorite controls, only the
+  painted shape responds to the pointer. Gaps and transparent corners are inert.
+  Keep tab hover and keyboard feedback inside the animated outline.
 - Vertical browsing, queue and settings views share the lyric view's short mouse-wheel easing.
   Repeated wheel input preserves its distance; reversing or pressing a control interrupts the
   previous motion. Retain native touchpad input, scrollbar dragging and queue reordering.

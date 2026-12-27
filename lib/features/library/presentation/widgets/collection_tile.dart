@@ -304,18 +304,12 @@ class _FolderCover extends StatelessWidget {
           return Stack(
             children: [
               PositionedDirectional(
-                start: side * .035,
+                start: 0,
                 top: side * .02,
-                height: side * .28,
-                width: side * .51,
-                child: Transform(
-                  transform: Matrix4.skewX(.38),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: Color.lerp(stock, tone.ink, .18),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
+                height: side * .20,
+                width: side * .62,
+                child: CustomPaint(
+                  painter: _FolderTab(Color.lerp(stock, tone.ink, .18)!),
                 ),
               ),
               Positioned.fill(
@@ -359,4 +353,33 @@ class _FolderCover extends StatelessWidget {
       ),
     );
   }
+}
+
+class _FolderTab extends CustomPainter {
+  const _FolderTab(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Size(:width, :height) = size;
+    final radius = height * .38;
+    final tab = Path()
+      ..moveTo(0, height)
+      ..lineTo(0, radius)
+      ..quadraticBezierTo(0, 0, radius, 0)
+      ..lineTo(width - height, 0)
+      ..quadraticBezierTo(
+        width - height * .45,
+        0,
+        width - height * .25,
+        height * .44,
+      )
+      ..lineTo(width, height)
+      ..close();
+    canvas.drawPath(tab, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_FolderTab oldDelegate) => oldDelegate.color != color;
 }
