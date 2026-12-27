@@ -3,6 +3,7 @@ import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart'
 import 'package:cedarflake_shizuku/features/playback/presentation/widgets/playback_progress.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -30,6 +31,7 @@ PlaybackSnapshot _snapshot(
 
 Widget _scene(
   ValueNotifier<PlaybackSnapshot> state, {
+  bool compact = false,
   bool reduced = false,
   bool ticking = true,
   Brightness brightness = Brightness.light,
@@ -49,8 +51,11 @@ Widget _scene(
         body: Center(
           child: ValueListenableBuilder<PlaybackSnapshot>(
             valueListenable: state,
-            builder: (context, value, _) =>
-                PlaybackProgress(state: value, onSeek: onSeek ?? (_) {}),
+            builder: (context, value, _) => PlaybackProgress(
+              state: value,
+              compact: compact,
+              onSeek: onSeek ?? (_) {},
+            ),
           ),
         ),
       ),
@@ -94,6 +99,68 @@ void main() {
       await mouse.removePointer();
       await tester.pumpAndSettle();
       expect(seeks.single.inMilliseconds, closeTo(30000, 1));
+    },
+  );
+
+  testWidgets(
+    'buffering replaces the slider and cancels an in-flight drag without seeking',
+    (tester) async {
+      final state = ValueNotifier(_snapshot(5000, phase: PlaybackPhase.paused));
+      addTearDown(state.dispose);
+      final seeks = <Duration>[];
+      await tester.pumpWidget(_scene(state, onSeek: seeks.add));
+      final seek = find.byKey(const ValueKey('playback-seek'));
+      final loading = find.byType(LinearProgressIndicator);
+      final bounds = tester.getRect(seek);
+      final drag = await tester.startGesture(
+        bounds.center,
+        kind: PointerDeviceKind.mouse,
+      );
+      await drag.moveBy(const Offset(60, 0));
+      await tester.pump();
+      expect(_value(tester), greaterThan(5000));
+
+      state.value = _snapshot(5000, buffering: true);
+      await tester.pump();
+      expect(loading, findsOneWidget);
+      expect(seek, findsNothing);
+      expect(find.text('0:05'), findsOneWidget);
+      expect(find.text('1:00'), findsOneWidget);
+      await drag.up();
+      await tester.pump();
+      await tester.dragFrom(tester.getCenter(loading), const Offset(40, 0));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(seeks, isEmpty);
+
+      state.value = _snapshot(6000, phase: PlaybackPhase.paused);
+      await tester.pumpAndSettle();
+      expect(loading, findsNothing);
+      expect(tester.getRect(seek), bounds);
+      expect(_value(tester), 6000);
+      await tester.tap(seek);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(seeks, hasLength(2));
+      expect(seeks.last, greaterThan(seeks.first));
+    },
+  );
+
+  testWidgets(
+    'mini loading respects reduced motion and does not expose the old slider',
+    (tester) async {
+      final state = ValueNotifier(_snapshot(0, phase: PlaybackPhase.loading));
+      addTearDown(state.dispose);
+      await tester.pumpWidget(_scene(state, compact: true, reduced: true));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(find.byType(Slider), findsNothing);
+      expect(tester.binding.transientCallbackCount, 0);
+      state.value = _snapshot(2500, phase: PlaybackPhase.paused, track: _other);
+      await tester.pumpAndSettle();
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(_value(tester), 2500);
     },
   );
 
@@ -187,7 +254,7 @@ void main() {
       expect(_value(tester), greaterThan(1100));
       await update(_snapshot(1200, buffering: true));
       await tester.pump(const Duration(seconds: 1));
-      expect(_value(tester), 1200);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
       await update(_snapshot(1200, pendingSeek: const Duration(seconds: 30)));
       expect(_value(tester), 30000);
       await tester.pump(const Duration(seconds: 1));

@@ -55,9 +55,11 @@ class MpvPlaybackBackend
       _player.stream.seekable.listen((value) {
         if (!mixing) _emit(PlaybackUpdate(seekable: value));
       }),
-      _player.stream.buffering.listen(
-        (value) => _emit(PlaybackUpdate(buffering: value)),
-      ),
+      _player.stream.buffering.listen((value) {
+        // mpv reports every replacement PCM pipe as a file load. A mixer
+        // seek replaces the pipe, not the song the listener is playing.
+        if (!mixing) _emit(PlaybackUpdate(buffering: value));
+      }),
       _player.stream.completed.listen((value) {
         if (_mix case final mix?) {
           if (value) mix.completed();

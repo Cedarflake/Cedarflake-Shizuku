@@ -315,6 +315,8 @@
   "bufferingTrack": "Buffering…",
   "audioFileUnavailable": "Can’t read file",
   "audioInvalid": "Can’t read file",
+  "waitingForAudioOutput": "Waiting for an audio output device…",
+  "noAudioOutput": "Check your audio output.",
   "audioOutputFailed": "Audio output unavailable",
   "audioBackendUnavailable": "Can’t start playback",
   "trackActions": "Song actions",

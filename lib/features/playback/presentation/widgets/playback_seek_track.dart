@@ -22,7 +22,8 @@ class PlaybackSeekTrack extends StatefulWidget {
     this.phrasing,
     this.dynamics,
     this.hoverLabel,
-    this.completedSeeks,
+    this.waitingLabel,
+    this.padding,
     super.key,
   });
 
@@ -30,7 +31,8 @@ class PlaybackSeekTrack extends StatefulWidget {
   final bool playing;
   final Widget child;
   final String Function(double fraction)? hoverLabel;
-  final int? completedSeeks;
+  final String? waitingLabel;
+  final EdgeInsetsGeometry? padding;
   final double? bpm;
   final Duration position;
   final double rate;
@@ -48,12 +50,7 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
   final _motion = PlaybackWaveMotion();
   final _wave = ValueNotifier(const PlaybackWaveState());
   late final _ticker = createTicker(_advance);
-  late final _ripple = AnimationController(
-    vsync: this,
-    duration: Durations.medium1,
-    value: 1,
-  );
-  late final _motionPaint = Listenable.merge([_wave, _ripple]);
+  AnimationController? _stillIndicator;
   Duration _lastTick = Duration.zero;
   double _visibleWaveWidth = 0;
   Rect _track = Rect.zero;
@@ -89,7 +86,6 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
 
   late final _trackShape = _WaveTrackShape(
     wave: _wave,
-    ripple: _ripple.drive(CurveTween(curve: Curves.easeOut)),
     onMetrics: (width, rect) {
       _visibleWaveWidth = width;
       _track = rect;
@@ -181,12 +177,6 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
   void didUpdateWidget(PlaybackSeekTrack oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.hoverLabel == null) _cursor.value = null;
-    if (_canAnimate &&
-        widget.completedSeeks != null &&
-        oldWidget.completedSeeks != null &&
-        widget.completedSeeks != oldWidget.completedSeeks) {
-      _ripple.forward(from: 0);
-    }
     if (oldWidget.delay != widget.delay ||
         oldWidget.rate != widget.rate ||
         widget.position < oldWidget.position ||
@@ -217,9 +207,6 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
 
   void _syncMotion() {
     final enabled = _canAnimate;
-    if ((!enabled || widget.completedSeeks == null) && _ripple.isAnimating) {
-      _ripple.value = 1;
-    }
     final animate = widget.playing && enabled;
     if (animate && !_ticker.isActive) {
       _lastTick = Duration.zero;
@@ -247,18 +234,22 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
           clipBehavior: Clip.none,
           fit: StackFit.expand,
           children: [
-            _WaveRepaint(
-              animation: _motionPaint,
-              child: SliderTheme(
-                data: SliderTheme.of(context).copyWith(
-                  trackHeight: 4,
-                  trackShape: _trackShape,
-                  showValueIndicator: ShowValueIndicator.onDrag,
+            if (widget.waitingLabel case final label?)
+              _waitingTrack(context, label)
+            else
+              _WaveRepaint(
+                animation: _wave,
+                child: SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    padding: widget.padding,
+                    trackHeight: 4,
+                    trackShape: _trackShape,
+                    showValueIndicator: ShowValueIndicator.onDrag,
+                  ),
+                  // Keep this portal separate from the volume slider's traversal parent.
+                  child: Semantics(container: true, child: widget.child),
                 ),
-                // Keep this portal separate from the volume slider's traversal parent.
-                child: Semantics(container: true, child: widget.child),
               ),
-            ),
             if (widget.hoverLabel case final label?)
               IgnorePointer(
                 child: ExcludeSemantics(
@@ -273,6 +264,40 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
       ),
     ),
   );
+
+  Widget _waitingTrack(BuildContext context, String label) {
+    final theme = SliderTheme.of(context);
+    // With implicit padding the overlay determines the ends of the seek track.
+    final overlay = theme.overlayShape ?? const RoundSliderOverlayShape();
+    final padding =
+        widget.padding ??
+        theme.padding ??
+        EdgeInsets.symmetric(
+          horizontal: overlay.getPreferredSize(true, false).width / 2,
+        );
+    final animate = _canAnimate;
+    return Padding(
+      padding: padding.add(
+        const EdgeInsets.only(top: PlaybackSeekTrack.verticalOffset * 2),
+      ),
+      child: Center(
+        child: TickerMode(
+          enabled: animate,
+          child: LinearProgressIndicator(
+            semanticsLabel: label,
+            minHeight: 4,
+            // A stationary frame keeps reduced motion indeterminate.
+            controller: animate
+                ? null
+                : (_stillIndicator ??= AnimationController(
+                    vsync: this,
+                    value: 0.35,
+                  )),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _hoverTime(
     BuildContext context,
@@ -310,7 +335,7 @@ class _PlaybackSeekTrackState extends State<PlaybackSeekTrack>
     widget.dynamics?.removeListener(_dynamicsChanged);
     _lifecycle.dispose();
     _ticker.dispose();
-    _ripple.dispose();
+    _stillIndicator?.dispose();
     _cursor.dispose();
     _wave.dispose();
     super.dispose();
@@ -382,12 +407,7 @@ class _RenderWaveRepaint extends RenderProxyBox {
 }
 
 class _WaveTrackShape extends SliderTrackShape with BaseSliderTrackShape {
-  const _WaveTrackShape({
-    required this.wave,
-    required this.onMetrics,
-    required this.ripple,
-  });
-  final Animation<double> ripple;
+  const _WaveTrackShape({required this.wave, required this.onMetrics});
 
   final ValueListenable<PlaybackWaveState> wave;
   final void Function(double visibleWidth, Rect bounds) onMetrics;
@@ -490,17 +510,5 @@ class _WaveTrackShape extends SliderTrackShape with BaseSliderTrackShape {
       canvas.drawPath(path, paint);
     }
     canvas.restore();
-    final t = ripple.value;
-    if (t < 1 && isEnabled) {
-      canvas.drawCircle(
-        Offset(thumbCenter.dx, rect.center.dy),
-        5.6 + 13.2 * t,
-        paint
-          ..strokeWidth = 1.6
-          ..color = sliderTheme.activeTrackColor!.withValues(
-            alpha: .84 * (1 - t),
-          ),
-      );
-    }
   }
 }

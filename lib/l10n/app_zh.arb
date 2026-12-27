@@ -370,6 +370,8 @@
   "bufferingTrack": "正在缓冲",
   "audioFileUnavailable": "无法读取",
   "audioInvalid": "无法读取",
+  "waitingForAudioOutput": "正在等待音频输出设备",
+  "noAudioOutput": "无法播放，请检查输出设备",
   "audioOutputFailed": "无法输出",
   "audioBackendUnavailable": "无法启动",
   "trackActions": "歌曲操作",

@@ -32,7 +32,7 @@ components and verify the actual window against the reference at each affected d
   scanning and recovery.
   Rescan and Remove live in the trailing overflow menu
   with Material icons, without a separate action row. Scan progress, Stop and the terminal
-  result appear in an application notification centered above the playback bar, independent of the active tab.
+  result use the shared application notification position, independent of the active tab.
   Remove unregisters the folder. Keep songs with another library source and preserve files on disk.
   The File Explorer action opens a source or subfolder directly. On a song or queue row
   it selects the audio file in its containing directory.
@@ -128,8 +128,8 @@ components and verify the actual window against the reference at each affected d
   The second row places the seek slider across the available width,
   with elapsed time and duration at its ends. Hover to preview the time under the pointer.
   Drag to preview the thumb position and release to seek. Keep a single readout showing
-  the target time and duration. A brief ripple marks a completed seek at the thumb
-  when motion is enabled. The seek handle's bottom inset matches the first-row
+  the target time and duration. The thumb moves directly to the confirmed position.
+  The seek handle's bottom inset matches the first-row
   controls' top inset. The played segment uses a thin wave that moves only during playback,
   continuously mixing short impulses, elastic movement and sustained flow from the
   current audio. Rhythmic attacks, sustained sound and repeating patterns change the
@@ -158,6 +158,11 @@ components and verify the actual window against the reference at each affected d
   transition directly to the new image and colors. Keep a complete cover visible even when a new
   selection interrupts the transition. Track text cross-fades. Loading and buffering keep the
   height of the bar and the positions of the transport and seek controls unchanged.
+  While opening a song or waiting for playback to recover, replace the wave and handle with
+  one indeterminate indicator on the same track. Keep the regular player's time labels.
+  Seeking within local audio goes straight to the new position, including with crossfade.
+  The waiting track has no seek action, hover preview or keyboard adjustment. Discard interrupted drag previews
+  and resume at the reported position. Use a stationary indicator for reduced motion.
   Confirmed missing artwork uses the generic cover and application scheme. Rapid selections
   cannot restore a superseded track's artwork or color.
   The progress handle advances smoothly between playback-clock updates. Pause and buffering stop
@@ -201,6 +206,9 @@ A failed preparation leaves the outgoing track intact for normal queue recovery.
 Follow the system output by default. If the chosen output disappears, continue
 through the system default and return when the chosen device reconnects. Keep
 volume and mute global. Recall wave compensation for the actual output.
+A successful switch to another device is silent in the interface. If audio output fails
+and no device is available during recovery, show a waiting notice and remove it on recovery
+or pause. If playback stops, offer Retry at the retained position.
 Loudness normalization defaults to off. Offer track, album and automatic modes.
 Automatic uses album gain for consecutive album playback and track gain for
 shuffle or playback across albums.
@@ -456,8 +464,11 @@ text color; apply the status color only to the failure text.
 | Audio output | 无法输出 | Red, `error` |
 | Playback backend startup | 无法启动 | Red, `error` |
 
-Center the floating Material SnackBar above the visible playback bar, sharing the scan notification
-position. Coalesce consecutive skips into the same notice instead of stacking notifications. A current
+Align all floating Material SnackBars to the left edge of the visible playback bar, 12 dp
+above it and up to 480 dp wide. Use the seek lane in the mini player and the content panel's
+left edge when there is no playback bar. Scans, updates, suggestions and playback messages
+share this placement.
+Coalesce consecutive skips into the same notice instead of stacking notifications. A current
 failure that stops playback takes precedence over earlier skip feedback. The notice offers
 View queue or Retry as appropriate; a new failed retry produces feedback again. Queue rows retain
 failure details and retry after the transient notice closes. Keep aggregate error banners out of

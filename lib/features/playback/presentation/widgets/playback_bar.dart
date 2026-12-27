@@ -196,7 +196,10 @@ class _PlaybackBarState extends State<PlaybackBar> {
         borderRadius: BorderRadius.circular(28),
         clipBehavior: Clip.antiAlias,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, verticalInset, 16, 0),
+          padding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: verticalInset,
+          ),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final enlarged = scaler.scale(14) >= 22;
@@ -288,18 +291,6 @@ class _PlaybackBarState extends State<PlaybackBar> {
                       session: widget.session,
                       tempo: widget.tempo,
                     ),
-                  ),
-                  // Buffering shares the bottom inset so it can't move the
-                  // transport or the seek target between pointer events.
-                  SizedBox(
-                    height: verticalInset,
-                    child: state.buffering && state.canControl
-                        ? Center(
-                            child: LinearProgressIndicator(
-                              semanticsLabel: strings.bufferingTrack,
-                            ),
-                          )
-                        : null,
                   ),
                 ],
               );

@@ -287,6 +287,8 @@
   "bufferingTrack": "バッファリング中",
   "audioFileUnavailable": "読み込みエラー",
   "audioInvalid": "読み込みエラー",
+  "waitingForAudioOutput": "音声出力デバイスを待っています",
+  "noAudioOutput": "音声出力を確認してください",
   "audioOutputFailed": "出力エラー",
   "audioBackendUnavailable": "起動エラー",
   "trackActions": "曲の操作",

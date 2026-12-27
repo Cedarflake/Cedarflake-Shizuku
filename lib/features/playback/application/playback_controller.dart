@@ -100,12 +100,20 @@ class PlaybackController extends ChangeNotifier {
           PlaybackPhase phase,
           PlaybackFailure? failure,
           bool buffering,
+          bool missingOutput,
           bool playWhenReady,
           bool canSeek,
           double volume,
         })?
       >(null);
   Listenable get controls => _controls;
+
+  // An empty device list alone can also mean automatic routing. Require a
+  // confirmed output interruption before asking the listener to connect one.
+  bool get missingOutput =>
+      (_failure == PlaybackFailure.output ||
+          (_replacement != null && _wantPlaying)) &&
+      audio.output?.devices.isEmpty == true;
 
   PlaybackTrack? _track;
   PlaybackPhase _phase = PlaybackPhase.idle;
@@ -330,6 +338,9 @@ class PlaybackController extends ChangeNotifier {
             _backend = backend;
             if (_inactive || generation != _generation) continue;
             _playing = false;
+            // A replacement backend may never publish a buffering change.
+            // Its first update must not inherit the retired output's stall.
+            _buffering = false;
             _appliedPlaying = false;
             _appliedVolume = null;
             _appliedOptions = null;
@@ -565,7 +576,7 @@ class PlaybackController extends ChangeNotifier {
         : null;
     if (replacement != null) {
       // Ignore the retired output's late events, including a spurious EOF.
-      // Keep pause and seek available while discovery catches up.
+      // Retain the current position and honor a pause during recovery.
       _replacement = replacement;
       _generation++;
       _retainPosition();
@@ -652,6 +663,7 @@ class PlaybackController extends ChangeNotifier {
         phase: _phase,
         failure: _failure,
         buffering: _buffering,
+        missingOutput: missingOutput,
         playWhenReady: _wantPlaying,
         canSeek: snapshot.canSeek,
         volume: _volume,

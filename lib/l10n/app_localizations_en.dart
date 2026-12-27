@@ -1013,6 +1013,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get audioInvalid => 'Can’t read file';
 
   @override
+  String get waitingForAudioOutput => 'Waiting for an audio output device…';
+
+  @override
+  String get noAudioOutput => 'Check your audio output.';
+
+  @override
   String get audioOutputFailed => 'Audio output unavailable';
 
   @override

@@ -921,6 +921,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get audioInvalid => '无法读取';
 
   @override
+  String get waitingForAudioOutput => '正在等待音频输出设备';
+
+  @override
+  String get noAudioOutput => '无法播放，请检查输出设备';
+
+  @override
   String get audioOutputFailed => '无法输出';
 
   @override

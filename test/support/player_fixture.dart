@@ -10,6 +10,7 @@ import 'package:cedarflake_shizuku/features/library/application/browsing/song_fi
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
 import 'package:cedarflake_shizuku/features/playback/application/listening/listening_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/application/ports/playback_backend.dart';
+import 'package:cedarflake_shizuku/features/playback/application/ports/wave_output.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_session.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/listening_details.dart';
@@ -30,6 +31,7 @@ Future<PlaybackController> pumpPlayer(
   AppearanceController? appearance,
   bool nativeRegions = false,
   Future<PlaybackBackend> Function()? factory,
+  OutputDeviceSource? devices,
   PendingDetailsReader? detailsReader,
   ReadSongFile? readSongFile,
   int trackCount = 20,
@@ -39,7 +41,10 @@ Future<PlaybackController> pumpPlayer(
   final library = LibraryController(
     () async => gateway ?? PlayerCatalog(trackCount, catalog),
   );
-  final playback = PlaybackController(factory ?? () async => backend!);
+  final playback = PlaybackController(
+    factory ?? () async => backend!,
+    devices: devices,
+  );
   final session = PlaybackSession(playback);
   final window = WindowController(FakeWindowBackend());
   final listening = detailsReader == null

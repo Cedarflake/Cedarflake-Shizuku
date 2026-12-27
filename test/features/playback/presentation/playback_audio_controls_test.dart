@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:cedarflake_shizuku/features/playback/application/ports/playback_backend.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
 import 'package:cedarflake_shizuku/features/playback/presentation/widgets/playback_bar.dart';
+import 'package:cedarflake_shizuku/features/playback/presentation/widgets/playback_seek_track.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/services.dart';
@@ -66,14 +69,71 @@ void main() {
   );
 
   testWidgets(
-    'buffering keeps the bar and its pause and seek targets in place',
+    'opening and changing songs use the seek lane until the file is ready',
+    (tester) async {
+      final ready = Completer<void>();
+      final first = FakePlaybackBackend();
+      final next = FakePlaybackBackend()..onOpen = () => ready.future;
+      final playback = await pumpPlayer(
+        tester,
+        null,
+        factory: () async => first.opened.isEmpty ? first : next,
+      );
+      await tester.tap(find.byKey(const ValueKey('track-0')));
+      await finishTransitions(tester);
+      final bar = find.byType(PlaybackBar);
+      final seek = find.byKey(const ValueKey('playback-seek'));
+      final waiting = find.descendant(
+        of: bar,
+        matching: find.byType(LinearProgressIndicator),
+      );
+      final before = tester.getRect(bar);
+      final lane = tester.getRect(seek);
+      expect(playback.snapshot.phase, PlaybackPhase.playing);
+      await tester.tap(find.byKey(const ValueKey('track-1')));
+      try {
+        for (var step = 0; step < 40 && next.opened.isEmpty; step++) {
+          await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+          await tester.pump(const Duration(milliseconds: 25));
+        }
+        await finishTransitions(tester);
+        expect(next.opened, ['track-1.flac']);
+        expect(playback.snapshot.phase, PlaybackPhase.loading);
+        expect(waiting, findsOneWidget);
+        expect(tester.getRect(bar), before);
+        expect(lane.contains(tester.getCenter(waiting)), isTrue);
+        expect(
+          find.descendant(
+            of: bar,
+            matching: find.byType(CircularProgressIndicator),
+          ),
+          findsNothing,
+        );
+        await tester.dragFrom(tester.getCenter(waiting), const Offset(80, 0));
+        await tester.pump();
+        expect(waiting, findsOneWidget);
+        expect(next.seeks, isEmpty);
+      } finally {
+        ready.complete();
+        await finishPlayback(tester, playback);
+      }
+      expect(playback.snapshot.phase, PlaybackPhase.playing);
+      expect(next.seeks, isEmpty);
+      expect(waiting, findsNothing);
+      expect(tester.getRect(bar), before);
+      expect(tester.getRect(seek), lane);
+    },
+  );
+
+  testWidgets(
+    'buffering keeps the bar and pause button in place without a second track',
     (tester) async {
       final backend = FakePlaybackBackend();
       final playback = await pumpPlayer(tester, backend);
       await tester.tap(find.byKey(const ValueKey('track-0')));
       await finishTransitions(tester);
       final control = find.byKey(const ValueKey('play-pause'));
-      final seek = find.byKey(const ValueKey('playback-seek'));
+      final seek = find.byType(PlaybackSeekTrack);
       final strings = AppLocalizations.of(tester.element(control));
       final buffering = find.semantics.byLabel(strings.bufferingTrack);
       final bar = find.byType(PlaybackBar);
@@ -88,6 +148,16 @@ void main() {
 
       expect(geometry(), playing);
       expect(buffering, findsOneWidget);
+      final indicator = find.descendant(
+        of: bar,
+        matching: find.byType(LinearProgressIndicator),
+      );
+      expect(indicator, findsOneWidget);
+      expect(find.byKey(const ValueKey('playback-seek')), findsNothing);
+      expect(
+        tester.getRect(seek).contains(tester.getCenter(indicator)),
+        isTrue,
+      );
       expect(playback.snapshot.phase, PlaybackPhase.paused);
       expect(tester.widget<IconButton>(control).tooltip, strings.pause);
       await tester.tap(control);

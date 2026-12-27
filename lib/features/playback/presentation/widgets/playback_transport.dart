@@ -39,10 +39,8 @@ class PlaybackTransport extends StatelessWidget {
     final queue = session.snapshot;
     final strings = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
-    final busy =
-        queue.loading ||
-        state.phase == PlaybackPhase.loading ||
-        state.phase == PlaybackPhase.closing;
+    final showSpinner = queue.loading || state.phase == PlaybackPhase.closing;
+    final busy = showSpinner || state.phase == PlaybackPhase.loading;
     final failed = state.failure != null;
     Widget skip(bool forward) => IconButton(
       key: ValueKey(forward ? 'seek-forward' : 'seek-back'),
@@ -108,10 +106,10 @@ class PlaybackTransport extends StatelessWidget {
                 shapeVariant: state.playWhenReady && !failed
                     ? ButtonShapeVariant.square
                     : ButtonShapeVariant.round,
-                backgroundColor: busy
+                backgroundColor: showSpinner
                     ? WidgetStatePropertyAll(colors.primary)
                     : null,
-                foregroundColor: busy
+                foregroundColor: showSpinner
                     ? WidgetStatePropertyAll(colors.onPrimary)
                     : null,
               ),
@@ -126,12 +124,12 @@ class PlaybackTransport extends StatelessWidget {
                   : null,
               icon: TrackChangeTransition(
                 identity: (
-                  busy,
+                  showSpinner,
                   failed,
                   state.playWhenReady,
                   state.phase == PlaybackPhase.completed,
                 ),
-                child: busy
+                child: showSpinner
                     ? SizedBox.square(
                         dimension: 28,
                         child: Padding(

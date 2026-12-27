@@ -1819,6 +1819,18 @@ abstract class AppLocalizations {
   /// **'无法读取'**
   String get audioInvalid;
 
+  /// No description provided for @waitingForAudioOutput.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在等待音频输出设备'**
+  String get waitingForAudioOutput;
+
+  /// No description provided for @noAudioOutput.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法播放，请检查输出设备'**
+  String get noAudioOutput;
+
   /// No description provided for @audioOutputFailed.
   ///
   /// In zh, this message translates to:

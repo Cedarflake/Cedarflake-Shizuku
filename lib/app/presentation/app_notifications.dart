@@ -136,9 +136,7 @@ class AppNotificationsState extends State<AppNotifications> {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width - _insets.horizontal;
-    final padding =
-        _insets +
-        EdgeInsets.symmetric(horizontal: math.max(0, (width - 480) / 2));
+    final padding = _insets + EdgeInsets.only(right: math.max(0, width - 480));
     return _NotificationScope(
       owner: this,
       child: SnackBarTheme(

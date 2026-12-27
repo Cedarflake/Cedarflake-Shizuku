@@ -923,6 +923,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get audioInvalid => '読み込みエラー';
 
   @override
+  String get waitingForAudioOutput => '音声出力デバイスを待っています';
+
+  @override
+  String get noAudioOutput => '音声出力を確認してください';
+
+  @override
   String get audioOutputFailed => '出力エラー';
 
   @override

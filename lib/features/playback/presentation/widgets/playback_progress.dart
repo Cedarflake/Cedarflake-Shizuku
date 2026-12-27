@@ -115,7 +115,7 @@ class _PlaybackProgressState extends State<PlaybackProgress>
     final old = oldWidget.state;
     final state = widget.state;
     final changedTrack = old.track != state.track;
-    if (changedTrack || !state.canSeek) {
+    if (changedTrack || !state.canSeek || state.buffering) {
       _drag = null;
       _dragTrack = null;
     }
@@ -206,7 +206,13 @@ class _PlaybackProgressState extends State<PlaybackProgress>
       color: Theme.of(context).colorScheme.onSurfaceVariant,
     );
     const inset = EdgeInsets.only(top: PlaybackSeekTrack.verticalOffset * 2);
-    final total = playbackTime(state.duration);
+    final opening = state.phase == PlaybackPhase.loading;
+    final waiting = opening || (state.buffering && state.canControl);
+    final total = playbackTime(
+      opening && state.duration == Duration.zero
+          ? state.track?.measuredDuration ?? state.duration
+          : state.duration,
+    );
     String timeLabel(double value) {
       final time = playbackTime(Duration(milliseconds: value.round()));
       return '$time / $total';
@@ -250,9 +256,17 @@ class _PlaybackProgressState extends State<PlaybackProgress>
                     ? (_) => setState(() => _hovered = false)
                     : null,
                 child: PlaybackSeekTrack(
-                  completedSeeks: state.canSeek ? state.completedSeeks : null,
+                  padding: widget.compact ? EdgeInsets.zero : null,
+                  waitingLabel: !waiting
+                      ? null
+                      : opening
+                      ? strings.loadingTrack
+                      : strings.bufferingTrack,
                   hoverLabel:
-                      widget.compact || !state.canSeek || _dragTrack != null
+                      waiting ||
+                          widget.compact ||
+                          !state.canSeek ||
+                          _dragTrack != null
                       ? null
                       : (fraction) => timeLabel(fraction * maximum),
                   rate: state.rate,
@@ -278,7 +292,6 @@ class _PlaybackProgressState extends State<PlaybackProgress>
                         value: value,
                         max: maximum,
                         label: timeLabel(value),
-                        padding: widget.compact ? EdgeInsets.zero : null,
                         showValueIndicator: !widget.compact
                             ? null
                             : _hovered || _drag != null || _keyFocus
