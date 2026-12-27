@@ -167,7 +167,8 @@ class _GenreMenuState extends State<_GenreMenu> {
         ],
         builder: (context, menu, _) => OverlayTraversalBoundary(
           child: _MetadataLink(
-            action: menu.isOpen ? null : s.chooseGenre,
+            action: s.chooseGenre,
+            expanded: menu.isOpen,
             title: title,
             icon: _stamp(names.first),
             focusNode: _focus,
@@ -192,45 +193,57 @@ class _MetadataLink extends StatelessWidget {
     required this.icon,
     required this.onTap,
     this.focusNode,
+    this.expanded,
     super.key,
   });
   final String title;
-  final String? action;
+  final String action;
   final Widget icon;
   final VoidCallback onTap;
   final FocusNode? focusNode;
+  final bool? expanded;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final color = theme.colorScheme.onSurfaceVariant;
-    final label = action;
+    final label = '$action · $title';
     return Tooltip(
-      message: label == null ? '' : '$label · $title',
-      child: InkWell(
-        onTap: onTap,
-        focusNode: focusNode,
-        borderRadius: BorderRadius.circular(13),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 40),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 9),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                icon,
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(color: color),
+      message: expanded == true ? '' : label,
+      excludeFromSemantics: true,
+      child: Semantics(
+        button: true,
+        expanded: expanded,
+        child: InkWell(
+          onTap: onTap,
+          focusNode: focusNode,
+          borderRadius: BorderRadius.circular(13),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 40),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 9),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  icon,
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      title,
+                      semanticsLabel: label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(color: color),
+                    ),
                   ),
-                ),
-                if (focusNode != null)
-                  Icon(Symbols.arrow_drop_down_rounded, size: 18, color: color),
-              ],
+                  if (expanded != null)
+                    Icon(
+                      Symbols.arrow_drop_down_rounded,
+                      size: 18,
+                      color: color,
+                    ),
+                ],
+              ),
             ),
           ),
         ),

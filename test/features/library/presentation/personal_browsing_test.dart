@@ -323,6 +323,13 @@ void main() {
       final s = AppLocalizations.of(tester.element(multi));
       final back = _item('collection-back');
       final choice = find.text('R&B/Soul').hitTestable();
+      for (final link in [single, multi, _item('track-album-2')]) {
+        final target = find.descendant(of: link, matching: find.byType(Text));
+        expect(
+          tester.getSemantics(target),
+          isSemantics(isButton: true, hasTapAction: true),
+        );
+      }
       await _tap(tester, multi);
       expect(choice, findsOneWidget);
       expect(find.byType(MenuItemButton).hitTestable(), findsNWidgets(2));
