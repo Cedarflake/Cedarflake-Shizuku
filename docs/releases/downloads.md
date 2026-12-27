@@ -19,4 +19,4 @@
 
 未签名 MSIX 仅供 Windows 11 x64 测试。请按对应版本发行说明中的命令安装。该测试包与签名版使用不同的包标识，详见[微软的未签名包说明](https://learn.microsoft.com/zh-cn/windows/msix/package/unsigned-package)。
 
-组件许可与致谢见「设置 → 关于 → 开源许可」。
+组件许可与致谢见「设置」中的「开源许可」。

@@ -8,7 +8,7 @@ Shizuku 是一款适用于 Windows、Linux 和 macOS 的本地音乐播放器。
 
 *Ophidian《The Stars》片段。动图固定了进度点，方便看清波浪如何跟着鼓点变化。*
 
-![Shizuku 的首页、正在播放、专辑、播放队列、歌单和均衡器](docs/images/shizuku-showcase.webp)
+![Shizuku 的首页、同步歌词、专辑、收藏与播放队列、歌单和播放与音效设置](docs/images/shizuku-showcase.zh-Hans.webp)
 
 ## 下载
 
@@ -29,7 +29,9 @@ Shizuku 是一款适用于 Windows、Linux 和 macOS 的本地音乐播放器。
 
 点击左侧的「导入文件夹」，选择存放音乐的目录。歌曲会留在原来的位置。在「音乐库」里可以按歌曲、专辑、艺人、流派或文件夹浏览，也可以直接搜索。Shizuku 支持 MP3、FLAC、WAV、AAC、M4A、Opus 和 Ogg。
 
-Shizuku 默认跟随系统语言。打开「设置 → 外观 → 界面语言」，可以切换到简体中文、English 或日本語，也可以选回「跟随系统」。歌曲信息和歌词保留原文。没有「界面语言」选项的旧版仅支持简体中文。
+在「专辑」里，拖动唱片封套就能翻看相邻的专辑，不会打乱播放队列。点击封面可以查看曲目。
+
+Shizuku 默认跟随系统语言。打开「设置 → 外观与歌词 → 界面语言」，可以切换到简体中文、English 或日本語，也可以选回「跟随系统」。歌曲信息和歌词保留原文。
 
 ### 看歌词，跟上节拍
 
@@ -51,7 +53,7 @@ Shizuku 默认无缝播放。在「设置 → 播放与音效」里可以开启�
 
 [如果让进度条跟着音乐动起来呢？](docs/blog/shizuku-wave/README.md)
 
-<sub>截图使用示例曲库和模拟播放状态。月夜封面为本次展示制作，其余画作来自[大都会艺术博物馆开放馆藏](https://www.metmuseum.org/policies/frequently-asked-questions-image-and-data-resources)。下载包不含示例音乐。第三方软件致谢见「设置 → 关于 → 开源许可」。</sub>
+<sub>截图使用示例曲库和模拟播放状态。月夜封面为本次展示制作，其余画作来自[大都会艺术博物馆开放馆藏](https://www.metmuseum.org/policies/frequently-asked-questions-image-and-data-resources)。下载包不含示例音乐。第三方软件致谢见「设置」中的「开源许可」。</sub>
 
 ## 许可与安全
 

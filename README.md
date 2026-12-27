@@ -10,7 +10,7 @@ then tighten and pick up speed as the drums come in.
 
 *Ophidian — The Stars. This silent loop holds the playhead still so you can see how the wave responds to the drums.*
 
-![Shizuku showing Home, Now playing with synced lyrics, Albums, Queue, a playlist and the Equalizer](docs/images/shizuku-showcase.webp)
+![Shizuku showing Home, synced lyrics, Albums, Favorites with the queue open, cassette-style playlists and audio settings](docs/images/shizuku-showcase.webp)
 
 ## Download
 
@@ -33,11 +33,13 @@ Select **Import folder** on the left and choose your music folder. Your files
 stay where they are. Browse **Library** by song, album, artist, genre or
 folder, or search by name. Shizuku supports MP3, FLAC, WAV, AAC, M4A, Opus and Ogg.
 
+In **Albums**, drag the record sleeve to flip through your collection without
+changing the queue. Click a cover to see the tracks on that album.
+
 Shizuku follows your system language by default. To switch languages, open
-**Settings → Appearance → App language** and choose **English**, **简体中文** or
-**日本語**. Choose **Follow system** to switch back. Song details and lyrics
-stay in their original language. Older versions without **App language**
-only support Simplified Chinese.
+**Settings → Appearance and lyrics → App language** and choose **English**,
+**简体中文** or **日本語**. Choose **Follow system** to switch back. Song details
+and lyrics stay in their original language.
 
 ### Follow the music
 
@@ -75,8 +77,8 @@ To switch speakers or headphones, go to **Settings → Output and sync → Outpu
 
 <sub>The screenshots use a sample library with simulated playback, a moonlit
 cover made for this preview and [Open Access paintings from The Met](https://www.metmuseum.org/policies/frequently-asked-questions-image-and-data-resources).
-The downloads contain no sample music. For credits, see
-Settings → About → Open source licenses.</sub>
+The downloads contain no sample music. For credits, see Open source licenses
+in Settings.</sub>
 
 ## License and security
 
