@@ -603,8 +603,9 @@ void main() {
       var joined = false;
       late Future<void> second;
       controller.addListener(() {
-        if (joined || controller.snapshot.phase != PlaybackPhase.closing)
+        if (joined || controller.snapshot.phase != PlaybackPhase.closing) {
           return;
+        }
         joined = true;
         second = controller.retire();
       });
