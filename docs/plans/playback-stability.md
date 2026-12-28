@@ -54,6 +54,9 @@ state and one serialized writer to the backend.
 
 ## Change gate
 
+Keep the [comparison procedure and measurements](../acceptance/playback-stability.md)
+with the other acceptance evidence.
+
 For each step run the affected checks serially, compare against the same inputs
 and stop on an unexplained difference. Preserve failing test cases for confirmed
 defects and fix them separately from structural changes. Keep each change
