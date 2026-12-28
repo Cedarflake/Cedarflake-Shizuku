@@ -77,11 +77,27 @@ entire restored order, history, current occurrence and media position. Compare
 resource counts within each mode and after retirement. Inspect SQLite integrity
 and foreign keys.
 
-The 90-second preflight observed seven automatic advances on direct output
-and nine on mixed output, three manual selections, five queue edits and two
-paused reopens. All three backends retired. Only one was live at a time.
+The 122-minute Release run observed 1,436 automatic advances in the expected
+order, 31 manual selections, 41 paused seeks, 48 queue reorders and 183 catalog
+refresh and search cycles. The resource ranges use 57 one-minute samples per
+mode after five minutes of warmup. Advance counts include warmup.
+
+| Output | Automatic advances | Handles | Resident memory (MiB) |
+| --- | ---: | ---: | ---: |
+| Direct | 629 | 1,166–1,183 | 72.0–157.6 |
+| Mixed | 807 | 1,173–1,201 | 77.4–93.4 |
+
+All 18 playback backends closed before the next one opened or the session
+ended. Both reopens restored all 4,096 occurrences in order, the same history
+and the same active occurrence paused at 1.570 s without opening a decoder.
+The process returned to 612 handles after each of the three session shutdowns.
+SQLite integrity and foreign-key checks passed.
 
 ## Qualification limits
+
+The [desktop Quality run](https://github.com/Cedarflake/Cedarflake-Shizuku/actions/runs/52243791570)
+passed on Windows, Linux and macOS. The endurance measurements above cover
+Windows with timed null output only.
 
 Real output routing, listening quality, assistive speech, installed builds and
 other platforms retain their [separate R9 checks](../plans/r9-reliability-and-release.md).
