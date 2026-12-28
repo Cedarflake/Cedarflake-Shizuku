@@ -66,4 +66,4 @@ Windows 10, clean-machine packaging and broader hardware remain R9 qualification
    retained work and database integrity. Limit forced-exit injection to the verified acceptance process.
 5. Compare source hashes. Inspect runtime logs and confirm normal process exit after UI shutdown.
 
-No real music collection is required. No Git remote is configured, so hosted CI has not run.
+No real music collection is required. The original R1 checks ran locally.

@@ -75,8 +75,6 @@ configurations require real-device qualification. Caption movement continues thr
 `DragToMoveArea`; this follow-up verified its double-click action but did not establish additional
 continuous-pointer movement evidence.
 
-The remaining R3 desktop gate passed. R3 is complete; subsequent delivery status belongs to the
-[roadmap](../roadmap.md). Broader DPI/hardware qualification remains with its reliability stage.
-
-Queue restoration, gapless transitions, audio effects, device switching and broad performance
-qualification retain their roadmap stages. No remote is configured, so hosted CI has not run.
+The R3 desktop gate passed locally. See the [roadmap](../roadmap.md) for
+subsequent stages and the [playback checks](playback-stability.md) for
+later recovery, transition and endurance results.

@@ -22,10 +22,24 @@ owns the accepted experience.
 | Offset restoration | The real native preference retained the fixture's +0.1-second offset across a Dart application restart. The dialog's adjustment and closure on track replacement passed the existing lyric interaction check. |
 | Narrow presentation | The fixed-cover layout passed the existing 720-by-560, 200% text-scale/reduced-motion navigation check. At 720 logical pixels the artwork and lyrics remained in two columns. Larger text/reduced-motion navigation and queue/volume recovery are covered by the existing workspace tests. |
 
-## Current qualification boundary
+## Adaptive wave follow-up
+
+The [wave decision](../architecture/0006-playback-tempo.md) owns tempo
+estimation, live motion, fallback behavior and resource limits. The detector
+comparison covered native packaging, known-tempo and real music, silent and
+invalid input, cache invalidation, cancellation and cleanup. Centered sampling
+reported a synthetic change from 90 to 140 BPM near 22 seconds, compared with
+28 seconds for the previous window. Complex music can still give an ambiguous
+metrical level.
+
+Real-track checks confirmed that the live signal was independent of playback
+mute and the offline decoder. The Windows Profile player retained wave phase
+through pause and resume, reanalyzed after seeks and handled artwork, color
+and track changes. Desktop checks included narrow and wide layouts.
+
+## Qualification boundary
 
 No source music collection was scanned or changed, and no second audio owner was introduced.
 
-This stage does not qualify long-session memory, broad device/DPI coverage, advanced audio or
-release packaging. Those remain with their roadmap owners. No Git remote is configured, so
-hosted CI has not run.
+The original R4 checks ran locally. The [R9 record](r9-reliability-and-release.md)
+covers later endurance, hardware and distribution checks.

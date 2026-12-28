@@ -49,13 +49,9 @@ After changing window ownership or the native adapter:
 
 ## Qualification boundary
 
-The checks ran on the available Windows x64 development host. Windows 10, clean installations,
-additional hardware and package upgrade behavior remain R9 qualifications. The generated
-application icon is temporary; the application brand asset is not yet admitted.
-
-CI is configured for formatting, analysis, tests and a Release build. No Git remote is configured,
-so hosted CI has not run. Music import, playback and the full regular-player layout are not part
-of this shell's acceptance.
+The R0 checks ran locally on a Windows x64 development host with a temporary
+icon. They covered the shell only. See the [R9 record](r9-reliability-and-release.md)
+for hosted builds, installation and upgrade coverage.
 
 ## Theme-control follow-up
 
@@ -69,4 +65,4 @@ lifecycle checks and eight browser tests including theme changes, system-brightn
 200% text scale at 720 by 560 and save retry after leaving Settings. Analysis reported no issues.
 Native accent notifications were exercised through the channel fixture; the operating system's
 color settings were not changed during verification. The shared Material seed reads the same DWM
-source as Ame; artwork-derived colors remain in R4.
+source as Ame. [R4](r4-regular-listening.md) covers artwork-derived colors.

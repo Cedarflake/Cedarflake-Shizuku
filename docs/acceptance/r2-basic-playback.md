@@ -54,15 +54,12 @@ listening assessment of sound quality or a physical-device compatibility matrix.
 
 ## Stage exit review
 
-The R2 exit conditions passed: track entry and controls are integrated, asynchronous requests have
-one owner, failures have reachable recovery, original media is preserved, navigation and accessible
-controls remain usable, and native retirement completes before successful process exit. No known
-major R2 interaction defect remains. R3 playback-session planning may proceed.
-
-Queue policy, next/previous, shuffle/repeat, state restoration, transitions, effects, output-device
-selection and lyrics retain their roadmap stages. Physical USB/Bluetooth changes, long-playback
-budgets, clean Windows installations and distribution/source-material checks remain R8/R9
-qualifications. No Git remote is configured, so hosted CI has not run.
+The R2 checks passed locally. Track entry and playback controls worked together.
+Asynchronous requests had one owner, failure recovery was reachable, source
+media stayed intact and navigation and accessible controls remained usable.
+Native retirement completed before successful process exit.
+See [R3](r3-playback-session.md) for queue policy and the
+[R9 record](r9-reliability-and-release.md) for later desktop qualification.
 
 ## Reusable acceptance
 
@@ -100,9 +97,9 @@ no visible label.
 | Native window controls | Double-clicking the application bar maximized and restored the window. Closing the updated runner through Alt+F4 exited with code 0. |
 | Source preservation | Both synthetic Release fixture hashes matched their original values after external replacement. No source folder was imported by file activation. |
 
-The checks use synthetic silent files and an isolated catalog. Installer registration of file
-associations remains a scope candidate for R9; this delivery implements command-line file activation without changing
-Windows defaults. Broader media controls, tray and device qualification retain their roadmap stages.
+The checks used synthetic silent files and an isolated catalog. Command-line
+file activation left Windows defaults unchanged. File associations are a
+[separate scope decision](../product/overview.md#scope-boundaries).
 
 ## Startup and focus correction
 

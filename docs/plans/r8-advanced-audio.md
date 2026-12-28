@@ -1,87 +1,57 @@
 # R8 — Advanced audio
 
-Keep the existing Windows player, one application queue and one media clock across
-the main, fullscreen and mini views. Follow the [playback decisions](../product/interaction.md#playback-preferences).
-The [roadmap](../roadmap.md#delivery-sequence) owns stage status.
+Use the [playback preferences](../product/interaction.md#playback-preferences)
+for the expected behavior. The [roadmap](../roadmap.md#delivery-sequence) owns
+stage status. The [playback checks](../acceptance/playback-stability.md) cover
+command ordering, interrupted handoffs and recovery with timed null output.
 
-## Reuse and gaps
+## Output changes
 
-Start with the [admitted backend](../architecture/0004-basic-playback.md#audio-engine)
-and the [capability registry](../development/dependency-candidates.md). Inspect the
-pinned Windows build with isolated silent fixtures before relying on any filter.
+1. On Windows, follow the system default, then choose a specific output.
+   Check a saved output missing at startup, disconnection during open and
+   during playback, fallback to an available speaker and reconnection.
+   Include built-in, USB and Bluetooth devices where available.
+2. During recovery, seek or pause before the replacement opens. Verify the
+   intended song and position, including duplicate queue entries. Check retry
+   after a failed replacement and the notice when no output remains.
+3. Check the active device's wave calibration and optional EQ memory. Verify
+   that app volume and mute remain global. Leave system volume unchanged.
+   Combine with the [physical control checks](r7-windows-player.md#physical-controls).
 
-- The wrapper exposes rate, pitch correction, ReplayGain, gain, device selection
-  and typed effects. Verify the packaged filters, their ordering and the existing
-  pre-format dynamics tap together. Keep native types inside playback adapters.
-- Keep the prepared successor on the same native player for gapless playback.
-  PlaybackSession retains queue authority. Keep its actual next occurrence,
-  including repeat and shuffle, authoritative during an overlap.
-  Match native entry changes to queue occurrences. Invalidate prefetch on edits
-  and replacement. Playlist completion only signals the end of the native list.
-- Use the [overlap output](../architecture/0004-basic-playback.md#overlap-output)
-  only when enabled. Verify it separately from native gapless playback.
-- Reuse Material UI controls, the current volume panel, preference stores, device
-  calibration identities and the Windows media binding. Preserve library, queue,
-  history and restoration formats. No source edits, system volume changes or new
-  device driver are in scope.
+## Listening checks
 
-## Implementation order
+Use suitable local references at a comfortable level. Keep measurements and
+listening observations separate. Record the device, playback path, settings and
+section used so a reported discontinuity can be reproduced.
 
-1. Check the packaged engine for rate and pitch changes, device enumeration,
-   ReplayGain and filters, native playlist handoff and overlap support. Use
-   disposable data and silent input. Keep source inspection, functional checks
-   and acoustic qualification distinct.
-2. Connect rate, pitch and relative seeking through PlaybackController and the
-   existing serialized command path. Persist the preferences. Include the media
-   clock, progress prediction, lyrics, wave, history and Windows timeline. Check
-   rapid changes during load, pause, seek, replacement, restoration and exit.
-3. Add the shared main and mini transport controls and settings entrypoints.
-   Inspect long metadata, non-default speed, compact panels, keyboard dismissal,
-   focus return, text scaling and reduced motion in the actual application.
-4. Connect output choice and recovery to the active endpoint. Bind calibration
-   and optional per-device EQ to that endpoint. Test unplug, replug, fallback,
-   a missing saved output at startup and independent system volume.
-5. Integrate normalization and a single shared EQ state for the dialog and the
-   settings page. Test preset edits, switching and persistence, preamp, clipping
-   protection, disabled processing, rejected filters and uninterrupted analysis.
-6. Qualify gapless transitions, then optional crossfade. Exercise queue edits,
-   repeat, shuffle, preloaded-file failure, explicit skips, rate and device changes,
-   interrupted overlaps and shutdown. Check metadata, history, lyrics, artwork,
-   mixed wave and Windows controls at handoff. Keep buffers and native ownership
-   bounded and join all retired resources.
+- Compare normal speed with slower and faster playback, with and without pitch
+  correction. Check the media clock against seeks, lyrics, progress, wave and
+  Windows position in all player forms.
+- Compare unprocessed playback with track, album and automatic normalization.
+  Check EQ changes, automatic compensation, manual preamp and clipping protection.
+  Verify persistence after reopening and recovery from rejected filters.
+- Listen across consecutive album tracks, single-track repeat, an ordinary
+  crossfade and a manual skip. Check for gaps, clicks, unexpected silence or
+  level changes. Toggle crossfade mid-song and verify continuity through the
+  next pause or track boundary.
 
 ## Transition work
 
-The r27 Windows library accepts `afade` and `alimiter`, but lacks
-[`acrossfade`](https://ffmpeg.org/ffmpeg-filters.html#acrossfade), `amix` and
-`amerge`. One fade to silence cannot overlap two sources. The
-[BASSmix envelope API](https://www.un4seen.com/doc/bassmix/BASS_Mixer_ChannelSetEnvelope.html)
-would require another bundled mixer and integration with the existing mpv clock
-and DSP. Keep decoding, resampling and output in the existing backend. Use
-[mpv's PCM writer](https://github.com/mpv-player/mpv/blob/v0.42.0/audio/out/ao_pcm.c)
-and the [live input example](../../third_party/mpv_audio_kit/lib/src/player/mixins/player_pcm.part.dart)
-from the pinned `mpv_audio_kit` 0.8.1. Only the two-input envelope and its frame
-mapping need application code.
+The original Windows r27 filter probe found `afade` and `alimiter` but no
+[`acrossfade`](https://ffmpeg.org/ffmpeg-filters.html#acrossfade), `amix` or
+`amerge`. A second mixer would have required separate clock and DSP integration.
+[ADR 0004](../architecture/0004-basic-playback.md#overlap-output) describes
+the current two-input mix and the [packaged PCM source](../../third_party/mpv_audio_kit/SHIZUKU_PATCH.md#pcm-input-for-transitions).
 
-- Check the pinned Windows decoder and output using bounded, isolated PCM probes.
-  Compare a continuous reference against the joined output, including sample-rate
-  changes. Establish that two sources are present in the mix, gain curves are
-  independent, output stays bounded and cancellation releases both inputs.
-- Keep transition rules in playback domain, the queue cursor in PlaybackSession
-  and driver, sample and teardown work in playback adapters. Use the existing
-  processing, volume, output, wave and recovery paths. Qualify an optional mixer
-  with the admitted engine before considering new binaries.
-- Persist the opt-in and duration with `PlaybackAudio`. Use the existing
-  `material_ui` 1.14.0 settings row, [switch](https://api.flutter.dev/flutter/material/Switch-class.html)
-  and [discrete slider](https://api.flutter.dev/flutter/material/Slider-class.html)
-  with a localized seconds readout below the switch.
-  Exercise both modes, speed changes, short files, skips before and after crossover,
-  pause, seek, invalid successors, queue changes, repeated entries, exit and
-  paused restoration. Verify the shared playback clock against the rendered mix.
+When transition or engine code changes, compare the joined output with a
+continuous reference, including sample-rate changes. Measure both inputs,
+gain curves and bounded output. Verify the queue cursor, history, metadata,
+lyrics, artwork and wave at handoff. Include short tracks, skips on each side
+of the crossover, rate changes, seeks, shuffle, edits, invalid successors,
+shutdown and paused restoration. Verify resource retirement after cancellation.
 
 ## Exit
 
-Use the [verification workflow](../development/verification.md#stage-exit-review).
-Verify the controls together with cold restoration, real Windows output changes
-and measured transitions. Silent clocks alone cannot establish pitch, clipping,
-gapless sound or the mix. Keep R8 open while required checks are unresolved.
+Use the [stage review](../development/verification.md#stage-exit-review).
+Record real output changes and listening results alongside measured transitions
+in the [R9 qualification record](../acceptance/r9-reliability-and-release.md).

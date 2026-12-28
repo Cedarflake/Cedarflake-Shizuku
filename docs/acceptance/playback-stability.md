@@ -1,8 +1,9 @@
 # Playback stability checks
 
-These checks cover the [R9 playback pass](../plans/playback-stability.md).
-The comparison baseline is `v0.1.0-alpha.4` on Windows x64 with the
-[pinned SDK](../../.fvmrc). Use fixtures and an isolated catalog.
+These checks cover [playback and recovery](../plans/r9-reliability-and-release.md#playback-and-recovery)
+on Windows x64 with the [pinned SDK](../../.fvmrc). The [queue and handoff checks](https://github.com/Cedarflake/Cedarflake-Shizuku/pull/17)
+use `v0.1.0-alpha.4` as their comparison baseline. The [output and persistence checks](https://github.com/Cedarflake/Cedarflake-Shizuku/pull/18)
+extend that coverage. Use fixtures and an isolated catalog.
 
 ## Selection and command order
 
@@ -111,6 +112,17 @@ fresh SQLite catalogs. Times below are local samples.
   Fail toolbar submission, then simulate Explorer recreation and a second
   failure. Only clicks on enabled slots of the published batch may dispatch.
   These failures were exercised in isolated native probes.
+- In eight direct and mixed playback cases, inject the device change before
+  or after the output error, during open or during playback. The replacement
+  preserved the active queue entry and seek target. In a separate sequence
+  of 12 replacements per mode with seeks, rate changes and pauses, all 24
+  retained the active entry. All 26 mpv backends closed exactly once.
+- Reject SQLite checkpoint writes during pause, further edits, temporary
+  playback, reconnection and shutdown. All five cases preserved the prior
+  transaction and recovered the latest queue and position once writes resumed.
+  Six folder rebind cases, including a 4,150-entry synthetic queue, each
+  exercised two reconnects and a cold reopen. Queue identity, paused position,
+  database integrity and foreign keys passed.
 
 ### Extended run
 
@@ -142,12 +154,13 @@ and the same active occurrence paused at 1.570 s without opening a decoder.
 The process returned to 612 handles after each of the three session shutdowns.
 SQLite integrity and foreign-key checks passed.
 
+A second 122-minute run during the queue and handoff review recorded 628 direct and
+808 mixed automatic advances. All 19 backends closed, with at most one live
+at a time. Both reopens again restored the 4,096-entry queue paused at 1.570 s.
+
 ## Qualification limits
 
-The [initial desktop Quality run](https://github.com/Cedarflake/Cedarflake-Shizuku/actions/runs/52243791570)
-passed on Windows, Linux and macOS. The endurance measurements above cover
-Windows with timed null output only.
-
-Real output routing, listening quality, assistive speech, installed builds and
-other platforms retain their [separate R9 checks](../plans/r9-reliability-and-release.md).
+The endurance measurements cover Windows with timed null output only.
+See the [R9 qualification record](r9-reliability-and-release.md) for catalog
+migration, installed upgrade paths and the platform limits of hosted checks.
 The [roadmap](../roadmap.md#execution-state) owns the freeze.

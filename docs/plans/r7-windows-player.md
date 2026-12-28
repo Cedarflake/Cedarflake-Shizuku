@@ -1,41 +1,34 @@
-# R7 — Windows and player forms
+# R7 — Windows controls and player forms
 
-Extend the restored R6 session on Windows. Keep one process, window, queue, playback
-clock, artwork source and set of commands. All forms must preserve the library route,
-current track, selection and playback state. No file association, desktop lyrics,
-waveform presets, alternate audio engine or R8 audio processing is included.
+Use the [Windows controls](../product/interaction.md#windows-controls) and
+[player forms](../product/interaction.md#listening-forms-and-appearance) as
+the expected behavior. The [roadmap](../roadmap.md#delivery-sequence) owns
+stage status. Reuse the [desktop checks](../acceptance/playback-stability.md#native-windows-checks)
+for tray, taskbar, session commands and window transitions.
 
-## Sequence
+## Physical controls
 
-1. Extend the existing window_manager adapter and the nativeapi tray/menu APIs.
-   Add a resident tray icon, show/activate, transport, status and explicit exit.
-   Share one close decision between the caption and native close requests. Default
-   to asking, allow remembering a tray or exit choice, and preserve a visible
-   recovery path when tray setup fails. Retire resources only on actual exit.
-2. Inspect the admitted mpv_audio_kit SMTC implementation before connecting it.
-   Publish the selected track, including a paused restore, with metadata, artwork,
-   position and transport capabilities. Use one command owner, no duplicate media
-   key hook. Reuse nativeapi shortcuts where supported. Provide a settings subpage
-   for unassigned global shortcuts, conflicts, reassignment and clearing.
-3. Reuse Material UI 1.14.0, the existing preference adapter pattern and listening
-   layout for interface fonts, cover color, lyric font, size, weight, spacing and
-   alignment. Share a live preview, reset and access from both listening forms.
-   Delay indeterminate loading feedback in empty content regions. Retain existing
-   content during refresh and progress bars for operations with progress.
-4. Add a compact window using the same transport, cover colors and full-width wave.
-   Center metadata and hover/focus controls on the same axis. Keep seek independent,
-   support pinning and dragging, and keep mini bounds separate from normal placement.
-5. Extend Now playing with a fullscreen presentation, idle controls, persistent
-   progress, centered artwork without lyrics and an edge-aligned adaptive queue.
-   Preserve manual lyric scrolling, focused multi-line lyrics and single-line
-   metadata with full text available on demand.
+1. Restore a paused queue on Windows. Select Shizuku in the system media panel.
+   Use the keyboard's media keys, then the headset's supported buttons. Check
+   play, pause, previous and next against the current song and queue.
+2. Repeat with the playlist reordered and a repeated song in the queue. Switch
+   between normal, mini, fullscreen and tray. Each press must act once on the
+   intended queue entry. Check metadata, artwork, timeline and enabled actions
+   in Windows. A paused restore must stay silent until Play.
+3. Exercise an assigned shortcut while another application has focus. Check
+   conflicts, reassignment and clearing. Exit the player and verify that it
+   releases its shortcuts, tray icon and media session.
 
 ## Checks and exit
 
-Use the pinned SDK and serial verification workflow. Exercise close/cancel/remember,
-tray restore, activation, paused recovery, failed registrations and retirement.
-Check shortcuts against conflicting assignments and system media commands against
-the current session. Check switching forms with the queue open, wide and narrow
-windows, large text, keyboard focus, reduced motion and long metadata. Inspect real
-Windows integration with isolated data and silent fixtures. Resolve blocking
-regressions before advancing the roadmap. Leave R8 pending.
+Use the [Windows qualification](r9-reliability-and-release.md#windows-hardware-and-display)
+to check display changes and input on the same equipment. Verify that switching
+forms preserves the library route, selection, queue, lyric position and playback.
+Check the mini window's placement separately from normal bounds. Verify cancel,
+hide, restore and explicit exit, including the visible recovery path when the tray
+is unavailable. Repeat affected paths for large text, long metadata, keyboard
+focus and reduced motion when presentation changes.
+
+Record physical input separately from injected commands. Include the input
+device, player form, expected action and observed result in the
+[qualification record](../acceptance/r9-reliability-and-release.md).
