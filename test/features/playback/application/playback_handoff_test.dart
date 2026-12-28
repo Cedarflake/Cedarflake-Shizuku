@@ -322,6 +322,48 @@ void main() {
       player.dispose();
     });
 
+    test(
+      'a queued duplicate consumes its priority and visit only at the pivot',
+      () async {
+        await session.playCollection(() async => [a, b, c], selected: a);
+        final original = session.snapshot.entries;
+        session.playNext(b);
+        final inserted = session.snapshot.entries[1];
+        session.toggleShuffle();
+        session.toggleShuffle();
+        expect(session.snapshot.entries, [
+          original.first,
+          inserted,
+          ...original.skip(1),
+        ]);
+
+        await session.next();
+        expect(output.pending?.entryId, inserted.id);
+        final before = session.checkpoint()!.cursor;
+        expect(before.active?.id, original.first.id);
+        expect(before.priority, [inserted.id]);
+        expect(before.history, isEmpty);
+
+        output.advance();
+        final after = session.checkpoint()!.cursor;
+        expect(after.active?.id, inserted.id);
+        expect(after.priority, isEmpty);
+        expect(after.history, [original.first.id]);
+        expect(output.pending?.entryId, original[1].id);
+        output.advance();
+        expect(session.snapshot.currentId, original[1].id);
+        await session.previous();
+        expect(output.pending?.entryId, inserted.id);
+        expect(session.checkpoint()!.cursor.history, [
+          original.first.id,
+          inserted.id,
+        ]);
+        output.advance();
+        expect(session.snapshot.currentId, inserted.id);
+        expect(session.checkpoint()!.cursor.history, [original.first.id]);
+      },
+    );
+
     test('an interrupted Previous keeps the actual visit history', () async {
       await session.playCollection(() async => [a, b, c], selected: a);
       expect(output.pending?.continuous, isTrue);
