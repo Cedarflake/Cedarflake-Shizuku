@@ -16,6 +16,8 @@ players, system volume and output preferences.
 2. With a track playing, compare the same search, scroll and queue actions
    before and during indexing. Measure input to visible response, long frames,
    cancellation to idle and playback interruptions in Profile or Release.
+   Compare the same files in a wide directory and in small subdirectories.
+   Measure discovery, media inspection and final catalog refresh separately.
 3. Cancel an import, resume it and repeat with an interrupted process. Reopen
    the catalog and check the remaining work, stable identities, favorites,
    playlists, queue order and position. Check database integrity, foreign keys
@@ -39,6 +41,9 @@ when playback lifetime or sustained resource use changes.
 Use the [Windows controls](r7-windows-player.md) and [audio](r8-advanced-audio.md)
 checks together. Include the physical keyboard and headset, built-in speakers,
 USB and Bluetooth where available. Record which combinations were exercised.
+Compare direct handoffs at a fixed sample rate with transitions between
+44.1 and 48 kHz, both during a scan and at idle. Record audible continuity
+separately from [playback clock timing](../acceptance/r9-reliability-and-release.md#decoder-and-playback-clock).
 Move the normal, mini and fullscreen player between displays at different
 scales. Reopen paused and check bounds, focus and access to controls.
 

@@ -24,15 +24,14 @@ Publishing a release requires separate authorization.
 The [completed checks](acceptance/r9-reliability-and-release.md) include a
 50,000-track catalog migration, 100,000-entry queue restoration, extended
 playback with timed null output, simulated device failures, Windows sandbox
-upgrades and three-platform builds. Reuse these results for unchanged paths.
+upgrades and three-platform builds. The [file scan checks](acceptance/r9-reliability-and-release.md#large-folder-imports-during-playback)
+cover search, scrolling, queue controls, cancellation and interrupted recovery
+during playback on Windows. Reuse these results for unchanged paths.
 
-1. **Next — responsiveness during real file scans.** Measure search, scrolling
-   and cancellation while importing a generated folder tree during playback.
-   Verify that interrupted work resumes without losing library or queue state.
-2. **Windows desktop and devices.** Check screen-reader speech and focus, monitor
+1. **Windows desktop and devices.** Check screen-reader speech and focus, monitor
    and scale changes, physical media and headset buttons, output disconnection
-   and reconnection, and listening quality on the available hardware.
-3. **Installed builds.** Check Windows identity and recovery on clean systems.
+   and reconnection, and listening quality during imports and track changes.
+2. **Installed builds.** Check Windows identity and recovery on clean systems.
    Exercise Linux and macOS file access, audio, system controls and session
    restoration on the target desktops. Check upgrades and removal per platform.
 

@@ -18,6 +18,7 @@ class SourceSummary {
     required this.path,
     required this.state,
     this.visited = 0,
+    this.checkedOnResume,
     this.hasIssues = false,
     this.unplayableCount = 0,
     this.missingCount = 0,
@@ -27,6 +28,8 @@ class SourceSummary {
   final String path;
   final SourceScanState state;
   final int visited;
+  // The final check after a resumed scan revisits previously counted entries.
+  final int? checkedOnResume;
   final bool hasIssues;
   final int unplayableCount;
   final int missingCount;

@@ -206,6 +206,7 @@
   "trackCount": "{count}曲",
   "stoppingScan": "スキャンを停止しています",
   "scanningFiles": "スキャン中 · {count}件",
+  "checkingFolder": "フォルダーを確認中 · {count}件確認済み",
   "reviewingIssues": "再確認中 · 残り{count}件",
   "reviewDone": "スキャンの問題を再確認しました",
   "reviewRecovered": "{count}曲をライブラリに追加しました",

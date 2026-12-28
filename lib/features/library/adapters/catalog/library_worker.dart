@@ -140,7 +140,7 @@ class _LibraryWorker {
           replacementKey: rebind ? edit.after : null,
         );
       case ReadCatalog():
-        return reader.snapshot();
+        return reader.snapshot(checkedOnResume: _active?.checkedOnResume);
       case ReadIssues():
         return reader.issues(command.source, command.page);
       case CatalogControl.stop:
@@ -299,9 +299,9 @@ class _LibraryWorker {
     final source = catalog.synchronizationTarget(id);
     if (source != null) {
       _startScan(
-        (id: id, root: source.root),
+        source,
         background: true,
-        paths: source.full ? null : paths,
+        paths: source.wasComplete ? paths : null,
       );
     }
     return true;

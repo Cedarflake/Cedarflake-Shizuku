@@ -45,7 +45,10 @@ class CatalogJob {
   bool _closing = false;
   bool stopped() => _stopping;
   Database get _db => catalog.db;
-  SourceScan _pass() => SourceScan(catalog, inspector, stopped, progress);
+  SourceScan? _scan;
+  int? get checkedOnResume => _scan?.checkedOnResume;
+  SourceScan _pass() =>
+      _scan ??= SourceScan(catalog, inspector, stopped, progress);
 
   Future<void> cancel({bool closing = false}) {
     _stopping = true;
@@ -73,6 +76,7 @@ class CatalogJob {
   }) async {
     final background = backgroundSource != null;
     final pass = _pass();
+    final artworkChanges = cache.referenceChanges;
     var state = SourceScanState.complete;
     try {
       await _initialize();
@@ -95,8 +99,17 @@ class CatalogJob {
     }
     final stateChanged =
         (!_stopping || !background) && catalog.setState(source.id, state);
-    if (pass.changed || stateChanged || !background) {
-      publish(tracksChanged: true);
+    // Eviction can clear a track's artwork even if inspection is cancelled
+    // before the file is published. An offline source can also change the
+    // availability of every track without writing any of their rows.
+    final changed = pass.changed || cache.referenceChanges != artworkChanges;
+    if (changed || stateChanged || !background) {
+      final reusable =
+          source.wasComplete &&
+          !changed &&
+          (state == SourceScanState.complete ||
+              state == SourceScanState.stopped);
+      publish(tracksChanged: !reusable);
     }
   }
 

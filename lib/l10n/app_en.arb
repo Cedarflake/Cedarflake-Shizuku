@@ -234,6 +234,7 @@
   "trackCount": "{count, plural, =1{1 song} other{{count} songs}}",
   "stoppingScan": "Stopping scan…",
   "scanningFiles": "Scanning · {count, plural, =1{1 item} other{{count} items}}",
+  "checkingFolder": "Checking folder · {count, plural, =1{1 item checked} other{{count} items checked}}",
   "reviewingIssues": "Checking again · {count} left",
   "reviewDone": "Finished checking scan issues",
   "reviewRecovered": "Added {count, plural, =1{1 song} other{{count} songs}}",

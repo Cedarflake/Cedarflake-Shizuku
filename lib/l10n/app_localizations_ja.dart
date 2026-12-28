@@ -673,6 +673,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String checkingFolder(int count) {
+    return 'フォルダーを確認中 · $count件確認済み';
+  }
+
+  @override
   String reviewingIssues(int count) {
     return '再確認中 · 残り$count件';
   }

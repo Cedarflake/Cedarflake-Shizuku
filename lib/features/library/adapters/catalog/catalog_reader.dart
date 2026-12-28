@@ -43,12 +43,12 @@ class CatalogReader {
 
   // This worker publishes to one ordered reply port. Even overlapping reads
   // need just one copy of the full list between track mutations.
-  CatalogUpdate snapshot() {
+  CatalogUpdate snapshot({int? checkedOnResume}) {
     final update = (
       pendingReviews:
           db.select('SELECT count(*) AS n FROM issue_review').single['n']
               as int,
-      sources: sources(),
+      sources: sources(checkedOnResume: checkedOnResume),
       tracks: _tracksChanged ? _readTracks() : null,
       history: _historyChanged ? _history() : null,
       personal: _collectionsChanged ? PersonalCatalog(db).read() : null,
@@ -59,7 +59,7 @@ class CatalogReader {
     return update;
   }
 
-  List<SourceSummary> sources() => List.unmodifiable(
+  List<SourceSummary> sources({int? checkedOnResume}) => List.unmodifiable(
     db
         .select('''
       SELECT sources.*, EXISTS(
@@ -71,7 +71,7 @@ class CatalogReader {
           AS missing_count
       FROM sources ORDER BY id
     ''')
-        .map(_source),
+        .map((row) => _source(row, checkedOnResume)),
   );
 
   ScanIssuePage issues(int source, int page) {
@@ -137,11 +137,14 @@ TrackSummary _track(Row map) => TrackSummary(
   unplayable: map['unplayable'] == 1,
 );
 
-SourceSummary _source(Row map) => SourceSummary(
+SourceSummary _source(Row map, int? checkedOnResume) => SourceSummary(
   id: map['id'] as int,
   path: map['path'] as String,
   state: SourceScanState.values.byName(map['state'] as String),
   visited: map['visited'] as int,
+  checkedOnResume: map['state'] == SourceScanState.scanning.name
+      ? checkedOnResume
+      : null,
   hasIssues: map['has_issues'] == 1,
   unplayableCount: map['unplayable_count'] as int,
   missingCount: map['missing_count'] as int,
