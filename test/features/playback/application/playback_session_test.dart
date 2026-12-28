@@ -6,12 +6,17 @@ import 'package:cedarflake_shizuku/features/playback/application/playback_contro
 import 'package:cedarflake_shizuku/features/playback/application/playback_session.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_queue.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/fake_playback_backend.dart';
 
 PlaybackTrack _track(int id) =>
     PlaybackTrack(id: id, path: 'track-$id.flac', title: 'Track $id');
+
+class _CatalogChanges extends ChangeNotifier {
+  bool get observed => hasListeners;
+}
 
 class _Harness {
   _Harness() {
@@ -54,6 +59,20 @@ Future<void> _until(bool Function() condition) async {
 }
 
 void main() {
+  test('disposing a session releases its catalog subscription without a prior shutdown', () async {
+    final catalog = _CatalogChanges();
+    final player = PlaybackController(() async => FakePlaybackBackend());
+    final session = PlaybackSession(player, catalogChanges: catalog);
+    addTearDown(() async {
+      await player.retire();
+      player.dispose();
+      catalog.dispose();
+    });
+    expect(catalog.observed, isTrue);
+    session.dispose();
+    expect(catalog.observed, isFalse);
+  });
+
   test(
     'the originating list follows a shuffled and edited queue through replay',
     () async {

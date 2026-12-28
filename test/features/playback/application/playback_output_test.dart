@@ -131,6 +131,31 @@ void main() {
       },
     );
 
+    interruption('a rapid resume while the old output closes uses the new device and latest seek', () async {
+      await playback.playTrack(song);
+      await playback.seek(position);
+      final closing = Completer<void>();
+      final gate = Completer<void>();
+      players.single.onClose = () {
+        closing.complete();
+        return gate.future;
+      };
+      players.single.events.add(failure);
+      await closing.future;
+      const target = Duration(seconds: 57);
+      final pause = playback.togglePlaying();
+      source.events.add(speakers);
+      final seek = playback.seek(target);
+      final resume = playback.togglePlaying();
+      gate.complete();
+      await Future.wait([pause, seek, resume]);
+      expect(playback.snapshot.failure, isNull);
+      expect(players, hasLength(2));
+      expect(players.last.configurations.single.effectiveId, local.id);
+      expect(players.last.seeks, [target]);
+      expect(players.last.playing, [true]);
+    });
+
     interruption(
       'a paused song remains parked until the user resumes on the new output',
       () async {

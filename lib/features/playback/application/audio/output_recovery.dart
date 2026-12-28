@@ -1,5 +1,7 @@
 import 'dart:async';
 
+enum RouteOutcome { replaced, cancelled, expired }
+
 /// Endpoint notifications and an output failure arrive on different channels.
 /// Correlate them only for the current backend, in either order.
 final class OutputRecovery {
@@ -8,7 +10,7 @@ final class OutputRecovery {
   bool _hadEndpoint = false;
   Stopwatch? _changed;
   Timer? _expiry;
-  Completer<bool>? _pending;
+  Completer<RouteOutcome>? _pending;
 
   void bind(String? endpoint) {
     cancel();
@@ -26,28 +28,28 @@ final class OutputRecovery {
     }
     if (_hadEndpoint) {
       _changed = Stopwatch()..start();
-      _finish(true);
+      _finish(RouteOutcome.replaced);
     }
     _hadEndpoint = true;
   }
 
-  Future<bool>? waitForReplacement({required bool playing}) {
+  Future<RouteOutcome>? waitForReplacement({required bool playing}) {
     if (!_hadEndpoint) return null;
-    if (!playing) return Future.value(false);
+    if (!playing) return Future.value(RouteOutcome.cancelled);
     if (_changed case final change? when change.elapsed < _window) {
-      return Future.value(true);
+      return Future.value(RouteOutcome.replaced);
     }
-    _expiry = Timer(_window, cancel);
-    _pending = Completer<bool>();
+    _expiry = Timer(_window, () => _finish(RouteOutcome.expired));
+    _pending = Completer<RouteOutcome>();
     return _pending!.future;
   }
 
-  void cancel() => _finish(false);
+  void cancel() => _finish(RouteOutcome.cancelled);
 
-  void _finish(bool replaced) {
+  void _finish(RouteOutcome result) {
     _expiry?.cancel();
     _expiry = null;
-    _pending?.complete(replaced);
+    _pending?.complete(result);
     _pending = null;
   }
 }

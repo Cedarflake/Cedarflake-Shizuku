@@ -677,15 +677,20 @@ class PlaybackSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> retire() {
-    if (_retirement case final retirement?) return retirement;
-    final completion = Completer<void>();
-    _retirement = completion.future;
+  void _detach() {
+    if (_retiring) return;
     _retiring = true;
     _selectionRevision++;
     _cancelLoad();
     playback.removeListener(_observePlayback);
     catalogChanges?.removeListener(_prepareSuccessor);
+  }
+
+  Future<void> retire() {
+    if (_retirement case final retirement?) return retirement;
+    final completion = Completer<void>();
+    _retirement = completion.future;
+    _detach();
     _publish();
     unawaited(_retire(completion));
     return completion.future;
@@ -705,9 +710,7 @@ class PlaybackSession extends ChangeNotifier {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
-    _selectionRevision++;
-    _cancelLoad();
-    playback.removeListener(_observePlayback);
+    _detach();
     super.dispose();
   }
 }

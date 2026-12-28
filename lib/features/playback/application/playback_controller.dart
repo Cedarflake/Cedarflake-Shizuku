@@ -27,7 +27,7 @@ class PlaybackController extends ChangeNotifier {
 
   final PlaybackAudio audio;
   final _route = OutputRecovery();
-  Future<bool>? _replacement;
+  Future<RouteOutcome>? _replacement;
   PlaybackOptions? _appliedOptions;
   bool _parkedAtEnd = false;
   PlaybackSuccessor? _successor;
@@ -328,7 +328,7 @@ class PlaybackController extends ChangeNotifier {
             await _release();
             if (_inactive || generation != _generation) continue;
             if (_replacement case final pending?) {
-              final replaced = await pending;
+              final outcome = await pending;
               if (_inactive || generation != _generation) continue;
               _replacement = null;
               if (!_wantPlaying) {
@@ -337,7 +337,10 @@ class PlaybackController extends ChangeNotifier {
                 _buffering = false;
                 break;
               }
-              if (!replaced || audio.outputId.value == null) {
+              // A pause cancels automatic recovery. A later explicit Play
+              // can arrive before the old output has finished closing.
+              if (outcome == RouteOutcome.expired ||
+                  audio.outputId.value == null) {
                 _settlePosition(_seek ?? _position);
                 _fail(PlaybackFailure.output);
                 break;
@@ -400,7 +403,12 @@ class PlaybackController extends ChangeNotifier {
             _appliedVolume = initialVolume;
             if (audio.output case final output?) await output.ready;
             if (_inactive || generation != _generation) continue;
+            if (_failure != null) break;
             final options = audio.options;
+            if (_successor?.manual == true && !options.crossfade.enabled) {
+              _decline?.call();
+              if (_inactive || generation != _generation) continue;
+            }
             _route.bind(options.effectiveId);
             await backend.configure(options);
             if (_inactive || generation != _generation) continue;
@@ -444,7 +452,7 @@ class PlaybackController extends ChangeNotifier {
             if (changedMode && _output?.mixing == false && _successor != null) {
               _prepare();
             }
-            if (_appliedOptions != audio.options) continue;
+            continue;
           }
           if (_appliedVolume != _volume) {
             final volume = _volume;
@@ -452,6 +460,7 @@ class PlaybackController extends ChangeNotifier {
             if (_inactive || generation != _generation) continue;
             if (_failure != null) break;
             _appliedVolume = volume;
+            continue;
           }
           if (_seek case final target?) {
             final revision = _seekRevision;
@@ -464,6 +473,7 @@ class PlaybackController extends ChangeNotifier {
             if (revision != _seekRevision) continue;
             _settlePosition(destination);
             _updateReadyPhase();
+            continue;
           }
           if (_appliedPlaying != _wantPlaying) {
             final playing = _wantPlaying;
@@ -646,6 +656,9 @@ class PlaybackController extends ChangeNotifier {
 
   Future<void> retire() {
     if (_retirement case final retirement?) return retirement;
+    // Closing is observable. A listener may synchronously join this shutdown.
+    final completion = Completer<void>();
+    _retirement = completion.future;
     _retiring = true;
     _route.cancel();
     _replacement = null;
@@ -655,7 +668,8 @@ class PlaybackController extends ChangeNotifier {
     _wantPlaying = false;
     _generation++;
     _notify();
-    return _retirement = _retire();
+    completion.complete(_retire());
+    return completion.future;
   }
 
   Future<void> _retire() async {

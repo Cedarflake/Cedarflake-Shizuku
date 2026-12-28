@@ -490,6 +490,37 @@ void main() {
     },
   );
 
+  test(
+    'resume applies a mute requested during a paused seek before play',
+    () async {
+      final backend = FakePlaybackBackend();
+      final controller = PlaybackController(() async => backend);
+      final seekStarted = Completer<void>();
+      final seekGate = Completer<void>();
+      addTearDown(() async {
+        if (!seekGate.isCompleted) seekGate.complete();
+        await controller.retire();
+        controller.dispose();
+      });
+      await controller.playTrack(track(1));
+      await controller.togglePlaying();
+      backend.onSeek = () {
+        seekStarted.complete();
+        return seekGate.future;
+      };
+      final atPlay = <double>[];
+      backend.onPlaying = () async => atPlay.add(backend.volumes.last);
+      final seek = controller.seek(const Duration(seconds: 4));
+      await seekStarted.future;
+      final mute = controller.toggleMute();
+      final play = controller.togglePlaying();
+      seekGate.complete();
+      await Future.wait([seek, mute, play]);
+      expect(atPlay, [0.0]);
+      expect(controller.snapshot.phase, PlaybackPhase.playing);
+    },
+  );
+
   test('pause during replay seek cancels the pending play intent', () async {
     final backend = FakePlaybackBackend();
     final controller = PlaybackController(() async => backend);
@@ -543,6 +574,36 @@ void main() {
     expect(controller.snapshot.phase, PlaybackPhase.closing);
     controller.dispose();
   });
+
+  test(
+    'a closing listener joins the same retirement and backend close',
+    () async {
+      final backend = FakePlaybackBackend();
+      final controller = PlaybackController(() async => backend);
+      addTearDown(controller.dispose);
+      await controller.playTrack(track(1));
+      var joined = false;
+      late Future<void> second;
+      controller.addListener(() {
+        if (joined || controller.snapshot.phase != PlaybackPhase.closing)
+          return;
+        joined = true;
+        second = controller.retire();
+      });
+      final gate = Completer<void>();
+      final started = Completer<void>();
+      backend.onClose = () {
+        if (!started.isCompleted) started.complete();
+        return gate.future;
+      };
+      final first = controller.retire();
+      await started.future;
+      gate.complete();
+      await Future.wait([first, second]);
+      expect(backend.closeCalls, 1);
+      expect(second, same(first));
+    },
+  );
 
   test('device cancellation failure still retires the player once', () async {
     final devices = _FailingDevices();

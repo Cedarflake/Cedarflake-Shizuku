@@ -113,6 +113,35 @@ void main() {
     );
 
     test(
+      'a paused seek lets a new mixing choice apply before resume',
+      () async {
+        await session.playCollection(() async => [a, c], selected: a);
+        await session.togglePlaying();
+        final native = outputs.single;
+        final seeking = Completer<void>();
+        final gate = Completer<void>();
+        native.onSeek = () {
+          seeking.complete();
+          return gate.future;
+        };
+        const target = Duration(seconds: 35);
+        final seek = player.seek(target);
+        await seeking.future;
+        player.audio.setCrossfade(enabled: true);
+        final play = session.togglePlaying();
+        gate.complete();
+        await Future.wait([seek, play]);
+        expect(native.playing, [true, false]);
+        expect(native.closed, isTrue);
+        expect(outputs, hasLength(2));
+        expect(outputs.last.mixing, isTrue);
+        expect(outputs.last.seeks, [target]);
+        expect(outputs.last.playing, [true]);
+        expect(player.snapshot.completedSeeks, 1);
+      },
+    );
+
+    test(
       'a quick resume uses the pause already sent to the native player',
       () async {
         await session.playTrack(a);
@@ -254,15 +283,23 @@ void main() {
     },
   );
 
-  for (final keepMixing in [true, false]) {
+  for (final mode in [
+    'mixing',
+    'disabled before reroute',
+    'disabled during setup',
+  ]) {
     test(
-      'rerouting keeps the latest manual destination with crossfade ${keepMixing ? 'on' : 'off'}',
+      'rerouting keeps the latest manual destination with crossfade $mode',
       () async {
         const c = PlaybackTrack(path: 'other.wav', title: 'C');
         const one = (id: 'one', name: 'First', isBluetoothHeadset: false);
         const two = (id: 'two', name: 'Second', isBluetoothHeadset: false);
         final source = FakeOutputDevices();
-        final devices = [FakeMixedBackend(), FakeMixedBackend()];
+        final devices = [
+          FakeMixedBackend(),
+          FakeMixedBackend(),
+          if (mode == 'disabled during setup') FakeMixedBackend(),
+        ];
         var opened = 0;
         final player = PlaybackController(
           () async => devices[opened++],
@@ -285,10 +322,20 @@ void main() {
         devices.first.events.add(
           const PlaybackUpdate(failure: PlaybackFailure.output),
         );
-        if (!keepMixing) player.audio.setCrossfade(enabled: false);
+        if (mode == 'disabled before reroute') {
+          player.audio.setCrossfade(enabled: false);
+        }
+        if (mode == 'disabled during setup') {
+          devices[1].onVolume = () async =>
+              player.audio.setCrossfade(enabled: false);
+        }
         source.events.add((defaultId: two.id, devices: [two]));
         await player.setVolume(.6);
-        if (keepMixing) {
+        if (mode == 'disabled during setup') {
+          expect(devices[1].opened, isEmpty);
+          expect(devices[1].closeCalls, 1);
+        }
+        if (mode == 'mixing') {
           expect(devices.last.seeks, [const Duration(seconds: 10)]);
           expect(devices.last.pending?.track, c);
           devices.last.advance();
