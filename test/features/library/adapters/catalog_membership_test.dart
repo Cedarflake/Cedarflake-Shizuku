@@ -4,7 +4,11 @@ import 'package:cedarflake_shizuku/audio/song_identity.dart';
 import 'package:cedarflake_shizuku/features/library/adapters/catalog/catalog_file.dart';
 import 'package:cedarflake_shizuku/features/library/adapters/catalog/library_schema.dart';
 import 'package:cedarflake_shizuku/features/library/adapters/catalog/sqlite_library_gateway.dart';
+import 'package:cedarflake_shizuku/features/library/application/library_failure.dart';
 import 'package:cedarflake_shizuku/features/library/domain/personal_library.dart';
+import 'package:cedarflake_shizuku/features/playback/domain/playback_checkpoint.dart';
+import 'package:cedarflake_shizuku/features/playback/domain/playback_queue.dart';
+import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
@@ -19,6 +23,12 @@ void main() {
     files = await CatalogFixture.create();
     library = await files.open();
   });
+
+  Future<void> reconnect(PlaybackRebindings links) async {
+    await library.close();
+    library = await SqliteLibraryGateway.open(files.catalog, rebindings: links);
+    addTearDown(library.close);
+  }
 
   test('a v5 folder can be removed and reattached without losing personal membership', () async {
     final path = p.join(files.music.path, 'a.wav');
@@ -329,6 +339,30 @@ void main() {
       final before = mixed.personal.playlist(imported.playlistId)!;
       expect(before.trackIds, hasLength(3));
       final fresh = mixed.tracks.singleWhere((s) => s.path == target.path);
+      final links = PlaybackRebindings(() => [fresh.identity!.key]);
+      await reconnect(links);
+      final playing = PlaybackTrack(
+        id: fresh.id,
+        path: fresh.path,
+        title: fresh.title,
+        identity: fresh.identity,
+      );
+      final order = PlaybackOrder(
+        [QueueEntry(id: 9, track: playing), QueueEntry(id: 3, track: playing)],
+        [3, 9],
+      );
+      final cursor = PlaybackCursor(
+        active: order.entries.last,
+        position: const Duration(milliseconds: 41),
+        duration: const Duration(seconds: 1),
+        detachedNext: 2,
+        shuffle: true,
+        repeat: PlaybackRepeatMode.off,
+        history: const [9],
+        lastVisited: 3,
+        priority: const [],
+      );
+      await library.savePlayback(cursor, order: order);
       await library.recordListening((
         token: fresh.identity!.key,
         path: fresh.path,
@@ -359,7 +393,87 @@ void main() {
         increment: true,
       ));
       expect((await library.snapshot()).history[old.id]?.plays, 2);
+      final merged = (await library.readPlayback())!;
+      expect(merged.order.entries.map((e) => e.track.id), [old.id, old.id]);
+
+      // A catalog retry opens a new worker while playback still has the
+      // destination's pre-merge identity in its queue and pending history.
+      await reconnect(links);
+      await library.savePlayback(cursor, order: order);
+      await library.recordListening((
+        token: fresh.identity!.key,
+        path: fresh.path,
+        pass: 3,
+        recentAt: 150,
+        increment: true,
+      ));
+      final restored = (await library.readPlayback())!;
+      expect(restored.order.entries.map((e) => e.track.id), [old.id, old.id]);
+      expect(restored.order.baseOrder, [3, 9]);
+      expect(restored.cursor.active?.id, 3);
+      expect(restored.cursor.position, cursor.position);
+      expect(restored.cursor.history, [9]);
+      expect((await library.snapshot()).history[old.id]?.plays, 3);
+
+      // Restarting the application restores the saved queue but grants no
+      // authority to a stale token from the previous session.
+      await library.close();
+      library = await files.open();
+      await library.recordListening((
+        token: fresh.identity!.key,
+        path: fresh.path,
+        pass: 4,
+        recentAt: 180,
+        increment: true,
+      ));
+      expect((await library.snapshot()).history[old.id]?.plays, 3);
+      expect((await library.readPlayback())!.cursor.active?.track.id, old.id);
       expect(await target.readAsBytes(), silentWav());
+    },
+  );
+
+  test(
+    'a song selected during a move survives a failed watch refresh',
+    () async {
+      final file = await File(p.join(files.music.path, 'song.wav'))
+          .writeAsBytes(silentWav());
+      final original = (await files.scan(library)).tracks.single;
+      final copy = await Directory(p.join(files.scratch.path, 'copy')).create();
+      final song = await file.copy(p.join(copy.path, 'song.wav'));
+      await song.setLastModified(await file.lastModified());
+      await library.changeCollection(FavoriteFile(song.path));
+      final token = (await library.snapshot()).tracks
+          .singleWhere((s) => s.path == song.path)
+          .identity!
+          .key;
+      await file.delete();
+      await files.music.delete();
+      final queued = <String>[];
+      final links = PlaybackRebindings(() => queued);
+      await reconnect(links);
+      await library.startSynchronization();
+      final db = sqlite3.open(files.database);
+      try {
+        // Only the source summary needs the issue code. The move can commit.
+        db.execute('PRAGMA busy_timeout=3000');
+        db.execute('ALTER TABLE issues RENAME COLUMN code TO deferred_code');
+        final move = library.relocateSource(original.sourceId!, copy.path);
+        queued.add(token);
+        await expectLater(move, throwsA(LibraryFailure.storage));
+        expect(db.select('SELECT path FROM tracks').single['path'], song.path);
+        db.execute('ALTER TABLE issues RENAME COLUMN deferred_code TO code');
+      } finally {
+        db.close();
+      }
+      await reconnect(links);
+      await library.recordListening((
+        token: token,
+        path: song.path,
+        pass: 1,
+        recentAt: 10,
+        increment: true,
+      ));
+      expect((await library.snapshot()).history[original.id]?.plays, 1);
     },
   );
 }

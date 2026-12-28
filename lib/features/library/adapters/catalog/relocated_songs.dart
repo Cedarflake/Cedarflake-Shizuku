@@ -1,10 +1,48 @@
 import 'package:sqlite3/sqlite3.dart';
 
 import '../../application/library_failure.dart';
+import 'library_schema.dart';
+
+// Read just this move's pairs while both identities still exist.
+Map<String, String> _mergedTokens(Database db) {
+  final query = db.prepare('''
+    SELECT src.token AS previous, dst.token AS token FROM rejoined
+    JOIN song_identity src ON src.track_id=incoming
+    JOIN song_identity dst ON dst.track_id=retained
+  ''');
+  try {
+    final links = <String, String>{};
+    final rows = query.selectCursor();
+    while (rows.moveNext()) {
+      links[rows.current['previous'] as String] =
+          rows.current['token'] as String;
+    }
+    return links;
+  } finally {
+    query.close();
+  }
+}
+
+/// A new worker must verify both ends by token. Row IDs and paths can change.
+void restorePlaybackRebindings(Database db, Map<String, String> links) {
+  if (links.isEmpty) return;
+  catalogTransaction(db, () {
+    final insert = db.prepare('''
+      INSERT INTO playback_aliases(previous,track_id)
+      SELECT ?1,track_id FROM song_identity
+      WHERE token=?2 AND NOT EXISTS(SELECT 1 FROM song_identity WHERE token=?1)
+    ''');
+    try {
+      links.forEach((old, current) => insert.execute([old, current]));
+    } finally {
+      insert.close();
+    }
+  });
+}
 
 /// A playlist may already point to the destination of an explicitly rebound
 /// folder. Run inside the relocation transaction, before rewriting paths.
-void joinRelocatedSongs(
+Map<String, String> joinRelocatedSongs(
   Database db,
   int source,
   String previous,
@@ -30,12 +68,13 @@ void joinRelocatedSongs(
     ''',
       [destination, previous, source],
     );
-    if (db.updatedRows == 0) return;
+    if (db.updatedRows == 0) return const {};
     if (db
         .select('SELECT 1 FROM rejoined WHERE compatible=0 LIMIT 1')
         .isNotEmpty) {
       throw LibraryFailure.mismatch;
     }
+    final links = _mergedTokens(db);
     _mergePlaylists(db);
     _mergeHistory(db);
     db.execute('''
@@ -43,6 +82,7 @@ void joinRelocatedSongs(
         FROM rejoined r WHERE track_id=r.incoming;
       DELETE FROM tracks WHERE id IN (SELECT incoming FROM rejoined);
     ''');
+    return links;
   } finally {
     db.execute('DROP TABLE temp.rejoined');
   }

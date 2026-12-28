@@ -73,6 +73,7 @@ class _SlowStore implements PlaybackResumeStore {
   final started = Completer<void>();
   final cursors = <PlaybackCursor>[];
   final orders = <PlaybackOrder?>[];
+  Completer<void>? nextSave;
   int failedWrites = 0;
 
   @override
@@ -89,6 +90,8 @@ class _SlowStore implements PlaybackResumeStore {
     }
     orders.add(order);
     cursors.add(cursor);
+    nextSave?.complete();
+    nextSave = null;
     if (!started.isCompleted) {
       started.complete();
       await firstWrite.future;
@@ -353,6 +356,34 @@ void main() {
       expect(store.cursors.last.position, progress);
     },
   );
+
+  test('a rejected queue edit retries while playback stays paused', () async {
+    final player = _Player();
+    final store = _SlowStore();
+    store.read.complete(null);
+    store.firstWrite.complete();
+    try {
+      await player.recovery.connect(store);
+      await player.session.playTrack(
+        const PlaybackTrack(path: 'a.wav', title: 'A'),
+      );
+      await player.session.togglePlaying();
+      await player.playback.seek(progress);
+      await Future<void>.delayed(Duration.zero);
+      final saved = store.nextSave = Completer<void>();
+      store.failedWrites = 1;
+      player.session.append(const PlaybackTrack(path: 'b.wav', title: 'B'));
+      await Future<void>.delayed(Duration.zero);
+      expect(store.failedWrites, 0);
+      expect(store.orders.nonNulls.last.entries, hasLength(1));
+      await saved.future.timeout(const Duration(seconds: 5));
+      expect(store.orders.nonNulls.last.entries, hasLength(2));
+      expect(store.cursors.last.position, progress);
+      expect(player.playback.snapshot.phase, PlaybackPhase.paused);
+    } finally {
+      await player.close();
+    }
+  });
 
   test(
     'a different file at the same path cannot inherit a saved offset',

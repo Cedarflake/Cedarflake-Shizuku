@@ -18,6 +18,10 @@ import '../window/file_explorer.dart';
 /// Owns the player and the catalog that stores its queue and listening history.
 class LibrarySession {
   LibrarySession({required this.playback, required String? dataDirectory}) {
+    final rebindings = PlaybackRebindings(() sync* {
+      yield* recovery.referencedTokens;
+      yield* _history.pendingTokens;
+    });
     library = LibraryController(() async {
       if (Platform.isMacOS &&
           (dataDirectory == null || dataDirectory.isEmpty)) {
@@ -29,6 +33,7 @@ class LibrarySession {
       final gateway = await SqliteLibraryGateway.open(
         directory,
         editor: const LocalTagEditor(),
+        rebindings: rebindings,
       );
       _history.connect(gateway);
       await recovery.connect(gateway);
