@@ -54,6 +54,9 @@ Windows still has an outdated child list.
 
 ## Qualification sequence
 
+The [playback stability plan](playback-stability.md) covers the first pass with
+the [current feature freeze](../roadmap.md#execution-state).
+
 1. **Playback and recovery.** Start with generated audio, timed null output and an
    isolated catalog. Exercise native handoffs and crossfades separately. Combine
    skips, changes in speed and pitch correction, paused seeks and repeats. Check
