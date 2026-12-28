@@ -167,35 +167,43 @@ void main() {
       },
     );
 
-    interruption(
-      'pausing a replacement before a failed read never starts the next song',
-      () async {
-        final session = PlaybackSession(playback);
-        try {
-          const next = PlaybackTrack(path: 'b.wav', title: 'B');
-          await session.playCollection(
-            () async => [song, next],
-            selected: song,
-          );
-          await playback.seek(position);
-          players.single.events.add(failure);
-          source.events.add(speakers);
-          await waitForFailure();
-          await Future<void>.delayed(Duration.zero);
-          expect(playback.snapshot.playWhenReady, isFalse);
-          expect(playback.snapshot.track, song);
-          expect(playback.snapshot.failure, PlaybackFailure.missingFile);
-          expect(players, hasLength(2));
-        } finally {
-          await session.retire();
-          session.dispose();
-        }
-      },
-      replacementOpen: () async {
-        unawaited(playback.togglePlaying());
-        throw const PlaybackBackendException(PlaybackFailure.missingFile);
-      },
-    );
+    for (final target in [position, const Duration(seconds: 49)]) {
+      interruption(
+        'pausing a replacement before a failed read keeps the song at ${target.inSeconds}s',
+        () async {
+          final session = PlaybackSession(playback);
+          try {
+            const next = PlaybackTrack(path: 'b.wav', title: 'B');
+            await session.playCollection(
+              () async => [song, next],
+              selected: song,
+            );
+            await playback.seek(position);
+            players.single.events.add(failure);
+            if (target != position) unawaited(playback.seek(target));
+            source.events.add(speakers);
+            await waitForFailure();
+            await Future<void>.delayed(Duration.zero);
+            expect(playback.snapshot.playWhenReady, isFalse);
+            expect(playback.snapshot.track, song);
+            expect(playback.snapshot.failure, PlaybackFailure.missingFile);
+            expect(players, hasLength(2));
+            expect(session.checkpoint()!.cursor.position, target);
+            await session.retry();
+            expect(players.last.opened, [song.path]);
+            expect(players.last.seeks, [target]);
+            expect(players.last.playing, [true]);
+          } finally {
+            await session.retire();
+            session.dispose();
+          }
+        },
+        replacementOpen: () async {
+          unawaited(playback.togglePlaying());
+          throw const PlaybackBackendException(PlaybackFailure.missingFile);
+        },
+      );
+    }
 
     interruption(
       'pause while waiting for a device cancels audible recovery',

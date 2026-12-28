@@ -56,7 +56,6 @@ class WaveCalibrationSession extends ChangeNotifier {
   }
 
   void _checkPlayback() {
-    if (closed) return;
     final state = _playback.snapshot;
     if (_paused != null &&
         (!identical(state.track, _paused) ||
@@ -65,7 +64,9 @@ class WaveCalibrationSession extends ChangeNotifier {
             state.phase == PlaybackPhase.completed)) {
       _paused = null;
     }
-    if (_audio != null && state.playWhenReady) unawaited(finish(resume: false));
+    if (!closed && _audio != null && state.playWhenReady) {
+      unawaited(finish(resume: false));
+    }
   }
 
   bool _previewOnly = false;
@@ -203,20 +204,26 @@ class WaveCalibrationSession extends ChangeNotifier {
   }
 
   Future<void> finish({bool resume = true}) {
-    if (_closing != null) return _closing!;
-    _closing = _finish(resume);
+    // Shutdown can join an ordinary dismissal while audio is still closing.
+    if (!resume) _paused = null;
+    if (_closing case final closing?) return closing;
+    final completion = Completer<void>();
+    _closing = completion.future;
+    completion.complete(_finish());
     notifyListeners();
-    return _closing!;
+    return completion.future;
   }
 
-  Future<void> _finish(bool resume) async {
-    _playback.removeListener(_checkPlayback);
-    _audio?.cancelStart();
-    await _work;
-    await _stop();
+  Future<void> _finish() async {
+    try {
+      _audio?.cancelStart();
+      await _work;
+      await _stop();
+    } finally {
+      _playback.removeListener(_checkPlayback);
+    }
     final state = _playback.snapshot;
-    if (resume &&
-        !_playback.isRetiring &&
+    if (!_playback.isRetiring &&
         _paused != null &&
         identical(state.track, _paused) &&
         !state.playWhenReady &&

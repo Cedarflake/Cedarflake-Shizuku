@@ -661,13 +661,15 @@ class PlaybackController extends ChangeNotifier {
       _notify();
       return;
     }
+    // A cancelled autoplay may still be opening at a newly requested time.
+    final pausedOpen = !_wantPlaying && _loadedGeneration != _generation;
+    if ((failure == PlaybackFailure.output || pausedOpen) && _seek != null) {
+      _position = _clampPosition(_seek!);
+    }
     _failure = failure;
     _phase = PlaybackPhase.failed;
     _wantPlaying = false;
     _playing = false;
-    if (failure == PlaybackFailure.output && _seek != null) {
-      _position = _clampPosition(_seek!);
-    }
     _seek = null;
     _buffering = false;
     _notify();

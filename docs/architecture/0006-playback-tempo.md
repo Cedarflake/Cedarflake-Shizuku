@@ -175,8 +175,10 @@ A calibration session owns a separate mpv stream playing a synthesized, temporar
 loop through the same automatic output. Both tap sampling and the preview follow reported
 playback positions. Count each beat once. At least five of eight taps must fall within
 90 ms of the median. Round their mean to 5 ms for the initial suggestion. This estimates
-the listener's preferred alignment, including tapping bias. Shutdown joins calibration
-before retiring the listening session.
+the listener's preferred alignment, including tapping bias. Resume the suspended song
+only if calibration still owns its pause when the preview audio closes. A new playback
+command or shutdown can revoke that permission during cleanup. Shutdown joins
+calibration before retiring the listening session.
 
 ## Native packaging
 

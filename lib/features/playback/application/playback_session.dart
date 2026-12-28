@@ -373,7 +373,9 @@ class PlaybackSession extends ChangeNotifier {
     if (entry == null) return Future<void>.value();
     _queue.clearFailures();
     final keepPosition =
-        _resuming || playback.snapshot.failure == PlaybackFailure.output;
+        _resuming ||
+        _pausedBeforeFailure ||
+        playback.snapshot.failure == PlaybackFailure.output;
     return _select(
       entry,
       resume: keepPosition && entry.id == _queue.active?.id,
