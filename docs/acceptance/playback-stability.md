@@ -12,11 +12,16 @@ listeners. Equal final positions can conceal a delayed pause or a missed end.
 
 | Boundary | Retained checks |
 | --- | --- |
-| [Queue](../../test/features/playback/application/playback_session_test.dart) | A completed seek can advance despite a late write failure. Disposing the session releases catalog observation. |
-| [Handoff](../../test/features/playback/application/playback_handoff_test.dart) | The audible pivot commits priority and history exactly once for duplicates. A change of output or mixing preference keeps the requested destination. |
-| [Commands](../../test/features/playback/application/playback_controller_test.dart) | A pause precedes the next volume write. Mute applies before resume. A completed seek reaches listeners before a later write. Reentrant shutdown closes once. |
+| [Queue](../../test/features/playback/application/playback_session_test.dart) | Previous keeps its direction after a missing visit. Known offline ranges skip without opening each file. A reconnected source is eligible again. |
+| [Handoff](../../test/features/playback/application/playback_handoff_test.dart) | The audible pivot commits priority and history once for duplicates. Interrupting a replacement by seeking or removing its target preserves the edited order, except for temporary playback. |
+| [Commands](../../test/features/playback/application/playback_controller_test.dart) | Pause and mute take precedence. Nonzero volume changes yield to a pending seek. Listeners receive a confirmed seek before a later write. Reentrant shutdown closes once. |
 | [Output](../../test/features/playback/application/playback_output_test.dart) | Hold the old output open across pause, replacement, seek and resume. The replacement starts once at the latest target. |
 | [Library](../../test/app/library_playback_test.dart) | Refresh a stale selection before starting, appending or inserting it. Use current paths and preserve duplicates. Reject overflow as a unit. |
+| [Retry](../../test/features/playback/presentation/playback_feedback_test.dart) | Fail a collection read and the audio output in both orders. The transport retries the current song at its stored position. The new collection notice can retry its own load. |
+| [Close](../../test/app/bootstrap/library_session_test.dart) | Issue Next, Clear and Seek as retirement begins. The saved cursor and queue must match the last accepted edit. |
+| [Restart](../../test/features/updates/application/app_updates_test.dart) | Concurrent commits join. A failed commit can retry. A failed native close cannot issue a second successful update marker. |
+| [Media keys](../../test/features/playback/application/system_media_binding_test.dart) | Pause twice while opening. Check silence until Play, including a Play received before the open completes. Distinguish transient errors from unsupported media sessions. |
+| [Taskbar](../../test/app/desktop/taskbar_buttons_test.dart) | Fail submission, restore the batch in Explorer, then replace the song. Only enabled actions from the current batch can run. |
 
 The following local comparisons used disposable drivers alongside the retained
 tests. Counts describe sampled operations and cases.
@@ -24,8 +29,10 @@ tests. Counts describe sampled operations and cases.
 - With ordinary, prepared and mixing test backends, replay 1,200 operations per
   seed (3, 16, 290, 789 and 1501). Include reorder, removal, clear, repeat,
   shuffle, repeated paths, previous, seek and rejected preparation. All 18,000
-  serialized observations matched the baseline, including cursor, history,
-  priority, source, playback position and prepared occurrence.
+  observations matched the baseline for the live order, selection, transport
+  and prepared occurrence. In 226 observations after an interrupted mix, the
+  repaired session also produced a checkpoint for the detached song where
+  Alpha 4 returned none. All other checkpoint fields matched when present.
 - For playing and paused starts, hold seek, volume, transport or rate. For each
   hold apply 196 two-command and 280 three-command sequences. All 3,808 settled
   states matched the baseline. The command-order tests above separately protect
@@ -36,6 +43,11 @@ tests. Counts describe sampled operations and cases.
   catalog keys, paths, base order, history, priority and the 29.321 s paused
   position survived reopen without creating a decoder. Both SQLite integrity
   and foreign-key checks passed.
+
+For offline navigation, vary five adjacent entries independently between playable,
+already offline and missing at open. Exercise Next, Previous and end of track.
+All 729 cases matched the expected occurrence and skip count. 633 reached a
+playable song and 96 stopped when the range was exhausted.
 
 ## View invalidation
 
@@ -61,9 +73,42 @@ machine-specific totals.
 Run the [hosted desktop suites](../development/verification.md#windows-accessibility)
 with timed null audio. All ten cases passed, including import, playlist and tag
 round trips, navigation, window restoration and native accessibility traversal.
-The six native playback cases passed again after the command ordering changes.
-These include repeated queue entries, crossfade across a rate change and paused
-restoration.
+The six native playback cases include repeated queue entries, crossfade across
+a rate change and paused restoration. The [interactive desktop case](../../integration_test/desktop_flow_test.dart)
+passed separately with a fake audio backend. It posts thumbnail commands to
+the native test window after Explorer accepts the toolbar and checks all four
+actions, paused system media, tray and window form changes.
+
+### Interrupted playback and recovery
+
+Use the Release playback adapter with timed null output, generated WAVs and
+fresh SQLite catalogs. Times below are local samples.
+
+- Near the end of A in a seven-second pair, seek to 1.750 s during a volume
+  drag. Delay volume acknowledgments by 45 ms without stopping the playback
+  clock. Before repair, four delayed trials advanced to B without issuing the
+  seek. Two direct and two mixed repetitions on the repaired path issued it
+  at 46–47 ms and stayed on A. Both zero-delay controls stayed on A.
+- Replace A/B with C/D during a four-second crossfade. Before D takes over,
+  seek on A and insert B or remove D. Previously all six interrupted trials
+  restored A/B. All six now restore the edited order, song and paused position.
+  Normal handoff, Clear, direct replacement and natural completion also
+  preserved the expected order and position on paused reopen.
+- Repeat 16 navigation cases in four independent processes. All 64 reached
+  the intended song. With 100 known offline entries between playable songs,
+  backend creations fell from 101 to one. Time to at least 50 ms of reported
+  playback was 123–132 ms direct and 123–172 ms mixed.
+- Alternate fresh processes with and without the playback client's redundant
+  device-list observation. Four trials per configuration reached at least
+  50 ms of progress in 239–300 ms with it and 132–143 ms without it.
+  The Windows endpoint monitor still observes device changes.
+- Inject transient and unsupported errors at Windows media session creation.
+  Verify the native channel reports each failure and releases ownership.
+  Fail toolbar submission, then simulate Explorer recreation and a second
+  failure. Only clicks on enabled slots of the published batch may dispatch.
+  These failures were exercised in isolated native probes.
+
+### Extended run
 
 For the extended pass, build the production library session and mpv adapter in
 Release mode with timed null output, volume zero and a fresh data directory.
@@ -77,8 +122,8 @@ entire restored order, history, current occurrence and media position. Compare
 resource counts within each mode and after retirement. Inspect SQLite integrity
 and foreign keys.
 
-The 122-minute Release run observed 1,436 automatic advances in the expected
-order, 31 manual selections, 41 paused seeks, 48 queue reorders and 183 catalog
+The initial 122-minute Release run recorded in `4bcfc54` observed 1,436 automatic
+advances, 31 manual selections, 41 paused seeks, 48 queue reorders and 183 catalog
 refresh and search cycles. The resource ranges use 57 one-minute samples per
 mode after five minutes of warmup. Advance counts include warmup.
 
@@ -95,7 +140,7 @@ SQLite integrity and foreign-key checks passed.
 
 ## Qualification limits
 
-The [desktop Quality run](https://github.com/Cedarflake/Cedarflake-Shizuku/actions/runs/52243791570)
+The [initial desktop Quality run](https://github.com/Cedarflake/Cedarflake-Shizuku/actions/runs/52243791570)
 passed on Windows, Linux and macOS. The endurance measurements above cover
 Windows with timed null output only.
 
