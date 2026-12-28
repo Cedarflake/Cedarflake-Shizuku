@@ -73,8 +73,12 @@ Preserve visible ordering across multi-song actions regardless of selection orde
   Removing a collection never deletes audio files.
 - Favorites uses two expanding panels. Pick the heart for liked songs or the
   fan of covers for saved albums. The active panel owns playback and its menu.
+  Give the localized title and count priority when the queue narrows the panels.
+  Move the artwork below the title as needed and size the count independently.
   Move the arrow and artwork together on hover or focus. The arrow expands into the
   primary button with the panel. Switching panels alone never starts playback.
+  In the saved album grid, reserve space for the heart beside the album name and
+  artist. On short windows, fit the square cover above both lines of text.
   Saving an album leaves individual hearts unchanged. Liked songs form an
   exportable special playlist.
 - Collection headers use a filled Play all button and a tonal Shuffle icon, followed by

@@ -96,9 +96,12 @@ components and verify the actual window against the reference at each affected d
   palettes. The system accent follows the host color independently of brightness.
   Printed illustrations use a contrasting ink on a colored surface in both modes.
   Honor system motion preferences even when the app's reduced motion setting is off.
-  Use `surfaceDim` for navigation and outer chrome, `surfaceBright` for browsing and supporting
-  content, and `surfaceContainer` for the playback bar and menus. Settings cards use
-  `surfaceContainerLow`. System color updates retain the active page and playback session.
+  Use `surfaceDim` for navigation and outer chrome and `surfaceBright` for browsing and supporting
+  content. In light mode the search field and browsing playback bar use `surfaceContainerLowest`
+  to stand out from the window. In dark mode they use `surfaceContainerHigh` and
+  `surfaceContainer` respectively. Keep the bar color through the start of the Now playing
+  transition. Menus use `surfaceContainer` and settings cards use `surfaceContainerLow`.
+  System color updates retain the active page and playback session.
   The import FAB is flat at rest and uses a small hover elevation; component state layers and
   keyboard focus cues remain active.
 - Pointer clicks retain logical focus for return paths without keeping a keyboard focus highlight.

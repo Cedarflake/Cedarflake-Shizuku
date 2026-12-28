@@ -167,7 +167,7 @@ class _PlaybackWorkspaceState extends State<PlaybackWorkspace> {
     final route = createNowPlayingRoute(
       builder: _buildNowPlaying,
       sourceBounds: () => _browserBarBounds ?? bounds,
-      closedColor: colors.surfaceContainer,
+      closedColor: PlaybackBar.browserSurface(colors),
       openColor: colors.surface,
       reduceMotion: _motionDisabled,
     );

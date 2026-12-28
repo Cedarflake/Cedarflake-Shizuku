@@ -377,7 +377,7 @@
   "likedSongs": "Liked songs",
   "recentPlayed": "Recently played",
   "recentAdded": "Recently added",
-  "listenedTo": "Stopped at {time}",
+  "listenedTo": "{time} elapsed",
   "continueListening": "Resume",
   "viewAll": "View all",
   "noHistory": "No listening history yet",

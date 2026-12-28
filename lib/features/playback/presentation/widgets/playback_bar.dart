@@ -43,6 +43,11 @@ class PlaybackBar extends StatefulWidget {
   final FocusNode entryFocus;
   final Object? artworkHeroTag;
 
+  static Color browserSurface(ColorScheme colors) =>
+      colors.brightness == Brightness.light
+      ? colors.surfaceContainerLowest
+      : colors.surfaceContainer;
+
   @override
   State<PlaybackBar> createState() => _PlaybackBarState();
 }
@@ -192,7 +197,11 @@ class _PlaybackBarState extends State<PlaybackBar> {
         ),
       );
       return Material(
-        color: fullscreen ? Colors.transparent : colors.surfaceContainer,
+        color: fullscreen
+            ? Colors.transparent
+            : widget.nowPlaying
+            ? colors.surfaceContainer
+            : PlaybackBar.browserSurface(colors),
         borderRadius: BorderRadius.circular(28),
         clipBehavior: Clip.antiAlias,
         child: Padding(

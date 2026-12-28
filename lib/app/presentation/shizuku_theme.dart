@@ -34,6 +34,13 @@ ThemeData shizukuTheme(
           ]
         : const ['Microsoft YaHei UI', 'Segoe UI'],
     scaffoldBackgroundColor: colors.surfaceDim,
+    searchBarTheme: SearchBarThemeData(
+      backgroundColor: WidgetStatePropertyAll(
+        brightness == Brightness.light
+            ? colors.surfaceContainerLowest
+            : colors.surfaceContainerHigh,
+      ),
+    ),
   );
   return theme.copyWith(
     iconTheme: theme.iconTheme.copyWith(weight: 300, opticalSize: 24),

@@ -38,8 +38,40 @@ class FavoritePanels extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
     final reduced = reduceBrowseMotion(context);
+    final titleStyle = Theme.of(context).textTheme.titleLarge!
+        .copyWith(fontSize: 22, height: 1.2, fontWeight: FontWeight.w700);
+    final countStyle = Theme.of(context).textTheme.bodyMedium!
+        .copyWith(height: 1.25);
     final duration = Duration(
       milliseconds: liked.fold<int>(0, (t, song) => t + (song.durationMs ?? 0)),
+    );
+    // Resolve localized text once, outside the panel animation.
+    double measure(String text, TextStyle style) => TextPainter.computeWidth(
+      text: TextSpan(text: text, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.localeOf(context),
+    ).ceilToDouble();
+    _PanelLabel label(String title, String count, String detail) {
+      final caption = detail.isEmpty ? count : '$count · $detail';
+      return (
+        title: title,
+        titleWidth: measure(title, titleStyle),
+        count: count,
+        caption: caption,
+        captionWidth: detail.isEmpty ? 0.0 : measure(caption, countStyle),
+      );
+    }
+
+    final songs = label(
+      s.likedSongs,
+      s.groupCount(liked.length),
+      duration.inSeconds == 0 ? '' : collectionDuration(s, duration),
+    );
+    final records = label(
+      s.savedAlbums,
+      s.albumCount(saved.length),
+      savedSongs.isEmpty ? '' : s.groupCount(savedSongs.length),
     );
     return LayoutBuilder(
       builder: (context, box) {
@@ -73,17 +105,9 @@ class FavoritePanels extends StatelessWidget {
                             active: albums == right,
                             progress: right ? t : 1 - t,
                             expandedWidth: width * split,
-                            title: right ? s.savedAlbums : s.likedSongs,
-                            count: right
-                                ? s.albumCount(saved.length)
-                                : s.groupCount(liked.length),
-                            detail: right
-                                ? (savedSongs.isEmpty
-                                      ? ''
-                                      : s.groupCount(savedSongs.length))
-                                : duration.inSeconds == 0
-                                ? ''
-                                : collectionDuration(s, duration),
+                            label: right ? records : songs,
+                            titleStyle: titleStyle,
+                            countStyle: countStyle,
                             covers: saved,
                             onSelect: () => onSelect(right),
                             menu: selection == null && albums == right
@@ -110,15 +134,23 @@ class FavoritePanels extends StatelessWidget {
   }
 }
 
+typedef _PanelLabel = ({
+  String title,
+  double titleWidth,
+  String count,
+  String caption,
+  double captionWidth,
+});
+
 class _FavoritePanel extends StatefulWidget {
   const _FavoritePanel({
     required this.albums,
     required this.active,
     required this.progress,
     required this.expandedWidth,
-    required this.title,
-    required this.count,
-    required this.detail,
+    required this.label,
+    required this.titleStyle,
+    required this.countStyle,
     required this.covers,
     required this.onSelect,
     required this.menu,
@@ -127,7 +159,8 @@ class _FavoritePanel extends StatefulWidget {
   });
   final bool albums, active, selecting;
   final double progress, expandedWidth;
-  final String title, count, detail;
+  final _PanelLabel label;
+  final TextStyle titleStyle, countStyle;
   final List<LibraryGroup> covers;
   final List<TrackSummary> tracks;
   final VoidCallback onSelect;
@@ -154,7 +187,6 @@ class _FavoritePanelState extends State<_FavoritePanel> {
     return LayoutBuilder(
       builder: (context, box) {
         final w = box.maxWidth, h = box.maxHeight;
-        final tiny = w < 236 && !selection;
         double leading(double width) {
           final room = ((width - 214) / 44).clamp(0.0, 1.0);
           final full = right
@@ -170,38 +202,78 @@ class _FavoritePanelState extends State<_FavoritePanel> {
           start: Radius.circular(right ? edge : 23),
           end: Radius.circular(right ? 23 : edge),
         );
-        final caption =
-            widget.progress >= .5 &&
-                widget.detail.isNotEmpty &&
-                w >= scalable.scale(305)
-            ? '${widget.count} · ${widget.detail}'
-            : widget.count;
-        final art = math.min(
-          h * lerpDouble(.47, right ? .88 : 1.07, sideBySide)!,
-          w * (right ? .45 : .50),
-        );
-        // The fan pivots near the bottom. Reserve the extra width of the
-        // rotated covers at rest, so the title stays still on hover.
+        final top = selection
+            ? 6.0
+            : h < 144
+            ? 12.0
+            : 18.0;
+        final bottom = h < 144 ? 9.0 : 16.0;
+        final titleSize = (w * .076).clamp(17.0, 22 + widget.progress * 8);
         final fan = right && widget.covers.length > 1;
-        final end = lerpDouble(
-          (w - art) / 2,
-          math.max(w * .042, fan ? 12 + art * .11 : 8.0),
+        final reach = fan ? 1.16 : .96;
+        double artSize(double width, double layout) => math.min(
+          h * lerpDouble(.47, right ? .88 : 1.07, layout)!,
+          width * (right ? .45 : .50),
+        );
+        double trailing(double width, double side) =>
+            math.max(width * .042, fan ? 12 + side * .11 : 8.0);
+
+        // Reserve the same space for the fan at rest and at full hover.
+        // Keep the label decision stable while the panel is expanding.
+        const minButtons = 84.0;
+        const menuSpace = 56.0;
+        final wide = widget.expandedWidth;
+        final expandedArt = artSize(wide, 1);
+        final maxButtons =
+            (wide -
+                    leading(wide) -
+                    trailing(wide, expandedArt) -
+                    expandedArt * reach -
+                    menuSpace)
+                .clamp(minButtons, 206.0);
+        final side = artSize(w, sideBySide);
+        final margin = trailing(w, side);
+        final controls = selection
+            ? 0.0
+            : lerpDouble(44, minButtons + menuSpace, widget.progress)!;
+        final maxArt = ((w - inset - margin - controls) / reach).clamp(
+          0.0,
+          side,
+        );
+
+        // Let the illustration move below the label when the two no longer
+        // fit side by side. Its hover rotation never changes the text bounds.
+        final titleWidth =
+            widget.label.titleWidth * titleSize / widget.titleStyle.fontSize!;
+        final beside = ((w - inset - margin - titleWidth) / reach).clamp(
+          0.0,
+          maxArt,
+        );
+        final labelHeight =
+            scalable.scale(titleSize) * 1.2 +
+            4 +
+            scalable.scale(widget.countStyle.fontSize!) *
+                widget.countStyle.height!;
+        final below = selection
+            ? 0.0
+            : (h - top - labelHeight - 10).clamp(0.0, maxArt);
+        final art = math.max(beside, below);
+        final lift = selection
+            ? 1.0
+            : sideBySide * ((beside - below) / 32).clamp(0.0, 1.0);
+        final end = lerpDouble((w - art) / 2, margin, sideBySide)!;
+        final textSpace = lerpDouble(
+          w - inset * 2,
+          math.max(8.0, w - inset - margin - beside * reach),
           sideBySide,
         )!;
-        final textSpace = tiny
-            ? w - inset * 2
-            : math.max(8.0, w - inset - end - art * (fan ? 1.16 : .96));
-        final titleSize = (w * .076).clamp(17.0, 22 + widget.progress * 8);
-        // Estimate the resting width once. Crossing the compact threshold
-        // during a turn must not replace two icons with a full label.
-        final wide = widget.expandedWidth;
-        final expandedArt = math.min(
-          h * (right ? .88 : 1.07),
-          wide * (right ? .45 : .50),
-        );
-        final maxButtons = (wide - expandedArt * .83 - leading(wide) - 56)
-            .clamp(84.0, 206.0);
-        final bottom = h < 144 ? 9.0 : 16.0;
+        final labelAlignment = AlignmentDirectional(-sideBySide, 0);
+        final caption =
+            widget.progress >= .5 &&
+                w >= scalable.scale(305) &&
+                textSpace >= widget.label.captionWidth
+            ? widget.label.caption
+            : widget.label.count;
         return Material(
           color: stock,
           borderRadius: radius,
@@ -229,53 +301,47 @@ class _FavoritePanelState extends State<_FavoritePanel> {
                     child: Padding(
                       padding: EdgeInsetsDirectional.only(
                         start: inset,
-                        top: selection
-                            ? 6
-                            : h < 144
-                            ? 12
-                            : 18,
+                        top: top,
                         bottom: selection
                             ? 6
-                            : tiny
-                            ? art + 9
-                            : bottom + 50,
+                            : lerpDouble(art + 9, bottom + 50, sideBySide)!,
                       ),
                       child: Align(
                         alignment: selection
                             ? AlignmentDirectional.centerStart
                             : AlignmentDirectional.topStart,
-                        child: SizedBox(
-                          width: textSpace,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: tiny
-                                ? Alignment.center
-                                : AlignmentDirectional.centerStart,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.topStart,
+                          child: SizedBox(
+                            width: textSpace,
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: tiny
-                                  ? CrossAxisAlignment.center
-                                  : CrossAxisAlignment.start,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                Text(
-                                  widget.title,
-                                  maxLines: 1,
-                                  style: Theme.of(context).textTheme.titleLarge
-                                      ?.copyWith(
-                                        fontSize: titleSize,
-                                        height: 1.2,
-                                        color: ink,
-                                        fontWeight: FontWeight.w700,
-                                      ),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: labelAlignment,
+                                  child: Text(
+                                    widget.label.title,
+                                    maxLines: 1,
+                                    style: widget.titleStyle.copyWith(
+                                      fontSize: titleSize,
+                                      color: ink,
+                                    ),
+                                  ),
                                 ),
                                 const SizedBox(height: 4),
-                                Text(
-                                  caption,
-                                  style: Theme.of(context).textTheme.bodyMedium
-                                      ?.copyWith(
-                                        color: ink.withValues(alpha: .88),
-                                        height: 1.25,
-                                      ),
+                                Align(
+                                  alignment: labelAlignment,
+                                  child: Text(
+                                    caption,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: widget.countStyle.copyWith(
+                                      color: ink.withValues(alpha: .88),
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),
@@ -291,35 +357,42 @@ class _FavoritePanelState extends State<_FavoritePanel> {
                 return Stack(
                   fit: StackFit.expand,
                   children: [
-                    PositionedDirectional(
-                      end: end,
-                      width: art,
-                      height: art,
-                      top: lerpDouble(h - art - 5, (h - art) * .5, sideBySide),
-                      child: ExcludeSemantics(
-                        child: right
-                            ? _CoverFan(widget.covers, t)
-                            : Transform.rotate(
-                                angle: .28 - .13 * t,
-                                child: Transform.scale(
-                                  scale: 1 + .06 * t,
-                                  child: const CustomPaint(painter: _Hearts()),
+                    if (art > 0)
+                      PositionedDirectional(
+                        end: end,
+                        width: art,
+                        height: art,
+                        top: lerpDouble(h - art - 5, (h - art) * .5, lift),
+                        child: ExcludeSemantics(
+                          child: right
+                              ? _CoverFan(widget.covers, t)
+                              : Transform.rotate(
+                                  angle: .28 - .13 * t,
+                                  child: Transform.scale(
+                                    scale: 1 + .06 * t,
+                                    child: const CustomPaint(
+                                      painter: _Hearts(),
+                                    ),
+                                  ),
                                 ),
-                              ),
+                        ),
                       ),
-                    ),
                     label!,
-                    if (!selection && (active ? w >= inset + 141 : !tiny))
+                    if (!selection && (sideBySide > 0 || widget.progress > 0))
                       PositionedDirectional(
                         start: inset,
                         end: 8,
                         bottom: bottom - 5 * (1 - widget.progress),
-                        child: _PanelActions(
-                          hover: t,
-                          maxWidth: maxButtons,
-                          compact: wide < 355,
-                          tone: tone,
-                          panel: widget,
+                        child: Transform.scale(
+                          scale: math.max(sideBySide, widget.progress),
+                          alignment: AlignmentDirectional.centerStart,
+                          child: _PanelActions(
+                            hover: t,
+                            maxWidth: maxButtons,
+                            compact: wide < 355,
+                            tone: tone,
+                            panel: widget,
+                          ),
                         ),
                       ),
                   ],
@@ -372,7 +445,7 @@ class _PanelActions extends StatelessWidget {
                     child: PrintedPlayback(
                       tone: tone,
                       tracks: panel.tracks,
-                      origin: panel.title,
+                      origin: panel.label.title,
                       source: panel.albums
                           ? LibrarySources.savedAlbums
                           : LibrarySources.liked,

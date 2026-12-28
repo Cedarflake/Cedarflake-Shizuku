@@ -8,18 +8,26 @@ import '../motion/browse_motion.dart';
 import '../motion/collection_grid_motion.dart';
 import 'collection_artwork.dart';
 
-/// The caption leaves space for either two lines or a row of folder actions.
+enum CollectionGridStyle {
+  album(96),
+  savedAlbum(144),
+  folder(168);
+
+  const CollectionGridStyle(this.minimumWidth);
+  final double minimumWidth;
+}
+
 class CollectionGrid extends StatelessWidget {
   const CollectionGrid({
     required this.itemCount,
     required this.itemBuilder,
-    this.withActions = false,
+    this.style = CollectionGridStyle.album,
     this.preferredSide,
     super.key,
   });
   final int itemCount;
   final IndexedWidgetBuilder itemBuilder;
-  final bool withActions;
+  final CollectionGridStyle style;
   final double? preferredSide;
 
   @override
@@ -29,7 +37,7 @@ class CollectionGrid extends StatelessWidget {
     double line(TextStyle style) =>
         (scale.scale(style.fontSize!) * (style.height ?? 1.3)).ceilToDouble();
     final title = line(styles.titleSmall!);
-    final labels = withActions
+    final labels = style == CollectionGridStyle.folder
         ? title.clamp(ActionMenuButton.extent, double.infinity)
         : (title + line(styles.bodySmall!) + 12).clamp(
             ActionMenuButton.extent,
@@ -47,11 +55,8 @@ class CollectionGrid extends StatelessWidget {
           200.0,
         );
         final available = box.crossAxisExtent + gap;
-        // Keep space for the name beside both source actions.
-        const minWidth = 168.0;
-        final limit = withActions
-            ? (available ~/ (minWidth + gap)).clamp(1, 1000)
-            : 1000;
+        // Leave room for a name alongside the folder actions or album heart.
+        final limit = (available ~/ (style.minimumWidth + gap)).clamp(1, 1000);
         final columns = preferredSide != null
             ? (available / (preferredSide! + gap)).round().clamp(1, limit)
             : (available / (maxSide + gap)).ceil().clamp(1, limit);
@@ -59,8 +64,10 @@ class CollectionGrid extends StatelessWidget {
           width: box.crossAxisExtent,
           columns: columns,
           gap: gap,
-          minimumWidth: withActions ? minWidth : 96,
-          heightForWidth: (side) => side + labels,
+          minimumWidth: style.minimumWidth,
+          heightForWidth: (side) => style == CollectionGridStyle.savedAlbum
+              ? side.clamp(0.0, maxSide) + labels
+              : side + labels,
           tiles: tiles,
         );
       },
@@ -195,10 +202,14 @@ class _CollectionTileState extends State<CollectionTile> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              withHint(
-                unavailable ? Opacity(opacity: .5, child: artwork) : artwork,
-              ),
-              if (trailing == null) const SizedBox(height: 8),
+              if (trailing != null && subtitle != null)
+                Flexible(child: Center(child: withHint(artwork)))
+              else
+                withHint(
+                  unavailable ? Opacity(opacity: .5, child: artwork) : artwork,
+                ),
+              if (trailing == null || subtitle != null)
+                const SizedBox(height: 8),
               if (trailing case final actions?)
                 Row(
                   children: [

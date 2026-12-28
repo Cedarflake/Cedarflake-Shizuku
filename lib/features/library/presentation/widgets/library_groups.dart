@@ -30,7 +30,7 @@ class GroupSliver extends StatelessWidget {
     final kind = groups.first.key.section;
     if (kind == LibrarySection.folders) {
       return CollectionGrid(
-        withActions: true,
+        style: CollectionGridStyle.folder,
         itemCount: groups.length,
         itemBuilder: (context, index) {
           final group = groups[index];
@@ -53,6 +53,9 @@ class GroupSliver extends StatelessWidget {
       final skip = skipAlbum;
       return CollectionGrid(
         preferredSide: skip == null ? null : 174,
+        style: albumAction == null
+            ? CollectionGridStyle.album
+            : CollectionGridStyle.savedAlbum,
         itemCount: groups.length - (skip == null ? 0 : 1),
         itemBuilder: (context, index) {
           final group =

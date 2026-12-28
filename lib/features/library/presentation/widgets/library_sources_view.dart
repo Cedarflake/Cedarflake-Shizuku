@@ -51,7 +51,7 @@ class LibrarySourcesView extends StatelessWidget {
       key: const PageStorageKey('library-folders'),
       slivers: [
         CollectionGrid(
-          withActions: true,
+          style: CollectionGridStyle.folder,
           itemCount: groups.length,
           itemBuilder: (context, index) {
             final group = groups[index];

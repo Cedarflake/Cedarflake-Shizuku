@@ -1228,7 +1228,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String listenedTo(String time) {
-    return 'Stopped at $time';
+    return '$time elapsed';
   }
 
   @override
