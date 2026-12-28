@@ -338,10 +338,13 @@ class _MiniControlsState extends State<_MiniControls>
         focusNode: _volumeButton,
         tooltip: _adjusting ? strings.r7ShowTransport : strings.r7ShowVolume,
         isSelected: _adjusting,
-        icon: Icon(
-          widget.session.playback.snapshot.volume == 0
-              ? Symbols.volume_off_rounded
-              : Symbols.volume_up_rounded,
+        icon: ListenableBuilder(
+          listenable: widget.session.playback.volumeControls,
+          builder: (context, _) => Icon(
+            widget.session.playback.snapshot.volume == 0
+                ? Symbols.volume_off_rounded
+                : Symbols.volume_up_rounded,
+          ),
         ),
         iconSize: 24,
         onPressed: _dragging ? null : _toggleVolume,

@@ -50,10 +50,13 @@ class LibrarySession {
   final _history = ListeningHistory();
 
   Future<void> retire() async {
-    // Both writers need the live catalog until their final writes finish.
-    await recovery.close();
-    await _history.close();
-    await session.retire();
+    // Capture the last accepted edit and stop accepting commands in one turn.
+    // Both writers still need the catalog until their final writes finish.
+    await Future.wait<void>([
+      recovery.close(),
+      _history.close(),
+      session.retire(),
+    ]);
     await library.retire();
   }
 

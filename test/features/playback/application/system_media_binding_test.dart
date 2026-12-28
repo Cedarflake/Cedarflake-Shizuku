@@ -196,6 +196,111 @@ void main() {
     expect(calls.where((c) => c.method == 'disable'), hasLength(1));
   });
 
+  for (final playAgain in [false, true]) {
+    test(
+      'system pause while opening waits for an explicit play (resume: $playAgain)',
+      () async {
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        final listeningStarted = Completer<MockStreamHandlerEventSink>();
+        messenger.setMockMethodCallHandler(channel, (_) async => null);
+        messenger.setMockStreamHandler(
+          commands,
+          MockStreamHandler.inline(
+            onListen: (_, sink) => listeningStarted.complete(sink),
+          ),
+        );
+        final started = Completer<void>();
+        final release = Completer<void>();
+        final backend = FakePlaybackBackend()
+          ..onOpen = () {
+            started.complete();
+            return release.future;
+          };
+        final playback = PlaybackController(() async => backend);
+        final session = PlaybackSession(playback);
+        final listening = ListeningController(playback, _Reader(), _Offsets());
+        final binding = SystemMediaBinding(
+          session,
+          listening,
+          DesktopSystemMedia(hotRestartCleanup: false),
+        );
+        try {
+          final opening = session.playTrack(
+            const PlaybackTrack(id: 2, path: 'b', title: 'B'),
+          );
+          await started.future;
+          final events = await listeningStarted.future;
+          events.success({'type': 'pause'});
+          events.success({'type': 'pause'});
+          if (playAgain) events.success({'type': 'play'});
+          await Future<void>.delayed(Duration.zero);
+          release.complete();
+          await opening;
+          expect(backend.playing, playAgain ? [true] : isEmpty);
+          expect(
+            playback.snapshot.phase,
+            playAgain ? PlaybackPhase.playing : PlaybackPhase.paused,
+          );
+          if (!playAgain) {
+            await session.togglePlaying();
+            expect(backend.playing, [true]);
+          }
+        } finally {
+          if (!release.isCompleted) release.complete();
+          await binding.retire();
+          await listening.retire();
+          listening.dispose();
+          await session.retire();
+          session.dispose();
+          playback.dispose();
+          messenger.setMockMethodCallHandler(channel, null);
+          messenger.setMockStreamHandler(commands, null);
+        }
+      },
+    );
+  }
+
+  test(
+    'an unsupported platform does not repeatedly enable system controls',
+    () async {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final methods = <String>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        methods.add(call.method);
+        throw MissingPluginException();
+      });
+      final playback = PlaybackController(() async => FakePlaybackBackend());
+      final session = PlaybackSession(playback);
+      final listening = ListeningController(playback, _Reader(), _Offsets());
+      final binding = SystemMediaBinding(
+        session,
+        listening,
+        DesktopSystemMedia(hotRestartCleanup: false),
+      );
+      try {
+        await session.playTrack(
+          const PlaybackTrack(id: 2, path: 'b', title: 'B'),
+        );
+        await Future<void>.delayed(Duration.zero);
+        await session.playTrack(
+          const PlaybackTrack(id: 3, path: 'c', title: 'C'),
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(methods, ['enable']);
+      } finally {
+        await binding.retire();
+        await listening.retire();
+        listening.dispose();
+        await session.retire();
+        session.dispose();
+        playback.dispose();
+        messenger.setMockMethodCallHandler(channel, null);
+      }
+    },
+  );
+
   test(
     'a paused session recovers from a transient shell failure and can exit',
     () async {

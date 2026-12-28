@@ -37,6 +37,14 @@ The Linux MPRIS and macOS MediaPlayer implementations come from the same
 published archive. The hook pins the Linux shared library and the
 Darwin framework. Native distribution obligations apply to each build.
 
+`PlayerConfiguration.observeAudioDevices` defaults to true. The Windows playback
+client opts out of the redundant `audio-device-list` subscription. Enumeration can
+block the first mpv property writes, and the app already observes Windows endpoints
+through its own native channel. The selected output and output lifecycle are still
+observed. The initialization test in `test/player_disposal_test.dart` compares
+the two observation sets. Recheck this opt-out when upstream allows lazy device
+discovery or starts enumeration independently of property observation.
+
 Export the existing media-session channel and its metadata and playback snapshots.
 Allow callers to opt into platform errors so the application can recover a lost publication.
 The default behavior for upstream Player calls is preserved. Shizuku owns a single channel
@@ -48,6 +56,10 @@ keep timeline updates on the platform thread and skip six unchanged control
 writes on playback updates. Enable, configuration and metadata updates still
 publish all controls. A failed publication forces the next update to resend
 them. The desktop integration test checks the control count across a seek.
+The Windows channel also releases ownership if the initial SMTC acquisition
+fails. Missing media components use the unsupported-platform response. Other
+creation errors reach the application's existing retry path, including during
+paused restoration.
 Retire this patch when upstream handles timeline updates and retries equivalently.
 
 ## Seekable IMA ADPCM WAV

@@ -1,6 +1,7 @@
 import 'package:cedarflake_shizuku/app/presentation/shizuku_app.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
 import 'package:cedarflake_shizuku/features/playback/application/ports/playback_backend.dart';
+import 'package:cedarflake_shizuku/features/playback/domain/playback_queue.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -185,6 +186,106 @@ void main() {
     expect(playback.snapshot.phase, PlaybackPhase.playing);
     expect(playback.snapshot.track?.id, 1);
     expect(attempts, 3);
+  });
+
+  for (final problem in QueueFailure.values) {
+    testWidgets(
+      'output retry after ${problem.name} keeps the audible song and position',
+      (tester) async {
+        final outputs = <FakePlaybackBackend>[];
+        final player = await pumpPlayer(
+          tester,
+          null,
+          trackCount: 2,
+          factory: () async {
+            final backend = FakePlaybackBackend();
+            outputs.add(backend);
+            return backend;
+          },
+        );
+        await tester.tap(find.byKey(const ValueKey('track-0')));
+        await finishPlayback(tester, player);
+        final session = tester
+            .widget<ShizukuApp>(find.byType(ShizukuApp))
+            .session!;
+        final original = session.snapshot.currentId;
+        final other = session.snapshot.entries.last.track;
+        const position = Duration(seconds: 27);
+        outputs.single.events.add(const PlaybackUpdate(position: position));
+        var attempts = 0;
+        if (problem == QueueFailure.limit) {
+          session.enqueue(
+            List.filled(QueueSnapshot.maxEntries, other),
+            next: false,
+          );
+        } else {
+          await session.playCollection(() async {
+            if (++attempts == 1) throw StateError('Unavailable');
+            return [other];
+          }, selected: other);
+        }
+        expect(session.snapshot.failure, problem);
+        final order = session.snapshot.entries;
+        await finishTransitions(tester);
+        if (problem == QueueFailure.load) {
+          await tester.pump(const Duration(seconds: 6));
+          await finishTransitions(tester);
+        }
+        outputs.single.events.add(
+          const PlaybackUpdate(failure: PlaybackFailure.output),
+        );
+        await finishTransitions(tester);
+        final button = find.byKey(const ValueKey('play-pause'));
+        final strings = AppLocalizations.of(tester.element(button));
+        final notices = find.text(strings.audioOutputFailed).evaluate().length;
+        await tester.tap(button);
+        await finishPlayback(tester, player);
+        expect(notices, 1);
+        expect(session.snapshot.entries, same(order));
+        expect(session.snapshot.currentId, original);
+        expect(player.snapshot.position, position);
+        expect(player.snapshot.phase, PlaybackPhase.playing);
+        expect(outputs.last.opened.single, outputs.first.opened.single);
+        expect(attempts, problem == QueueFailure.limit ? 0 : 1);
+      },
+    );
+  }
+
+  testWidgets('a later collection failure still offers its own retry', (
+    tester,
+  ) async {
+    late FakePlaybackBackend backend;
+    final player = await pumpPlayer(
+      tester,
+      null,
+      trackCount: 2,
+      factory: () async => backend = FakePlaybackBackend(),
+    );
+    await tester.tap(find.byKey(const ValueKey('track-0')));
+    await finishPlayback(tester, player);
+    final session = tester.widget<ShizukuApp>(find.byType(ShizukuApp)).session!;
+    final other = session.snapshot.entries.last.track;
+    backend.events.add(const PlaybackUpdate(failure: PlaybackFailure.output));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await finishTransitions(tester);
+    final strings = AppLocalizations.of(
+      tester.element(find.byKey(const ValueKey('play-pause'))),
+    );
+    expect(find.text(strings.audioOutputFailed), findsOneWidget);
+
+    var attempts = 0;
+    await session.playCollection(() async {
+      if (++attempts == 1) throw StateError('Unavailable');
+      return [other];
+    }, selected: other);
+    await tester.pumpAndSettle();
+    expect(find.text(strings.queueUnavailable), findsOneWidget);
+    await tester.tap(
+      find.widgetWithText(SnackBarAction, strings.retry).hitTestable(),
+    );
+    await finishPlayback(tester, player);
+    expect(attempts, 2);
+    expect(player.snapshot.track, other);
   });
 
   testWidgets('a repeated collection error keeps retry reachable', (

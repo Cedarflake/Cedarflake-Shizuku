@@ -175,7 +175,8 @@ mixin _InitModule on _PlayerBase, _DispatchModule, _TeardownModule {
     // `audio-device-list`).
     final extras = <(String, int)>[
       ('playlist', MpvFormat.mpvFormatNode),
-      ('audio-device-list', MpvFormat.mpvFormatNode),
+      if (configuration.observeAudioDevices)
+        ('audio-device-list', MpvFormat.mpvFormatNode),
       ('audio-device', MpvFormat.mpvFormatString),
       ('metadata', MpvFormat.mpvFormatNode),
       ('demuxer-cache-state', MpvFormat.mpvFormatNode),

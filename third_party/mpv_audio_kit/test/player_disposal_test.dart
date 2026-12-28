@@ -16,6 +16,39 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test(
+    'device list opt-out keeps output selection and failure reporting',
+    () async {
+      Future<Set<String>> properties(PlayerConfiguration config) async {
+        final session = _Session();
+        final player = Player.testSession(
+          session: session,
+          configuration: config,
+        );
+        try {
+          await player.initialized;
+          return session.observed;
+        } finally {
+          await player.dispose();
+        }
+      }
+
+      final defaults = await properties(const PlayerConfiguration());
+      expect(
+        defaults,
+        containsAll([
+          'audio-device-list',
+          'audio-device',
+          'audio-output-state',
+        ]),
+      );
+      final separate = await properties(
+        const PlayerConfiguration(observeAudioDevices: false),
+      );
+      expect(separate, defaults.difference({'audio-device-list'}));
+    },
+  );
+
+  test(
     'concurrent disposal joins native destruction and succeeds once',
     () async {
       final session = _Session()..destroyGate = Completer<void>();
@@ -173,6 +206,7 @@ void main() {
 }
 
 final class _Session implements MpvSession {
+  late final Set<String> observed;
   Completer<void>? startGate;
   Completer<void>? destroyGate;
   final destroyEntered = Completer<void>();
@@ -196,6 +230,7 @@ final class _Session implements MpvSession {
     CoreRecipe recipe,
     void Function(MpvIsolateEvent event) onEvent,
   ) async {
+    observed = {for (final spec in recipe.observes) spec.name};
     final gate = startGate;
     if (gate != null) await gate.future;
     final error = startError;

@@ -33,38 +33,35 @@ class _PlaybackVolumeControlState extends State<PlaybackVolumeControl> {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.controller.controls,
-    builder: (context, _) {
-      if (!widget.compact) return _VolumeSlider(controller: widget.controller);
-      return MenuAnchor(
-        childFocusNode: _buttonFocus,
-        style: const MenuStyle(
-          alignment: AlignmentDirectional.topEnd,
-          mouseCursor: WidgetStatePropertyAll(SystemMouseCursors.basic),
-          padding: WidgetStatePropertyAll(
-            EdgeInsets.symmetric(
-              horizontal: _horizontalPadding,
-              vertical: _verticalPadding,
-            ),
+  Widget build(BuildContext context) {
+    if (!widget.compact) return _VolumeSlider(controller: widget.controller);
+    return MenuAnchor(
+      childFocusNode: _buttonFocus,
+      style: const MenuStyle(
+        alignment: AlignmentDirectional.topEnd,
+        mouseCursor: WidgetStatePropertyAll(SystemMouseCursors.basic),
+        padding: WidgetStatePropertyAll(
+          EdgeInsets.symmetric(
+            horizontal: _horizontalPadding,
+            vertical: _verticalPadding,
           ),
         ),
-        alignmentOffset: const Offset(
-          -_panelWidth,
-          -(_controlHeight + _verticalPadding * 2 + _anchorGap),
+      ),
+      alignmentOffset: const Offset(
+        -_panelWidth,
+        -(_controlHeight + _verticalPadding * 2 + _anchorGap),
+      ),
+      menuChildren: [
+        SizedBox(
+          key: const ValueKey('volume-popover'),
+          width: _panelWidth - _horizontalPadding * 2,
+          height: _controlHeight,
+          child: _VolumeSlider(controller: widget.controller, showValue: true),
         ),
-        menuChildren: [
-          SizedBox(
-            key: const ValueKey('volume-popover'),
-            width: _panelWidth - _horizontalPadding * 2,
-            height: _controlHeight,
-            child: _VolumeSlider(
-              controller: widget.controller,
-              showValue: true,
-            ),
-          ),
-        ],
-        builder: (context, menu, child) => IconButton(
+      ],
+      builder: (context, menu, child) => ListenableBuilder(
+        listenable: widget.controller.volumeControls,
+        builder: (context, _) => IconButton(
           key: const ValueKey('volume-settings'),
           focusNode: _buttonFocus,
           tooltip: AppLocalizations.of(context).volume,
@@ -77,9 +74,9 @@ class _PlaybackVolumeControlState extends State<PlaybackVolumeControl> {
                 : Symbols.volume_up_rounded,
           ),
         ),
-      );
-    },
-  );
+      ),
+    );
+  }
 }
 
 class _VolumeSlider extends StatelessWidget {
@@ -89,7 +86,7 @@ class _VolumeSlider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: controller.controls,
+    listenable: controller.volumeControls,
     builder: (context, _) {
       final value = controller.snapshot.volume;
       return Row(

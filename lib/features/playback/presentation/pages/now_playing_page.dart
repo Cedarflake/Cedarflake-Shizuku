@@ -276,7 +276,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
 
       Widget lyrics({double? lineAnchorY}) => ListenableBuilder(
         key: _lyricsKey,
-        listenable: controller,
+        listenable: controller.timeline,
         builder: (context, _) {
           final state = controller.snapshot;
           return PlaybackLyrics(

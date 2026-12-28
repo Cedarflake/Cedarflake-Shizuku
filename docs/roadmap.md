@@ -4,6 +4,13 @@ Status: canonical delivery plan
 
 ## Execution state
 
+Feature development is frozen at [Alpha 4](../pubspec.yaml) while the
+[playback stability work](plans/playback-stability.md) runs under R9. Preserve the
+existing interaction, media, settings and catalog contracts. Limit changes to
+behavior-preserving refactoring, regression coverage and verified defect repairs.
+Review the results before lifting the freeze. A passing check does not start
+another feature or release.
+
 The regular-player interaction baseline is accepted. R0 engineering foundation, R1 library
 foundation and R2 basic playback are complete. Their [R0](acceptance/r0-foundation.md),
 [R1](acceptance/r1-library-foundation.md) and [R2](acceptance/r2-basic-playback.md)

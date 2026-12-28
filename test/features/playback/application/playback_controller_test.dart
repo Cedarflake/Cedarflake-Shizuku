@@ -356,6 +356,111 @@ void main() {
     controller.dispose();
   });
 
+  test(
+    'a paused seek reports its position before the next volume write',
+    () async {
+      final backend = FakePlaybackBackend();
+      final controller = PlaybackController(() async => backend);
+      final seeking = Completer<void>();
+      final gate = Completer<void>();
+      addTearDown(() async {
+        if (!gate.isCompleted) gate.complete();
+        await controller.retire();
+        controller.dispose();
+      });
+      await controller.playTrack(track(1));
+      await controller.togglePlaying();
+      const point = Duration(seconds: 27);
+      Duration? reported;
+      controller.addListener(() {
+        final state = controller.snapshot;
+        if (state.pendingSeek == null) reported = state.position;
+      });
+      backend.onSeek = () {
+        seeking.complete();
+        return gate.future;
+      };
+      final seek = controller.seek(point);
+      await seeking.future;
+      Duration? atVolume;
+      backend.onVolume = () async {
+        atVolume = reported;
+      };
+      final volume = controller.setVolume(.4);
+      gate.complete();
+      await Future.wait([seek, volume]);
+      expect(atVolume, point);
+      expect(controller.snapshot.playWhenReady, isFalse);
+    },
+  );
+
+  test(
+    'a volume drag yields to the latest seek before the next write',
+    () async {
+      final backend = FakePlaybackBackend();
+      final controller = PlaybackController(() async => backend);
+      final writing = Completer<void>();
+      final gate = Completer<void>();
+      addTearDown(() async {
+        if (!gate.isCompleted) gate.complete();
+        await controller.retire();
+        controller.dispose();
+      });
+      await controller.playTrack(track(1));
+      final order = <String>[];
+      backend.onVolume = () async {
+        order.add('volume');
+        if (!writing.isCompleted) {
+          writing.complete();
+          await gate.future;
+        }
+      };
+      backend.onSeek = () async => order.add('seek');
+      final first = controller.setVolume(.4);
+      await writing.future;
+      final old = controller.seek(const Duration(seconds: 10));
+      const latest = Duration(milliseconds: 1750);
+      final seek = controller.seek(latest);
+      final last = controller.setVolume(.6);
+      gate.complete();
+      await Future.wait([first, old, seek, last]);
+      expect(order, ['volume', 'seek', 'volume']);
+      expect(backend.seeks, [latest]);
+      expect(backend.volumes.last, .6);
+      expect(controller.snapshot.position, latest);
+    },
+  );
+
+  test('a pending pause takes precedence over the next volume write', () async {
+    final backend = FakePlaybackBackend();
+    final controller = PlaybackController(() async => backend);
+    final writing = Completer<void>();
+    final gate = Completer<void>();
+    addTearDown(() async {
+      if (!gate.isCompleted) gate.complete();
+      await controller.retire();
+      controller.dispose();
+    });
+    await controller.playTrack(track(1));
+    final playingAtWrite = <bool>[];
+    backend.onVolume = () async {
+      playingAtWrite.add(backend.playing.last);
+      if (!writing.isCompleted) {
+        writing.complete();
+        await gate.future;
+      }
+    };
+    final first = controller.setVolume(.4);
+    await writing.future;
+    final pause = controller.togglePlaying();
+    final last = controller.setVolume(.8);
+    gate.complete();
+    await Future.wait([first, pause, last]);
+    expect(playingAtWrite, [true, false]);
+    expect(controller.snapshot.phase, PlaybackPhase.paused);
+    expect(backend.volumes.last, .8);
+  });
+
   test('mute and slider zero restore the last nonzero volume', () async {
     final backend = FakePlaybackBackend();
     final controller = PlaybackController(
@@ -368,6 +473,14 @@ void main() {
     });
     await controller.playTrack(track(1));
 
+    var controls = 0;
+    var timeline = 0;
+    final levels = <double>[];
+    controller.controls.addListener(() => controls++);
+    controller.timeline.addListener(() => timeline++);
+    controller.volumeControls.addListener(
+      () => levels.add(controller.snapshot.volume),
+    );
     await controller.toggleMute();
     expect(controller.snapshot.volume, 0);
     expect(controller.snapshot.phase, PlaybackPhase.playing);
@@ -381,6 +494,16 @@ void main() {
     expect(controller.snapshot.volume, 0.2);
     expect(backend.volumes, [0.35, 0, 0.35, 0.2, 0, 0.2]);
     expect(backend.playing, [true]);
+    expect(levels, [0, 0.35, 0.2, 0, 0.2]);
+    expect(controls, 0);
+    expect(timeline, 0);
+    backend.events.add(const PlaybackUpdate(position: Duration(seconds: 1)));
+    expect(timeline, 1);
+    expect(controls, 0);
+    expect(levels, hasLength(5));
+    await controller.togglePlaying();
+    expect(controls, greaterThan(0));
+    expect(timeline, greaterThan(1));
   });
 
   test(
@@ -490,6 +613,37 @@ void main() {
     },
   );
 
+  test(
+    'resume applies a mute requested during a paused seek before play',
+    () async {
+      final backend = FakePlaybackBackend();
+      final controller = PlaybackController(() async => backend);
+      final seekStarted = Completer<void>();
+      final seekGate = Completer<void>();
+      addTearDown(() async {
+        if (!seekGate.isCompleted) seekGate.complete();
+        await controller.retire();
+        controller.dispose();
+      });
+      await controller.playTrack(track(1));
+      await controller.togglePlaying();
+      backend.onSeek = () {
+        seekStarted.complete();
+        return seekGate.future;
+      };
+      final atPlay = <double>[];
+      backend.onPlaying = () async => atPlay.add(backend.volumes.last);
+      final seek = controller.seek(const Duration(seconds: 4));
+      await seekStarted.future;
+      final mute = controller.toggleMute();
+      final play = controller.togglePlaying();
+      seekGate.complete();
+      await Future.wait([seek, mute, play]);
+      expect(atPlay, [0.0]);
+      expect(controller.snapshot.phase, PlaybackPhase.playing);
+    },
+  );
+
   test('pause during replay seek cancels the pending play intent', () async {
     final backend = FakePlaybackBackend();
     final controller = PlaybackController(() async => backend);
@@ -543,6 +697,37 @@ void main() {
     expect(controller.snapshot.phase, PlaybackPhase.closing);
     controller.dispose();
   });
+
+  test(
+    'a closing listener joins the same retirement and backend close',
+    () async {
+      final backend = FakePlaybackBackend();
+      final controller = PlaybackController(() async => backend);
+      addTearDown(controller.dispose);
+      await controller.playTrack(track(1));
+      var joined = false;
+      late Future<void> second;
+      controller.addListener(() {
+        if (joined || controller.snapshot.phase != PlaybackPhase.closing) {
+          return;
+        }
+        joined = true;
+        second = controller.retire();
+      });
+      final gate = Completer<void>();
+      final started = Completer<void>();
+      backend.onClose = () {
+        if (!started.isCompleted) started.complete();
+        return gate.future;
+      };
+      final first = controller.retire();
+      await started.future;
+      gate.complete();
+      await Future.wait([first, second]);
+      expect(backend.closeCalls, 1);
+      expect(second, same(first));
+    },
+  );
 
   test('device cancellation failure still retires the player once', () async {
     final devices = _FailingDevices();

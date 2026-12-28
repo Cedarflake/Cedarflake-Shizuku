@@ -4,6 +4,7 @@ import 'package:cedarflake_shizuku/features/playback/application/audio/playback_
 import 'package:cedarflake_shizuku/features/playback/application/ports/playback_backend.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_session.dart';
+import 'package:cedarflake_shizuku/features/playback/domain/playback_queue.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -108,6 +109,35 @@ void main() {
         expect(outputs.last.mixing, isFalse);
         expect(outputs.last.seeks, [position]);
         expect(outputs.last.playing, isEmpty);
+        expect(player.snapshot.completedSeeks, 1);
+      },
+    );
+
+    test(
+      'a paused seek lets a new mixing choice apply before resume',
+      () async {
+        await session.playCollection(() async => [a, c], selected: a);
+        await session.togglePlaying();
+        final native = outputs.single;
+        final seeking = Completer<void>();
+        final gate = Completer<void>();
+        native.onSeek = () {
+          seeking.complete();
+          return gate.future;
+        };
+        const target = Duration(seconds: 35);
+        final seek = player.seek(target);
+        await seeking.future;
+        player.audio.setCrossfade(enabled: true);
+        final play = session.togglePlaying();
+        gate.complete();
+        await Future.wait([seek, play]);
+        expect(native.playing, [true, false]);
+        expect(native.closed, isTrue);
+        expect(outputs, hasLength(2));
+        expect(outputs.last.mixing, isTrue);
+        expect(outputs.last.seeks, [target]);
+        expect(outputs.last.playing, [true]);
         expect(player.snapshot.completedSeeks, 1);
       },
     );
@@ -254,15 +284,23 @@ void main() {
     },
   );
 
-  for (final keepMixing in [true, false]) {
+  for (final mode in [
+    'mixing',
+    'disabled before reroute',
+    'disabled during setup',
+  ]) {
     test(
-      'rerouting keeps the latest manual destination with crossfade ${keepMixing ? 'on' : 'off'}',
+      'rerouting keeps the latest manual destination with crossfade $mode',
       () async {
         const c = PlaybackTrack(path: 'other.wav', title: 'C');
         const one = (id: 'one', name: 'First', isBluetoothHeadset: false);
         const two = (id: 'two', name: 'Second', isBluetoothHeadset: false);
         final source = FakeOutputDevices();
-        final devices = [FakeMixedBackend(), FakeMixedBackend()];
+        final devices = [
+          FakeMixedBackend(),
+          FakeMixedBackend(),
+          if (mode == 'disabled during setup') FakeMixedBackend(),
+        ];
         var opened = 0;
         final player = PlaybackController(
           () async => devices[opened++],
@@ -285,10 +323,20 @@ void main() {
         devices.first.events.add(
           const PlaybackUpdate(failure: PlaybackFailure.output),
         );
-        if (!keepMixing) player.audio.setCrossfade(enabled: false);
+        if (mode == 'disabled before reroute') {
+          player.audio.setCrossfade(enabled: false);
+        }
+        if (mode == 'disabled during setup') {
+          devices[1].onVolume = () async =>
+              player.audio.setCrossfade(enabled: false);
+        }
         source.events.add((defaultId: two.id, devices: [two]));
         await player.setVolume(.6);
-        if (keepMixing) {
+        if (mode == 'disabled during setup') {
+          expect(devices[1].opened, isEmpty);
+          expect(devices[1].closeCalls, 1);
+        }
+        if (mode == 'mixing') {
           expect(devices.last.seeks, [const Duration(seconds: 10)]);
           expect(devices.last.pending?.track, c);
           devices.last.advance();
@@ -321,6 +369,48 @@ void main() {
       session.dispose();
       player.dispose();
     });
+
+    test(
+      'a queued duplicate consumes its priority and visit only at the pivot',
+      () async {
+        await session.playCollection(() async => [a, b, c], selected: a);
+        final original = session.snapshot.entries;
+        session.playNext(b);
+        final inserted = session.snapshot.entries[1];
+        session.toggleShuffle();
+        session.toggleShuffle();
+        expect(session.snapshot.entries, [
+          original.first,
+          inserted,
+          ...original.skip(1),
+        ]);
+
+        await session.next();
+        expect(output.pending?.entryId, inserted.id);
+        final before = session.checkpoint()!.cursor;
+        expect(before.active?.id, original.first.id);
+        expect(before.priority, [inserted.id]);
+        expect(before.history, isEmpty);
+
+        output.advance();
+        final after = session.checkpoint()!.cursor;
+        expect(after.active?.id, inserted.id);
+        expect(after.priority, isEmpty);
+        expect(after.history, [original.first.id]);
+        expect(output.pending?.entryId, original[1].id);
+        output.advance();
+        expect(session.snapshot.currentId, original[1].id);
+        await session.previous();
+        expect(output.pending?.entryId, inserted.id);
+        expect(session.checkpoint()!.cursor.history, [
+          original.first.id,
+          inserted.id,
+        ]);
+        output.advance();
+        expect(session.snapshot.currentId, inserted.id);
+        expect(session.checkpoint()!.cursor.history, [original.first.id]);
+      },
+    );
 
     test('an interrupted Previous keeps the actual visit history', () async {
       await session.playCollection(() async => [a, b, c], selected: a);
@@ -368,6 +458,84 @@ void main() {
         output.advance();
         session.clear();
         expect(session.checkpoint()!.cursor.active?.track, b);
+      },
+    );
+
+    for (final seek in [true, false]) {
+      test(
+        'cancelling replacement by ${seek ? 'seeking' : 'removing'} saves the remaining order',
+        () async {
+          await session.playTrack(a);
+          const source = QueueSource('new');
+          await session.playCollection(
+            () async => [b, c],
+            selected: c,
+            source: source,
+            origin: 'New',
+          );
+          final stale = output.pending!;
+          expect(session.checkpoint(), isNull);
+          if (seek) {
+            await player.seek(const Duration(seconds: 48));
+            session.playNext(a);
+          } else {
+            session.remove(stale.entryId);
+          }
+          output.events.add(PlaybackUpdate(advanced: stale));
+          await session.togglePlaying();
+          expect(session.checkpoint(), isNotNull);
+          final saved = session.checkpoint()!;
+          expect(saved.cursor.active?.track, a);
+          expect(saved.cursor.position.inSeconds, seek ? 48 : 0);
+          expect(saved.cursor.source, source);
+          expect(saved.cursor.origin, 'New');
+          expect(saved.cursor.detachedNext, 0);
+          expect(
+            saved.order.entries.map((e) => e.track),
+            seek ? [a, b, c] : [b],
+          );
+          expect(
+            saved.order.entries.map((e) => e.id),
+            isNot(contains(saved.cursor.active!.id)),
+          );
+          expect(output.pending?.entryId, saved.order.entries.first.id);
+        },
+      );
+    }
+
+    test(
+      'cancelling a replacement cannot persist the outgoing external track',
+      () async {
+        await session.playTrack(c, temporary: true);
+        await session.playCollection(() async => [a, b], selected: b);
+        await player.seek(const Duration(seconds: 27));
+        expect(session.checkpoint(), isNull);
+        output.advance();
+        expect(session.checkpoint()!.cursor.active?.track, a);
+      },
+    );
+
+    test(
+      'clearing after cancelling a replacement keeps the audible origin',
+      () async {
+        await session.playCollection(
+          () async => [a],
+          selected: a,
+          origin: 'First',
+        );
+        await session.playCollection(
+          () async => [b, c],
+          selected: c,
+          origin: 'Second',
+        );
+        await player.seek(const Duration(seconds: 48));
+        expect(session.checkpoint()!.cursor.origin, 'Second');
+        session.clear();
+        final saved = session.checkpoint()!;
+        expect(saved.cursor.origin, 'First');
+        expect(saved.cursor.active?.track, a);
+        expect(saved.cursor.position.inSeconds, 48);
+        expect(saved.order.entries, isEmpty);
       },
     );
 

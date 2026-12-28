@@ -330,7 +330,13 @@ void MediaSessionChannelWin::HandleMethodCall(
         // Set the process AUMID (from app_name) before the SMTC is created
         // inside Enable() → EnsureCreated(); no-op after the first call.
         EnsureProcessIdentity(parsed.app_name);
-        controller.Enable(parsed, std::move(metadata), playback);
+        if (!controller.Enable(parsed, std::move(metadata), playback)) {
+          // Missing host components have the same channel contract as an
+          // unsupported platform. No engine owns an unpublished session.
+          hub.engines().OnEnableFailed(this, owned_before);
+          result->NotImplemented();
+          return;
+        }
       } catch (...) {
         // Dart hears the error below and keeps its state off: an engine
         // that took the session with this enable gives it back, or every

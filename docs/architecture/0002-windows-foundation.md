@@ -113,8 +113,11 @@ Its toolbar API publishes each addition separately and retries registration on e
 change. Explorer can retain just the first visible button. The window runner waits
 for [TaskbarButtonCreated](https://learn.microsoft.com/windows/win32/shell/taskbar-extensions)
 and [registers all four buttons together](https://learn.microsoft.com/windows/win32/api/shobjidl_core/nf-shobjidl_core-itaskbarlist3-thumbbaraddbuttons).
-It updates those same slots until Explorer recreates the taskbar item. Dart owns
-the queue and favorite actions, localized labels and glyphs.
+It updates those slots until Explorer recreates the taskbar item. The runner
+caches the latest valid batch for recreation and sends clicks only for a
+successfully published batch. Dart retains the matching actions across a failed
+submission, retries on refresh and ignores clicks for superseded batches or
+retired sessions. Dart owns the queue and favorite actions, labels and glyphs.
 
 Flutter's `gen-l10n` generates messages and Material UI delegates from the ARB resources.
 The [appearance settings](../product/interaction.md) own the language choice. The controller

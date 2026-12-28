@@ -106,36 +106,40 @@ SmtcController::SmtcController(
     std::function<void(flutter::EncodableValue)> command_sink)
     : command_sink_(std::move(command_sink)) {}
 
-void SmtcController::EnsureCreated() {
-  if (created_) return;
+bool SmtcController::EnsureCreated() {
+  if (created_) return true;
 
-  // Guard the SMTC acquisition: if MediaPlayer / SMTC init throws (missing
-  // Media Foundation, unpackaged-app limits, apartment issues) stay disabled
-  // instead of letting the exception escape the channel handler and crash the
-  // Flutter engine.
+  // Do not retain a partially initialized player across enable attempts.
+  wmp::MediaPlayer player{nullptr};
+  wm::SystemMediaTransportControls smtc{nullptr};
   try {
     // Host MediaPlayer purely to obtain a process-wide SMTC without an HWND.
-    player_ = wmp::MediaPlayer();
+    player = wmp::MediaPlayer();
 #pragma warning(push)
 #pragma warning(disable : 4996)
     // SystemMediaTransportControls() is marked deprecated on some Windows SDKs;
     // the MediaPlayer shim is the supported HWND-less path for a desktop app,
     // so the deprecation is suppressed locally rather than promoted by /WX.
-    smtc_ = player_.SystemMediaTransportControls();
+    smtc = player.SystemMediaTransportControls();
 #pragma warning(pop)
     // Disable the automatic MediaPlayer↔SMTC integration; we drive it manually.
-    player_.CommandManager().IsEnabled(false);
-  } catch (const winrt::hresult_error&) {
-    return;  // created_ stays false → the controller is a safe no-op.
+    const auto manager = player.CommandManager();
+    if (!smtc || !manager) throw winrt::hresult_error(E_UNEXPECTED);
+    manager.IsEnabled(false);
+  } catch (const winrt::hresult_error& error) {
+    if (error.code() == REGDB_E_CLASSNOTREG || error.code() == E_NOINTERFACE) {
+      return false;
+    }
+    // The channel rolls back ownership and reports retryable SMTC errors.
+    throw;
   }
-
-  button_token_ = smtc_.ButtonPressed(
+  button_token_ = smtc.ButtonPressed(
       [this](wm::SystemMediaTransportControls const&,
              wm::SystemMediaTransportControlsButtonPressedEventArgs const& args) {
         OnButton(args.Button());
       });
 
-  position_token_ = smtc_.PlaybackPositionChangeRequested(
+  position_token_ = smtc.PlaybackPositionChangeRequested(
       [this](wm::SystemMediaTransportControls const&,
              wm::PlaybackPositionChangeRequestedEventArgs const& args) {
         command_sink_(flutter::EncodableValue(flutter::EncodableMap{
@@ -145,7 +149,7 @@ void SmtcController::EnsureCreated() {
         }));
       });
 
-  repeat_token_ = smtc_.AutoRepeatModeChangeRequested(
+  repeat_token_ = smtc.AutoRepeatModeChangeRequested(
       [this](wm::SystemMediaTransportControls const&,
              wm::AutoRepeatModeChangeRequestedEventArgs const& args) {
         command_sink_(flutter::EncodableValue(flutter::EncodableMap{
@@ -156,7 +160,7 @@ void SmtcController::EnsureCreated() {
         }));
       });
 
-  shuffle_token_ = smtc_.ShuffleEnabledChangeRequested(
+  shuffle_token_ = smtc.ShuffleEnabledChangeRequested(
       [this](wm::SystemMediaTransportControls const&,
              wm::ShuffleEnabledChangeRequestedEventArgs const& args) {
         command_sink_(flutter::EncodableValue(flutter::EncodableMap{
@@ -166,7 +170,7 @@ void SmtcController::EnsureCreated() {
         }));
       });
 
-  rate_token_ = smtc_.PlaybackRateChangeRequested(
+  rate_token_ = smtc.PlaybackRateChangeRequested(
       [this](wm::SystemMediaTransportControls const&,
              wm::PlaybackRateChangeRequestedEventArgs const& args) {
         command_sink_(flutter::EncodableValue(flutter::EncodableMap{
@@ -177,7 +181,10 @@ void SmtcController::EnsureCreated() {
         }));
       });
 
+  player_ = std::move(player);
+  smtc_ = std::move(smtc);
   created_ = true;
+  return true;
 }
 
 void SmtcController::OnButton(wm::SystemMediaTransportControlsButton button) {
@@ -332,8 +339,9 @@ void SmtcController::PublishPlayback(bool timeline_only) {
   playback_published_ = true;
 }
 
-void SmtcController::Enable(const SmtcConfig& config, SmtcMetadata metadata,
+bool SmtcController::Enable(const SmtcConfig& config, SmtcMetadata metadata,
                             const SmtcPlayback& playback) {
+  if (!EnsureCreated()) return false;
   playback_published_ = false;
   config_ = config;
   // A session that starts has no thumbnail yet: Disable cleared it.
@@ -342,17 +350,13 @@ void SmtcController::Enable(const SmtcConfig& config, SmtcMetadata metadata,
   playback_ = playback;
   ff_ms_ = config.fast_forward_ms;
   rw_ms_ = config.rewind_ms;
-  EnsureCreated();
-  if (!created_) {  // SMTC unavailable — enable is a no-op.
-    ++publish_count_;
-    return;
-  }
   enabled_ = true;
   smtc_.IsEnabled(true);
   ConfigureButtons();
   PublishMetadata();
   PublishPlayback();
   ++publish_count_;
+  return true;
 }
 
 void SmtcController::UpdateConfig(const SmtcConfig& config) {

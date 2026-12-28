@@ -10,6 +10,16 @@ import 'audio/playback_audio.dart';
 import 'audio/playback_volume.dart';
 import 'ports/wave_output.dart';
 
+enum _PlaybackStep {
+  open,
+  switchOutput,
+  configure,
+  volume,
+  seek,
+  transport,
+  settled,
+}
+
 class PlaybackController extends ChangeNotifier {
   PlaybackController(
     this._create, {
@@ -27,7 +37,7 @@ class PlaybackController extends ChangeNotifier {
 
   final PlaybackAudio audio;
   final _route = OutputRecovery();
-  Future<bool>? _replacement;
+  Future<RouteOutcome>? _replacement;
   PlaybackOptions? _appliedOptions;
   bool _parkedAtEnd = false;
   PlaybackSuccessor? _successor;
@@ -100,8 +110,8 @@ class PlaybackController extends ChangeNotifier {
   StreamSubscription<PlaybackDynamics>? _dynamicsSubscription;
   final _dynamics = ValueNotifier<PlaybackDynamics?>(null);
   ValueListenable<PlaybackDynamics?> get dynamics => _dynamics;
-  // Position samples still reach progress, lyrics and tempo without invalidating
-  // transport buttons or other controls that do not display the clock.
+  // Views subscribe to the part they display. Full snapshot observers still
+  // receive every update, including device and command acknowledgments.
   final _controls =
       ValueNotifier<
         ({
@@ -112,10 +122,18 @@ class PlaybackController extends ChangeNotifier {
           bool missingOutput,
           bool playWhenReady,
           bool canSeek,
-          double volume,
         })?
       >(null);
   Listenable get controls => _controls;
+  final _clock = ValueNotifier<(Duration, Duration, Duration?, int, double)?>(
+    null,
+  );
+  late final Listenable timeline = Listenable.merge([_controls, _clock]);
+  late final _volumeControls = ValueNotifier((
+    level: _volume,
+    enabled: !_inactive,
+  ));
+  Listenable get volumeControls => _volumeControls;
 
   // An empty device list alone can also mean automatic routing. Require a
   // confirmed output interruption before asking the listener to connect one.
@@ -233,6 +251,16 @@ class PlaybackController extends ChangeNotifier {
     return _schedule();
   }
 
+  /// Media commands can override autoplay before the paused open completes.
+  Future<void> setPlayOnOpen(bool play) {
+    if (_inactive || _phase != PlaybackPhase.loading || _wantPlaying == play) {
+      return Future.value();
+    }
+    _wantPlaying = play;
+    _notify();
+    return _schedule();
+  }
+
   Future<void> togglePlaying() {
     if (_inactive || !snapshot.canControl) return Future<void>.value();
     if (_deferred) return playTrack(_track!, resume: true);
@@ -317,205 +345,227 @@ class PlaybackController extends ChangeNotifier {
     return completion.future;
   }
 
+  bool _current(int generation) =>
+      !_inactive && generation == _generation && _failure == null;
+
+  // Decide again after each await. In particular, a seek can finish after
+  // a mute, a mode change or a newer seek was requested on the paused output.
+  _PlaybackStep _nextStep({_PlaybackStep? previous}) {
+    if (_loadedGeneration != _generation) return _PlaybackStep.open;
+    // A drag can keep issuing volume updates. A requested stop cannot wait
+    // for the drag to end. Starting audio still waits for the latest settings.
+    if (_appliedPlaying && !_wantPlaying) return _PlaybackStep.transport;
+    // Buffering may look paused. Only a confirmed pause permits replacement.
+    if (_backend case MixedPlaybackBackend output
+        when output.mixing != audio.crossfade.enabled &&
+            !_appliedPlaying &&
+            (!_completed && !_parkedAtEnd || _seek != null) &&
+            _successor?.manual != true &&
+            !output.transitioning) {
+      return _PlaybackStep.switchOutput;
+    }
+    if (_appliedOptions != audio.options) return _PlaybackStep.configure;
+    // Alternate a drag and a queued seek so neither can starve the other.
+    // An explicit mute must still take effect before seeking or resuming.
+    if (previous == _PlaybackStep.volume && _seek != null && _volume > 0) {
+      return _PlaybackStep.seek;
+    }
+    if (_appliedVolume != _volume) return _PlaybackStep.volume;
+    if (_seek != null) return _PlaybackStep.seek;
+    if (_appliedPlaying != _wantPlaying) return _PlaybackStep.transport;
+    return _PlaybackStep.settled;
+  }
+
   Future<void> _drain(Completer<void> completion) async {
+    _PlaybackStep? previous;
     try {
-      while (!_inactive && _track != null) {
-        if (_failure != null) break;
-        final generation = _generation;
-        final track = _track!;
-        try {
-          if (_loadedGeneration != generation) {
-            await _release();
-            if (_inactive || generation != _generation) continue;
-            if (_replacement case final pending?) {
-              final replaced = await pending;
-              if (_inactive || generation != _generation) continue;
-              _replacement = null;
-              if (!_wantPlaying) {
-                _settlePosition(_seek ?? _position);
-                _deferred = true;
-                _buffering = false;
-                break;
-              }
-              if (!replaced || audio.outputId.value == null) {
-                _settlePosition(_seek ?? _position);
-                _fail(PlaybackFailure.output);
-                break;
-              }
+      while (!_inactive && !_deferred && _track != null) {
+        if (_failure != null) {
+          if (!_releaseFailed && _backend != null) {
+            try {
+              await _release();
+            } catch (_) {
+              // Keep ownership for an explicit retry.
             }
-            // A lost mixed output may have accepted a manual switch just
-            // before fades were disabled. Open the chosen song directly on
-            // the new output instead of queuing it behind the old one.
-            if (_successor?.manual == true && !audio.crossfade.enabled) {
-              _decline?.call();
-              if (_inactive || generation != _generation) continue;
-            }
-            final backend = await _create();
-            _backend = backend;
-            if (_inactive || generation != _generation) continue;
-            _playing = false;
-            // A replacement backend may never publish a buffering change.
-            // Its first update must not inherit the retired output's stall.
-            _buffering = false;
-            _appliedPlaying = false;
-            _appliedVolume = null;
-            _appliedOptions = null;
-            _subscription = backend.updates.listen(
-              (update) => _receive(update, generation),
-              onError: (Object error) => _receive(
-                const PlaybackUpdate(failure: PlaybackFailure.output),
-                generation,
-              ),
-            );
-            if (backend case final PlaybackDynamicsSource source) {
-              _dynamicsSubscription = source.dynamics.listen(
-                (value) {
-                  if (!_inactive &&
-                      generation == _generation &&
-                      _phase == PlaybackPhase.playing &&
-                      _wantPlaying &&
-                      !_buffering &&
-                      _seek == null &&
-                      (value.position - _position).abs() <
-                          const Duration(milliseconds: 500)) {
-                    _dynamics.value = value;
-                  }
-                },
-                onError: (Object _) {
-                  if (!_inactive && generation == _generation) {
-                    _dynamics.value = null;
-                  }
-                },
-                onDone: () {
-                  if (!_inactive && generation == _generation) {
-                    _dynamics.value = null;
-                  }
-                },
-              );
-            }
-            final initialVolume = _volume;
-            await backend.setVolume(initialVolume);
-            if (_inactive || generation != _generation) continue;
-            if (_failure != null) break;
-            _appliedVolume = initialVolume;
-            if (audio.output case final output?) await output.ready;
-            if (_inactive || generation != _generation) continue;
-            final options = audio.options;
-            _route.bind(options.effectiveId);
-            await backend.configure(options);
-            if (_inactive || generation != _generation) continue;
-            if (_failure != null) break;
-            _appliedOptions = options;
-            final revision = _seekRevision;
-            final start = _seek ?? Duration.zero;
-            _completed = false;
-            await backend.open(track, start: start);
-            if (_inactive || generation != _generation) continue;
-            if (_failure != null) break;
-            if (revision == _seekRevision && _seek != null) {
-              _settlePosition(_clampPosition(start));
-            }
-            _loadedGeneration = generation;
-            _updateReadyPhase();
-            if (_successor != null) _prepare();
           }
-          final backend = _backend!;
           if (_failure != null) break;
-          final options = audio.options;
-          // Buffering and a seek can look paused while the transport is still
-          // running. Only replace a silent output, never an audible handoff.
-          if (backend case MixedPlaybackBackend output
-              when output.mixing != options.crossfade.enabled &&
-                  !_appliedPlaying &&
-                  (!_completed && !_parkedAtEnd || _seek != null) &&
-                  _successor?.manual != true &&
-                  !output.transitioning) {
-            _retainPosition();
-            _generation++;
-            continue;
-          }
-          if (_appliedOptions != options) {
-            final changedMode =
-                _appliedOptions?.crossfade.enabled != options.crossfade.enabled;
-            await backend.configure(options);
-            if (_inactive || generation != _generation) continue;
-            if (_failure != null) break;
-            _appliedOptions = options;
-            if (changedMode && _output?.mixing == false && _successor != null) {
-              _prepare();
-            }
-            if (_appliedOptions != audio.options) continue;
-          }
-          if (_appliedVolume != _volume) {
-            final volume = _volume;
-            await backend.setVolume(volume);
-            if (_inactive || generation != _generation) continue;
-            if (_failure != null) break;
-            _appliedVolume = volume;
-          }
-          if (_seek case final target?) {
-            final revision = _seekRevision;
-            _completed = false;
-            final destination = _clampPosition(target);
-            await backend.seek(destination);
-            if (_inactive || generation != _generation) continue;
-            if (_failure != null) break;
-            // Never start output at a superseded seek target.
-            if (revision != _seekRevision) continue;
-            _settlePosition(destination);
-            _updateReadyPhase();
-          }
-          if (_appliedPlaying != _wantPlaying) {
-            final playing = _wantPlaying;
-            await backend.setPlaying(playing);
-            if (_inactive || generation != _generation) continue;
-            if (_failure != null) break;
-            _appliedPlaying = playing && !_completed;
-            _updateReadyPhase();
-            if (!playing) continue;
-          }
-          _notify();
-          if (_loadedGeneration == _generation &&
-              _seek == null &&
-              _appliedOptions == audio.options &&
-              _appliedVolume == _volume &&
-              _appliedPlaying == _wantPlaying) {
-            break;
+          continue;
+        }
+        final generation = _generation;
+        try {
+          final step = _nextStep(previous: previous);
+          previous = step;
+          switch (step) {
+            case _PlaybackStep.open:
+              await _open(generation, _track!);
+            case _PlaybackStep.switchOutput:
+              _retainPosition();
+              _generation++;
+            case _PlaybackStep.configure:
+              final options = audio.options;
+              final changedMode =
+                  _appliedOptions?.crossfade.enabled !=
+                  options.crossfade.enabled;
+              await _backend!.configure(options);
+              if (!_current(generation)) continue;
+              _appliedOptions = options;
+              if (changedMode &&
+                  _output?.mixing == false &&
+                  _successor != null) {
+                _prepare();
+              }
+            case _PlaybackStep.volume:
+              final volume = _volume;
+              await _backend!.setVolume(volume);
+              if (_current(generation)) _appliedVolume = volume;
+            case _PlaybackStep.seek:
+              final revision = _seekRevision;
+              _completed = false;
+              final destination = _clampPosition(_seek!);
+              await _backend!.seek(destination);
+              if (!_current(generation) || revision != _seekRevision) continue;
+              _settlePosition(destination);
+              _commitPosition();
+            case _PlaybackStep.transport:
+              final playing = _wantPlaying;
+              await _backend!.setPlaying(playing);
+              if (!_current(generation)) continue;
+              _appliedPlaying = playing && !_completed;
+              _updateReadyPhase();
+            case _PlaybackStep.settled:
+              _notify();
+              if (_current(generation) &&
+                  _nextStep() == _PlaybackStep.settled) {
+                return;
+              }
           }
         } catch (error) {
-          if (!_inactive && generation == _generation) {
+          if (_current(generation)) {
             _fail(
               error is PlaybackBackendException
                   ? error.failure
                   : PlaybackFailure.operation,
             );
           }
-          if (_releaseFailed || generation == _generation) break;
-        }
-      }
-      if (!_inactive && _failure != null && !_releaseFailed) {
-        try {
-          await _release();
-        } catch (_) {
-          /* Retain the backend for retry. */
         }
       }
     } finally {
-      if (!_inactive &&
-          !_deferred &&
-          _failure == null &&
-          _track != null &&
-          (_loadedGeneration != _generation ||
-              _seek != null ||
-              _appliedOptions != audio.options ||
-              _appliedVolume != _volume ||
-              _appliedPlaying != _wantPlaying)) {
-        unawaited(_drain(completion));
-      } else {
-        _work = null;
-        _notify();
-        completion.complete();
+      _work = null;
+      if (_deferred || _failure != null) _notify();
+      completion.complete();
+    }
+  }
+
+  // A lost mixed output can have a manual destination. If the user disables
+  // fades before configuration, ask the session to select it directly.
+  void _selectPendingDirectly() {
+    if (_successor?.manual == true && !audio.crossfade.enabled) {
+      _decline?.call();
+    }
+  }
+
+  Future<void> _open(int generation, PlaybackTrack track) async {
+    await _release();
+    if (!_current(generation)) return;
+    if (_replacement case final pending?) {
+      final outcome = await pending;
+      if (!_current(generation)) return;
+      _replacement = null;
+      if (!_wantPlaying) {
+        _settlePosition(_seek ?? _position);
+        _deferred = true;
+        _buffering = false;
+        return;
       }
+      // A pause cancels automatic recovery. A later explicit Play
+      // can arrive before the old output has finished closing.
+      if (outcome == RouteOutcome.expired || audio.outputId.value == null) {
+        _settlePosition(_seek ?? _position);
+        _fail(PlaybackFailure.output);
+        return;
+      }
+    }
+    _selectPendingDirectly();
+    if (!_current(generation)) return;
+    final backend = await _create();
+    _backend = backend;
+    if (!_current(generation)) return;
+    _playing = false;
+    // A replacement backend may never publish a buffering change.
+    // Its first update must not inherit the retired output's stall.
+    _buffering = false;
+    _appliedPlaying = false;
+    _appliedVolume = null;
+    _appliedOptions = null;
+    _listen(backend, generation);
+    if (!_current(generation)) return;
+    final initialVolume = _volume;
+    await backend.setVolume(initialVolume);
+    if (!_current(generation)) return;
+    _appliedVolume = initialVolume;
+    if (audio.output case final output?) await output.ready;
+    if (!_current(generation)) return;
+    _selectPendingDirectly();
+    if (!_current(generation)) return;
+    final options = audio.options;
+    _route.bind(options.effectiveId);
+    await backend.configure(options);
+    if (!_current(generation)) return;
+    _appliedOptions = options;
+    final revision = _seekRevision;
+    final start = _seek ?? Duration.zero;
+    _completed = false;
+    await backend.open(track, start: start);
+    if (!_current(generation)) return;
+    if (revision == _seekRevision && _seek != null) {
+      _settlePosition(_clampPosition(start));
+    }
+    _loadedGeneration = generation;
+    _commitPosition(opening: true);
+    if (_current(generation) && _successor != null) _prepare();
+  }
+
+  void _commitPosition({bool opening = false}) {
+    _updateReadyPhase();
+    // Keep the initial pause internal. Once a seek or EOF is confirmed,
+    // listeners must see it before a slow or failing write on this output.
+    if (opening && _phase != PlaybackPhase.completed) return;
+    if (_nextStep() != _PlaybackStep.settled) _notify();
+  }
+
+  void _listen(PlaybackBackend backend, int generation) {
+    _subscription = backend.updates.listen(
+      (update) => _receive(update, generation),
+      onError: (Object error) => _receive(
+        const PlaybackUpdate(failure: PlaybackFailure.output),
+        generation,
+      ),
+    );
+    if (backend case final PlaybackDynamicsSource source) {
+      _dynamicsSubscription = source.dynamics.listen(
+        (value) {
+          if (!_inactive &&
+              generation == _generation &&
+              _phase == PlaybackPhase.playing &&
+              _wantPlaying &&
+              !_buffering &&
+              _seek == null &&
+              (value.position - _position).abs() <
+                  const Duration(milliseconds: 500)) {
+            _dynamics.value = value;
+          }
+        },
+        onError: (Object _) {
+          if (!_inactive && generation == _generation) {
+            _dynamics.value = null;
+          }
+        },
+        onDone: () {
+          if (!_inactive && generation == _generation) {
+            _dynamics.value = null;
+          }
+        },
+      );
     }
   }
 
@@ -646,6 +696,9 @@ class PlaybackController extends ChangeNotifier {
 
   Future<void> retire() {
     if (_retirement case final retirement?) return retirement;
+    // Closing is observable. A listener may synchronously join this shutdown.
+    final completion = Completer<void>();
+    _retirement = completion.future;
     _retiring = true;
     _route.cancel();
     _replacement = null;
@@ -655,7 +708,8 @@ class PlaybackController extends ChangeNotifier {
     _wantPlaying = false;
     _generation++;
     _notify();
-    return _retirement = _retire();
+    completion.complete(_retire());
+    return completion.future;
   }
 
   Future<void> _retire() async {
@@ -695,8 +749,15 @@ class PlaybackController extends ChangeNotifier {
         missingOutput: missingOutput,
         playWhenReady: _wantPlaying,
         canSeek: snapshot.canSeek,
-        volume: _volume,
       );
+      _clock.value = (
+        _position,
+        _duration,
+        _userSeek,
+        _completedSeeks,
+        audio.rate,
+      );
+      _volumeControls.value = (level: _volume, enabled: !_inactive);
       notifyListeners();
     }
   }
@@ -706,6 +767,8 @@ class PlaybackController extends ChangeNotifier {
     if (_disposed) return;
     _disposed = true;
     _controls.dispose();
+    _clock.dispose();
+    _volumeControls.dispose();
     _dynamics.dispose();
     unawaited(
       retire().whenComplete(audio.dispose).catchError((

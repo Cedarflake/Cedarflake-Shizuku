@@ -40,6 +40,15 @@ void main() {
       first.session.append(song);
       await first.session.togglePlaying();
       await first.playback.seek(const Duration(seconds: 1));
+      final closing = first.retire();
+      expect(first.session.isRetiring, isTrue);
+      await first.session.next();
+      first.session.clear();
+      await first.playback.seek(Duration.zero);
+      await closing;
+      expect(first.session.snapshot.entries, hasLength(2));
+      expect(first.session.currentIndex, 0);
+      expect(first.playback.snapshot.position.inSeconds, 1);
     } finally {
       await first.retire();
       first.dispose();

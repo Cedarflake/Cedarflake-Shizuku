@@ -61,6 +61,7 @@ class AppUpdates extends ChangeNotifier {
   bool _automaticCheck = false;
   bool get suggestDownload => _automaticCheck && phase == UpdatePhase.available;
   bool _prepared = false;
+  Future<void>? _commit;
   final _work = <Future<void>>{};
 
   Future<void> _track(Future<void> job) {
@@ -245,8 +246,14 @@ class AppUpdates extends ChangeNotifier {
     await _host.dispose();
   }
 
-  Future<void> commitRestart() async {
-    if (_prepared) await _host.commit();
+  Future<void> commitRestart() {
+    if (!_prepared) return Future.value();
+    // The native close can fail after the helper accepted its one-use marker.
+    return _commit ??= Future<void>.sync(_host.commit)
+        .catchError((Object error, StackTrace stack) {
+          _commit = null;
+          Error.throwWithStackTrace(error, stack);
+        });
   }
 
   @override

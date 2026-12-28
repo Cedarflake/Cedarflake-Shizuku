@@ -22,9 +22,11 @@ class MpvPlaybackBackend
         PreparedPlaybackBackend {
   MpvPlaybackBackend._()
     : _player = mpv.Player(
-        configuration: const mpv.PlayerConfiguration(
+        configuration: mpv.PlayerConfiguration(
           autoPlay: false,
           initialVolume: 0,
+          // WindowsWaveOutput already monitors endpoints independently.
+          observeAudioDevices: !Platform.isWindows,
           resumePlayback: false,
         ),
       ) {

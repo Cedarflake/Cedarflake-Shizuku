@@ -51,13 +51,30 @@ TaskbarToolbar::TaskbarToolbar(HWND window, flutter::BinaryMessenger* messenger)
       result->Success(EncodableValue(submitted_));
       return;
     }
+    if (call.method_name() == "debugClickButton") {
+      const auto* index = std::get_if<int32_t>(call.arguments());
+      if (!index || static_cast<UINT>(*index) >= kCount ||
+          !PostMessageW(window_, WM_COMMAND,
+                        MAKEWPARAM(kFirstId + *index, THBN_CLICKED), 0)) {
+        result->Error("toolbar", "Unable to post a taskbar click");
+        return;
+      }
+      result->Success();
+      return;
+    }
 #endif
     if (call.method_name() != "setButtons") {
       result->NotImplemented();
       return;
     }
-    const auto* rows = std::get_if<EncodableList>(call.arguments());
-    if (!rows || !SetButtons(*rows)) {
+    const auto* batch = std::get_if<EncodableList>(call.arguments());
+    if (!batch || batch->size() != 2) {
+      result->Error("toolbar", "Invalid taskbar controls");
+      return;
+    }
+    const auto* revision = std::get_if<int32_t>(&batch->at(0));
+    const auto* rows = std::get_if<EncodableList>(&batch->at(1));
+    if (!revision || !rows || !SetButtons(*revision, *rows)) {
       result->Error("toolbar", "Unable to update taskbar controls");
       return;
     }
@@ -69,7 +86,7 @@ TaskbarToolbar::~TaskbarToolbar() {
   channel_.SetMethodCallHandler(nullptr);
 }
 
-bool TaskbarToolbar::SetButtons(const EncodableList& rows) {
+bool TaskbarToolbar::SetButtons(int32_t revision, const EncodableList& rows) {
   if (!rows.empty() && rows.size() != kCount) return false;
   Buttons batch;
   const int size = GetSystemMetricsForDpi(SM_CXSMICON, GetDpiForWindow(window_));
@@ -81,6 +98,8 @@ bool TaskbarToolbar::SetButtons(const EncodableList& rows) {
     if (!rows.empty() && !ReadButton(rows[i], size, button)) return false;
   }
   buttons_.items.swap(batch.items);
+  revision_ = revision;
+  published_ = false;
   visible_ = !rows.empty();
   return Publish();
 }
@@ -95,6 +114,7 @@ bool TaskbarToolbar::Publish() {
       : taskbar_->ThumbBarAddButtons(window_, kCount, items);
   if (FAILED(hr)) return false;
   installed_ = true;
+  published_ = true;
 #ifdef _DEBUG
   submitted_.clear();
   for (const auto& item : buttons_.items) {
@@ -115,6 +135,7 @@ bool TaskbarToolbar::HandleMessage(UINT message, WPARAM wparam) {
   if (created_ && message == created_) {
     // Also fires when Explorer restarts or a hidden window returns from tray.
     installed_ = false;
+    published_ = false;
 #ifdef _DEBUG
     submitted_.clear();
 #endif
@@ -132,10 +153,11 @@ bool TaskbarToolbar::HandleMessage(UINT message, WPARAM wparam) {
   if (message != WM_COMMAND || HIWORD(wparam) != THBN_CLICKED) return false;
   const UINT index = LOWORD(wparam) - kFirstId;
   if (index >= kCount) return false;
-  if (installed_ && visible_ &&
+  if (published_ && visible_ &&
       !(buttons_.items[index].dwFlags & THBF_DISABLED)) {
     channel_.InvokeMethod("click", std::make_unique<EncodableValue>(
-                                       static_cast<int>(index)));
+        EncodableList{EncodableValue(revision_),
+                      EncodableValue(static_cast<int>(index))}));
   }
   return true;
 }

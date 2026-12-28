@@ -38,6 +38,10 @@ final class PlayerConfiguration {
   /// for the files that follow: see [Player.writeResumeConfig].
   final bool resumePlayback;
 
+  /// Subscribe to the available devices. Clients with a separate device
+  /// monitor can skip enumeration and still select an output by name.
+  final bool observeAudioDevices;
+
   /// Directory where the "watch later" resume configs are stored
   /// (mpv's `--watch-later-dir`). `null` uses mpv's default location, which
   /// is often not writable on mobile; point this at an app-writable path
@@ -82,6 +86,7 @@ final class PlayerConfiguration {
     this.initialVolume = 100.0,
     this.logLevel = LogLevel.warn,
     this.resumePlayback = true,
+    this.observeAudioDevices = true,
     this.watchLaterDir,
     this.forceSeekable = false,
     this.hlsBitrate = HlsBitrate.max,
