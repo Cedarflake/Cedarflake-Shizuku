@@ -44,6 +44,9 @@ file until length and SHA-256 match. Regular exit cancels the request and discar
 the staged file. Restart is a second action. A detached helper validates the
 running process, distribution and package again, retains read handles and signals
 readiness. The application closes its audio and library owners before committing.
+Concurrent close requests share one pending commit. A failed commit can be
+retried. Once the helper accepts the marker, retrying native window close
+reuses that result without submitting the marker again.
 The helper waits for that process to exit and requires the commit marker. It invokes
 the corresponding replacement engine and reopens the player. The next startup
 compares the running build with the saved receipt. Failures leave the session

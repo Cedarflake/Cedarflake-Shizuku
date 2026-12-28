@@ -23,6 +23,7 @@ class _Host implements UpdateHost {
   final events = <String>[];
   Completer<WindowsUpdate?>? wait;
   bool failDownload = false;
+  bool rejectCommit = false;
   Completer<void>? preparing;
 
   @override
@@ -67,6 +68,7 @@ class _Host implements UpdateHost {
   @override
   Future<void> commit() async {
     events.add('commit');
+    if (rejectCommit) throw StateError('Handoff failed');
   }
 
   @override
@@ -111,6 +113,26 @@ void main() {
     await flow.commitRestart();
     expect(host.events, ['check', 'download', 'prepare', 'dispose']);
   });
+
+  for (final rejectFirst in [true, false]) {
+    test(
+      'retrying close only repeats a failed handoff (failure: $rejectFirst)',
+      () async {
+        await flow.initialize();
+        await flow.check();
+        await flow.download();
+        host.rejectCommit = rejectFirst;
+        await flow.restart();
+        host.rejectCommit = false;
+        await Future.wait([flow.commitRestart(), flow.commitRestart()]);
+        await flow.commitRestart();
+        expect(
+          host.events.where((e) => e == 'commit'),
+          hasLength(rejectFirst ? 2 : 1),
+        );
+      },
+    );
+  }
 
   testWidgets(
     'only discovery is automatic, restart waits for normal session shutdown',
