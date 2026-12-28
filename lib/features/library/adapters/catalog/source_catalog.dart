@@ -12,7 +12,7 @@ import 'catalog_file.dart';
 import 'library_schema.dart';
 import 'relocated_songs.dart';
 
-typedef CatalogSource = ({int id, String root});
+typedef CatalogSource = ({int id, String root, bool wasComplete});
 typedef FileMatch = ({Row? moved, Row? reused});
 
 class SourceCatalog {
@@ -54,6 +54,7 @@ class SourceCatalog {
         ? null
         : _prepareRelocation(replacing, root);
     late final int id;
+    var wasComplete = false;
     Map<String, String> links = const {};
     catalogTransaction(db, () {
       if (replacing == null) {
@@ -62,11 +63,11 @@ class SourceCatalog {
           root,
           rootKey,
         ]);
-        id =
-            db.select('SELECT id FROM sources WHERE path_key=?', [
-                  rootKey,
-                ]).single['id']
-                as int;
+        final row = db.select('SELECT id,state FROM sources WHERE path_key=?', [
+          rootKey,
+        ]).single;
+        id = row['id'] as int;
+        wasComplete = row['state'] == SourceScanState.complete.name;
       } else {
         links = relocate!();
         id = replacing;
@@ -79,17 +80,21 @@ class SourceCatalog {
       }
       setState(id, SourceScanState.scanning);
     });
-    return (source: (id: id, root: root), playbackLinks: links);
+    return (
+      source: (id: id, root: root, wasComplete: wasComplete),
+      playbackLinks: links,
+    );
   }
 
-  ({String root, bool full})? synchronizationTarget(int id) {
+  CatalogSource? synchronizationTarget(int id) {
     final source = db.select('SELECT path,state FROM sources WHERE id=?', [
       id,
     ]).firstOrNull;
     if (source == null || source['state'] == 'stopped') return null;
     return (
+      id: id,
       root: source['path'] as String,
-      full: source['state'] != 'complete',
+      wasComplete: source['state'] == SourceScanState.complete.name,
     );
   }
 

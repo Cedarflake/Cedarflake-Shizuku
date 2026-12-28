@@ -17,6 +17,7 @@ enum LibraryWork {
 
 enum LibraryPhase {
   scanning,
+  checkingFolder,
   reviewing,
   stopping,
   importingPlaylist,
@@ -121,6 +122,8 @@ class LibraryActivity {
         phase: LibraryPhase.reviewing,
         count: snapshot.pendingReviews,
       );
+    } else if (source?.checkedOnResume case final count?) {
+      progress = (phase: LibraryPhase.checkingFolder, count: count);
     } else if (source != null || work == LibraryWork.importing) {
       progress = (phase: LibraryPhase.scanning, count: source?.visited ?? 0);
     } else {

@@ -109,6 +109,11 @@ untimed null output and reads end-file events. It checks the first 80 ms by defa
 A separate, time-limited mode measures a suspect file's end position. Inconclusive probes
 remain distinct from confirmed unsupported audio. The scan owner disposes both handles.
 
+The probe and the PCM reader disable automatic cover, audio and subtitle discovery
+together. Disabling video display alone still allows mpv to
+[search the parent directory](https://github.com/mpv-player/mpv/blob/v0.42.0/player/loadfile.c#L1033-L1039)
+for each input. The library metadata reader handles embedded artwork independently.
+
 For read-only song information, `LibraryProbe.describe` opens an isolated paused client,
 reads the selected audio track's demuxer properties at file load and releases each property
 string and the client. It shares the local probe restrictions and three-second event budget.

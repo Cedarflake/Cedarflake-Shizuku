@@ -20,10 +20,31 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('library-scan-notice')), findsOneWidget);
 
+      gateway.value = LibrarySnapshot(
+        sources: const [
+          SourceSummary(
+            id: 1,
+            path: browserSourcePath,
+            state: SourceScanState.scanning,
+            visited: 12,
+            checkedOnResume: 4,
+          ),
+        ],
+        tracks: controller.snapshot.tracks,
+      );
+      await controller.refresh();
+      await tester.pumpAndSettle();
+      final strings = AppLocalizations.of(
+        tester.element(find.byKey(const ValueKey('stop-scan'))),
+      );
+      expect(find.text(strings.checkingFolder(4)), findsOneWidget);
+      expect(find.byKey(const ValueKey('library-scan-result')), findsNothing);
+
       await tester.tap(find.byKey(const ValueKey('stop-scan')));
       await tester.pump();
       expect(gateway.stopCalls, 1);
       expect(controller.stopping, isTrue);
+      expect(find.text(strings.stoppingScan), findsOneWidget);
       expect(
         tester
             .widget<TextButton>(find.byKey(const ValueKey('stop-scan')))

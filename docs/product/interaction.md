@@ -312,7 +312,11 @@ during refresh and use measured progress when a task has a known total.
 
 Folder selection cancellation leaves the library unchanged. Accepted imports immediately show an
 operation state with progress, a working cancel action and accessible completion/failure feedback.
-The library stays usable during scanning. If a folder has unresolved file issues, the scan
+The library stays usable during scanning. When a resumed scan checks the folder again,
+show the number of items checked in this pass and keep Stop available. Show completion
+after the check finishes.
+
+If a folder has unresolved file issues, the scan
 result offers View. Place an amber warning button immediately before the folder's overflow
 button while issues or confirmed missing songs need attention. Its menu offers issue details,
 Retry all and the applicable cleanup actions. Hide the button once resolved and keep all

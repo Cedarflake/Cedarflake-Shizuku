@@ -27,6 +27,9 @@ class LibraryArtworkCache {
   var _bytes = 0;
   var _initialized = false;
   var _initializationFailed = false;
+  int _referenceChanges = 0;
+
+  int get referenceChanges => _referenceChanges;
 
   Future<bool> contains(String path) async =>
       p.equals(p.dirname(p.normalize(p.absolute(path))), _directory.path) &&
@@ -176,6 +179,7 @@ class LibraryArtworkCache {
       'UPDATE tracks SET artwork=NULL,artwork_revision=0 WHERE artwork=?',
       [path],
     );
+    if (_database.updatedRows > 0) _referenceChanges++;
     if (removable) await File(path).delete();
     _forget(path);
   }

@@ -29,6 +29,8 @@ class LibraryProbe {
       'vid': 'no',
       'sid': 'no',
       'audio-display': 'no',
+      // Disabling display alone still makes mpv search the directory per file.
+      'cover-art-auto': 'no',
       'audio-file-auto': 'no',
       'sub-auto': 'no',
       'access-references': 'no',

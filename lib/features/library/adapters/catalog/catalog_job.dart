@@ -26,10 +26,11 @@ class CatalogJob {
     this.publish,
     this.progress, {
     this.backgroundSource,
-  });
+  }) : _initialArtworkChanges = cache.referenceChanges;
 
   final SourceCatalog catalog;
   final LibraryArtworkCache cache;
+  final int _initialArtworkChanges;
   final void Function({required bool tracksChanged}) publish;
   final void Function() progress;
   final int? backgroundSource;
@@ -45,7 +46,15 @@ class CatalogJob {
   bool _closing = false;
   bool stopped() => _stopping;
   Database get _db => catalog.db;
-  SourceScan _pass() => SourceScan(catalog, inspector, stopped, progress);
+  SourceScan? _scan;
+  int? get checkedOnResume => _scan?.checkedOnResume;
+  // Eviction may clear artwork before the first file is published, even
+  // when the user cancels during cache initialization.
+  bool get _scanChanged =>
+      (_scan?.changed ?? false) ||
+      cache.referenceChanges != _initialArtworkChanges;
+  SourceScan _pass() =>
+      _scan ??= SourceScan(catalog, inspector, stopped, progress);
 
   Future<void> cancel({bool closing = false}) {
     _stopping = true;
@@ -95,19 +104,27 @@ class CatalogJob {
     }
     final stateChanged =
         (!_stopping || !background) && catalog.setState(source.id, state);
-    if (pass.changed || stateChanged || !background) {
-      publish(tracksChanged: true);
+    // An offline source can change the availability of every track without
+    // writing any of their rows.
+    final changed = _scanChanged;
+    if (changed || stateChanged || !background) {
+      final reusable =
+          source.wasComplete &&
+          !changed &&
+          (state == SourceScanState.complete ||
+              state == SourceScanState.stopped);
+      publish(tracksChanged: !reusable);
     }
   }
 
   Future<int> retryIssues(SourceSummary source, String? path) async {
     final pass = _pass();
-    await _initialize();
-    if (_stopping) throw LibraryFailure.stopped;
     try {
+      await _initialize();
+      if (_stopping) throw LibraryFailure.stopped;
       return await pass.retryIssues(source.id, source.path, path);
     } finally {
-      if (pass.changed) publish(tracksChanged: true);
+      if (_scanChanged) publish(tracksChanged: true);
     }
   }
 

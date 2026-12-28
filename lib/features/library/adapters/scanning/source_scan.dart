@@ -28,6 +28,8 @@ class SourceScan {
   Database get db => catalog.db;
   String key(String path) => catalog.key(path);
   bool changed = false;
+  int? _checkedOnResume;
+  int? get checkedOnResume => _checkedOnResume;
 
   void _prepare(int source, String root) {
     if (!catalog.available(source, root)) {
@@ -75,11 +77,15 @@ class SourceScan {
         }
       }
     } else {
-      // A resumed durable scan may have already retired whole directories.
-      resumed = db.select(
-        "SELECT 1 FROM work WHERE source_id=? AND path=? AND kind='directory'",
-        [source, root],
-      ).isEmpty;
+      // The root sorts before all its descendants in the work index.
+      final pending = db.select(
+        'SELECT path FROM work WHERE source_id=? ORDER BY path LIMIT 2',
+        [source],
+      );
+      resumed = pending.isEmpty || pending.first['path'] != root;
+      if (!resumed && pending.length > 1) {
+        await _resetRootListing(source, root);
+      }
     }
 
     final mode = !background
@@ -94,7 +100,12 @@ class SourceScan {
     if (resumed) {
       // Files added under a retired directory during a pause were not watched.
       // Reconcile the complete source before publishing scan completion.
-      await run(source, root, background: true, watches: watches);
+      _checkedOnResume = 0;
+      try {
+        await run(source, root, background: true, watches: watches);
+      } finally {
+        _checkedOnResume = null;
+      }
       return;
     }
     if (paths == null) {
@@ -178,6 +189,70 @@ class SourceScan {
         as int;
   }
 
+  Future<void> _resetRootListing(int source, String root) async {
+    // Until the root retires, its children are only a partial listing.
+    // They may have disappeared or changed type while the scan was stopped.
+    const batchSize = 512;
+    while (!stopping()) {
+      db.execute(
+        '''
+        DELETE FROM work WHERE rowid IN (
+          SELECT rowid FROM work WHERE source_id=? AND path<>? LIMIT ?
+        )
+        ''',
+        [source, root, batchSize],
+      );
+      if (db.updatedRows < batchSize) return;
+      await Future<void>.delayed(Duration.zero);
+    }
+  }
+
+  Future<void> _queueChildren(
+    int source,
+    String directory,
+    String table, {
+    required bool full,
+    required bool background,
+  }) async {
+    // Keep the directory itself pending until all its children are queued.
+    // An interrupted subtree is checked again after the manual pass.
+    const batchSize = 64;
+    final values = <Object>[];
+    void flush() {
+      if (values.isEmpty) return;
+      final rows = List.filled(values.length ~/ 3, '(?,?,?)').join(',');
+      db.execute('INSERT OR IGNORE INTO $table VALUES $rows', values);
+      values.clear();
+    }
+
+    var entries = 0;
+    try {
+      await for (final entry in Directory(directory).list(followLinks: false)) {
+        if (stopping()) return;
+        if (entry is Directory || entry is File && isAudioPath(entry.path)) {
+          values
+            ..add(source)
+            ..add(entry.path)
+            ..add(entry is Directory ? 'directory' : 'file');
+        } else if (entry is Link && full) {
+          _preserve(source, entry.path, link: true);
+        }
+        if (++entries == batchSize) {
+          flush();
+          entries = 0;
+          if (!background) progress();
+          // A directory stream can deliver many entries before the next
+          // event. Let stop and playback checkpoint requests run between batches.
+          await Future<void>.delayed(Duration.zero);
+        }
+      }
+    } on FileSystemException {
+      flush();
+      rethrow;
+    }
+    if (!stopping()) flush();
+  }
+
   Future<void> _drain(
     int source,
     String root,
@@ -224,20 +299,13 @@ class SourceScan {
           }
         } else if (directory) {
           directories?.observe(path);
-          await for (final entry in Directory(path).list(followLinks: false)) {
-            if (stopping()) break;
-            if (entry is Directory ||
-                (entry is File && isAudioPath(entry.path))) {
-              db.execute('INSERT OR IGNORE INTO $table VALUES(?,?,?)', [
-                source,
-                entry.path,
-                entry is Directory ? 'directory' : 'file',
-              ]);
-            } else if (entry is Link && full) {
-              _preserve(source, entry.path, link: true);
-            }
-            if (!background) progress();
-          }
+          await _queueChildren(
+            source,
+            path,
+            table,
+            full: full,
+            background: background,
+          );
           if (stopping()) break;
           if (retry) {
             if (recorded) {
@@ -271,7 +339,9 @@ class SourceScan {
       if (retry && publish != null && !catalog.available(source, root)) {
         throw LibraryFailure.unavailable;
       }
-      if (full) {
+      // A directory can replace a song at the same path. Its presence
+      // does not make the former song playable.
+      if (full && (!directory || incomplete)) {
         if (incomplete) _preserve(source, path);
         db.execute('INSERT OR IGNORE INTO seen VALUES(?)', [key(path)]);
       }
@@ -294,7 +364,12 @@ class SourceScan {
         catalogTransaction(db, retire);
         if (publish != null && (!directory || incomplete)) changed = true;
       }
-      if (!background) progress();
+      if (_checkedOnResume case final count?) {
+        _checkedOnResume = count + 1;
+        progress();
+      } else if (!background) {
+        progress();
+      }
       if (!background || pulse.elapsedMilliseconds >= 8) {
         await Future<void>.delayed(Duration.zero);
         pulse.reset();

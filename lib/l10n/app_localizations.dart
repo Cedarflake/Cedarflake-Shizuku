@@ -1333,6 +1333,12 @@ abstract class AppLocalizations {
   /// **'正在扫描 · {count} 项'**
   String scanningFiles(int count);
 
+  /// No description provided for @checkingFolder.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在核对文件夹 · 已检查 {count} 项'**
+  String checkingFolder(int count);
+
   /// No description provided for @reviewingIssues.
   ///
   /// In zh, this message translates to:

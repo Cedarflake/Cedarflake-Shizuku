@@ -275,8 +275,10 @@ void main() {
         );
         final titles = snapshot.tracks.map((track) => track.title).toList();
         expect(titles, [...titles]..sort());
-        expect((await library.snapshot()).tracks, same(snapshot.tracks));
-        expect(snapshot.sources.single.state, SourceScanState.complete);
+        await library.importFolder(files.music.path);
+        final unchanged = await waitForScan(library);
+        expect(unchanged.sources.single.state, SourceScanState.complete);
+        expect(unchanged.tracks, same(snapshot.tracks));
       } finally {
         await library.close();
       }

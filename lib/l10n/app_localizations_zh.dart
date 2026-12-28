@@ -672,6 +672,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String checkingFolder(int count) {
+    return '正在核对文件夹 · 已检查 $count 项';
+  }
+
+  @override
   String reviewingIssues(int count) {
     return '正在复查，还剩 $count 项';
   }

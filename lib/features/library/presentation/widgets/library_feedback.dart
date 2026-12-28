@@ -230,6 +230,9 @@ class _LibraryProgress extends StatelessWidget {
               LibraryPhase.stopping => strings.stoppingScan,
               LibraryPhase.reviewing => strings.reviewingIssues(progress.count),
               LibraryPhase.scanning => strings.scanningFiles(progress.count),
+              LibraryPhase.checkingFolder => strings.checkingFolder(
+                progress.count,
+              ),
             }),
           ),
           const SizedBox(width: 12),

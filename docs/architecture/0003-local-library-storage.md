@@ -44,7 +44,11 @@ retaining transactions, unique constraints and an explicit repository boundary.
   with a distinct startup failure and are not rewritten.
 - One import runs at a time. Durable work is held in SQLite. Publish the complete ordered
   track metadata snapshot once per change over the gateway's ordered reply port. Concurrent
-  reads and progress updates reuse the list. Fetch missing counts with source summaries.
+  reads and progress updates reuse the list. A completed or stopped rescan of a
+  previously complete source can also reuse it when no tracks or artwork references
+  changed. Always refresh after recovery from an unavailable source, since availability
+  affects the visible tracks independently of their file metadata. Fetch missing counts
+  with source summaries.
   The catalog and projections share the domain comparator, including case normalization
   and stable track-ID ties. Collection actions use the displayed query's selection rules.
   Each of the up to 128 sources reports whether it has issues. For the selected source, the worker
@@ -61,18 +65,26 @@ retaining transactions, unique constraints and an explicit repository boundary.
   bounded tag parser and a paused, local-only libmpv client. Reject changed file snapshots,
   close the client and discard late results after the dialog closes. This read has no
   catalog writes or dependency on the active playback engine.
+- Enqueue directory entries in bounded batches and yield between them. Keep the parent
+  pending until enumeration finishes. If the root is still pending on resume, discard
+  its partial listing in batches and read the current entries and their types again.
+  Never hold a write transaction across directory I/O.
 - Publication writes track metadata and retires the work item in one transaction. Artwork I/O
   completes before that transaction. Re-import preserves track IDs and skips unchanged files
   without known inspection issues. A successful retry replaces the previous issue atomically.
   Database failures retain current work and fail the scan instead of becoming file warnings.
 - Stop and shutdown join active work before retiring the worker and database. Interrupted or
-  unavailable sources retain their catalog and work; unavailable sources are not reported complete.
+  unavailable sources retain their catalog and work. Never mark an unavailable source complete.
+- When resuming past the root, reconcile the whole tree before completion to find changes
+  in previously visited directories.
+  Report this pass separately without changing the saved visit count.
 - Scanning skips reparse points and offline/recall placeholders and rejects overlapping roots.
   It opens source media read-only. Explicit [tag editing](#tag-editing) owns media writes.
 - Derived artwork is stored separately, with 256 MiB and 4,096-file limits enforced before each
   write, including the temporary file. Initialization removes orphaned and partial files;
   cancellation does not postpone the budget. Eviction clears derived references and marks their
   artwork revision for rebuilding on the next scan, while retaining track metadata.
+  Publish those changes even if a scan or issue retry stops during initialization.
   A cover write failure reports an inspection issue and still publishes the track.
   The adapter retains at most
   8 MiB per image and admits PNG/JPEG headers within 4096 × 4096 and 16 Mi pixels. Other artwork
