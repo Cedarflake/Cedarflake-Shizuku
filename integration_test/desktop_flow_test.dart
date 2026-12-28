@@ -333,18 +333,10 @@ void main() {
     );
     expect(afterSeek['smtcControlUpdates'], beforeSeek['smtcControlUpdates']);
 
-    // Exercise the platform handler with the slots accepted by Explorer.
-    Future<void> click(int index) async {
-      final response = await tester.binding.defaultBinaryMessenger
-          .handlePlatformMessage(
-            toolbar.name,
-            toolbar.codec.encodeMethodCall(
-              MethodCall('click', controls[index].$1),
-            ),
-            null,
-          );
-      toolbar.codec.decodeEnvelope(response!);
-    }
+    // Enter through the window's WM_COMMAND handler so the runner supplies
+    // the currently published revision, exactly as it does for Explorer.
+    Future<void> click(int index) =>
+        toolbar.invokeMethod<void>('debugClickButton', controls[index].$1);
 
     final cover = await rootBundle.load('assets/branding/shizuku.png');
     final artwork = await File('${scratch.path}/cover.png').writeAsBytes(
@@ -360,17 +352,23 @@ void main() {
     await File(next.path).writeAsBytes(shortWav());
     await session.playCollection(() async => [first, next], selected: first);
     await click(2);
-    expect(session.currentIndex, 1);
+    await waitForWindow(tester, () => session.currentIndex == 1);
     await waitForWindow(tester, () {
       final width = artworkWidth();
       return width != null && width > 0 && width != placeholder;
     });
     expect((await submitted())[1].$2, strings.pause);
     await click(1);
-    expect(player.snapshot.phase, PlaybackPhase.paused);
+    await waitForWindow(
+      tester,
+      () => player.snapshot.phase == PlaybackPhase.paused,
+    );
     expect((await submitted())[1].$2, strings.play);
     await click(1);
-    expect(player.snapshot.phase, PlaybackPhase.playing);
+    await waitForWindow(
+      tester,
+      () => player.snapshot.phase == PlaybackPhase.playing,
+    );
     await click(3);
     await waitForWindow(
       tester,
@@ -381,6 +379,12 @@ void main() {
     await click(3);
     await waitForWindow(tester, () => library.snapshot.personal.liked.isEmpty);
     await click(0);
+    await waitForWindow(
+      tester,
+      () =>
+          session.currentIndex == 0 &&
+          player.snapshot.phase == PlaybackPhase.playing,
+    );
     expect(session.currentIndex, 0);
     expect(artworkWidth(), placeholder);
     expect((await submitted())[3].$2, strings.likeSong);

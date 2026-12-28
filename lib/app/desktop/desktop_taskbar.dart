@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:nativeapi/nativeapi.dart' as native;
 
@@ -13,8 +12,7 @@ import '../../features/playback/application/playback_session.dart';
 import '../../features/playback/domain/playback_state.dart';
 import '../../l10n/app_localizations.dart';
 import 'taskbar_artwork.dart';
-
-typedef _Button = (TaskbarIcon, String, bool, Future<void> Function());
+import 'taskbar_buttons.dart';
 
 /// Windows thumbnail controls share the active session even when the window
 /// is minimized. The host releases them before destroying the native window.
@@ -34,8 +32,14 @@ final class DesktopTaskbar with WidgetsBindingObserver {
       _bar = bar;
       // The HWND may have survived a Dart hot restart.
       bar.resetThumbnail();
-      _toolbar.setMethodCallHandler(_handleEvent);
-      unawaited(_publish(const []));
+      _buttons = TaskbarButtons(
+        () =>
+            _bar != null &&
+            !_session.isRetiring &&
+            _track != null &&
+            identical(_session.playback.snapshot.track, _track) &&
+            _session.snapshot.currentId == _entryId,
+      );
       WidgetsBinding.instance.addObserver(this);
       _changes.addListener(_refresh);
       unawaited(_loadIcons());
@@ -58,12 +62,12 @@ final class DesktopTaskbar with WidgetsBindingObserver {
     _locale,
   ]);
   native.WindowTaskbar? _bar;
-  static const _toolbar = MethodChannel('cedarflake_shizuku/taskbar');
-  List<_Button> _buttons = const [];
+  TaskbarButtons? _buttons;
   Map<TaskbarIcon, Uint8List> _icons = {};
   native.Image? _placeholder;
   int _iconGeneration = 0;
   PlaybackTrack? _track;
+  int? _entryId;
   PlaybackTrack? _saving;
   PlaybackTrack? _failed;
   String _title = 'Shizuku';
@@ -88,22 +92,9 @@ final class DesktopTaskbar with WidgetsBindingObserver {
       );
       if (_placeholder == null) throw StateError('Taskbar cover unavailable');
       _icons = icons;
-      _buttons = const [];
       _refresh();
     } catch (error) {
       debugPrint('Taskbar icons unavailable: $error');
-    }
-  }
-
-  Future<void> _publish(List<_Button> buttons) async {
-    try {
-      await _toolbar.invokeMethod<void>('setButtons', [
-        for (final (symbol, text, enabled, _) in buttons)
-          [_icons[symbol]!, text, enabled],
-      ]);
-    } on PlatformException catch (error) {
-      if (identical(buttons, _buttons)) _buttons = const [];
-      debugPrint('Taskbar buttons unavailable: $error');
     }
   }
 
@@ -112,9 +103,11 @@ final class DesktopTaskbar with WidgetsBindingObserver {
     if (bar == null || _icons.isEmpty || _session.isRetiring) return;
     final state = _session.playback.snapshot;
     final song = state.track;
-    final changed = !identical(song, _track);
+    final entryId = _session.snapshot.currentId;
+    final changed = !identical(song, _track) || entryId != _entryId;
     if (changed) _failed = null;
     _track = song;
+    _entryId = entryId;
     final details = _listening.details;
     final title = song == null
         ? 'Shizuku'
@@ -127,8 +120,7 @@ final class DesktopTaskbar with WidgetsBindingObserver {
       if (changed) {
         _cover = null;
         bar.resetThumbnail();
-        _buttons = const [];
-        unawaited(_publish(_buttons));
+        _buttons?.update(const []);
       }
       return;
     }
@@ -141,19 +133,19 @@ final class DesktopTaskbar with WidgetsBindingObserver {
     );
     final retry = state.failure != null;
     final playing = state.playWhenReady;
-    final controls = <_Button>[
+    final controls = <TaskbarButton>[
       (
-        TaskbarIcon.previous,
+        _icons[TaskbarIcon.previous]!,
         strings.previousTrack,
         _session.canPrevious,
         _session.previous,
       ),
       (
-        retry
+        _icons[retry
             ? TaskbarIcon.retry
             : playing
             ? TaskbarIcon.pause
-            : TaskbarIcon.play,
+            : TaskbarIcon.play]!,
         retry
             ? strings.retry
             : playing
@@ -162,9 +154,14 @@ final class DesktopTaskbar with WidgetsBindingObserver {
         !_session.snapshot.loading && (state.canControl || retry),
         _session.toggleOrRetry,
       ),
-      (TaskbarIcon.next, strings.nextTrack, _session.canNext, _session.next),
       (
-        favorite.liked ? TaskbarIcon.liked : TaskbarIcon.like,
+        _icons[TaskbarIcon.next]!,
+        strings.nextTrack,
+        _session.canNext,
+        _session.next,
+      ),
+      (
+        _icons[favorite.liked ? TaskbarIcon.liked : TaskbarIcon.like]!,
         identical(_failed, song)
             ? strings.retry
             : favorite.liked
@@ -174,10 +171,7 @@ final class DesktopTaskbar with WidgetsBindingObserver {
         _toggleFavorite,
       ),
     ];
-    if (!listEquals(_buttons, controls)) {
-      _buttons = controls;
-      unawaited(_publish(controls));
-    }
+    _buttons?.update(controls, force: changed);
 
     final source = (path: song.artworkPath, embedded: details.artwork);
     if (source == _cover) return;
@@ -217,22 +211,6 @@ final class DesktopTaskbar with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _handleEvent(MethodCall call) async {
-    final index = call.arguments;
-    if (call.method != 'click' ||
-        index is! int ||
-        index < 0 ||
-        index >= _buttons.length ||
-        _bar == null ||
-        _session.isRetiring ||
-        _track == null ||
-        !identical(_session.playback.snapshot.track, _track)) {
-      return;
-    }
-    final (_, _, enabled, action) = _buttons[index];
-    if (enabled) await action();
-  }
-
   Future<void> _toggleFavorite() async {
     final song = _track;
     if (song == null) return;
@@ -261,9 +239,8 @@ final class DesktopTaskbar with WidgetsBindingObserver {
     _cover = null;
     _changes.removeListener(_refresh);
     WidgetsBinding.instance.removeObserver(this);
-    _toolbar.setMethodCallHandler(null);
-    _buttons = const [];
-    unawaited(_publish(_buttons));
+    _buttons?.dispose();
+    _buttons = null;
     bar.resetThumbnail();
     _placeholder?.dispose();
     _placeholder = null;

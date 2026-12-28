@@ -76,7 +76,8 @@ class SmtcController {
   SmtcController& operator=(const SmtcController&) = delete;
 
   // The metadata is taken by value and moved in: its cover can be 20 MB.
-  void Enable(const SmtcConfig& config, SmtcMetadata metadata,
+  // False only when the host lacks the required media components.
+  bool Enable(const SmtcConfig& config, SmtcMetadata metadata,
               const SmtcPlayback& playback);
   void UpdateConfig(const SmtcConfig& config);
   void UpdateMetadata(SmtcMetadata metadata);
@@ -87,7 +88,7 @@ class SmtcController {
   flutter::EncodableValue DebugState() const;
 
  private:
-  void EnsureCreated();
+  bool EnsureCreated();
   void ConfigureButtons();
   void PublishMetadata();
   void PublishControls();

@@ -8,6 +8,7 @@
 #include <wrl/client.h>
 
 #include <array>
+#include <cstdint>
 
 // One toolbar per Explorer taskbar item. Only the window thread calls COM.
 class TaskbarToolbar {
@@ -25,7 +26,7 @@ class TaskbarToolbar {
     ~Buttons();
   };
 
-  bool SetButtons(const flutter::EncodableList& rows);
+  bool SetButtons(int32_t revision, const flutter::EncodableList& rows);
   bool Publish();
 
   const HWND window_;
@@ -33,6 +34,8 @@ class TaskbarToolbar {
   flutter::MethodChannel<> channel_;
   Microsoft::WRL::ComPtr<ITaskbarList3> taskbar_;
   Buttons buttons_;
+  int32_t revision_ = 0;
+  bool published_ = false;
   bool installed_ = false;
   bool visible_ = false;
 #ifdef _DEBUG
