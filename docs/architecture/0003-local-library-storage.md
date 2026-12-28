@@ -193,8 +193,13 @@ When a folder is explicitly rebound, an independent playlist may already referen
 destination path. Only reconcile matching file identities, matching copy signatures or
 unresolved path placeholders. Reject conflicting evidence before changing references.
 Keep the folder song's token, combine likes and listening totals, and retain the first
-occurrence in each playlist. Update saved queues in the same transaction. Connection-local
-aliases resolve later events from a still-open session until the worker closes.
+occurrence in each playlist. Update saved queues in the same transaction. A live player can
+still refer to the merged token in its queue, detached song, pending checkpoint or listening
+events. Report verified token pairs immediately after commit, before refreshing watches.
+Check which pairs are still in use when the new list arrives or the catalog reconnects.
+This includes songs selected from the old list while the move was in progress. Restore a
+connection-local alias only if the original token is absent and the retained token still
+exists. Discard the pairs when the player session ends.
 
 ## Tag editing
 

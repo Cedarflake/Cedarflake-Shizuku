@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../domain/playback_checkpoint.dart';
 import '../../domain/playback_state.dart';
 import '../playback_session.dart';
+import 'listening_write_retry.dart';
 
 abstract interface class PlaybackResumeStore {
   Future<PlaybackCheckpoint?> readPlayback();
@@ -20,6 +21,7 @@ class PlaybackRecovery {
   }
 
   final PlaybackSession session;
+  final _retry = ListeningWriteRetry();
   PlaybackResumeStore? _store;
   PlaybackOrder? _writtenOrder;
   PlaybackCheckpoint? _pending;
@@ -33,12 +35,28 @@ class PlaybackRecovery {
   bool _seeking = false;
   Duration? _pausedPosition;
 
+  /// An external audition may be playing while the regular queue awaits a save.
+  Iterable<String> get referencedTokens sync* {
+    final entries = session.snapshot.entries;
+    yield* entries.map((e) => e.track.identity?.key).nonNulls;
+    if (session.playback.snapshot.track?.identity?.key case final key?) {
+      yield key;
+    }
+    if (_pending case final saved?) {
+      if (!identical(saved.order.entries, entries)) {
+        yield* saved.order.entries.map((e) => e.track.identity?.key).nonNulls;
+      }
+      if (saved.cursor.active?.track.identity?.key case final key?) yield key;
+    }
+  }
+
   Future<void> connect(PlaybackResumeStore store) =>
       _connecting = _connect(store);
 
   Future<void> _connect(PlaybackResumeStore store) async {
     if (_closed) return;
     _store = null;
+    _retry.reset();
     await _writing;
     _writtenOrder = null;
     try {
@@ -87,7 +105,12 @@ class PlaybackRecovery {
   }
 
   void _scheduleWrite() {
-    if (_writing != null || _store == null || _pending == null) return;
+    if (_writing != null ||
+        _store == null ||
+        _pending == null ||
+        _retry.waiting) {
+      return;
+    }
     _writing = Future<void>.microtask(_drain);
   }
 
@@ -95,7 +118,6 @@ class PlaybackRecovery {
     try {
       while (_pending != null && _store != null) {
         final saved = _pending!;
-        _pending = null;
         final changed = !identical(_writtenOrder, saved.order);
         try {
           await _store!.savePlayback(
@@ -103,13 +125,13 @@ class PlaybackRecovery {
             order: changed ? saved.order : null,
           );
           _writtenOrder = saved.order;
+          _retry.reset();
+          // A newer edit supersedes this write even during a temporary open.
+          if (_pending == saved) _pending = null;
         } catch (error) {
-          // Keep the previous transaction intact and retry on the next event.
           debugPrint('Playback checkpoint unavailable: ${error.runtimeType}');
-          if (_pending == null) {
-            _pending = saved;
-            break;
-          }
+          if (!_closed && _store != null) _retry.schedule(_scheduleWrite);
+          break;
         }
       }
     } finally {
@@ -120,6 +142,7 @@ class PlaybackRecovery {
   Future<bool> close() => _closing ??= _close();
 
   Future<bool> _close() async {
+    _retry.reset();
     capture();
     _closed = true;
     session.removeListener(capture);

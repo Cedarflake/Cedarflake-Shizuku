@@ -29,7 +29,12 @@ void main() {
     const position = Duration(seconds: 12);
     const failure = PlaybackUpdate(failure: PlaybackFailure.output);
 
-    void interruption(String label, Future<void> Function() exercise) {
+    void interruption(
+      String label,
+      Future<void> Function() exercise, {
+      Future<void> Function()? firstOpen,
+      Future<void> Function()? replacementOpen,
+    }) {
       test(label, () async {
         source = FakeOutputDevices();
         reportPlaying = true;
@@ -37,6 +42,8 @@ void main() {
         playback = PlaybackController(() async {
           final backend = FakePlaybackBackend()
             ..autoReportPlaying = reportPlaying;
+          if (players.isEmpty) backend.onOpen = firstOpen;
+          if (players.length == 1) backend.onOpen = replacementOpen;
           players.add(backend);
           return backend;
         }, devices: source);
@@ -70,6 +77,31 @@ void main() {
     }
 
     for (final deviceFirst in [false, true]) {
+      interruption(
+        'opening on a disappearing device recovers when ${deviceFirst ? 'the speaker' : 'the error'} arrives first',
+        () async {
+          playback.restorePaused(song, position, const Duration(minutes: 3));
+          await playback.togglePlaying();
+          expect(playback.snapshot.failure, isNull);
+          expect(players, hasLength(2));
+          expect(players.first.closed, isTrue);
+          expect(players.first.playing, isEmpty);
+          expect(players.last.configurations.single.effectiveId, local.id);
+          expect(players.last.seeks, [position]);
+          expect(players.last.playing, [true]);
+          expect(playback.snapshot.position, position);
+          expect(playback.audio.output!.preferredId, remote.id);
+        },
+        firstOpen: () async {
+          if (deviceFirst) {
+            source.events.add(speakers);
+            throw const PlaybackBackendException(PlaybackFailure.output);
+          }
+          players.single.events.add(failure);
+          players.single.onClose = () async => source.events.add(speakers);
+        },
+      );
+
       interruption(
         'fallback preserves position when ${deviceFirst ? 'the speaker' : 'the error'} arrives first',
         () async {
@@ -107,6 +139,68 @@ void main() {
             expect(players, hasLength(2));
             expect(playback.snapshot.failure, PlaybackFailure.output);
           }
+        },
+      );
+    }
+
+    interruption(
+      'a failed replacement retains a seek and does not reopen in a loop',
+      () async {
+        await playback.playTrack(song);
+        await playback.seek(position);
+        players.single.events.add(failure);
+        const target = Duration(seconds: 49);
+        final seek = playback.seek(target);
+        source.events.add(speakers);
+        await seek;
+        expect(players, hasLength(2));
+        expect(players.every((p) => p.closed), isTrue);
+        expect(playback.snapshot.failure, PlaybackFailure.output);
+        expect(playback.snapshot.position, target);
+        await playback.retry();
+        expect(players.last.seeks, [target]);
+        expect(players.last.playing, [true]);
+      },
+      replacementOpen: () async {
+        source.events.add(both);
+        throw const PlaybackBackendException(PlaybackFailure.output);
+      },
+    );
+
+    for (final target in [position, const Duration(seconds: 49)]) {
+      interruption(
+        'pausing a replacement before a failed read keeps the song at ${target.inSeconds}s',
+        () async {
+          final session = PlaybackSession(playback);
+          try {
+            const next = PlaybackTrack(path: 'b.wav', title: 'B');
+            await session.playCollection(
+              () async => [song, next],
+              selected: song,
+            );
+            await playback.seek(position);
+            players.single.events.add(failure);
+            if (target != position) unawaited(playback.seek(target));
+            source.events.add(speakers);
+            await waitForFailure();
+            await Future<void>.delayed(Duration.zero);
+            expect(playback.snapshot.playWhenReady, isFalse);
+            expect(playback.snapshot.track, song);
+            expect(playback.snapshot.failure, PlaybackFailure.missingFile);
+            expect(players, hasLength(2));
+            expect(session.checkpoint()!.cursor.position, target);
+            await session.retry();
+            expect(players.last.opened, [song.path]);
+            expect(players.last.seeks, [target]);
+            expect(players.last.playing, [true]);
+          } finally {
+            await session.retire();
+            session.dispose();
+          }
+        },
+        replacementOpen: () async {
+          unawaited(playback.togglePlaying());
+          throw const PlaybackBackendException(PlaybackFailure.missingFile);
         },
       );
     }

@@ -47,6 +47,40 @@ void main() {
     },
   );
 
+  for (final action in ['finish', 'pause', 'exit']) {
+    test(
+      'calibration teardown respects the latest playback intent on $action',
+      () async {
+        final fixture = WaveSyncFixture();
+        await fixture.playback.playTrack(
+          const PlaybackTrack(path: 'a', title: 'A'),
+        );
+        final session = fixture.sync.begin()!..togglePreview();
+        try {
+          await Future<void>.delayed(Duration.zero);
+          expect(session.playing, isTrue);
+          expect(fixture.playback.snapshot.playWhenReady, isFalse);
+          final closing = fixture.sync.end(session);
+          final commands = [
+            closing,
+            if (action == 'pause') ...[
+              fixture.playback.togglePlaying(),
+              fixture.playback.togglePlaying(),
+            ],
+            if (action == 'exit') fixture.sync.retire(),
+          ];
+          await Future.wait(commands);
+          expect(fixture.ports.closed, isTrue);
+          expect(fixture.playback.snapshot.playWhenReady, action == 'finish');
+          expect(fixture.backend.playing.last, action == 'finish');
+        } finally {
+          await fixture.sync.end(session);
+          session.dispose();
+        }
+      },
+    );
+  }
+
   test(
     'muted preview requires explicit opt-in and never changes the song volume',
     () async {

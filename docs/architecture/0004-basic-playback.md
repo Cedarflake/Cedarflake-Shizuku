@@ -176,12 +176,15 @@ to a media position use the playback multiplier.
 
 An automatic route with no identified endpoint uses the global EQ and no
 device correction. Never assign the first enumerated speaker as a default.
-For a loaded track, the output error and device change can arrive in either
-order. The controller releases the failed backend immediately and allows up
-to two seconds between those events. Reopen at the current position only
-after a confirmed replacement and with playback still requested. A pause
-parks the track, a new selection supersedes the handoff, and a timeout
-leaves a retryable error. Each backend starts with fresh route evidence.
+From the first output configuration onward, the output error and device change
+can arrive in either order, including while the file opens. Allow up to two
+seconds between the events. Release the failed backend and reopen at the latest
+requested position only after a confirmed replacement with playback still
+requested. A pause parks the track and prevents a failed read from advancing
+the queue. Retry the same occurrence at the requested position, subject to the
+file identity check. A new selection supersedes the handoff. A timeout or a failed
+replacement leaves a retryable error. Arm recovery again only after the
+replacement opens successfully, with fresh route evidence.
 
 The adapter keeps the waveform tap before the ten EQ bands. Floating-point bands preserve
 headroom between boosts and the limiter, including for integer input. With protection enabled,
@@ -263,6 +266,11 @@ and qualification flags in the cursor. `ListeningHistory` serializes qualificati
 and bounds pending delivery to 256 events. The worker records the counted pass with the
 total so a retried event cannot add a second play. The [history rules](../product/personal-library.md#home-and-history)
 define the thresholds.
+
+After a rejected write each writer retries after 1, 5 and 30 seconds, even while
+paused. Retry only the latest checkpoint and keep listening events in order.
+After those delays a new event, reconnection or shutdown can still trigger a write.
+Successful writes reset the delay. Reconnecting and closing cancel pending timers.
 
 External activation captures the regular session before starting temporary playback.
 A later external file replaces the temporary song. The next in-app selection establishes

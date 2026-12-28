@@ -20,16 +20,18 @@ import 'library_schema.dart';
 import 'personal_catalog.dart';
 import 'playback_catalog.dart';
 import 'playlist_import.dart';
+import 'relocated_songs.dart';
 import 'source_catalog.dart';
 import '../scanning/source_watches.dart';
 
-void runLibraryWorker((SendPort, String) arguments) {
-  final (reply, directory) = arguments;
+void runLibraryWorker((SendPort, String, Map<String, String>) arguments) {
+  final (reply, directory, rebindings) = arguments;
   Database? db;
   try {
     final artwork = Directory(p.join(directory, 'artwork'))
       ..createSync(recursive: true);
     db = openLibraryDatabase(p.join(directory, 'library.sqlite'));
+    restorePlaybackRebindings(db, rebindings);
     final worker = _LibraryWorker(reply, directory, db, artwork);
     worker.listen();
   } catch (error) {
@@ -233,12 +235,16 @@ class _LibraryWorker {
       case ImportPlaylist():
         return _run((job) => job.importPlaylist(command.path));
       case ScanFolder():
-        final source = catalog.beginScan(
+        final scan = catalog.beginScan(
           command.path,
           replacing: command.replacing,
         );
+        if (scan.playbackLinks.isNotEmpty) {
+          // Watch or snapshot reads can still fail after the move commits.
+          reply.send((playbackLinks: scan.playbackLinks));
+        }
         _updateWatches();
-        _startScan(source);
+        _startScan(scan.source);
         _publish(tracksChanged: command.replacing != null);
       case ReviewTracks():
         return _run((job) => job.review(command.trackId));

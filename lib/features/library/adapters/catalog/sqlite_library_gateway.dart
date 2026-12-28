@@ -21,6 +21,31 @@ import '../../domain/library_snapshot.dart';
 import 'catalog_command.dart';
 import 'library_worker.dart';
 
+/// Owned by one player session across retries of its catalog connection.
+final class PlaybackRebindings {
+  PlaybackRebindings(this._referencedTokens);
+
+  final Iterable<String> Function() _referencedTokens;
+  Map<String, String> _links = {};
+  bool _awaitingTracks = false;
+
+  void _record(Map<String, String> merged) {
+    _links.updateAll((_, current) => merged[current] ?? current);
+    _links.addAll(merged);
+    _awaitingTracks = true;
+  }
+
+  // The old list can still start playback while its replacement is being
+  // prepared. Keep only live pairs once the fresh list arrives or on retry.
+  Map<String, String> _retain({bool reconnecting = false}) {
+    if (_awaitingTracks || (reconnecting && _links.isNotEmpty)) {
+      _links = {for (final key in _referencedTokens()) key: ?_links[key]};
+      _awaitingTracks = false;
+    }
+    return _links;
+  }
+}
+
 class SqliteLibraryGateway
     implements
         SynchronizedLibraryGateway,
@@ -28,8 +53,9 @@ class SqliteLibraryGateway
         ListeningStore,
         CollectionStore,
         TagStore {
-  SqliteLibraryGateway._(this._lease, this._editor);
+  SqliteLibraryGateway._(this._lease, this._editor, this._rebindings);
   final TagEditor? _editor;
+  final PlaybackRebindings? _rebindings;
   bool _writing = false;
   final RandomAccessFile _lease;
   final _responses = ReceivePort();
@@ -52,6 +78,7 @@ class SqliteLibraryGateway
   static Future<SqliteLibraryGateway> open(
     String dataDirectory, {
     TagEditor? editor,
+    PlaybackRebindings? rebindings,
   }) async {
     await Directory(dataDirectory).create(recursive: true);
     final lease = await File(p.join(dataDirectory, 'library.lock'))
@@ -68,7 +95,7 @@ class SqliteLibraryGateway
       }
       rethrow;
     }
-    final gateway = SqliteLibraryGateway._(lease, editor);
+    final gateway = SqliteLibraryGateway._(lease, editor, rebindings);
     gateway._responses.listen(gateway._receive);
     gateway._errors.listen((_) => gateway._fail());
     gateway._exits.listen((_) {
@@ -79,7 +106,11 @@ class SqliteLibraryGateway
     try {
       await Isolate.spawn(
         runLibraryWorker,
-        (gateway._responses.sendPort, dataDirectory),
+        (
+          gateway._responses.sendPort,
+          dataDirectory,
+          rebindings?._retain(reconnecting: true) ?? const <String, String>{},
+        ),
         onError: gateway._errors.sendPort,
         onExit: gateway._exits.sendPort,
       );
@@ -105,6 +136,8 @@ class SqliteLibraryGateway
         _fail(failure);
       case CatalogEvent.changed:
         if (!_closing) _changes.add(null);
+      case (playbackLinks: final Map<String, String> links):
+        _rebindings?._record(links);
       case (id: final int id, result: final Object? result):
         final completer = _pending.remove(id);
         if (result is LibraryFailure) {
@@ -214,6 +247,7 @@ class SqliteLibraryGateway
     final result = await _call(const ReadCatalog());
     if (result.tracks case final tracks?) {
       _tracks = tracks;
+      _rebindings?._retain();
     }
     _history = result.history ?? _history;
     _personal = result.personal ?? _personal;

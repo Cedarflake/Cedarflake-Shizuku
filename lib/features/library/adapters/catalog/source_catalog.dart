@@ -45,12 +45,16 @@ class SourceCatalog {
     ],
   );
 
-  CatalogSource beginScan(String path, {int? replacing}) {
+  ({CatalogSource source, Map<String, String> playbackLinks}) beginScan(
+    String path, {
+    int? replacing,
+  }) {
     final root = _validateRoot(path, replacing: replacing);
     final relocate = replacing == null
         ? null
         : _prepareRelocation(replacing, root);
     late final int id;
+    Map<String, String> links = const {};
     catalogTransaction(db, () {
       if (replacing == null) {
         final rootKey = key(root);
@@ -64,7 +68,7 @@ class SourceCatalog {
                 ]).single['id']
                 as int;
       } else {
-        relocate!();
+        links = relocate!();
         id = replacing;
       }
       if (db.select('SELECT 1 FROM work WHERE source_id=? LIMIT 1', [
@@ -75,7 +79,7 @@ class SourceCatalog {
       }
       setState(id, SourceScanState.scanning);
     });
-    return (id: id, root: root);
+    return (source: (id: id, root: root), playbackLinks: links);
   }
 
   ({String root, bool full})? synchronizationTarget(int id) {
@@ -160,7 +164,7 @@ class SourceCatalog {
 
   // Inspect files before taking a write lock. Commit the new paths and the
   // first work item together so a failed checkpoint cannot rebind a source.
-  void Function() _prepareRelocation(int id, String root) {
+  Map<String, String> Function() _prepareRelocation(int id, String root) {
     final rows = db.select('SELECT * FROM sources WHERE id=?', [id]);
     if (rows.isEmpty) throw LibraryFailure.unavailable;
     final source = rows.single;
@@ -176,7 +180,12 @@ class SourceCatalog {
     String prefix(String value) =>
         value.endsWith(p.separator) ? value : '$value${p.separator}';
     return () {
-      joinRelocatedSongs(db, id, prefix(key(old)), prefix(key(root)));
+      final links = joinRelocatedSongs(
+        db,
+        id,
+        prefix(key(old)),
+        prefix(key(root)),
+      );
       db.execute('DELETE FROM work WHERE source_id=?', [id]);
       if (!sameRoot) {
         // A cross-volume copy cannot keep file IDs from the old volume.
@@ -203,6 +212,7 @@ class SourceCatalog {
         "UPDATE sources SET path=?,path_key=?,root_key=?,state='interrupted' WHERE id=?",
         [root, key(root), identity, id],
       );
+      return links;
     };
   }
 

@@ -43,7 +43,7 @@ class PlaybackSession extends ChangeNotifier {
       !_resuming &&
       playback.snapshot.phase == PlaybackPhase.loading;
   bool _resuming = false;
-  bool _pausedOpening = false;
+  bool _pausedBeforeFailure = false;
   QueueSnapshot _snapshot = const QueueSnapshot();
   ({QueueEntry entry, PreviousCursor? previous})? _manualNext;
   ({bool temporary, String? origin})? _previousOrder;
@@ -132,8 +132,7 @@ class PlaybackSession extends ChangeNotifier {
     if (isRetiring || snapshot.loading) return Future<void>.value();
     final state = playback.snapshot;
     if (state.phase == PlaybackPhase.loading) {
-      _pausedOpening = state.playWhenReady;
-      return playback.setPlayOnOpen(!_pausedOpening);
+      return playback.setPlayOnOpen(!state.playWhenReady);
     }
     return state.failure == null ? togglePlaying() : retry();
   }
@@ -374,7 +373,9 @@ class PlaybackSession extends ChangeNotifier {
     if (entry == null) return Future<void>.value();
     _queue.clearFailures();
     final keepPosition =
-        _resuming || playback.snapshot.failure == PlaybackFailure.output;
+        _resuming ||
+        _pausedBeforeFailure ||
+        playback.snapshot.failure == PlaybackFailure.output;
     return _select(
       entry,
       resume: keepPosition && entry.id == _queue.active?.id,
@@ -502,7 +503,6 @@ class PlaybackSession extends ChangeNotifier {
     _queue.activate(entry, historyLimit: historyLimit);
     _previousOrder = null;
     _resuming = resume;
-    _pausedOpening = false;
     _terminalHandled = false;
     _exhausted = false;
   }
@@ -580,6 +580,9 @@ class PlaybackSession extends ChangeNotifier {
       _retryCollection = null;
     }
     _playbackFailed = state.failure != null;
+    // A failure clears playWhenReady. Keep the last intent even if a pause
+    // came during a device change or before the backend acknowledged it.
+    if (!_playbackFailed) _pausedBeforeFailure = !state.playWhenReady;
     if (_manualNext != null && state.pendingSeek != null) {
       _manualNext = null;
       _prepareSuccessor();
@@ -588,7 +591,6 @@ class PlaybackSession extends ChangeNotifier {
     if (state.phase == PlaybackPhase.playing && _queue.markPlaying()) {
       _previousFrom = null;
       _resuming = false;
-      _pausedOpening = false;
       _publish();
     }
     final terminal =
@@ -612,9 +614,7 @@ class PlaybackSession extends ChangeNotifier {
     if (active == null || !identical(state.track, active.track)) return;
     final failed = phase == PlaybackPhase.failed;
     if (failed) {
-      // Keep the restored position, and never start a different song after
-      // a media key cancelled autoplay on the failing open.
-      if (_resuming || _pausedOpening) {
+      if (_resuming || _pausedBeforeFailure) {
         _publish();
         return;
       }

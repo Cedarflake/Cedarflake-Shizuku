@@ -5,19 +5,14 @@ enum RouteOutcome { replaced, cancelled, expired }
 /// Endpoint notifications and an output failure arrive on different channels.
 /// Correlate them only for the current backend, in either order.
 final class OutputRecovery {
+  OutputRecovery(this._endpoint) : _hadEndpoint = _endpoint != null;
+
   static const _window = Duration(seconds: 2);
   String? _endpoint;
-  bool _hadEndpoint = false;
+  bool _hadEndpoint;
   Stopwatch? _changed;
   Timer? _expiry;
   Completer<RouteOutcome>? _pending;
-
-  void bind(String? endpoint) {
-    cancel();
-    _endpoint = endpoint;
-    _hadEndpoint = endpoint != null;
-    _changed = null;
-  }
 
   void observe(String? endpoint) {
     if (endpoint == _endpoint) return;
