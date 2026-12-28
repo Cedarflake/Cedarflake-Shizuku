@@ -48,6 +48,7 @@ final class PcmReader {
           'vid': 'no',
           'sid': 'no',
           'audio-display': 'no',
+          'cover-art-auto': 'no',
           'audio-file-auto': 'no',
           'sub-auto': 'no',
           'access-references': 'no',
