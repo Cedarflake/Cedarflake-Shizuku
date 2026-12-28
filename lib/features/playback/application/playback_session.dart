@@ -43,10 +43,12 @@ class PlaybackSession extends ChangeNotifier {
       !_resuming &&
       playback.snapshot.phase == PlaybackPhase.loading;
   bool _resuming = false;
+  bool _pausedOpening = false;
   QueueSnapshot _snapshot = const QueueSnapshot();
-  ({QueueEntry entry, int? historyLimit})? _manualNext;
+  ({QueueEntry entry, PreviousCursor? previous})? _manualNext;
   ({bool temporary, String? origin})? _previousOrder;
   int? _retryId;
+  int? _previousFrom;
   int _selectionRevision = 0;
   int _loadRevision = 0;
   ({
@@ -57,12 +59,13 @@ class PlaybackSession extends ChangeNotifier {
     QueueSource? source,
   })?
   _retryCollection;
-  int _skippedCount = 0;
+  final _skipped = <int>{};
   PlaybackTrack? _lastSkipped;
   bool _hasQueueState = false;
   bool _loading = false;
   QueueFailure? _failure;
   bool _exhausted = false;
+  bool _playbackFailed = false;
   bool _terminalHandled = false;
   bool _retiring = false;
   bool _disposed = false;
@@ -71,12 +74,17 @@ class PlaybackSession extends ChangeNotifier {
   QueueSnapshot get snapshot => _snapshot;
   bool get isRetiring => _retiring || _disposed || playback.isRetiring;
   bool get canNext => !isRetiring && _queue.next() != null;
-  bool get canPrevious => !isRetiring && _queue.previous != null;
+  bool get canPrevious => !isRetiring && _queue.previous() != null;
   int? get currentIndex => _queue.currentIndex;
 
   PlaybackCheckpoint? checkpoint() {
-    // Mode changes or a pending collection read cannot replace an unread queue.
-    if (_temporary || _previousOrder != null || isRetiring || !_hasQueueState) {
+    // After a cancelled handoff the outgoing song can be saved detached.
+    // Retain its original source for a later Clear, and never save auditions.
+    final previous = _previousOrder;
+    if (_temporary ||
+        isRetiring ||
+        !_hasQueueState ||
+        previous != null && (_manualNext != null || previous.temporary)) {
       return null;
     }
     final state = playback.snapshot;
@@ -122,7 +130,12 @@ class PlaybackSession extends ChangeNotifier {
 
   Future<void> toggleOrRetry() {
     if (isRetiring || snapshot.loading) return Future<void>.value();
-    return playback.snapshot.failure == null ? togglePlaying() : retry();
+    final state = playback.snapshot;
+    if (state.phase == PlaybackPhase.loading) {
+      _pausedOpening = state.playWhenReady;
+      return playback.setPlayOnOpen(!_pausedOpening);
+    }
+    return state.failure == null ? togglePlaying() : retry();
   }
 
   Future<void> togglePlaying() {
@@ -261,37 +274,98 @@ class PlaybackSession extends ChangeNotifier {
     return _select(entry, resume: _resuming && id == _queue.active?.id);
   }
 
-  Future<void> next() {
-    if (isRetiring) return Future<void>.value();
-    final pending = _manualNext?.entry;
-    final entry = _queue.next(
-      after: pending == null ? null : _queue.indexOf(pending.id),
+  Future<void> next() => _navigate();
+
+  Future<void> previous() => _navigate(backwards: true);
+
+  // Resolve availability only when traversing. Offline entries stay in the
+  // queue and a returning drive is eligible on the very next request.
+  Future<void> _navigate({bool backwards = false, PlaybackPhase? terminal}) {
+    if (isRetiring) return Future.value();
+    final failed = terminal == PlaybackPhase.failed;
+    final automatic = terminal != null;
+    final skipped = <int>{};
+    PlaybackTrack? last;
+    bool available(QueueEntry entry) {
+      final track = resolveTrack?.call(entry.track) ?? entry.track;
+      if (!track.unavailable) return true;
+      if (skipped.add(entry.id) &&
+          (!automatic || !_skipped.contains(entry.id))) {
+        last = track;
+      }
+      return false;
+    }
+
+    QueueEntry? entry;
+    PreviousCursor? previous;
+    if (backwards) {
+      final target = _queue.previous(
+        fromId: failed ? _previousFrom : null,
+        accept: available,
+      );
+      entry = target?.entry;
+      previous = target?.cursor;
+    } else if (terminal == PlaybackPhase.completed) {
+      entry = _queue.successorOf(_queue.active!, accept: available);
+    } else {
+      final pending = automatic ? null : _manualNext?.entry;
+      entry = _queue.next(
+        after: pending == null ? null : _queue.indexOf(pending.id),
+        accept: available,
+      );
+    }
+    // If all candidates are offline, probe one to preserve the usual stopped
+    // state and its explicit retry. A failed probe must not open the rest.
+    if (entry == null && !failed && skipped.isNotEmpty) {
+      entry = _queue.entryById(skipped.first);
+      if (backwards) previous = _queue.previous()?.cursor;
+      skipped.clear();
+    }
+    if (!automatic) {
+      if (entry == null) return Future.value();
+      _cancelLoad();
+      _clearSkipNotice(entry.id);
+    }
+    if (skipped.isNotEmpty) {
+      _skipped.addAll(skipped);
+      if (last != null) _lastSkipped = last;
+    }
+    if (entry == null) {
+      if (failed) {
+        _exhausted = _queue.entries.isNotEmpty;
+        _publish();
+      }
+      return Future.value();
+    }
+    if (automatic && !failed) _retryId = entry.id;
+    return _select(
+      entry,
+      automatic: automatic,
+      previous: previous,
+      navigating: true,
     );
-    if (entry == null) return Future<void>.value();
-    _cancelLoad();
-    return _select(entry);
   }
 
-  Future<void> previous() {
-    final target = _queue.previous;
-    if (isRetiring || target == null) return Future<void>.value();
-    _cancelLoad();
-    return _select(target.entry, historyLimit: target.keep);
+  Future<void> retryCollection() {
+    final collection = _retryCollection;
+    if (isRetiring ||
+        _loading ||
+        _failure != QueueFailure.load ||
+        collection == null) {
+      return Future<void>.value();
+    }
+    return playCollection(
+      collection.load,
+      selected: collection.selected,
+      shuffle: collection.shuffle,
+      origin: collection.origin,
+      source: collection.source,
+    );
   }
 
   Future<void> retry() {
-    if (isRetiring || _loading || _failure == QueueFailure.limit) {
+    if (isRetiring || _loading || playback.snapshot.failure == null) {
       return Future<void>.value();
-    }
-    final collection = _retryCollection;
-    if (_failure == QueueFailure.load && collection != null) {
-      return playCollection(
-        collection.load,
-        selected: collection.selected,
-        shuffle: collection.shuffle,
-        origin: collection.origin,
-        source: collection.source,
-      );
     }
     _cancelLoad();
     final entry = _exhausted
@@ -389,7 +463,11 @@ class PlaybackSession extends ChangeNotifier {
 
   void dismissNotice() {
     if (isRetiring) return;
-    _skippedCount = 0;
+    if (!_loading && _failure != null) {
+      _failure = null;
+      _retryCollection = null;
+    }
+    _skipped.clear();
     _lastSkipped = null;
     _publish();
   }
@@ -424,24 +502,26 @@ class PlaybackSession extends ChangeNotifier {
     _queue.activate(entry, historyLimit: historyLimit);
     _previousOrder = null;
     _resuming = resume;
+    _pausedOpening = false;
     _terminalHandled = false;
     _exhausted = false;
   }
 
   void _clearSkipNotice(int entryId) {
     _failure = null;
-    _skippedCount = 0;
+    _skipped.clear();
     _lastSkipped = null;
     _queue.unmarkFailed(entryId);
   }
 
   Future<void> _select(
     QueueEntry entry, {
+    bool navigating = false,
     bool automatic = false,
     bool rearrange = false,
     bool resume = false,
     bool allowMix = true,
-    int? historyLimit,
+    PreviousCursor? previous,
   }) {
     final revision = ++_selectionRevision;
     // Resolve a relocated file only at selection time. The playing source and
@@ -457,6 +537,7 @@ class PlaybackSession extends ChangeNotifier {
       _queue.updateEntry(entry);
     }
     _manualNext = null;
+    if (!automatic && !navigating) _clearSkipNotice(entry.id);
     if (allowMix &&
         !automatic &&
         !resume &&
@@ -464,18 +545,15 @@ class PlaybackSession extends ChangeNotifier {
         _queue.active != null &&
         _queue.active!.id != entry.id &&
         playback.canTransition) {
-      _manualNext = (entry: entry, historyLimit: historyLimit);
+      _manualNext = (entry: entry, previous: previous);
       _resuming = false;
-      _clearSkipNotice(entry.id);
       if (rearrange) _queue.shuffleAfter(index: _queue.indexOf(entry.id));
       _publish();
       return Future.value();
     }
-    _activate(entry, historyLimit: historyLimit, resume: resume);
-    if (!automatic) {
-      _retryId = entry.id;
-      _clearSkipNotice(entry.id);
-    }
+    _previousFrom = previous?.fromId;
+    _activate(entry, historyLimit: previous?.keep, resume: resume);
+    if (!automatic) _retryId = entry.id;
     if (rearrange) _queue.shuffleAfter();
     // Submit before notifying queue listeners: a reentrant selection must win.
     final old = playback.snapshot;
@@ -492,13 +570,25 @@ class PlaybackSession extends ChangeNotifier {
     if (isRetiring || _queue.active == null) return;
     final state = playback.snapshot;
     if (!identical(state.track, _queue.active!.track)) return;
+    // A new playback failure supersedes an older collection notice. A later
+    // collection request can still fail while that same song awaits retry.
+    if (!_playbackFailed &&
+        state.failure != null &&
+        !_loading &&
+        _failure != null) {
+      _failure = null;
+      _retryCollection = null;
+    }
+    _playbackFailed = state.failure != null;
     if (_manualNext != null && state.pendingSeek != null) {
       _manualNext = null;
       _prepareSuccessor();
     }
     if (_meter.observe(state) case final event?) onListened?.call(event);
     if (state.phase == PlaybackPhase.playing && _queue.markPlaying()) {
+      _previousFrom = null;
       _resuming = false;
+      _pausedOpening = false;
       _publish();
     }
     final terminal =
@@ -522,8 +612,9 @@ class PlaybackSession extends ChangeNotifier {
     if (active == null || !identical(state.track, active.track)) return;
     final failed = phase == PlaybackPhase.failed;
     if (failed) {
-      // A failed attempt to resume must leave the saved song and time intact.
-      if (_resuming) {
+      // Keep the restored position, and never start a different song after
+      // a media key cancelled autoplay on the failing open.
+      if (_resuming || _pausedOpening) {
         _publish();
         return;
       }
@@ -533,19 +624,12 @@ class PlaybackSession extends ChangeNotifier {
         return;
       }
       _queue.markFailed(active.id);
-      _skippedCount++;
+      _skipped.add(active.id);
       _lastSkipped = active.track;
     }
-    final entry = failed ? _queue.next() : _queue.successorOf(active);
-    if (entry == null) {
-      if (failed) {
-        _exhausted = _queue.entries.isNotEmpty;
-        _publish();
-      }
-      return;
-    }
-    if (!failed) _retryId = entry.id;
-    unawaited(_select(entry, automatic: true));
+    unawaited(
+      _navigate(backwards: failed && _previousFrom != null, terminal: phase),
+    );
   }
 
   void _cancelLoad() {
@@ -631,7 +715,8 @@ class PlaybackSession extends ChangeNotifier {
                 _select(
                   manual,
                   allowMix: false,
-                  historyLimit: _manualNext?.historyLimit,
+                  previous: _manualNext?.previous,
+                  navigating: true,
                 ),
               );
             },
@@ -641,7 +726,7 @@ class PlaybackSession extends ChangeNotifier {
   void _acceptSuccessor(PlaybackSuccessor next, PlaybackSnapshot previous) {
     if (isRetiring) return;
     if (_queue.indexOf(next.entryId) == null) return;
-    final historyLimit = _manualNext?.historyLimit;
+    final historyLimit = _manualNext?.previous?.keep;
     _manualNext = null;
     final completed = PlaybackSnapshot(
       track: previous.track,
@@ -669,7 +754,7 @@ class PlaybackSession extends ChangeNotifier {
       loading: _loading,
       failure: _failure,
       failedIds: _queue.failedIds,
-      skippedCount: _skippedCount,
+      skippedCount: _skipped.length,
       lastSkipped: _lastSkipped,
       exhausted: _exhausted,
     );

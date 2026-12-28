@@ -5,6 +5,11 @@ import 'playback_checkpoint.dart';
 import 'playback_queue.dart';
 import 'playback_state.dart';
 
+/// Trim the visit history on activation. If that file fails to open, resume
+/// the backwards search at the same cursor for a visit, or before the failed
+/// occurrence for a step through the displayed order.
+typedef PreviousCursor = ({int keep, int fromId});
+
 /// The displayed order and the cursor share occurrence IDs, even when two
 /// entries use the very same file. Preparing a successor does not visit it.
 final class PlaybackSchedule {
@@ -253,39 +258,52 @@ final class PlaybackSchedule {
 
   /// Repeat one applies to completion and prefetch, never to an explicit Next
   /// or to skipping a failed item.
-  QueueEntry? successorOf(QueueEntry entry) {
+  QueueEntry? successorOf(
+    QueueEntry entry, {
+    bool Function(QueueEntry)? accept,
+  }) {
     final index = indexOf(entry.id);
     if (repeat == PlaybackRepeatMode.one && index != null) return entry;
-    return next(after: index);
+    return next(after: index, accept: accept);
   }
 
-  QueueEntry? next({int? after}) {
+  QueueEntry? next({int? after, bool Function(QueueEntry)? accept}) {
     final start = after == null ? upcomingStart : after + 1;
-    for (var i = start; i < _entries.length; i++) {
-      if (!_failed.contains(_entries[i].id)) return _entries[i];
-    }
-    if (repeat == PlaybackRepeatMode.all) {
-      for (var i = 0; i < start; i++) {
-        if (!_failed.contains(_entries[i].id)) return _entries[i];
+    final end =
+        _entries.length + (repeat == PlaybackRepeatMode.all ? start : 0);
+    for (var i = start; i < end; i++) {
+      final entry = _entries[i % _entries.length];
+      if (!_failed.contains(entry.id) && (accept == null || accept(entry))) {
+        return entry;
       }
     }
     return null;
   }
 
-  ({QueueEntry entry, int keep})? get previous {
+  ({QueueEntry entry, PreviousCursor cursor})? previous({
+    int? fromId,
+    bool Function(QueueEntry)? accept,
+  }) {
     // The last visit can precede the active selection while it is still opening.
     for (var i = _history.length; i >= 0; i--) {
       final id = i == _history.length ? _lastVisitedId : _history.elementAt(i);
       if (id == null || id == _active?.id || _failed.contains(id)) continue;
       final entry = entryById(id);
-      if (entry != null) return (entry: entry, keep: i);
+      if (entry != null && (accept == null || accept(entry))) {
+        return (
+          entry: entry,
+          cursor: (keep: i, fromId: fromId ?? _active?.id ?? id),
+        );
+      }
     }
 
     // A collection may start in the middle without any earlier visits.
-    final start = currentIndex ?? _detachedNextIndex;
+    final start = _indices[fromId] ?? currentIndex ?? _detachedNextIndex;
     for (var i = start - 1; i >= 0; i--) {
       final entry = _entries[i];
-      if (!_failed.contains(entry.id)) return (entry: entry, keep: 0);
+      if (!_failed.contains(entry.id) && (accept == null || accept(entry))) {
+        return (entry: entry, cursor: (keep: 0, fromId: entry.id));
+      }
     }
     return null;
   }

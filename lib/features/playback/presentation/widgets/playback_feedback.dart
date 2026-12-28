@@ -78,7 +78,7 @@ class _PlaybackFeedbackState extends State<PlaybackFeedback> {
     final strings = AppLocalizations.of(context);
     Object? identity;
     String? text;
-    var retry = false;
+    Future<void> Function()? retry;
     var waitingForOutput = false;
     if (!session.isRetiring) {
       if (queue.failure != null) {
@@ -86,7 +86,7 @@ class _PlaybackFeedbackState extends State<PlaybackFeedback> {
         text = queue.failure == QueueFailure.limit
             ? strings.queueLimitReached
             : strings.queueUnavailable;
-        retry = queue.failure == QueueFailure.load;
+        if (queue.failure == QueueFailure.load) retry = session.retryCollection;
       } else if (state.failure != null &&
           !queue.failedIds.contains(queue.currentId)) {
         final missingOutput = session.playback.missingOutput;
@@ -95,7 +95,7 @@ class _PlaybackFeedbackState extends State<PlaybackFeedback> {
         text = missingOutput
             ? strings.noAudioOutput
             : playbackFailureText(strings, state.failure!);
-        retry = true;
+        retry = session.retry;
       } else if (session.playback.missingOutput && state.buffering) {
         identity = (state.track, 'waitingForOutput');
         text = strings.waitingForAudioOutput;
@@ -121,21 +121,26 @@ class _PlaybackFeedbackState extends State<PlaybackFeedback> {
     }
     if (identity == _seen) return;
     _seen = identity;
+    final revision = ++_revision;
     final bar = SnackBar(
       content: Text(text!, maxLines: 2, overflow: TextOverflow.ellipsis),
       action: waitingForOutput
           ? null
           : SnackBarAction(
-              label: retry ? strings.retry : strings.viewQueue,
-              onPressed: retry
-                  ? () => unawaited(session.retry())
-                  : widget.openQueue,
+              label: retry != null ? strings.retry : strings.viewQueue,
+              onPressed: () {
+                if (!mounted || revision != _revision) return;
+                if (retry != null) {
+                  unawaited(retry());
+                } else {
+                  widget.openQueue();
+                }
+              },
             ),
       behavior: SnackBarBehavior.floating,
       persist: false,
       duration: const Duration(seconds: 5),
     );
-    final revision = ++_revision;
     _visible?.close();
     final handle = notifications.show(bar);
     _visible = handle;

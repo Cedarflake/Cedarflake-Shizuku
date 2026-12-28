@@ -251,6 +251,16 @@ class PlaybackController extends ChangeNotifier {
     return _schedule();
   }
 
+  /// Media commands can override autoplay before the paused open completes.
+  Future<void> setPlayOnOpen(bool play) {
+    if (_inactive || _phase != PlaybackPhase.loading || _wantPlaying == play) {
+      return Future.value();
+    }
+    _wantPlaying = play;
+    _notify();
+    return _schedule();
+  }
+
   Future<void> togglePlaying() {
     if (_inactive || !snapshot.canControl) return Future<void>.value();
     if (_deferred) return playTrack(_track!, resume: true);
@@ -340,7 +350,7 @@ class PlaybackController extends ChangeNotifier {
 
   // Decide again after each await. In particular, a seek can finish after
   // a mute, a mode change or a newer seek was requested on the paused output.
-  _PlaybackStep get _nextStep {
+  _PlaybackStep _nextStep({_PlaybackStep? previous}) {
     if (_loadedGeneration != _generation) return _PlaybackStep.open;
     // A drag can keep issuing volume updates. A requested stop cannot wait
     // for the drag to end. Starting audio still waits for the latest settings.
@@ -355,6 +365,11 @@ class PlaybackController extends ChangeNotifier {
       return _PlaybackStep.switchOutput;
     }
     if (_appliedOptions != audio.options) return _PlaybackStep.configure;
+    // Alternate a drag and a queued seek so neither can starve the other.
+    // An explicit mute must still take effect before seeking or resuming.
+    if (previous == _PlaybackStep.volume && _seek != null && _volume > 0) {
+      return _PlaybackStep.seek;
+    }
     if (_appliedVolume != _volume) return _PlaybackStep.volume;
     if (_seek != null) return _PlaybackStep.seek;
     if (_appliedPlaying != _wantPlaying) return _PlaybackStep.transport;
@@ -362,6 +377,7 @@ class PlaybackController extends ChangeNotifier {
   }
 
   Future<void> _drain(Completer<void> completion) async {
+    _PlaybackStep? previous;
     try {
       while (!_inactive && !_deferred && _track != null) {
         if (_failure != null) {
@@ -377,7 +393,9 @@ class PlaybackController extends ChangeNotifier {
         }
         final generation = _generation;
         try {
-          switch (_nextStep) {
+          final step = _nextStep(previous: previous);
+          previous = step;
+          switch (step) {
             case _PlaybackStep.open:
               await _open(generation, _track!);
             case _PlaybackStep.switchOutput:
@@ -416,7 +434,8 @@ class PlaybackController extends ChangeNotifier {
               _updateReadyPhase();
             case _PlaybackStep.settled:
               _notify();
-              if (_current(generation) && _nextStep == _PlaybackStep.settled) {
+              if (_current(generation) &&
+                  _nextStep() == _PlaybackStep.settled) {
                 return;
               }
           }
@@ -511,7 +530,7 @@ class PlaybackController extends ChangeNotifier {
     // Keep the initial pause internal. Once a seek or EOF is confirmed,
     // listeners must see it before a slow or failing write on this output.
     if (opening && _phase != PlaybackPhase.completed) return;
-    if (_nextStep != _PlaybackStep.settled) _notify();
+    if (_nextStep() != _PlaybackStep.settled) _notify();
   }
 
   void _listen(PlaybackBackend backend, int generation) {

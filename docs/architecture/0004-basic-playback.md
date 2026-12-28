@@ -22,6 +22,8 @@ player integration would handle the same commands and bind the session to one de
 Only the application session executes transport commands. The adapter sends metadata
 when it changes, anchors the timeline on seeks and state changes, and refreshes it every
 five seconds during playback. A pending update absorbs intermediate clock changes.
+On Windows a failed first publication releases session ownership. Retry transient
+initialization failures, and stop trying when the host lacks the media components.
 Retirement cancels retries, joins in-flight work and disables the channel.
 See the [Windows SMTC guide](https://learn.microsoft.com/en-us/windows/apps/develop/media-playback/system-media-transport-controls)
 and the [local patch](../../third_party/mpv_audio_kit/SHIZUKU_PATCH.md).
@@ -44,13 +46,19 @@ publishing track information. Seek and transport commands converge to the most
 recent accepted intent. A failure cannot be overwritten by a late command result.
 
 Use one command loop. After each acknowledgment, honor a pending pause first.
-Apply processing, volume and seek before starting playback. Publish a confirmed
+After a volume acknowledgment let a waiting seek proceed before another nonzero
+volume change. An explicit mute still takes priority. Apply processing, volume
+and seek before starting playback. Publish a confirmed
 end before waiting for unrelated work on the outgoing track.
 Backend generation and seek revision guard different lifetimes. A seek on a
 live backend invalidates an older seek without invalidating the whole backend.
 Publish the shared retirement future before announcing closure to observers.
 
 Opening is paused and the application volume is applied before playback begins.
+System play and pause commands can change the pending start intent. A failed
+open after a pause must not start a different song. Windows already supplies
+device changes through the native endpoint monitor, so the playback client skips
+mpv's duplicate list enumeration while retaining output selection and failure events.
 Shizuku resolves playlist entries before opening them. Use the same local
 `lavf` demuxer as the library probe for playback, calibration and tempo analysis.
 This avoids the native directory and playlist probe's fatal allocation path.
@@ -203,9 +211,10 @@ playlist retains the queued paths and file identities for the collection check.
 A queued song that moved resolves its updated path on the next selection. The current audio
 and queue occurrence order are preserved. The session enforces the 100,000-entry
 limit for collection replacement and insertion. Oversized inputs fail explicitly without truncating
-or replacing the existing queue. Collection-read failure retains the last valid load request for
-retry; a new selection, queue edit or retirement invalidates that context. A capacity failure is
-not retried unchanged.
+or replacing the existing queue. Only a collection failure notice can retry its
+load request. Dismissal, a new selection, a queue edit, a newer playback failure
+or retirement invalidates that context. The transport retries the failed audio
+independently. Capacity failures require a changed request.
 
 `QueueEntry.id` identifies a queue occurrence independently of catalog ID and path, so duplicates
 can be edited independently. Entries keep their identity when reordered. Queue snapshots expose
@@ -222,8 +231,12 @@ notification. Reordering must reject a drag result when its source queue structu
 Position ticks do not republish queue snapshots. Playback intent and acknowledged commands remain
 separate from actual output, which is supplied by backend events.
 
-Only missing-file and invalid-media failures enter automatic skip traversal. Track failed entry
-IDs so repeat modes cannot retry the same failing entries indefinitely; exhausted traversal stops.
+Only missing-file and invalid-media failures enter automatic skip traversal.
+Resolve known offline entries against the current catalog without opening a decoder
+for each one. If all candidates are offline, probe one to retain explicit retry.
+Previous traverses visits before displayed order and keeps its direction after
+a failed open. Count skipped occurrences once, even across a history fallback.
+Track failed entry IDs so repeat modes cannot retry the same failing entries indefinitely.
 Output, backend startup and other operation errors remain recoverable stopped states. Explicit
 retry or selection can attempt a failed source again. The [interaction contract](../product/interaction.md#playback-queue-and-feedback)
 owns notice placement, row actions and failure wording/colors.
@@ -235,6 +248,9 @@ The worker stores occurrence IDs, song tokens, base and shuffled order separatel
 cursor. An unchanged order needs only a cursor update. Capture transport transitions, edits
 and a five-second checkpoint during playback. Coalesce pending writes and keep the previous
 transaction intact on interruption. Include a detached current song and its successor slot.
+Hold the previous checkpoint during a pending manual mix. If seeking or removing
+the target cancels it, checkpoint the audible song and the edited order together.
+Keep temporary auditions out of the saved session on either side of a handoff.
 
 Restore only while the session has no newer selection. Resolve saved tokens against the
 current catalog and restore the transport paused. Defer opening and seeking until Play.
@@ -252,8 +268,9 @@ External activation captures the regular session before starting temporary playb
 A later external file replaces the temporary song. The next in-app selection establishes
 a regular queue. Activation without a file preserves playback.
 
-Bootstrap rejects activation before closing. It retires playback observers, flushes the
-checkpoint and history writers, then joins the session and library before native close.
+Bootstrap rejects activation before closing. It retires playback observers,
+captures the final checkpoint and seals session input before awaiting any writes.
+Both writers and the playback session finish before the library retires.
 Session retirement invalidates pending work and joins `PlaybackController.retire()`.
 Bootstrap owns controller disposal. Failed engine retirement remains retryable through
 the window close workflow.

@@ -4,6 +4,7 @@ import 'package:cedarflake_shizuku/features/playback/application/audio/playback_
 import 'package:cedarflake_shizuku/features/playback/application/ports/playback_backend.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_controller.dart';
 import 'package:cedarflake_shizuku/features/playback/application/playback_session.dart';
+import 'package:cedarflake_shizuku/features/playback/domain/playback_queue.dart';
 import 'package:cedarflake_shizuku/features/playback/domain/playback_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -457,6 +458,84 @@ void main() {
         output.advance();
         session.clear();
         expect(session.checkpoint()!.cursor.active?.track, b);
+      },
+    );
+
+    for (final seek in [true, false]) {
+      test(
+        'cancelling replacement by ${seek ? 'seeking' : 'removing'} saves the remaining order',
+        () async {
+          await session.playTrack(a);
+          const source = QueueSource('new');
+          await session.playCollection(
+            () async => [b, c],
+            selected: c,
+            source: source,
+            origin: 'New',
+          );
+          final stale = output.pending!;
+          expect(session.checkpoint(), isNull);
+          if (seek) {
+            await player.seek(const Duration(seconds: 48));
+            session.playNext(a);
+          } else {
+            session.remove(stale.entryId);
+          }
+          output.events.add(PlaybackUpdate(advanced: stale));
+          await session.togglePlaying();
+          expect(session.checkpoint(), isNotNull);
+          final saved = session.checkpoint()!;
+          expect(saved.cursor.active?.track, a);
+          expect(saved.cursor.position.inSeconds, seek ? 48 : 0);
+          expect(saved.cursor.source, source);
+          expect(saved.cursor.origin, 'New');
+          expect(saved.cursor.detachedNext, 0);
+          expect(
+            saved.order.entries.map((e) => e.track),
+            seek ? [a, b, c] : [b],
+          );
+          expect(
+            saved.order.entries.map((e) => e.id),
+            isNot(contains(saved.cursor.active!.id)),
+          );
+          expect(output.pending?.entryId, saved.order.entries.first.id);
+        },
+      );
+    }
+
+    test(
+      'cancelling a replacement cannot persist the outgoing external track',
+      () async {
+        await session.playTrack(c, temporary: true);
+        await session.playCollection(() async => [a, b], selected: b);
+        await player.seek(const Duration(seconds: 27));
+        expect(session.checkpoint(), isNull);
+        output.advance();
+        expect(session.checkpoint()!.cursor.active?.track, a);
+      },
+    );
+
+    test(
+      'clearing after cancelling a replacement keeps the audible origin',
+      () async {
+        await session.playCollection(
+          () async => [a],
+          selected: a,
+          origin: 'First',
+        );
+        await session.playCollection(
+          () async => [b, c],
+          selected: c,
+          origin: 'Second',
+        );
+        await player.seek(const Duration(seconds: 48));
+        expect(session.checkpoint()!.cursor.origin, 'Second');
+        session.clear();
+        final saved = session.checkpoint()!;
+        expect(saved.cursor.origin, 'First');
+        expect(saved.cursor.active?.track, a);
+        expect(saved.cursor.position.inSeconds, 48);
+        expect(saved.order.entries, isEmpty);
       },
     );
 

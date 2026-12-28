@@ -394,6 +394,43 @@ void main() {
     },
   );
 
+  test(
+    'a volume drag yields to the latest seek before the next write',
+    () async {
+      final backend = FakePlaybackBackend();
+      final controller = PlaybackController(() async => backend);
+      final writing = Completer<void>();
+      final gate = Completer<void>();
+      addTearDown(() async {
+        if (!gate.isCompleted) gate.complete();
+        await controller.retire();
+        controller.dispose();
+      });
+      await controller.playTrack(track(1));
+      final order = <String>[];
+      backend.onVolume = () async {
+        order.add('volume');
+        if (!writing.isCompleted) {
+          writing.complete();
+          await gate.future;
+        }
+      };
+      backend.onSeek = () async => order.add('seek');
+      final first = controller.setVolume(.4);
+      await writing.future;
+      final old = controller.seek(const Duration(seconds: 10));
+      const latest = Duration(milliseconds: 1750);
+      final seek = controller.seek(latest);
+      final last = controller.setVolume(.6);
+      gate.complete();
+      await Future.wait([first, old, seek, last]);
+      expect(order, ['volume', 'seek', 'volume']);
+      expect(backend.seeks, [latest]);
+      expect(backend.volumes.last, .6);
+      expect(controller.snapshot.position, latest);
+    },
+  );
+
   test('a pending pause takes precedence over the next volume write', () async {
     final backend = FakePlaybackBackend();
     final controller = PlaybackController(() async => backend);
