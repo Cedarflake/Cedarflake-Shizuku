@@ -225,6 +225,33 @@ void main() {
   });
 
   test(
+    'completion during a seek survives a late volume write failure',
+    () async {
+      final h = _Harness();
+      final songs = [_track(1), _track(2)];
+      await h.session.playCollection(() async => songs, selected: songs.first);
+      final seeking = Completer<void>();
+      final gate = Completer<void>();
+      h.active.onSeek = () {
+        seeking.complete();
+        return gate.future;
+      };
+      final seek = h.playback.seek(h.playback.snapshot.duration);
+      await seeking.future;
+      final first = h.active;
+      first.onVolume = () async => throw StateError('Old output has ended');
+      final volume = h.playback.setVolume(.4);
+      first.events.add(const PlaybackUpdate(completed: true));
+      gate.complete();
+      await Future.wait([seek, volume]);
+      expect(h.playback.snapshot.failure, isNull);
+      expect(h.playing(songs.last), isTrue);
+      expect(h.session.currentIndex, 1);
+      expect(h.active.volumes.last, .4);
+    },
+  );
+
+  test(
     'previous prefers visits then steps back from a mid-list selection',
     () async {
       final h = _Harness();

@@ -43,9 +43,9 @@ players. Generation checks prevent an obsolete operation or event from
 publishing track information. Seek and transport commands converge to the most
 recent accepted intent. A failure cannot be overwritten by a late command result.
 
-Use one command loop. It opens or replaces the output, then applies processing,
-volume, seek and transport in that order. Re-evaluate the remaining work after
-each acknowledgment so a late resume cannot bypass a queued mute or seek.
+Use one command loop. After each acknowledgment, honor a pending pause first.
+Apply processing, volume and seek before starting playback. Publish a confirmed
+end before waiting for unrelated work on the outgoing track.
 Backend generation and seek revision guard different lifetimes. A seek on a
 live backend invalidates an older seek without invalidating the whole backend.
 Publish the shared retirement future before announcing closure to observers.

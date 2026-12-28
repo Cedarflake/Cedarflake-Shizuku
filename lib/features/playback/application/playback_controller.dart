@@ -342,6 +342,9 @@ class PlaybackController extends ChangeNotifier {
   // a mute, a mode change or a newer seek was requested on the paused output.
   _PlaybackStep get _nextStep {
     if (_loadedGeneration != _generation) return _PlaybackStep.open;
+    // A drag can keep issuing volume updates. A requested stop cannot wait
+    // for the drag to end. Starting audio still waits for the latest settings.
+    if (_appliedPlaying && !_wantPlaying) return _PlaybackStep.transport;
     // Buffering may look paused. Only a confirmed pause permits replacement.
     if (_backend case MixedPlaybackBackend output
         when output.mixing != audio.crossfade.enabled &&
@@ -404,7 +407,7 @@ class PlaybackController extends ChangeNotifier {
               await _backend!.seek(destination);
               if (!_current(generation) || revision != _seekRevision) continue;
               _settlePosition(destination);
-              _updateReadyPhase();
+              _commitPosition();
             case _PlaybackStep.transport:
               final playing = _wantPlaying;
               await _backend!.setPlaying(playing);
@@ -499,8 +502,16 @@ class PlaybackController extends ChangeNotifier {
       _settlePosition(_clampPosition(start));
     }
     _loadedGeneration = generation;
+    _commitPosition(opening: true);
+    if (_current(generation) && _successor != null) _prepare();
+  }
+
+  void _commitPosition({bool opening = false}) {
     _updateReadyPhase();
-    if (_successor != null) _prepare();
+    // Keep the initial pause internal. Once a seek or EOF is confirmed,
+    // listeners must see it before a slow or failing write on this output.
+    if (opening && _phase != PlaybackPhase.completed) return;
+    if (_nextStep != _PlaybackStep.settled) _notify();
   }
 
   void _listen(PlaybackBackend backend, int generation) {

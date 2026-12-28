@@ -356,6 +356,74 @@ void main() {
     controller.dispose();
   });
 
+  test(
+    'a paused seek reports its position before the next volume write',
+    () async {
+      final backend = FakePlaybackBackend();
+      final controller = PlaybackController(() async => backend);
+      final seeking = Completer<void>();
+      final gate = Completer<void>();
+      addTearDown(() async {
+        if (!gate.isCompleted) gate.complete();
+        await controller.retire();
+        controller.dispose();
+      });
+      await controller.playTrack(track(1));
+      await controller.togglePlaying();
+      const point = Duration(seconds: 27);
+      Duration? reported;
+      controller.addListener(() {
+        final state = controller.snapshot;
+        if (state.pendingSeek == null) reported = state.position;
+      });
+      backend.onSeek = () {
+        seeking.complete();
+        return gate.future;
+      };
+      final seek = controller.seek(point);
+      await seeking.future;
+      Duration? atVolume;
+      backend.onVolume = () async {
+        atVolume = reported;
+      };
+      final volume = controller.setVolume(.4);
+      gate.complete();
+      await Future.wait([seek, volume]);
+      expect(atVolume, point);
+      expect(controller.snapshot.playWhenReady, isFalse);
+    },
+  );
+
+  test('a pending pause takes precedence over the next volume write', () async {
+    final backend = FakePlaybackBackend();
+    final controller = PlaybackController(() async => backend);
+    final writing = Completer<void>();
+    final gate = Completer<void>();
+    addTearDown(() async {
+      if (!gate.isCompleted) gate.complete();
+      await controller.retire();
+      controller.dispose();
+    });
+    await controller.playTrack(track(1));
+    final playingAtWrite = <bool>[];
+    backend.onVolume = () async {
+      playingAtWrite.add(backend.playing.last);
+      if (!writing.isCompleted) {
+        writing.complete();
+        await gate.future;
+      }
+    };
+    final first = controller.setVolume(.4);
+    await writing.future;
+    final pause = controller.togglePlaying();
+    final last = controller.setVolume(.8);
+    gate.complete();
+    await Future.wait([first, pause, last]);
+    expect(playingAtWrite, [true, false]);
+    expect(controller.snapshot.phase, PlaybackPhase.paused);
+    expect(backend.volumes.last, .8);
+  });
+
   test('mute and slider zero restore the last nonzero volume', () async {
     final backend = FakePlaybackBackend();
     final controller = PlaybackController(
