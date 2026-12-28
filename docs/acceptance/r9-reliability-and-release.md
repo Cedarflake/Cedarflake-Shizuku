@@ -56,9 +56,19 @@ warm-up are excluded.
 
 #### Directory traversal and recovery
 
-The [scanner check](../../test/features/library/adapters/source_scan_test.dart)
-covers cancellation on both sides of the directory checkpoint and during
-the final pass. In a separate three-run comparison against `14d0baf`, the
+The [scanner checks](../../test/features/library/adapters/source_scan_test.dart)
+cover cancellation on both sides of the directory checkpoint and during
+the final pass. Pausing partway through a root listing, moving two files
+out and replacing one with a folder kept both old song IDs marked missing
+and found the nested song on resume. Cancelling an issue retry during
+cover eviction refreshed the artwork reference and kept the issue available.
+
+A separate SQLite fixture started with 50,000 stale children under a
+pending root. Stopping during cleanup preserved the root and the other
+folder's pending work. Resuming indexed the one file present on disk,
+retained the other folder's work and passed integrity and foreign-key checks.
+
+In a separate three-run comparison against `14d0baf`, the
 median time to enqueue the 3,000 paths fell from 1,837 to 94 ms. SQLite
 commits up to that checkpoint fell from 3,008 to 55. This excludes file
 inspection and decoding.

@@ -77,11 +77,15 @@ class SourceScan {
         }
       }
     } else {
-      // A resumed durable scan may have already retired whole directories.
-      resumed = db.select(
-        "SELECT 1 FROM work WHERE source_id=? AND path=? AND kind='directory'",
-        [source, root],
-      ).isEmpty;
+      // The root sorts before all its descendants in the work index.
+      final pending = db.select(
+        'SELECT path FROM work WHERE source_id=? ORDER BY path LIMIT 2',
+        [source],
+      );
+      resumed = pending.isEmpty || pending.first['path'] != root;
+      if (!resumed && pending.length > 1) {
+        await _resetRootListing(source, root);
+      }
     }
 
     final mode = !background
@@ -185,6 +189,24 @@ class SourceScan {
         as int;
   }
 
+  Future<void> _resetRootListing(int source, String root) async {
+    // Until the root retires, its children are only a partial listing.
+    // They may have disappeared or changed type while the scan was stopped.
+    const batchSize = 512;
+    while (!stopping()) {
+      db.execute(
+        '''
+        DELETE FROM work WHERE rowid IN (
+          SELECT rowid FROM work WHERE source_id=? AND path<>? LIMIT ?
+        )
+        ''',
+        [source, root, batchSize],
+      );
+      if (db.updatedRows < batchSize) return;
+      await Future<void>.delayed(Duration.zero);
+    }
+  }
+
   Future<void> _queueChildren(
     int source,
     String directory,
@@ -193,7 +215,7 @@ class SourceScan {
     required bool background,
   }) async {
     // Keep the directory itself pending until all its children are queued.
-    // Replaying an interrupted directory ignores already committed children.
+    // An interrupted subtree is checked again after the manual pass.
     const batchSize = 64;
     final values = <Object>[];
     void flush() {
@@ -317,7 +339,9 @@ class SourceScan {
       if (retry && publish != null && !catalog.available(source, root)) {
         throw LibraryFailure.unavailable;
       }
-      if (full) {
+      // A directory can replace a song at the same path. Its presence
+      // does not make the former song playable.
+      if (full && (!directory || incomplete)) {
         if (incomplete) _preserve(source, path);
         db.execute('INSERT OR IGNORE INTO seen VALUES(?)', [key(path)]);
       }

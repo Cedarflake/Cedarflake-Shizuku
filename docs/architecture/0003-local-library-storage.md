@@ -66,8 +66,9 @@ retaining transactions, unique constraints and an explicit repository boundary.
   close the client and discard late results after the dialog closes. This read has no
   catalog writes or dependency on the active playback engine.
 - Enqueue directory entries in bounded batches and yield between them. Keep the parent
-  pending until enumeration finishes. Retrying a partial listing can safely rediscover
-  committed children. Never hold a write transaction across directory I/O.
+  pending until enumeration finishes. If the root is still pending on resume, discard
+  its partial listing in batches and read the current entries and their types again.
+  Never hold a write transaction across directory I/O.
 - Publication writes track metadata and retires the work item in one transaction. Artwork I/O
   completes before that transaction. Re-import preserves track IDs and skips unchanged files
   without known inspection issues. A successful retry replaces the previous issue atomically.
@@ -83,6 +84,7 @@ retaining transactions, unique constraints and an explicit repository boundary.
   write, including the temporary file. Initialization removes orphaned and partial files;
   cancellation does not postpone the budget. Eviction clears derived references and marks their
   artwork revision for rebuilding on the next scan, while retaining track metadata.
+  Publish those changes even if a scan or issue retry stops during initialization.
   A cover write failure reports an inspection issue and still publishes the track.
   The adapter retains at most
   8 MiB per image and admits PNG/JPEG headers within 4096 × 4096 and 16 Mi pixels. Other artwork

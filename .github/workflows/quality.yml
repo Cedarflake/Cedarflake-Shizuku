@@ -156,6 +156,7 @@ jobs:
             test/features/library/adapters/catalog_membership_test.dart \
             test/features/library/adapters/playlist_import_test.dart \
             test/features/library/adapters/scan_issue_recovery_test.dart \
+            test/features/library/adapters/source_scan_test.dart \
             test/features/library/application/library_synchronization_test.dart \
             test/features/library/presentation/collection_playback_test.dart \
             test/features/tags/adapters/local_tag_editor_test.dart
