@@ -43,6 +43,13 @@ players. Generation checks prevent an obsolete operation or event from
 publishing track information. Seek and transport commands converge to the most
 recent accepted intent. A failure cannot be overwritten by a late command result.
 
+Use one command loop. It opens or replaces the output, then applies processing,
+volume, seek and transport in that order. Re-evaluate the remaining work after
+each acknowledgment so a late resume cannot bypass a queued mute or seek.
+Backend generation and seek revision guard different lifetimes. A seek on a
+live backend invalidates an older seek without invalidating the whole backend.
+Publish the shared retirement future before announcing closure to observers.
+
 Opening is paused and the application volume is applied before playback begins.
 Shizuku resolves playlist entries before opening them. Use the same local
 `lavf` demuxer as the library probe for playback, calibration and tempo analysis.
