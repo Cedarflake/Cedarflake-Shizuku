@@ -195,6 +195,9 @@ class _ApplicationShell extends StatelessWidget {
   }
 
   Widget _libraryContent() {
+    final queue = session == null
+        ? null
+        : LibraryQueueCommands(library!, session!);
     Widget page(
       Widget? footer,
       Widget? supportingPanel,
@@ -214,39 +217,19 @@ class _ApplicationShell extends StatelessWidget {
       onCloseSupportingPanel: onCloseSupportingPanel,
       openNowPlaying: openNowPlaying,
       nativeRegions: nativeRegions,
-      playCollection: session == null
-          ? null
-          : (selection) => session!.playCollection(
-              () => readPlaybackTracks(library!, selection),
-              selected: libraryPlaybackTrack(selection.selected),
-              shuffle: selection.shuffle,
-              origin: selection.origin,
-              source: selection.source,
-            ),
+      playCollection: queue?.play,
       session: session,
-      enqueue: session == null
-          ? null
-          : (tracks, {required next}) => session!.enqueue(
-              tracks
-                  .where((track) => track.playable)
-                  .map(libraryPlaybackTrack)
-                  .toList(),
-              next: next,
-            ),
+      enqueue: queue?.enqueue,
     );
     return session == null
         ? page(null, null, null, null)
         : PlaybackWorkspace(
             session: session!,
-            addToPlaylist: (context, tracks) =>
-                chooseQueuePlaylist(context, library!, [
-                  for (final track in tracks)
-                    (
-                      id: track.id,
-                      path: track.path,
-                      expectedFileKey: track.identity?.fileKey,
-                    ),
-                ]),
+            addToPlaylist: (context, tracks) => chooseQueuePlaylist(
+              context,
+              library!,
+              playlistSongsFromQueue(tracks),
+            ),
             favoriteButton: PlayingSongFavorite(
               library: library!,
               playback: session!.playback,

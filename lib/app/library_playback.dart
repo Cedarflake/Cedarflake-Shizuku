@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import '../features/library/application/library_controller.dart';
+import '../features/library/application/library_read_model.dart';
 import '../features/library/domain/library_browse.dart';
 import '../features/library/domain/library_snapshot.dart';
+import '../features/library/domain/personal_library.dart';
 import '../features/playback/application/listening/listening_controller.dart';
 import '../features/playback/application/playback_controller.dart';
 import '../features/playback/application/playback_session.dart';
@@ -26,22 +28,48 @@ PlaybackTrack libraryPlaybackTrack(TrackSummary track) => PlaybackTrack(
       : null,
 );
 
-Future<List<PlaybackTrack>> readPlaybackTracks(
-  LibraryController library,
-  LibrarySelection selection,
-) async {
-  if (library.isRetiring || library.blocked) {
-    throw QueueFailure.load;
+final class LibraryQueueCommands {
+  const LibraryQueueCommands(this._library, this._session);
+
+  final LibraryReadModel _library;
+  final PlaybackSession _session;
+
+  Future<void> play(LibrarySelection selection) => _session.playCollection(
+    () async {
+      if (_library.isRetiring || _library.blocked) throw QueueFailure.load;
+      return _resolve(selection.tracks);
+    },
+    selected: libraryPlaybackTrack(selection.selected),
+    shuffle: selection.shuffle,
+    origin: selection.origin,
+    source: selection.source,
+  );
+
+  void enqueue(List<TrackSummary> songs, {required bool next}) {
+    if (_session.isRetiring || _library.isRetiring || _library.blocked) return;
+    final tracks = _resolve(songs, existing: _session.snapshot.entries.length);
+    _session.enqueue(tracks, next: next);
   }
-  final tracks = <PlaybackTrack>[];
-  for (final selected in selection.tracks) {
-    final track = library.trackById(selected.id);
-    if (track == null || !track.playable) continue;
-    if (tracks.length == QueueSnapshot.maxEntries) throw QueueFailure.limit;
-    tracks.add(libraryPlaybackTrack(track));
+
+  // Preserve order and duplicates from the view. Resolve paths and availability
+  // from the current catalog, including on a retry after a refresh.
+  List<PlaybackTrack> _resolve(List<TrackSummary> songs, {int existing = 0}) {
+    final tracks = <PlaybackTrack>[];
+    for (final selected in songs) {
+      final track = _library.trackById(selected.id);
+      if (track == null || !track.playable) continue;
+      tracks.add(libraryPlaybackTrack(track));
+      // One extra entry lets the session reject the entire oversized request.
+      if (existing + tracks.length > QueueSnapshot.maxEntries) break;
+    }
+    return tracks;
   }
-  return tracks;
 }
+
+List<PlaylistSong> playlistSongsFromQueue(Iterable<PlaybackTrack> tracks) => [
+  for (final track in tracks)
+    (id: track.id, path: track.path, expectedFileKey: track.identity?.fileKey),
+];
 
 PlaybackTrack resolveLibraryTrack(
   LibraryController library,

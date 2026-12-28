@@ -196,7 +196,10 @@ toward zero for both cuts and boosts.
 | Playback presentation | Render shared state, return keyboard focus, own supporting-panel/notice lifetimes and submit actions to the session or controller. |
 
 Library selection uses the complete ordered collection displayed at selection time.
-Composition resolves its track IDs against the current snapshot and filters unavailable songs.
+[LibraryQueueCommands](../../lib/app/library_playback.dart) resolves IDs against the
+current catalog for playback, retry, play-next and append. Filter unavailable songs
+without changing the order or merging duplicates. Saving an existing queue to a
+playlist retains the queued paths and file identities for the collection check.
 A queued song that moved resolves its updated path on the next selection. The current audio
 and queue occurrence order are preserved. The session enforces the 100,000-entry
 limit for collection replacement and insertion. Oversized inputs fail explicitly without truncating
