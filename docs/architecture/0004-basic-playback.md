@@ -328,6 +328,12 @@ and passes the retained lifecycle and Windows checks.
 
 ## Playback progress presentation
 
+Transport controls observe playback intent, phase, track, availability and
+buffering. Progress and lyrics also observe the media clock, seeks and rate.
+Volume controls observe level and retirement independently. Keep each display
+on the narrowest matching signal. Session accounting and recovery can still
+read the full snapshot. The animation signal carries no queue or volume state.
+
 `material_ui` 1.14.0 supplies Slider input, focus, semantics and value indicators but has no
 wavy track. Use its `SliderTrackShape` extension for the played segment, keeping the existing
 Slider and its interaction ownership. The shared theme opts into the current 2024 appearance,

@@ -316,7 +316,7 @@ class SessionProgress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([session.playback, tempo]),
+    listenable: Listenable.merge([session.playback.timeline, tempo]),
     builder: (context, _) => PlaybackProgress(
       state: session.playback.snapshot,
       compact: compact,

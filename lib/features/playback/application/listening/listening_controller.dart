@@ -18,7 +18,7 @@ abstract interface class LyricOffsetStore {
 
 class ListeningController extends ChangeNotifier {
   ListeningController(this._playback, this._reader, this._offsets) {
-    _playback.addListener(_trackChanged);
+    _playback.controls.addListener(_trackChanged);
     _trackChanged();
   }
   final PlaybackController _playback;
@@ -130,7 +130,7 @@ class ListeningController extends ChangeNotifier {
   Future<void> retire() async {
     if (!_closed) {
       _closed = true;
-      _playback.removeListener(_trackChanged);
+      _playback.controls.removeListener(_trackChanged);
       _revision++;
     }
     await _work;

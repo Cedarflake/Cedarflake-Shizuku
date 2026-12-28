@@ -110,8 +110,8 @@ class PlaybackController extends ChangeNotifier {
   StreamSubscription<PlaybackDynamics>? _dynamicsSubscription;
   final _dynamics = ValueNotifier<PlaybackDynamics?>(null);
   ValueListenable<PlaybackDynamics?> get dynamics => _dynamics;
-  // Position samples still reach progress, lyrics and tempo without invalidating
-  // transport buttons or other controls that do not display the clock.
+  // Views subscribe to the part they display. Full snapshot observers still
+  // receive every update, including device and command acknowledgments.
   final _controls =
       ValueNotifier<
         ({
@@ -122,10 +122,18 @@ class PlaybackController extends ChangeNotifier {
           bool missingOutput,
           bool playWhenReady,
           bool canSeek,
-          double volume,
         })?
       >(null);
   Listenable get controls => _controls;
+  final _clock = ValueNotifier<(Duration, Duration, Duration?, int, double)?>(
+    null,
+  );
+  late final Listenable timeline = Listenable.merge([_controls, _clock]);
+  late final _volumeControls = ValueNotifier((
+    level: _volume,
+    enabled: !_inactive,
+  ));
+  Listenable get volumeControls => _volumeControls;
 
   // An empty device list alone can also mean automatic routing. Require a
   // confirmed output interruption before asking the listener to connect one.
@@ -711,8 +719,15 @@ class PlaybackController extends ChangeNotifier {
         missingOutput: missingOutput,
         playWhenReady: _wantPlaying,
         canSeek: snapshot.canSeek,
-        volume: _volume,
       );
+      _clock.value = (
+        _position,
+        _duration,
+        _userSeek,
+        _completedSeeks,
+        audio.rate,
+      );
+      _volumeControls.value = (level: _volume, enabled: !_inactive);
       notifyListeners();
     }
   }
@@ -722,6 +737,8 @@ class PlaybackController extends ChangeNotifier {
     if (_disposed) return;
     _disposed = true;
     _controls.dispose();
+    _clock.dispose();
+    _volumeControls.dispose();
     _dynamics.dispose();
     unawaited(
       retire().whenComplete(audio.dispose).catchError((

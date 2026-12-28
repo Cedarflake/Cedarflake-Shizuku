@@ -88,7 +88,7 @@ Future<void> refreshEditedTracks(
 /// on startup scans or changing a queue in response to synchronization.
 class LibraryPlaybackBinding {
   LibraryPlaybackBinding(this._library, this._playback, this._listening) {
-    _playback.addListener(_onPlayback);
+    _playback.controls.addListener(_onPlayback);
     _library.addListener(_onCatalog);
     _onPlayback();
   }
@@ -147,6 +147,6 @@ class LibraryPlaybackBinding {
 
   void dispose() {
     _library.removeListener(_onCatalog);
-    _playback.removeListener(_onPlayback);
+    _playback.controls.removeListener(_onPlayback);
   }
 }

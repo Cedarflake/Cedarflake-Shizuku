@@ -368,6 +368,14 @@ void main() {
     });
     await controller.playTrack(track(1));
 
+    var controls = 0;
+    var timeline = 0;
+    final levels = <double>[];
+    controller.controls.addListener(() => controls++);
+    controller.timeline.addListener(() => timeline++);
+    controller.volumeControls.addListener(
+      () => levels.add(controller.snapshot.volume),
+    );
     await controller.toggleMute();
     expect(controller.snapshot.volume, 0);
     expect(controller.snapshot.phase, PlaybackPhase.playing);
@@ -381,6 +389,16 @@ void main() {
     expect(controller.snapshot.volume, 0.2);
     expect(backend.volumes, [0.35, 0, 0.35, 0.2, 0, 0.2]);
     expect(backend.playing, [true]);
+    expect(levels, [0, 0.35, 0.2, 0, 0.2]);
+    expect(controls, 0);
+    expect(timeline, 0);
+    backend.events.add(const PlaybackUpdate(position: Duration(seconds: 1)));
+    expect(timeline, 1);
+    expect(controls, 0);
+    expect(levels, hasLength(5));
+    await controller.togglePlaying();
+    expect(controls, greaterThan(0));
+    expect(timeline, greaterThan(1));
   });
 
   test(

@@ -317,7 +317,7 @@ class _ResumeCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 3),
                       ListenableBuilder(
-                        listenable: session.playback,
+                        listenable: session.playback.timeline,
                         builder: (context, _) => Text(
                           [
                             track.artist ?? s.unknownArtist,

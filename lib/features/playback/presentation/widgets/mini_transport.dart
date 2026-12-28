@@ -66,7 +66,11 @@ class MiniTransport extends StatelessWidget {
                       child: SizedBox(
                         width: width,
                         height: play.height + 10,
-                        child: _volume(context, play.height, progress),
+                        child: ListenableBuilder(
+                          listenable: session.playback.volumeControls,
+                          builder: (context, _) =>
+                              _volume(context, play.height, progress),
+                        ),
                       ),
                     ),
                   if (fold < 1)
