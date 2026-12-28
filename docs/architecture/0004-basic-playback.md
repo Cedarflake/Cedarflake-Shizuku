@@ -137,6 +137,14 @@ group and its optional search scope, a playlist ID or a personal list. Persist t
 key separately from the display name. Keep it through queue edits, discard it on
 clear or replacement and leave it unset on older cursors.
 
+The session keeps one [playback schedule](../../lib/features/playback/domain/playback_schedule.dart).
+It owns occurrence IDs, displayed and original order, priority, failed entries and
+visit history. Select the next occurrence there for both prefetch and completion.
+Only a committed selection consumes priority. Record the preceding visit when
+the selected occurrence starts playing. The session owns asynchronous selection,
+list identity and whether a checkpoint may be written. The schedule holds no
+backend, catalog or listeners.
+
 For automatic transitions the session may prepare one successor
 on the current backend. The native playlist mirrors only that decision. Edits invalidate the
 occurrence token, including when two entries point to the same file. The adapter confirms

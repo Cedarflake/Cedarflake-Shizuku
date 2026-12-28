@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:collection';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -7,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../domain/listening_progress.dart';
 import '../domain/playback_checkpoint.dart';
 import '../domain/playback_queue.dart';
+import '../domain/playback_schedule.dart';
 import '../domain/playback_state.dart';
 import 'playback_controller.dart';
 import 'ports/playback_backend.dart';
@@ -20,24 +20,17 @@ class PlaybackSession extends ChangeNotifier {
     this.onListened,
     Duration Function()? listeningClock,
   }) : _meter = ListeningMeter(now: listeningClock),
-       _random = random ?? Random() {
+       _queue = PlaybackSchedule(random ?? Random()) {
     playback.addListener(_observePlayback);
     catalogChanges?.addListener(_prepareSuccessor);
   }
 
   final PlaybackController playback;
-  final Random _random;
+  final PlaybackSchedule _queue;
   final ListeningMeter _meter;
   final ValueChanged<ListeningEvent>? onListened;
   final Listenable? catalogChanges;
   final PlaybackTrack Function(PlaybackTrack track)? resolveTrack;
-  final _entries = <QueueEntry>[];
-  final _baseOrder = <int>[];
-  final _indices = <int, int>{};
-  final _failed = <int>{};
-  final _priority = <int>{};
-  final _history = ListQueue<int>();
-  PlaybackOrder _order = const PlaybackOrder([], []);
   bool _temporary = false;
   String? _origin;
   String? get origin => _origin;
@@ -46,19 +39,14 @@ class PlaybackSession extends ChangeNotifier {
 
   bool get changingTrack =>
       !_loading &&
-      _lastVisitedId != null &&
+      _queue.lastVisited != null &&
       !_resuming &&
       playback.snapshot.phase == PlaybackPhase.loading;
   bool _resuming = false;
-  Set<int> _failedView = const {};
   QueueSnapshot _snapshot = const QueueSnapshot();
-  QueueEntry? _active;
   ({QueueEntry entry, int? historyLimit})? _manualNext;
   ({bool temporary, String? origin})? _previousOrder;
-  int? _lastVisitedId;
   int? _retryId;
-  int _detachedNextIndex = 0;
-  int _nextId = 0;
   int _selectionRevision = 0;
   int _loadRevision = 0;
   ({
@@ -72,14 +60,9 @@ class PlaybackSession extends ChangeNotifier {
   int _skippedCount = 0;
   PlaybackTrack? _lastSkipped;
   bool _hasQueueState = false;
-  bool? _shuffleChoice;
-  PlaybackRepeatMode? _repeatChoice;
-  bool get _shuffle => _shuffleChoice ?? false;
-  PlaybackRepeatMode get _repeat => _repeatChoice ?? PlaybackRepeatMode.off;
   bool _loading = false;
   QueueFailure? _failure;
   bool _exhausted = false;
-  bool _visited = false;
   bool _terminalHandled = false;
   bool _retiring = false;
   bool _disposed = false;
@@ -87,9 +70,9 @@ class PlaybackSession extends ChangeNotifier {
 
   QueueSnapshot get snapshot => _snapshot;
   bool get isRetiring => _retiring || _disposed || playback.isRetiring;
-  bool get canNext => !isRetiring && _nextEntry() != null;
-  bool get canPrevious => !isRetiring && _previous != null;
-  int? get currentIndex => _indices[_active?.id];
+  bool get canNext => !isRetiring && _queue.next() != null;
+  bool get canPrevious => !isRetiring && _queue.previous != null;
+  int? get currentIndex => _queue.currentIndex;
 
   PlaybackCheckpoint? checkpoint() {
     // Mode changes or a pending collection read cannot replace an unread queue.
@@ -97,19 +80,19 @@ class PlaybackSession extends ChangeNotifier {
       return null;
     }
     final state = playback.snapshot;
-    if (!identical(_active?.track, state.track)) return null;
+    if (!identical(_queue.active?.track, state.track)) return null;
     return (
-      order: _order,
+      order: _queue.order,
       cursor: PlaybackCursor(
-        active: _active,
+        active: _queue.active,
         position: state.pendingSeek ?? state.position,
         duration: state.duration,
-        detachedNext: _upcomingStart,
-        shuffle: _shuffle,
-        repeat: _repeat,
-        history: List.unmodifiable(_history),
-        lastVisited: _lastVisitedId,
-        priority: List.unmodifiable(_priority),
+        detachedNext: _queue.upcomingStart,
+        shuffle: _queue.shuffle,
+        repeat: _queue.repeat,
+        history: _queue.history,
+        lastVisited: _queue.lastVisited,
+        priority: _queue.priority,
         listening: _meter.progress,
         origin: _origin,
         source: _source,
@@ -124,30 +107,11 @@ class PlaybackSession extends ChangeNotifier {
       return false;
     }
     _hasQueueState = true;
-    final (:order, :cursor) = saved;
-    _entries.addAll(order.entries);
-    _baseOrder.addAll(order.baseOrder);
-    _order = order;
-    _active = cursor.active;
+    _queue.restore(saved);
+    final cursor = saved.cursor;
     _origin = cursor.origin;
-    _source = _entries.isEmpty ? null : cursor.source;
-    _shuffleChoice ??= cursor.shuffle;
-    _repeatChoice ??= cursor.repeat;
-    _detachedNextIndex = cursor.detachedNext;
-    _history.addAll(cursor.history);
-    _lastVisitedId = cursor.lastVisited;
-    _priority.addAll(cursor.priority);
-    _nextId = (_active?.id ?? -1) + 1;
-    for (var i = 0; i < _entries.length; i++) {
-      final id = _entries[i].id;
-      _indices[id] = i;
-      _nextId = max(_nextId, id + 1);
-    }
-    if (_shuffle != cursor.shuffle) {
-      _rearrangeUpcoming();
-      _reindex();
-    }
-    if (_active case final entry?) {
+    _source = _queue.entries.isEmpty ? null : cursor.source;
+    if (_queue.active case final entry?) {
       _resuming = true;
       _meter.start(cursor.listening);
       playback.restorePaused(entry.track, cursor.position, cursor.duration);
@@ -164,10 +128,10 @@ class PlaybackSession extends ChangeNotifier {
   Future<void> togglePlaying() {
     if (isRetiring) return Future<void>.value();
     if (_resuming &&
-        _active != null &&
+        _queue.active != null &&
         !playback.snapshot.playWhenReady &&
         playback.snapshot.phase == PlaybackPhase.paused) {
-      return _select(_active!, resume: true);
+      return _select(_queue.active!, resume: true);
     }
     return playback.togglePlaying();
   }
@@ -186,18 +150,6 @@ class PlaybackSession extends ChangeNotifier {
     return togglePlaying();
   }
 
-  int get _upcomingStart {
-    final index = currentIndex;
-    return index == null
-        ? _detachedNextIndex.clamp(0, _entries.length)
-        : index + 1;
-  }
-
-  QueueEntry? _entry(int? id) {
-    final index = _indices[id];
-    return index == null ? null : _entries[index];
-  }
-
   /// Editing or shuffling the queue does not change the list that started it.
   CollectionAction collectionAction(
     QueueSource source, {
@@ -210,7 +162,9 @@ class PlaybackSession extends ChangeNotifier {
     final start = available
         ? CollectionAction.start
         : CollectionAction.unavailable;
-    if (source != _source || _active == null || _entries.isEmpty) return start;
+    if (source != _source || _queue.active == null || _queue.entries.isEmpty) {
+      return start;
+    }
     final state = playback.snapshot;
     switch (state.phase) {
       case PlaybackPhase.loading:
@@ -218,7 +172,7 @@ class PlaybackSession extends ChangeNotifier {
       case PlaybackPhase.completed:
         if (state.pendingSeek == null &&
             !canNext &&
-            (_repeat != PlaybackRepeatMode.one || currentIndex == null)) {
+            (_queue.repeat != PlaybackRepeatMode.one || currentIndex == null)) {
           return CollectionAction.replay;
         }
         return CollectionAction.pause;
@@ -237,13 +191,10 @@ class PlaybackSession extends ChangeNotifier {
 
   /// Start another listen in the order the user left on screen.
   Future<void> replayQueue() {
-    if (isRetiring || _entries.isEmpty || _loading) return Future.value();
+    if (isRetiring || _queue.entries.isEmpty || _loading) return Future.value();
     _cancelLoad();
-    _history.clear();
-    _lastVisitedId = null;
-    _failed.clear();
-    _failedView = const {};
-    return _select(_entries.first);
+    _queue.resetVisits();
+    return _select(_queue.entries.first);
   }
 
   Future<void> playCollection(
@@ -279,16 +230,11 @@ class PlaybackSession extends ChangeNotifier {
       );
       if (index < 0) throw QueueFailure.load;
       _retryCollection = null;
-      if (shuffle != null) _shuffleChoice = shuffle;
-      _replace(tracks, origin: origin, source: source);
-      if (shuffle == true) {
-        // Include every song in the draw, even entries before the starting track.
-        _entries.shuffle(_random);
-        _reindex();
-        await _select(_entries.first);
-      } else {
-        await _select(_entries[index], rearrange: true);
-      }
+      _replace(tracks, origin: origin, source: source, shuffle: shuffle);
+      await _select(
+        _queue.entries[shuffle == true ? 0 : index],
+        rearrange: shuffle != true,
+      );
     } catch (error) {
       if (isRetiring || revision != _loadRevision) return;
       _loading = false;
@@ -305,21 +251,21 @@ class PlaybackSession extends ChangeNotifier {
     if (isRetiring) return Future<void>.value();
     _cancelLoad();
     _replace([track], temporary: temporary);
-    return _select(_entries.single);
+    return _select(_queue.entries.single);
   }
 
   Future<void> playEntry(int id) {
-    final entry = _entry(id);
+    final entry = _queue.entryById(id);
     if (isRetiring || entry == null) return Future<void>.value();
     _cancelLoad();
-    return _select(entry, resume: _resuming && id == _active?.id);
+    return _select(entry, resume: _resuming && id == _queue.active?.id);
   }
 
   Future<void> next() {
     if (isRetiring) return Future<void>.value();
     final pending = _manualNext?.entry;
-    final entry = _nextEntry(
-      after: pending == null ? null : _indices[pending.id],
+    final entry = _queue.next(
+      after: pending == null ? null : _queue.indexOf(pending.id),
     );
     if (entry == null) return Future<void>.value();
     _cancelLoad();
@@ -327,18 +273,10 @@ class PlaybackSession extends ChangeNotifier {
   }
 
   Future<void> previous() {
-    final target = _previous;
+    final target = _queue.previous;
     if (isRetiring || target == null) return Future<void>.value();
     _cancelLoad();
     return _select(target.entry, historyLimit: target.keep);
-  }
-
-  void _commitPrevious(int? limit) {
-    if (limit == null) return;
-    while (_history.length > limit) {
-      _history.removeLast();
-    }
-    _lastVisitedId = null;
   }
 
   Future<void> retry() {
@@ -356,13 +294,17 @@ class PlaybackSession extends ChangeNotifier {
       );
     }
     _cancelLoad();
-    final entry = _exhausted ? _entry(_retryId) ?? _active : _active;
+    final entry = _exhausted
+        ? _queue.entryById(_retryId) ?? _queue.active
+        : _queue.active;
     if (entry == null) return Future<void>.value();
-    _failed.clear();
-    _failedView = const {};
+    _queue.clearFailures();
     final keepPosition =
         _resuming || playback.snapshot.failure == PlaybackFailure.output;
-    return _select(entry, resume: keepPosition && entry.id == _active?.id);
+    return _select(
+      entry,
+      resume: keepPosition && entry.id == _queue.active?.id,
+    );
   }
 
   /// Update all occurrences, including a song removed from the queue that is
@@ -382,25 +324,13 @@ class PlaybackSession extends ChangeNotifier {
       return QueueEntry(id: entry.id, track: change.track);
     }
 
-    var changed = false;
-    for (var i = 0; i < _entries.length; i++) {
-      final entry = updated(_entries[i]);
-      if (identical(entry, _entries[i])) continue;
-      _entries[i] = entry;
-      changed = true;
+    final previous = _queue.active;
+    if (!_queue.refreshMetadata(updated)) return;
+    final active = _queue.active;
+    if (previous != null && active != null && !identical(active, previous)) {
+      playback.updateMetadata(previous.track, active.track);
     }
-    if (changed) {
-      _order = PlaybackOrder(List.unmodifiable(_entries), _order.baseOrder);
-    }
-    if (_active case final active?) {
-      final replacement = _entry(active.id) ?? updated(active);
-      if (!identical(replacement, active)) {
-        _active = replacement;
-        playback.updateMetadata(active.track, replacement.track);
-        changed = true;
-      }
-    }
-    if (changed) _publish();
+    _publish();
   }
 
   void playNext(PlaybackTrack track) => enqueue([track], next: true);
@@ -410,59 +340,26 @@ class PlaybackSession extends ChangeNotifier {
   /// reverse Play Next and rebuild the entire queue for each song.
   void enqueue(List<PlaybackTrack> tracks, {required bool next}) {
     if (isRetiring || tracks.isEmpty) return;
-    if (_entries.length + tracks.length > QueueSnapshot.maxEntries) {
+    if (_queue.entries.length + tracks.length > QueueSnapshot.maxEntries) {
       _failure = QueueFailure.limit;
       _publish();
       return;
     }
     _edit();
     _hasQueueState = true;
-    final added = [
-      for (final track in tracks) QueueEntry(id: _nextId++, track: track),
-    ];
-    final index = next ? _upcomingStart : _entries.length;
-    final before = index < _entries.length ? _entries[index].id : null;
-    final baseIndex = before == null ? -1 : _baseOrder.indexOf(before);
-    final ids = added.map((entry) => entry.id);
-    _baseOrder.insertAll(baseIndex < 0 ? _baseOrder.length : baseIndex, ids);
-    _entries.insertAll(index, added);
-    if (next) _priority.addAll(ids);
+    _queue.enqueue(tracks, next: next);
     _changedOrder();
   }
 
   void remove(int id) {
-    final index = _indices[id];
-    if (isRetiring || index == null) return;
+    if (isRetiring || !_queue.remove(id)) return;
     _edit();
-    if (_active?.id == id) {
-      _detachedNextIndex = index;
-    } else if (currentIndex == null && index < _detachedNextIndex) {
-      _detachedNextIndex--;
-    }
-    _entries.removeAt(index);
-    _baseOrder.remove(id);
-    _priority.remove(id);
-    if (_failed.remove(id)) _failedView = Set.unmodifiable(_failed);
-    _history.removeWhere((item) => item == id);
-    if (_lastVisitedId == id) _lastVisitedId = null;
     _changedOrder();
   }
 
   void reorder(int oldIndex, int newFinalIndex) {
-    if (isRetiring ||
-        oldIndex < 0 ||
-        oldIndex >= _entries.length ||
-        newFinalIndex < 0 ||
-        newFinalIndex >= _entries.length ||
-        oldIndex == newFinalIndex) {
-      return;
-    }
+    if (isRetiring || !_queue.reorder(oldIndex, newFinalIndex)) return;
     _edit();
-    _entries.insert(newFinalIndex, _entries.removeAt(oldIndex));
-    _baseOrder
-      ..clear()
-      ..addAll(_entries.map((entry) => entry.id));
-    _priority.clear();
     _changedOrder();
   }
 
@@ -470,31 +367,22 @@ class PlaybackSession extends ChangeNotifier {
     if (isRetiring) return;
     _edit();
     _hasQueueState = true;
-    _entries.clear();
-    _baseOrder.clear();
-    _history.clear();
-    _priority.clear();
-    _failed.clear();
-    _failedView = const {};
-    _lastVisitedId = null;
+    _queue.clear();
     _retryId = null;
-    _detachedNextIndex = 0;
     _changedOrder();
   }
 
   void toggleShuffle() {
     if (isRetiring) return;
     _edit();
-    _shuffleChoice = !_shuffle;
-    _rearrangeUpcoming();
+    _queue.toggleShuffle();
     _changedOrder();
   }
 
   void cycleRepeat() {
     if (isRetiring) return;
     _edit();
-    _repeatChoice = PlaybackRepeatMode
-        .values[(_repeat.index + 1) % PlaybackRepeatMode.values.length];
+    _queue.cycleRepeat();
     _publish();
     _observePlayback();
   }
@@ -511,11 +399,16 @@ class PlaybackSession extends ChangeNotifier {
     bool temporary = false,
     String? origin,
     QueueSource? source,
+    bool? shuffle,
   }) {
     _hasQueueState = true;
-    if (!playback.canTransition) _active = null;
+    _queue.replace(
+      tracks,
+      keepActive: playback.canTransition,
+      shuffle: shuffle,
+    );
     // A second replacement before handoff still has the same audible source.
-    if (_active == null) {
+    if (_queue.active == null) {
       _previousOrder = null;
     } else {
       _previousOrder ??= (temporary: _temporary, origin: _origin);
@@ -523,21 +416,23 @@ class PlaybackSession extends ChangeNotifier {
     _temporary = temporary;
     _origin = origin;
     _source = source;
-    _entries
-      ..clear()
-      ..addAll(tracks.map((track) => QueueEntry(id: _nextId++, track: track)));
-    _baseOrder
-      ..clear()
-      ..addAll(_entries.map((entry) => entry.id));
     _manualNext = null;
-    _history.clear();
-    _priority.clear();
-    _failed.clear();
-    _failedView = const {};
-    _lastVisitedId = null;
-    _detachedNextIndex = 0;
     _loading = false;
-    _reindex();
+  }
+
+  void _activate(QueueEntry entry, {int? historyLimit, bool resume = false}) {
+    _queue.activate(entry, historyLimit: historyLimit);
+    _previousOrder = null;
+    _resuming = resume;
+    _terminalHandled = false;
+    _exhausted = false;
+  }
+
+  void _clearSkipNotice(int entryId) {
+    _failure = null;
+    _skippedCount = 0;
+    _lastSkipped = null;
+    _queue.unmarkFailed(entryId);
   }
 
   Future<void> _select(
@@ -548,7 +443,6 @@ class PlaybackSession extends ChangeNotifier {
     bool allowMix = true,
     int? historyLimit,
   }) {
-    _resuming = resume;
     final revision = ++_selectionRevision;
     // Resolve a relocated file only at selection time. The playing source and
     // the order of the user's queue stay independent of catalog refreshes.
@@ -558,53 +452,31 @@ class PlaybackSession extends ChangeNotifier {
           updated.path == entry.track.path &&
           entry.track.identity?.replacedBy(updated.identity?.fileKey) == true) {
         resume = false;
-        _resuming = false;
       }
       entry = QueueEntry(id: entry.id, track: updated);
-      final index = _indices[entry.id];
-      if (index != null) {
-        _entries[index] = entry;
-        _order = PlaybackOrder(List.unmodifiable(_entries), _order.baseOrder);
-      }
+      _queue.updateEntry(entry);
     }
     _manualNext = null;
     if (allowMix &&
         !automatic &&
         !resume &&
         !entry.track.unavailable &&
-        _active != null &&
-        _active!.id != entry.id &&
+        _queue.active != null &&
+        _queue.active!.id != entry.id &&
         playback.canTransition) {
       _manualNext = (entry: entry, historyLimit: historyLimit);
-      _failure = null;
-      _skippedCount = 0;
-      _lastSkipped = null;
-      if (_failed.remove(entry.id)) _failedView = Set.unmodifiable(_failed);
-      if (rearrange && _shuffle) {
-        _rearrangeUpcoming(after: _indices[entry.id]);
-        _reindex();
-      }
+      _resuming = false;
+      _clearSkipNotice(entry.id);
+      if (rearrange) _queue.shuffleAfter(index: _queue.indexOf(entry.id));
       _publish();
       return Future.value();
     }
-    _commitPrevious(historyLimit);
-    _previousOrder = null;
-    _active = entry;
-    _visited = false;
-    _terminalHandled = false;
-    _exhausted = false;
-    _priority.remove(entry.id);
+    _activate(entry, historyLimit: historyLimit, resume: resume);
     if (!automatic) {
-      _failure = null;
       _retryId = entry.id;
-      _skippedCount = 0;
-      _lastSkipped = null;
-      if (_failed.remove(entry.id)) _failedView = Set.unmodifiable(_failed);
+      _clearSkipNotice(entry.id);
     }
-    if (rearrange && _shuffle) {
-      _rearrangeUpcoming();
-      _reindex();
-    }
+    if (rearrange) _queue.shuffleAfter();
     // Submit before notifying queue listeners: a reentrant selection must win.
     final old = playback.snapshot;
     if (!resume ||
@@ -617,27 +489,16 @@ class PlaybackSession extends ChangeNotifier {
   }
 
   void _observePlayback() {
-    if (isRetiring || _active == null) return;
+    if (isRetiring || _queue.active == null) return;
     final state = playback.snapshot;
-    if (!identical(state.track, _active!.track)) return;
+    if (!identical(state.track, _queue.active!.track)) return;
     if (_manualNext != null && state.pendingSeek != null) {
       _manualNext = null;
       _prepareSuccessor();
     }
     if (_meter.observe(state) case final event?) onListened?.call(event);
-    if (state.phase == PlaybackPhase.playing && !_visited) {
+    if (state.phase == PlaybackPhase.playing && _queue.markPlaying()) {
       _resuming = false;
-      _visited = true;
-      final previous = _lastVisitedId;
-      if (previous != null &&
-          previous != _active!.id &&
-          _indices.containsKey(previous)) {
-        if (_history.length == PlaybackCursor.historyLimit) {
-          _history.removeFirst();
-        }
-        _history.addLast(previous);
-      }
-      _lastVisitedId = _active!.id;
       _publish();
     }
     final terminal =
@@ -657,7 +518,7 @@ class PlaybackSession extends ChangeNotifier {
     if (isRetiring || revision != _selectionRevision || _loading) return;
     final state = playback.snapshot;
     if (state.phase != phase || state.pendingSeek != null) return;
-    final active = _active;
+    final active = _queue.active;
     if (active == null || !identical(state.track, active.track)) return;
     final failed = phase == PlaybackPhase.failed;
     if (failed) {
@@ -671,77 +532,20 @@ class PlaybackSession extends ChangeNotifier {
         _publish();
         return;
       }
-      if (_indices.containsKey(active.id)) {
-        _failed.add(active.id);
-        _failedView = Set.unmodifiable(_failed);
-      }
+      _queue.markFailed(active.id);
       _skippedCount++;
       _lastSkipped = active.track;
     }
-    final entry =
-        !failed && _repeat == PlaybackRepeatMode.one && currentIndex != null
-        ? active
-        : _nextEntry();
+    final entry = failed ? _queue.next() : _queue.successorOf(active);
     if (entry == null) {
       if (failed) {
-        _exhausted = _entries.isNotEmpty;
+        _exhausted = _queue.entries.isNotEmpty;
         _publish();
       }
       return;
     }
     if (!failed) _retryId = entry.id;
     unawaited(_select(entry, automatic: true));
-  }
-
-  QueueEntry? _nextEntry({int? after}) {
-    final start = after == null ? _upcomingStart : after + 1;
-    for (var i = start; i < _entries.length; i++) {
-      if (!_failed.contains(_entries[i].id)) return _entries[i];
-    }
-    if (_repeat == PlaybackRepeatMode.all) {
-      for (var i = 0; i < start; i++) {
-        if (!_failed.contains(_entries[i].id)) return _entries[i];
-      }
-    }
-    return null;
-  }
-
-  ({QueueEntry entry, int keep})? get _previous {
-    // The last visit can precede the active selection while it is still opening.
-    for (var i = _history.length; i >= 0; i--) {
-      final id = i == _history.length ? _lastVisitedId : _history.elementAt(i);
-      if (id == null || id == _active?.id || _failed.contains(id)) continue;
-      final entry = _entry(id);
-      if (entry != null) return (entry: entry, keep: i);
-    }
-
-    // A collection may start in the middle without any earlier visits.
-    final start = currentIndex ?? _detachedNextIndex;
-    for (var i = start - 1; i >= 0; i--) {
-      final entry = _entries[i];
-      if (!_failed.contains(entry.id)) return (entry: entry, keep: 0);
-    }
-    return null;
-  }
-
-  void _rearrangeUpcoming({int? after}) {
-    final start = after == null ? _upcomingStart : after + 1;
-    final upcoming = _entries.sublist(start);
-    final pinned = upcoming
-        .where((entry) => _priority.contains(entry.id))
-        .toList();
-    final rest = upcoming
-        .where((entry) => !_priority.contains(entry.id))
-        .toList();
-    if (_shuffle) {
-      rest.shuffle(_random);
-    } else {
-      final ranks = {
-        for (var i = 0; i < _baseOrder.length; i++) _baseOrder[i]: i,
-      };
-      rest.sort((a, b) => ranks[a.id]!.compareTo(ranks[b.id]!));
-    }
-    _entries.replaceRange(start, _entries.length, [...pinned, ...rest]);
   }
 
   void _cancelLoad() {
@@ -755,19 +559,8 @@ class PlaybackSession extends ChangeNotifier {
     _failure = null;
   }
 
-  void _reindex() {
-    _indices.clear();
-    for (var i = 0; i < _entries.length; i++) {
-      _indices[_entries[i].id] = i;
-    }
-    _order = PlaybackOrder(
-      List.unmodifiable(_entries),
-      List.unmodifiable(_baseOrder),
-    );
-  }
-
   void _changedOrder() {
-    if (_entries.isEmpty) {
+    if (_queue.entries.isEmpty) {
       _source = null;
       _exhausted = false;
       // No successor can commit a cleared replacement. Keep the audible
@@ -778,15 +571,14 @@ class PlaybackSession extends ChangeNotifier {
         _previousOrder = null;
       }
     }
-    _reindex();
     _publish();
     _observePlayback();
   }
 
   bool _inAlbum(int index, PlaybackTrack track) =>
-      (index > 0 && track.continuesAlbum(_entries[index - 1].track)) ||
-      (index + 1 < _entries.length &&
-          _entries[index + 1].track.continuesAlbum(track));
+      (index > 0 && track.continuesAlbum(_queue.entries[index - 1].track)) ||
+      (index + 1 < _queue.entries.length &&
+          _queue.entries[index + 1].track.continuesAlbum(track));
 
   PlaybackSuccessor? _candidate(
     QueueEntry active,
@@ -796,40 +588,33 @@ class PlaybackSession extends ChangeNotifier {
     if (isRetiring || _loading || next == null) return null;
     final track = resolveTrack?.call(next.track) ?? next.track;
     if (track.unavailable && !manual) return null;
-    final index = _indices[next.id];
+    final index = _queue.indexOf(next.id);
     return (
       entryId: next.id,
       track: track,
       continuous: next.id == active.id || track.continuesAlbum(active.track),
       manual: manual,
-      album: !_shuffle && index != null && _inAlbum(index, track),
+      album: !_queue.shuffle && index != null && _inAlbum(index, track),
     );
   }
 
   PlaybackSuccessor? _following(PlaybackSuccessor after) {
-    final index = _indices[after.entryId];
-    if (index == null) return null;
+    if (_queue.indexOf(after.entryId) == null) return null;
     final active = QueueEntry(id: after.entryId, track: after.track);
-    return _candidate(
-      active,
-      _repeat == PlaybackRepeatMode.one ? active : _nextEntry(after: index),
-    );
+    return _candidate(active, _queue.successorOf(active));
   }
 
   void _prepareSuccessor() {
-    if (isRetiring || _active == null) return;
+    if (isRetiring || _queue.active == null) return;
     final index = currentIndex;
-    final active = _active!;
-    if (_manualNext != null && !_indices.containsKey(_manualNext!.entry.id)) {
+    final active = _queue.active!;
+    if (_manualNext != null && _queue.indexOf(_manualNext!.entry.id) == null) {
       _manualNext = null;
     }
     final manual = _manualNext?.entry;
-    final next =
-        manual ??
-        (_repeat == PlaybackRepeatMode.one && index != null
-            ? active
-            : _nextEntry());
-    final album = !_shuffle && index != null && _inAlbum(index, active.track);
+    final next = manual ?? _queue.successorOf(active);
+    final album =
+        !_queue.shuffle && index != null && _inAlbum(index, active.track);
     playback.audio.setAlbumPlayback(album);
     final prepared = _candidate(active, next, manual: manual != null);
     playback.prepare(
@@ -855,11 +640,9 @@ class PlaybackSession extends ChangeNotifier {
 
   void _acceptSuccessor(PlaybackSuccessor next, PlaybackSnapshot previous) {
     if (isRetiring) return;
-    final index = _indices[next.entryId];
-    if (index == null) return;
-    _commitPrevious(_manualNext?.historyLimit);
+    if (_queue.indexOf(next.entryId) == null) return;
+    final historyLimit = _manualNext?.historyLimit;
     _manualNext = null;
-    _previousOrder = null;
     final completed = PlaybackSnapshot(
       track: previous.track,
       duration: previous.duration,
@@ -870,30 +653,22 @@ class PlaybackSession extends ChangeNotifier {
     _meter.start();
     _selectionRevision++;
     final entry = QueueEntry(id: next.entryId, track: next.track);
-    if (!identical(_entries[index].track, next.track)) {
-      _entries[index] = entry;
-      _order = PlaybackOrder(List.unmodifiable(_entries), _order.baseOrder);
-    }
-    _active = entry;
-    _visited = false;
-    _terminalHandled = false;
-    _resuming = false;
-    _exhausted = false;
+    _queue.updateEntry(entry);
+    _activate(entry, historyLimit: historyLimit);
     _retryId = next.entryId;
-    _priority.remove(next.entryId);
     _publish();
   }
 
   void _publish() {
     if (_disposed) return;
     _snapshot = QueueSnapshot(
-      entries: _order.entries,
-      currentId: currentIndex == null ? null : _active?.id,
-      shuffle: _shuffle,
-      repeat: _repeat,
+      entries: _queue.entries,
+      currentId: currentIndex == null ? null : _queue.active?.id,
+      shuffle: _queue.shuffle,
+      repeat: _queue.repeat,
       loading: _loading,
       failure: _failure,
-      failedIds: _failedView,
+      failedIds: _queue.failedIds,
       skippedCount: _skippedCount,
       lastSkipped: _lastSkipped,
       exhausted: _exhausted,
