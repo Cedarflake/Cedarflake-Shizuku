@@ -176,12 +176,14 @@ to a media position use the playback multiplier.
 
 An automatic route with no identified endpoint uses the global EQ and no
 device correction. Never assign the first enumerated speaker as a default.
-For a loaded track, the output error and device change can arrive in either
-order. The controller releases the failed backend immediately and allows up
-to two seconds between those events. Reopen at the current position only
-after a confirmed replacement and with playback still requested. A pause
-parks the track, a new selection supersedes the handoff, and a timeout
-leaves a retryable error. Each backend starts with fresh route evidence.
+From the first output configuration onward, the output error and device change
+can arrive in either order, including while the file opens. Allow up to two
+seconds between the events. Release the failed backend and reopen at the latest
+requested position only after a confirmed replacement with playback still
+requested. A pause parks the track and prevents a failed read from advancing
+the queue. A new selection supersedes the handoff. A timeout or a failed
+replacement leaves a retryable error. Arm recovery again only after the
+replacement opens successfully, with fresh route evidence.
 
 The adapter keeps the waveform tap before the ten EQ bands. Floating-point bands preserve
 headroom between boosts and the limiter, including for integer input. With protection enabled,

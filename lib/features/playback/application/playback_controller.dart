@@ -36,7 +36,7 @@ class PlaybackController extends ChangeNotifier {
   }
 
   final PlaybackAudio audio;
-  final _route = OutputRecovery();
+  OutputRecovery? _route;
   Future<RouteOutcome>? _replacement;
   PlaybackOptions? _appliedOptions;
   bool _parkedAtEnd = false;
@@ -99,7 +99,7 @@ class PlaybackController extends ChangeNotifier {
 
   void _audioChanged() {
     if (_inactive) return;
-    _route.observe(audio.outputId.value);
+    _route?.observe(audio.outputId.value);
     _notify();
     unawaited(_schedule());
   }
@@ -219,7 +219,8 @@ class PlaybackController extends ChangeNotifier {
 
   Future<void> playTrack(PlaybackTrack track, {bool resume = false}) {
     if (_inactive) return Future<void>.value();
-    _route.cancel();
+    _route?.cancel();
+    _route = null;
     _replacement = null;
     final start =
         resume && (_duration == Duration.zero || _position < _duration)
@@ -271,7 +272,7 @@ class PlaybackController extends ChangeNotifier {
       _wantPlaying = true;
     } else {
       _wantPlaying = !_wantPlaying;
-      if (!_wantPlaying) _route.cancel();
+      if (!_wantPlaying) _route?.cancel();
     }
     _notify();
     return _schedule();
@@ -467,10 +468,12 @@ class PlaybackController extends ChangeNotifier {
   Future<void> _open(int generation, PlaybackTrack track) async {
     await _release();
     if (!_current(generation)) return;
-    if (_replacement case final pending?) {
-      final outcome = await pending;
-      if (!_current(generation)) return;
-      _replacement = null;
+    final pending = _replacement;
+    final outcome = pending == null ? null : await pending;
+    if (!_current(generation)) return;
+    _replacement = null;
+    _route = null;
+    if (outcome != null) {
       if (!_wantPlaying) {
         _settlePosition(_seek ?? _position);
         _deferred = true;
@@ -508,7 +511,9 @@ class PlaybackController extends ChangeNotifier {
     _selectPendingDirectly();
     if (!_current(generation)) return;
     final options = audio.options;
-    _route.bind(options.effectiveId);
+    // The device can disappear during configuration or the paused open.
+    // A replacement must open successfully before it can request another one.
+    if (pending == null) _route = OutputRecovery(options.effectiveId);
     await backend.configure(options);
     if (!_current(generation)) return;
     _appliedOptions = options;
@@ -520,6 +525,7 @@ class PlaybackController extends ChangeNotifier {
     if (revision == _seekRevision && _seek != null) {
       _settlePosition(_clampPosition(start));
     }
+    _route ??= OutputRecovery(audio.outputId.value);
     _loadedGeneration = generation;
     _commitPosition(opening: true);
     if (_current(generation) && _successor != null) _prepare();
@@ -639,12 +645,9 @@ class PlaybackController extends ChangeNotifier {
 
   void _fail(PlaybackFailure failure) {
     final canRecover =
-        failure == PlaybackFailure.output &&
-        !_completed &&
-        !_releaseFailed &&
-        _loadedGeneration == _generation;
+        failure == PlaybackFailure.output && !_completed && !_releaseFailed;
     final replacement = canRecover
-        ? _route.waitForReplacement(playing: _wantPlaying)
+        ? _route?.waitForReplacement(playing: _wantPlaying)
         : null;
     if (replacement != null) {
       // Ignore the retired output's late events, including a spurious EOF.
@@ -662,6 +665,9 @@ class PlaybackController extends ChangeNotifier {
     _phase = PlaybackPhase.failed;
     _wantPlaying = false;
     _playing = false;
+    if (failure == PlaybackFailure.output && _seek != null) {
+      _position = _clampPosition(_seek!);
+    }
     _seek = null;
     _buffering = false;
     _notify();
@@ -700,7 +706,8 @@ class PlaybackController extends ChangeNotifier {
     final completion = Completer<void>();
     _retirement = completion.future;
     _retiring = true;
-    _route.cancel();
+    _route?.cancel();
+    _route = null;
     _replacement = null;
     audio.removeListener(_audioChanged);
     _volumeSettings.flush();
