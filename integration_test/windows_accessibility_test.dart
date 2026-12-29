@@ -6,6 +6,7 @@ import 'package:cedarflake_shizuku/app/presentation/explorer_actions.dart';
 import 'package:cedarflake_shizuku/app/presentation/shizuku_app.dart';
 import 'package:cedarflake_shizuku/app/window/player_window.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
+import 'package:cedarflake_shizuku/features/library/domain/personal_library.dart';
 import 'package:cedarflake_shizuku/features/library/presentation/widgets/collection_tile.dart';
 import 'package:cedarflake_shizuku/features/library/presentation/widgets/library_songs_view.dart';
 import 'package:cedarflake_shizuku/features/playback/application/ports/playback_backend.dart';
@@ -192,6 +193,7 @@ void main() {
         sources: old.sources,
         tracks: old.tracks,
         history: {...old.history, 3: (lastPlayed: 4, plays: 2)},
+        personal: old.personal,
       );
       await app.library!.refresh();
       await tester.pump();
@@ -199,6 +201,96 @@ void main() {
       native.verify('recent tracks moving', 'Sound 2');
       await settle();
       native.verify('recent tracks settled', 'Sound 1');
+      // Both the overview and its compact Recent Added tab open the same
+      // album, but publish different semantic subtrees during the transition.
+      final recentAlbum = find.widgetWithText(CollectionTile, 'New record');
+      await clickTarget(recentAlbum.hitTestable(), hint: true);
+      native.verify('recently added album from Home', 'Recently imported');
+      await click('collection-back');
+      native.verify(
+        'return to Home after opening a recent album',
+        labels.recentAdded,
+        absent: 'Recently imported',
+      );
+      await click('open-queue');
+      tester.view.physicalSize = const Size(1130, 760);
+      await settle();
+      final recentAddedTab = find.widgetWithText(Tab, labels.recentAdded);
+      if (recentAddedTab.hitTestable().evaluate().isNotEmpty) {
+        await clickTarget(recentAddedTab.hitTestable());
+      }
+      await clickTarget(recentAlbum.hitTestable(), hint: true);
+      native.verify('recently added album with the queue', 'Recently imported');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle();
+      // The explicit Back action is always reachable; keyboard Escape may
+      // first dismiss a transient menu or the compact queue.
+      if (find
+          .byKey(const ValueKey('collection-back'))
+          .hitTestable()
+          .evaluate()
+          .isNotEmpty) {
+        await click('collection-back');
+      }
+      tester.view.physicalSize = const Size(1180, 760);
+      await settle();
+      if (find
+          .byKey(const ValueKey('close-queue'))
+          .hitTestable()
+          .evaluate()
+          .isNotEmpty) {
+        await click('close-queue');
+      }
+      await click('favorites-destination');
+      native.verify('favorite songs', labels.likedSongs);
+      await click('open-queue');
+      await hover(key('favorites-albums'));
+      for (final width in [1010.0, 900.0, 820.0, 980.0, 840.0, 1180.0]) {
+        tester.view.physicalSize = Size(width, 760);
+        await tester.pump(const Duration(milliseconds: 24));
+      }
+      await settle();
+      native.verify(
+        'favorites after resizing with the queue',
+        labels.savedAlbums,
+      );
+      await click('favorites-albums');
+      final savedAlbum = find.byType(CollectionTile).hitTestable().first;
+      await clickTarget(savedAlbum);
+      native.verify('saved album detail with the queue', 'Sound 1');
+      tester.view.physicalSize = const Size(930, 760);
+      await tester.pump(const Duration(milliseconds: 32));
+      tester.view.physicalSize = const Size(1180, 760);
+      await settle();
+      await click('collection-back');
+      native.verify(
+        'return to favorite albums with the queue',
+        labels.savedAlbums,
+      );
+      final queueMenu = find
+          .byWidgetPredicate((widget) {
+            final value = widget.key;
+            return value is ValueKey<String> &&
+                value.value.startsWith('queue-menu-');
+          })
+          .hitTestable()
+          .first;
+      await clickTarget(queueMenu, hint: true);
+      native.verify('queue row menu', labels.songInformation);
+      await dismiss();
+      native.verify(
+        'queue row menu closed',
+        labels.savedAlbums,
+        absent: labels.songInformation,
+      );
+      await click('close-queue');
+      await click('playlists-destination');
+      await click('playlist-1');
+      await click('playlist-menu');
+      native.verify('playlist menu', labels.editPlaylist);
+      await clickTarget(find.text(labels.editPlaylist).hitTestable().first);
+      native.verify('edit playlist dialog', labels.editPlaylist);
+      await dismiss();
       await click('settings');
       native.verify(
         'open settings',
@@ -280,6 +372,20 @@ LibrarySnapshot _catalog() {
   final root = p.absolute('Test Music');
   final other = p.absolute('Test Others');
   return LibrarySnapshot(
+    personal: const PersonalLibrary(
+      liked: {1, 3},
+      savedAlbumTracks: {1, 2},
+      playlists: [
+        Playlist(
+          id: 1,
+          name: 'Test Playlist',
+          description: '',
+          trackIds: [1, 3],
+          revision: 1,
+          customCover: false,
+        ),
+      ],
+    ),
     history: const {
       1: (lastPlayed: 3, plays: 1),
       3: (lastPlayed: 2, plays: 1),
@@ -319,7 +425,7 @@ LibrarySnapshot _catalog() {
         title: 'Another title',
         durationMs: 123000,
       ),
-      for (int i = 127; i <= 4150; i++)
+      for (int i = 127; i < 4150; i++)
         TrackSummary(
           id: i,
           sourceId: 2,
@@ -327,6 +433,15 @@ LibrarySnapshot _catalog() {
           title: 'Zed $i',
           durationMs: 123000,
         ),
+      TrackSummary(
+        id: 4150,
+        sourceId: 2,
+        path: p.join(other, 'Inside', '4150.wav'),
+        title: 'Recently imported',
+        artist: 'Test Artist',
+        album: 'New record',
+        durationMs: 123000,
+      ),
       TrackSummary(
         id: 126,
         sourceId: 2,

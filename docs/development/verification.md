@@ -128,6 +128,20 @@ for the complete interactive pass.
   The catalog, playback and window sizes are fixtures. Native window placement,
   audio output and spoken feedback need [separate qualification](../plans/r9-reliability-and-release.md#windows-accessibility-qualification).
 
+Cover changes by the kind of subtree they move or replace, not by waiting for a
+specific node number in a runtime log:
+
+| Semantic transition | Native regression route |
+| --- | --- |
+| Shared artwork, route motion and resizing | Open a recently added album from Home with and without the queue; return to Home; resize with the queue open and switch favorite albums. |
+| Menus, tooltips and dialogs | Open song, folder, queue and playlist actions; dismiss them with Escape and assert a closed menu is absent from the native tree; visit settings choices and dialogs. |
+| Retained lists and playback | Scroll virtualized tracks, move a recent row while playing, and exercise playback loading and buffering states. |
+| Reparented shell controls | Move between inline and compact controls, queue, now playing, fullscreen and mini-player. |
+
+Include an in-flight frame when exercising rapid reversals or subtree changes;
+do not validate only the final settled hierarchy. A passing matrix covers the
+listed routes and fixture sizes, not every native host or interaction order.
+
 ### Linux and macOS
 
 For Ubuntu 24.04 x64 or Apple silicon Macs, use the same

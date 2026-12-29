@@ -43,7 +43,7 @@ target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 get_directory_property(TEST_ENV DIRECTORY "${FLUTTER_MANAGED_DIR}"
   DEFINITION FLUTTER_TOOL_ENVIRONMENT)
 string(REPLACE "\\" "/" TEST_ENV "${TEST_ENV}")
-if(TEST_ENV MATCHES "(^|;)FLUTTER_TARGET=([^;]*/)?build/test/")
+if(TEST_ENV MATCHES "(^|;)FLUTTER_TARGET=([^;]*/)?test/listener_[0-9]+[.]dart(;|$)")
   target_sources(${BINARY_NAME} PRIVATE
     "$<$<CONFIG:Debug>:${CMAKE_SOURCE_DIR}/../integration_test/support/windows_accessibility.cpp>")
   target_link_libraries(${BINARY_NAME} PRIVATE "$<$<CONFIG:Debug>:oleacc.lib>")
