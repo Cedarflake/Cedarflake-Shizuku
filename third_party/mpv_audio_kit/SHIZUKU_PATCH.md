@@ -62,6 +62,23 @@ creation errors reach the application's existing retry path, including during
 paused restoration.
 Retire this patch when upstream handles timeline updates and retries equivalently.
 
+## Embedded covers on desktop
+
+The [native reader](lib/src/internals/native_reader.dart) treats
+`embedded-cover-art-data` as unavailable before calling libmpv. The r29
+patch in `patches/mpv/shared/patch_embedded_cover_art.py` allocates a
+standalone `MPV_FORMAT_BYTE_ARRAY` for each successful request.
+In the bundled mpv 0.42.0, `mpv_free_node_contents` calls `free_node` in
+`options/m_option.c`. Its `node_get_alloc` misses that top-level type.
+The allocation outlives the player, including every short-lived tempo decoder.
+
+Shizuku obtains artwork from its catalog and local tag reader for both the UI and
+system media. Desktop players in this snapshot therefore report a null embedded
+cover. [The native load test](test/native_file_loaded_test.dart) checks the
+property requests at the FFI boundary. Before restoring the upstream read,
+verify byte-array ownership in the replacement library and repeat the
+[paired playback check](../../docs/acceptance/playback-stability.md#embedded-cover-memory).
+
 ## Seekable IMA ADPCM WAV
 
 Linux and macOS use FFmpeg's IMA WAV decoder added in r29. The metadata

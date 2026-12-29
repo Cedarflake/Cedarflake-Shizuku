@@ -3,7 +3,6 @@
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
 import 'dart:ffi';
-import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
 import 'package:meta/meta.dart';
@@ -100,6 +99,10 @@ final class NativeReader implements CoreReader {
   @override
   Future<Object?> node(String name) async {
     if (_stopRequested) return null;
+    // libmpv r29 cannot free the top-level byte array returned by this
+    // property. Shizuku already reads artwork with its metadata reader.
+    if (name == kEmbeddedCoverProperty) return null;
+
     final node = calloc<mpv.MpvNode>();
     try {
       final rc = using(
@@ -112,13 +115,7 @@ final class NativeReader implements CoreReader {
       );
       if (rc < 0) return null;
       // decodeMpvNode copies every borrowed string and byte buffer, so the
-      // node contents can be freed before the tree is returned. The cover
-      // is megabytes: it is copied once, into the form that crosses to
-      // the main isolate as it is (see [materializeCover]).
-      if (name == kEmbeddedCoverProperty) {
-        final cover = decodeMpvNode(node, transferBytes: true);
-        return cover is TransferableTypedData ? TransferredBytes(cover) : cover;
-      }
+      // node contents can be freed before the tree is returned.
       return decodeMpvNode(node);
     } finally {
       _lib.mpvFreeNodeContents(node);

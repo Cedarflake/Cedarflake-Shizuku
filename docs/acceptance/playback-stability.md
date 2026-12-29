@@ -124,6 +124,31 @@ fresh SQLite catalogs. Times below are local samples.
   exercised two reconnects and a cold reopen. Queue identity, paused position,
   database integrity and foreign keys passed.
 
+### Embedded cover memory
+
+Run the production tempo analyzer without a window or system media. Use two
+FLAC files with identical audio packets, one with an embedded image and one
+without. In a single process, alternate the files twice, starting without
+artwork. For each pass, analyze 80 distinct 12-second windows at two-second
+intervals. Await each result and sample process private bytes every ten windows.
+Compare the two passes with artwork after warmup. A leak proportional to the
+compressed image size can be missed by a run with untagged WAV files.
+
+On Windows x64, a 120 BPM test signal with a 675,505-byte PNG gave these
+private memory readings at the end of each pass in the Flutter test runner.
+All 320 estimates in each run were within 3 BPM of the source.
+
+| Pass | `2275077` | [Skip the duplicate read](../../third_party/mpv_audio_kit/SHIZUKU_PATCH.md#embedded-covers-on-desktop) |
+| --- | ---: | ---: |
+| 1. No cover | 155.34 MiB | 143.83 MiB |
+| 2. With cover | 210.15 MiB | 155.59 MiB |
+| 3. No cover | 202.19 MiB | 147.84 MiB |
+| 4. With cover | 261.99 MiB | 159.85 MiB |
+
+Also play the tagged track with timed null output. Open and leave Now Playing,
+then switch between tagged and untagged tracks. Check that artwork follows the
+track in the UI and media session, and that timeline updates do not resend it.
+
 ### Extended run
 
 For the extended pass, build the production library session and mpv adapter in
