@@ -15,7 +15,7 @@ import 'printed_playback.dart';
 
 /// The two panels share the available width. Resizing or changing selection
 /// re-targets one tween so their edges never overlap.
-class FavoritePanels extends StatelessWidget {
+class FavoritePanels extends StatefulWidget {
   const FavoritePanels({
     required this.albums,
     required this.liked,
@@ -35,7 +35,15 @@ class FavoritePanels extends StatelessWidget {
   final Widget? selection;
 
   @override
+  State<FavoritePanels> createState() => _FavoritePanelsState();
+}
+
+class _FavoritePanelsState extends State<FavoritePanels> {
+  bool? _inline;
+
+  @override
   Widget build(BuildContext context) {
+    final FavoritePanels(:albums, :liked, :saved, :savedSongs, :selection) = widget;
     final s = AppLocalizations.of(context);
     final reduced = reduceBrowseMotion(context);
     final titleStyle = Theme.of(context).textTheme.titleLarge!
@@ -82,12 +90,22 @@ class FavoritePanels extends StatelessWidget {
           ((width - 460) / 100).clamp(0, 1),
         )!;
         final height = box.maxHeight;
-        return TweenAnimationBuilder<double>(
+        // Use the resting width of the smaller panel, independent of which
+        // panel is expanding. Leave room for small reversals during a resize.
+        final narrow = width * (1 - split);
+        final inline = _inline = narrow >= switch (_inline) {
+          true => 232,
+          false => 248,
+          null => 240,
+        };
+        final target = Offset(albums ? 1 : 0, inline ? 1 : 0);
+        return TweenAnimationBuilder<Offset>(
           duration: reduced ? Duration.zero : Durations.medium4,
           curve: Easing.standard,
-          tween: Tween(end: albums ? 1.0 : 0.0),
+          tween: Tween(end: target),
           builder: (context, value, _) {
-            final t = reduced ? (albums ? 1.0 : 0.0) : value;
+            final layout = reduced ? target : value;
+            final t = layout.dx;
             return Column(
               children: [
                 Expanded(
@@ -104,14 +122,15 @@ class FavoritePanels extends StatelessWidget {
                             albums: right,
                             active: albums == right,
                             progress: right ? t : 1 - t,
+                            sideBySide: layout.dy,
                             expandedWidth: width * split,
                             label: right ? records : songs,
                             titleStyle: titleStyle,
                             countStyle: countStyle,
                             covers: saved,
-                            onSelect: () => onSelect(right),
+                            onSelect: () => widget.onSelect(right),
                             menu: selection == null && albums == right
-                                ? menu
+                                ? widget.menu
                                 : null,
                             tracks: right ? savedSongs : liked,
                             selecting: selection != null,
@@ -147,6 +166,7 @@ class _FavoritePanel extends StatefulWidget {
     required this.albums,
     required this.active,
     required this.progress,
+    required this.sideBySide,
     required this.expandedWidth,
     required this.label,
     required this.titleStyle,
@@ -158,7 +178,7 @@ class _FavoritePanel extends StatefulWidget {
     required this.selecting,
   });
   final bool albums, active, selecting;
-  final double progress, expandedWidth;
+  final double progress, sideBySide, expandedWidth;
   final _PanelLabel label;
   final TextStyle titleStyle, countStyle;
   final List<LibraryGroup> covers;
@@ -196,8 +216,8 @@ class _FavoritePanelState extends State<_FavoritePanel> {
         }
 
         final inset = selection ? 16.0 : leading(w);
-        final sideBySide = selection ? 1.0 : ((w - 216) / 48).clamp(0.0, 1.0);
-        final edge = lerpDouble(32, h * .42, sideBySide)!;
+        final sideBySide = selection ? 1.0 : widget.sideBySide;
+        final edge = lerpDouble(32, h * .42, math.max(sideBySide, widget.progress))!;
         final radius = BorderRadiusDirectional.horizontal(
           start: Radius.circular(right ? edge : 23),
           end: Radius.circular(right ? 23 : edge),
@@ -257,17 +277,16 @@ class _FavoritePanelState extends State<_FavoritePanel> {
         final below = selection
             ? 0.0
             : (h - top - labelHeight - 10).clamp(0.0, maxArt);
-        final art = math.max(beside, below);
+        final art = lerpDouble(below, math.max(beside, below), sideBySide)!;
         final lift = selection
             ? 1.0
             : sideBySide * ((beside - below) / 32).clamp(0.0, 1.0);
-        final end = lerpDouble((w - art) / 2, margin, sideBySide)!;
         final textSpace = lerpDouble(
           w - inset * 2,
           math.max(8.0, w - inset - margin - beside * reach),
           sideBySide,
         )!;
-        final labelAlignment = AlignmentDirectional(-sideBySide, 0);
+        const labelAlignment = AlignmentDirectional.centerStart;
         final caption =
             widget.progress >= .5 &&
                 w >= scalable.scale(305) &&
@@ -359,7 +378,7 @@ class _FavoritePanelState extends State<_FavoritePanel> {
                   children: [
                     if (art > 0)
                       PositionedDirectional(
-                        end: end,
+                        end: margin,
                         width: art,
                         height: art,
                         top: lerpDouble(h - art - 5, (h - art) * .5, lift),
@@ -378,21 +397,17 @@ class _FavoritePanelState extends State<_FavoritePanel> {
                         ),
                       ),
                     label!,
-                    if (!selection && (sideBySide > 0 || widget.progress > 0))
+                    if (!selection)
                       PositionedDirectional(
                         start: inset,
                         end: 8,
                         bottom: bottom - 5 * (1 - widget.progress),
-                        child: Transform.scale(
-                          scale: math.max(sideBySide, widget.progress),
-                          alignment: AlignmentDirectional.centerStart,
-                          child: _PanelActions(
-                            hover: t,
-                            maxWidth: maxButtons,
-                            compact: wide < 355,
-                            tone: tone,
-                            panel: widget,
-                          ),
+                        child: _PanelActions(
+                          hover: t,
+                          maxWidth: maxButtons,
+                          compact: wide < 355,
+                          tone: tone,
+                          panel: widget,
                         ),
                       ),
                   ],
