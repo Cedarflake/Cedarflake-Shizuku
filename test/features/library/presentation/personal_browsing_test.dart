@@ -1,6 +1,9 @@
 import 'package:cedarflake_shizuku/app/presentation/shizuku_app.dart';
 import 'package:cedarflake_shizuku/features/library/domain/library_snapshot.dart';
 import 'package:cedarflake_shizuku/features/library/domain/personal_library.dart';
+import 'package:cedarflake_shizuku/features/library/presentation/widgets/collection_tile.dart';
+import 'package:cedarflake_shizuku/features/library/presentation/widgets/record_artwork.dart';
+import 'package:cedarflake_shizuku/features/playback/presentation/widgets/track_artwork.dart';
 import 'package:cedarflake_shizuku/l10n/app_localizations.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -17,7 +20,7 @@ Finder _item(String name) => find.byKey(ValueKey(name));
 
 const _recentIds = [9, 3, 7, 2, 4, 8, 6];
 
-LibrarySnapshot _catalog() => LibrarySnapshot(
+LibrarySnapshot _catalog({bool coverFixture = false}) => LibrarySnapshot(
   tracks: [
     for (int id = 1; id <= 48; id++)
       TrackSummary(
@@ -26,6 +29,13 @@ LibrarySnapshot _catalog() => LibrarySnapshot(
         path: 'song-$id.flac',
         title: 'Track $id',
         album: id >= 47 ? 'Summer' : 'Winter $id',
+        artworkPath: coverFixture
+            ? switch (id) {
+                47 || 48 => 'test/fixtures/audio_metadata/cover.png',
+                45 => 'assets/branding/shizuku.png',
+                _ => null,
+              }
+            : null,
         genre: switch (id) {
           1 || 9 => 'House; R&B/Soul; house',
           2 => ' House ',
@@ -284,6 +294,114 @@ void main() {
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );
+
+  testWidgets('the returning cover follows Home reflow with the queue open', (
+    tester,
+  ) async {
+    await _pump(tester, const Size(1370, 760));
+    await _tap(tester, _item('track-1'));
+    await _tap(tester, _item('home-destination'));
+    await _tap(tester, _item('open-queue'));
+    final tile = find.widgetWithText(CollectionTile, 'Summer');
+    await _tap(tester, tile);
+    tester.view.physicalSize = const Size(1144, 760);
+    await finishTransitions(tester);
+
+    // The covered Home route starts its two-column reflow on pop.
+    final back = _item('collection-back');
+    final route = ModalRoute.of(tester.element(back))!;
+    final frame = route.reverseTransitionDuration ~/ 20;
+    await tester.tap(back);
+    await tester.pump();
+    for (var i = 1; i < 20; i++) {
+      await tester.pump(frame);
+    }
+    final shuttle = _item('album-cover-flight');
+    expect(shuttle, findsOneWidget);
+    final before = tester.getRect(shuttle);
+    await finishTransitions(tester);
+    final after = tester.getRect(
+      find.descendant(of: tile, matching: find.byType(Hero)),
+    );
+    expect((after.center - before.center).distance, lessThan(4));
+    expect((after.width - before.width).abs(), lessThan(4));
+    expect(_item('close-queue'), findsOneWidget);
+  });
+
+  testWidgets('album artwork and card share each frame of the surface tint', (
+    tester,
+  ) async {
+    await _pump(tester, const Size(1180, 760));
+    await _tap(tester, _item('home-destination'));
+    await _tap(tester, find.widgetWithText(CollectionTile, 'Summer'));
+
+    Color paperColor() {
+      final paper = tester.widget<RecordPaper>(find.byType(RecordPaper));
+      final material = paper.child as Material;
+      expect(material.color, paper.color);
+      expect(material.animationDuration, Duration.zero);
+      final artwork = tester.element(find.byType(RecordArtwork));
+      expect(artwork.getInheritedWidgetOfExactType<RecordPaper>(), same(paper));
+      return paper.color;
+    }
+
+    final before = paperColor();
+    await tester.tap(_item('next-album'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 110));
+    final mid = paperColor();
+    expect(mid, isNot(before));
+
+    await tester.tap(_item('previous-album'));
+    await tester.pump();
+    expect(paperColor(), mid);
+    await finishTransitions(tester);
+    expect(paperColor(), before);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('rapid album turns skip intermediate cover requests', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const Size(1180, 760),
+      gateway: BrowserGateway(_catalog(coverFixture: true)),
+    );
+    await _tap(tester, _item('home-destination'));
+    await _tap(tester, find.widgetWithText(CollectionTile, 'Summer'));
+    Set<String?> coverPaths() => tester
+        .widgetList<TrackArtwork>(
+          find.descendant(
+            of: find.byType(RecordArtwork),
+            matching: find.byType(TrackArtwork),
+          ),
+        )
+        .map((cover) => cover.path)
+        .toSet();
+
+    expect(
+      tester.widget<RecordArtwork>(find.byType(RecordArtwork)).album.artwork,
+      'test/fixtures/audio_metadata/cover.png',
+    );
+    final initial = coverPaths();
+    expect(initial, {'test/fixtures/audio_metadata/cover.png'});
+    await tester.tap(_item('next-album'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 220));
+    expect(find.text('Winter 46'), findsOneWidget);
+    expect(coverPaths(), initial);
+
+    await tester.tap(_item('next-album'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 220));
+    expect(find.text('Winter 45'), findsOneWidget);
+    expect(coverPaths(), initial);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(coverPaths(), {'assets/branding/shizuku.png'});
+    await finishTransitions(tester);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'album details return to their original section across layout changes',

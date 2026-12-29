@@ -40,6 +40,48 @@ class _CollectionStackState extends State<_CollectionStack> {
   );
 }
 
+/// Both ends of an album flight can reflow while the queue or window resizes.
+class AlbumCoverHero extends StatelessWidget {
+  const AlbumCoverHero({
+    required this.tag,
+    required this.child,
+    this.flightShuttleBuilder,
+    super.key,
+  });
+
+  final Object tag;
+  final Widget child;
+  final HeroFlightShuttleBuilder? flightShuttleBuilder;
+
+  @override
+  Widget build(BuildContext context) {
+    final navigator = Navigator.of(context);
+    return Hero(
+      tag: tag,
+      curve: Curves.easeInOutCubicEmphasized,
+      createRectTween: (begin, end) => _CoverRectTween(
+        begin,
+        end,
+        () => _tileBounds(context, navigator),
+      ),
+      flightShuttleBuilder: flightShuttleBuilder,
+      child: child,
+    );
+  }
+}
+
+class _CoverRectTween extends RectTween {
+  _CoverRectTween(Rect? begin, Rect? end, this.destination)
+    : super(begin: begin, end: end);
+
+  final Rect? Function() destination;
+
+  // Hero updates the destination origin but keeps the initial size. Read
+  // both together, including the grid's hover scale, until the handoff.
+  @override
+  Rect? transform(double t) => Rect.lerp(begin, destination() ?? end, t);
+}
+
 bool _instant(BuildContext context) =>
     MediaQuery.disableAnimationsOf(context) ||
     MediaQuery.reduceMotionOf(context);
@@ -63,7 +105,6 @@ void openCollection(
       navigator.removeRoute(route);
       return;
     }
-    source = _tileBounds(tile, navigator) ?? source;
     navigator.pop();
   }
 
@@ -86,7 +127,12 @@ void openCollection(
         // Fade the list by visible area, not time. On return the emphasized
         // motion moves the clipping edge past the title early in the flight.
         contentInterval: const Interval(.82, 1),
-        sourceBounds: () => source,
+        sourceBounds: () {
+          if (animation.status == AnimationStatus.reverse) {
+            source = _tileBounds(tile, navigator) ?? source;
+          }
+          return source;
+        },
         closedRadius: radius,
         closedColor: Theme.of(context).colorScheme.surfaceContainerHighest,
         openColor: surface,
@@ -98,17 +144,20 @@ void openCollection(
 }
 
 Rect? _tileBounds(BuildContext tile, NavigatorState navigator) {
+  if (!tile.mounted || !navigator.mounted) return null;
   final item = tile.findRenderObject();
   final viewport = navigator.context.findRenderObject();
   if (item is! RenderBox ||
       viewport is! RenderBox ||
       !item.attached ||
+      !viewport.attached ||
       !item.hasSize ||
       !viewport.hasSize) {
     return null;
   }
-  return MatrixUtils.transformRect(
+  final bounds = MatrixUtils.transformRect(
     item.getTransformTo(viewport),
     Offset.zero & item.size,
   );
+  return bounds.isFinite && !bounds.isEmpty ? bounds : null;
 }

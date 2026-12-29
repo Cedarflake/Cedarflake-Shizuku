@@ -6,6 +6,7 @@ import '../../../../app/presentation/afterglow.dart';
 import '../../domain/library_browse.dart';
 import '../motion/browse_motion.dart';
 import '../motion/collection_grid_motion.dart';
+import '../motion/collection_route.dart';
 import 'collection_artwork.dart';
 
 enum CollectionGridStyle {
@@ -145,9 +146,8 @@ class _CollectionTileState extends State<CollectionTile> {
         ? widget.artwork
         : AspectRatio(
             aspectRatio: 1,
-            child: Hero(
+            child: AlbumCoverHero(
               tag: heroTag,
-              curve: Curves.easeInOutCubicEmphasized,
               child: widget.artwork,
             ),
           );

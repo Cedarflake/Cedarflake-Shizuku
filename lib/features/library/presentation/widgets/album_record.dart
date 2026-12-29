@@ -115,6 +115,9 @@ class AlbumRecord extends StatelessWidget {
       ),
     );
     Widget cover(bool playing) => RecordArtwork(
+      // Keep the destination Hero mounted when the sleeve moves between
+      // the compact row and the wide column during a flight.
+      key: GlobalObjectKey(context),
       album: album,
       tone: tone,
       playing: playing,
@@ -324,17 +327,21 @@ class AlbumRecord extends StatelessWidget {
           curve: Curves.easeInOut,
           tween: ColorTween(end: tone.surface(context)),
           child: face,
-          builder: (context, color, child) => Material(
-            color: color,
-            animationDuration: reduced ? Duration.zero : Durations.medium2,
-            clipBehavior: Clip.antiAlias,
-            borderRadius: BorderRadiusDirectional.only(
-              topStart: const Radius.circular(24),
-              topEnd: Radius.circular(compact ? 28 : 56),
-              bottomStart: const Radius.circular(24),
-              bottomEnd: const Radius.circular(24),
+          builder: (context, color, child) => RecordPaper(
+            color: color!,
+            // Timed once by this tween, not again by the Material surface.
+            child: Material(
+              color: color,
+              animationDuration: Duration.zero,
+              clipBehavior: Clip.antiAlias,
+              borderRadius: BorderRadiusDirectional.only(
+                topStart: const Radius.circular(24),
+                topEnd: Radius.circular(compact ? 28 : 56),
+                bottomStart: const Radius.circular(24),
+                bottomEnd: const Radius.circular(24),
+              ),
+              child: child,
             ),
-            child: child,
           ),
         ),
       );

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_symbols_icons/symbols.dart';
@@ -9,8 +10,22 @@ import '../../../playback/presentation/widgets/track_artwork.dart';
 import '../../domain/library_browse.dart';
 import '../library_labels.dart';
 import '../motion/browse_motion.dart';
+import '../motion/collection_route.dart';
 import 'collection_artwork.dart';
 import 'collection_tile.dart';
+
+/// The card and its artwork use the same paper color for every animation frame.
+class RecordPaper extends InheritedWidget {
+  const RecordPaper({required this.color, required super.child, super.key});
+
+  final Color color;
+
+  static Color of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<RecordPaper>()!.color;
+
+  @override
+  bool updateShouldNotify(RecordPaper oldWidget) => color != oldWidget.color;
+}
 
 /// The gesture is confined to the sleeve. The rest of the panel keeps its
 /// normal focus traversal, including when the record is turned rapidly.
@@ -53,6 +68,9 @@ class _RecordArtworkState extends State<RecordArtwork>
     duration: Durations.medium2,
   );
   late final _motion = Listenable.merge([_turn, _drag, _lift]);
+  late double _sleeveRadius;
+  late String? _coverPath = widget.album.artwork;
+  Timer? _coverTimer;
   double _startDepth = 0;
   double? _dragDistance;
   bool _hover = false;
@@ -100,6 +118,9 @@ class _RecordArtworkState extends State<RecordArtwork>
     super.didChangeDependencies();
     _reduced = reduceBrowseMotion(context);
     if (_reduced) {
+      _coverTimer?.cancel();
+      _coverTimer = null;
+      _coverPath = widget.album.artwork;
       _turn.value = 1;
       if (_dragDistance == null) _drag.value = 0;
       _updateLift();
@@ -114,15 +135,33 @@ class _RecordArtworkState extends State<RecordArtwork>
         (widget.onTurn == null || oldWidget.album.key != widget.album.key)) {
       _settle();
     }
-    if (!_reduced && oldWidget.album.key != widget.album.key) {
+    final turned = oldWidget.album.key != widget.album.key;
+    if (!_reduced && turned) {
       _startDepth = _depth;
       _turn.forward(from: 0);
+    }
+    if (turned || oldWidget.album.artwork != widget.album.artwork) {
+      final waiting = _coverTimer?.isActive ?? false;
+      _coverTimer?.cancel();
+      _coverTimer = null;
+      final target = widget.album.artwork;
+      if (_reduced || (!turned && !waiting)) {
+        _coverPath = target;
+      } else if (_coverPath != target) {
+        // Page and turn feedback stay immediate. Avoid handing every skipped
+        // record (including missing artwork) to the crossfade during a burst.
+        _coverTimer = Timer(const Duration(milliseconds: 260), () {
+          _coverTimer = null;
+          if (mounted) setState(() => _coverPath = target);
+        });
+      }
     }
     _syncSpin();
   }
 
   @override
   void dispose() {
+    _coverTimer?.cancel();
     _spin.dispose();
     _turn.dispose();
     _drag.dispose();
@@ -190,14 +229,14 @@ class _RecordArtworkState extends State<RecordArtwork>
   }
 
   // Keep the flight bounds axis-aligned. Only the cover inside rotates.
-  Widget _sleeve(Widget jacket, double radius) {
+  Widget _sleeve(Widget jacket) {
     final path = widget.album.artwork;
     return HeroMode(
       enabled: widget.heroTag != null,
-      child: Hero(
+      child: AlbumCoverHero(
         tag: widget.heroTag ?? widget.album.key,
-        curve: Curves.easeInOutCubicEmphasized,
         flightShuttleBuilder: (_, animation, _, _, _) => AnimatedBuilder(
+          key: const ValueKey('album-cover-flight'),
           // The pointer can enter or leave the destination during the flight.
           // Both the shuttle and the resting jacket follow the same live tilt.
           animation: Listenable.merge([animation, _motion]),
@@ -209,7 +248,7 @@ class _RecordArtworkState extends State<RecordArtwork>
           builder: (_, child) {
             final t = animation.value;
             const start = CollectionTile.coverRadius;
-            final corner = start + (radius - start) * t;
+            final corner = start + (_sleeveRadius - start) * t;
             return Transform.rotate(
               angle: _angle * t,
               child: _jacket(
@@ -231,17 +270,18 @@ class _RecordArtworkState extends State<RecordArtwork>
   @override
   Widget build(BuildContext context) {
     final ink = widget.tone.ink;
+    final paper = RecordPaper.of(context);
     final title = groupName(AppLocalizations.of(context), widget.album);
     return LayoutBuilder(
       builder: (context, box) {
         final width = math.min(box.maxWidth * .90, box.maxHeight * 1.31);
         final sleeve = width * .64;
         final disc = width * .625;
-        final radius = (sleeve * .054).clamp(3.0, 18.0);
+        _sleeveRadius = (sleeve * .054).clamp(3.0, 18.0);
         // Both surfaces subscribe to one decoded image and retain the
         // previous frame until its replacement is ready.
         Widget cover(double side, double corner) => TrackArtwork(
-          path: widget.album.artwork,
+          path: _coverPath,
           size: side,
           cornerRadius: corner,
           decodeSize: 512 / MediaQuery.devicePixelRatioOf(context),
@@ -250,7 +290,7 @@ class _RecordArtworkState extends State<RecordArtwork>
             radius: 0,
           ),
         );
-        final jacket = _jacket(cover(sleeve, radius), radius);
+        final jacket = _jacket(cover(sleeve, _sleeveRadius), _sleeveRadius);
         final vinyl = RepaintBoundary(
           child: CustomPaint(
             painter: const RecordGrooves(),
@@ -273,12 +313,14 @@ class _RecordArtworkState extends State<RecordArtwork>
                           curve: Curves.easeInOut,
                           width: disc * .046,
                           height: disc * .046,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: widget.tone.surface(context),
-                            border: Border.all(
-                              color: Colors.black54,
-                              width: 1.5,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: paper,
+                              border: Border.all(
+                                color: Colors.black54,
+                                width: 1.5,
+                              ),
                             ),
                           ),
                         ),
@@ -321,13 +363,7 @@ class _RecordArtworkState extends State<RecordArtwork>
               fit: StackFit.expand,
               children: [
                 RepaintBoundary(
-                  child: TweenAnimationBuilder<Color?>(
-                    duration: _reduced ? Duration.zero : Durations.medium2,
-                    curve: Curves.easeInOut,
-                    tween: ColorTween(end: widget.tone.surface(context)),
-                    builder: (context, color, _) =>
-                        CustomPaint(painter: _RecordPrint(widget.tone, color!)),
-                  ),
+                  child: CustomPaint(painter: _RecordPrint(widget.tone, paper)),
                 ),
                 Center(
                   child: AnimatedBuilder(
@@ -358,7 +394,7 @@ class _RecordArtworkState extends State<RecordArtwork>
                                 top: sleeve * .05,
                                 width: sleeve,
                                 height: sleeve,
-                                child: _sleeve(jacket, radius),
+                                child: _sleeve(jacket),
                               ),
                             ],
                           ),
