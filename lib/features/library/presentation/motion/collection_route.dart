@@ -59,11 +59,8 @@ class AlbumCoverHero extends StatelessWidget {
     return Hero(
       tag: tag,
       curve: Curves.easeInOutCubicEmphasized,
-      createRectTween: (begin, end) => _CoverRectTween(
-        begin,
-        end,
-        () => _tileBounds(context, navigator),
-      ),
+      createRectTween: (begin, end) =>
+          _CoverRectTween(begin, end, () => _tileBounds(context, navigator)),
       flightShuttleBuilder: flightShuttleBuilder,
       child: child,
     );

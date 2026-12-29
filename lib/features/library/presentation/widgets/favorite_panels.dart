@@ -43,7 +43,8 @@ class _FavoritePanelsState extends State<FavoritePanels> {
 
   @override
   Widget build(BuildContext context) {
-    final FavoritePanels(:albums, :liked, :saved, :savedSongs, :selection) = widget;
+    final FavoritePanels(:albums, :liked, :saved, :savedSongs, :selection) =
+        widget;
     final s = AppLocalizations.of(context);
     final reduced = reduceBrowseMotion(context);
     final titleStyle = Theme.of(context).textTheme.titleLarge!
@@ -93,11 +94,13 @@ class _FavoritePanelsState extends State<FavoritePanels> {
         // Use the resting width of the smaller panel, independent of which
         // panel is expanding. Leave room for small reversals during a resize.
         final narrow = width * (1 - split);
-        final inline = _inline = narrow >= switch (_inline) {
-          true => 232,
-          false => 248,
-          null => 240,
-        };
+        final inline = _inline =
+            narrow >=
+            switch (_inline) {
+              true => 232,
+              false => 248,
+              null => 240,
+            };
         final target = Offset(albums ? 1 : 0, inline ? 1 : 0);
         return TweenAnimationBuilder<Offset>(
           duration: reduced ? Duration.zero : Durations.medium4,
@@ -217,7 +220,11 @@ class _FavoritePanelState extends State<_FavoritePanel> {
 
         final inset = selection ? 16.0 : leading(w);
         final sideBySide = selection ? 1.0 : widget.sideBySide;
-        final edge = lerpDouble(32, h * .42, math.max(sideBySide, widget.progress))!;
+        final edge = lerpDouble(
+          32,
+          h * .42,
+          math.max(sideBySide, widget.progress),
+        )!;
         final radius = BorderRadiusDirectional.horizontal(
           start: Radius.circular(right ? edge : 23),
           end: Radius.circular(right ? 23 : edge),

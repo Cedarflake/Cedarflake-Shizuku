@@ -146,10 +146,7 @@ class _CollectionTileState extends State<CollectionTile> {
         ? widget.artwork
         : AspectRatio(
             aspectRatio: 1,
-            child: AlbumCoverHero(
-              tag: heroTag,
-              child: widget.artwork,
-            ),
+            child: AlbumCoverHero(tag: heroTag, child: widget.artwork),
           );
     final artwork = trailing != null && subtitle == null
         ? AnimatedSlide(
