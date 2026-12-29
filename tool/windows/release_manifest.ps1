@@ -22,6 +22,10 @@ function Get-ShizukuAsset([string]$Path) {
 
 function Get-ShizukuWindowsFiles {
   param([string[]]$Directory, [string]$Version, [int]$Build, [string]$Commit, [long]$RunId)
+  if ($Version -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+-(alpha|beta)\.[1-9][0-9]*$') {
+    throw 'Expected a numbered alpha or beta version.'
+  }
+  $channel = $Matches[1]
   $names = Get-ShizukuWindowsRelease $Version
   $index = 'shizuku-update-windows-x64.json'
   $files = @(Get-ChildItem -LiteralPath $Directory -Recurse -File -Force)
@@ -35,7 +39,7 @@ function Get-ShizukuWindowsFiles {
   if ($data.schema -ne 1 -or $data.repository -cne 'Cedarflake/Cedarflake-Shizuku' -or
       $data.version -cne $Version -or $data.build -ne $Build -or $data.architecture -cne 'x64' -or
       $data.commit -cne $Commit -or $data.run_id -ne $RunId -or $data.tag -cne "v$Version" -or
-      $data.channel -cne 'alpha' -or ($RunId -gt 0 -and ($data.local_changes -ne $false -or $data.run_attempt -lt 1)) -or
+      $data.channel -cne $channel -or ($RunId -gt 0 -and ($data.local_changes -ne $false -or $data.run_attempt -lt 1)) -or
       $data.Contains('msix') -or $data.payload_sha256 -cnotmatch '^[a-f0-9]{64}$') {
     throw 'The Windows update manifest does not match this build.'
   }

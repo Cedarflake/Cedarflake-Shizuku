@@ -291,11 +291,11 @@ and return focus. Volume and lyric changes use their own state and interaction p
 cases affected by the change, preserve the local-execution safety rules, and reuse valid results.
 Keep permanent tests for behavior and lifetime; visual tuning follows the temporary-check policy above.
 
-## Alpha releases
+## Alpha and beta releases
 
 1. On `main`, set the version in [pubspec.yaml](../../pubspec.yaml) and the display
    version in [Shizuku licenses](../../lib/app/presentation/shizuku_licenses.dart).
-   For example, `0.1.0-alpha.1+1` displays as `0.1.0-alpha.1`. Commit the matching
+   For example, `0.1.0-beta.1+5` displays as `0.1.0-beta.1`. Commit the matching
    [release notes](../releases/README.md) and push to `main`.
 2. With publication authorized, open [Actions → Release](https://github.com/Cedarflake/Cedarflake-Shizuku/actions/workflows/release.yml)
    and choose **Run workflow** on `main`. There are no inputs. Start a fresh

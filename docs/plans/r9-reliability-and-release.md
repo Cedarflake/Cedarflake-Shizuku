@@ -103,7 +103,7 @@ with the Ubuntu 24.04 x64 DEB and Apple silicon DMG on their target desktops.
 
 Review the [stage exits](../roadmap.md#delivery-sequence) with the
 [stage review](../development/verification.md#stage-exit-review). Use the
-[release workflow](../development/verification.md#alpha-releases) to verify
+[release workflow](../development/verification.md#alpha-and-beta-releases) to verify
 the source revision, tag, numeric build, architecture, Quality run and digests.
 The MSI, ZIP and test MSIX must trace to the same Windows payload. Signing,
 Store registration and publication remain separate decisions.

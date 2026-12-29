@@ -59,6 +59,37 @@ void main() {
     );
   });
 
+  test('Alpha 4 can upgrade to Beta 1 with a higher Windows build', () {
+    final beta = Version.parse('0.1.0-beta.1');
+    final current = WindowsBuild(
+      Version.parse('0.1.0-alpha.4'),
+      4,
+      'c' * 40,
+      100,
+      Distribution.installed,
+    );
+    final json = index()
+      ..addAll({
+        'version': '$beta',
+        'tag': 'v$beta',
+        'channel': 'beta',
+        'build': 5,
+      });
+    (json['installed'] as Map<String, dynamic>).addAll({
+      'product_version': '0.1.5',
+      'file_name': 'Cedarflake-Shizuku-v$beta-windows-x64.msi',
+    });
+    expect(
+      WindowsUpdate.parse(current, json, beta, sha).target.productVersion,
+      '0.1.5',
+    );
+    json['channel'] = 'alpha';
+    expect(
+      () => WindowsUpdate.parse(current, json, beta, sha),
+      throwsFormatException,
+    );
+  });
+
   test('reject unrelated or stale builds before selecting any asset', () {
     for (final bad in [
       {'build': 9},

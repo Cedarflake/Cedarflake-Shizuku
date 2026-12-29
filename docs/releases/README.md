@@ -43,11 +43,12 @@ between the previous published tag and the new tag. Use the form
 `https://github.com/Cedarflake/Cedarflake-Shizuku/compare/<previous>...<current>`.
 
 Commit the notes on `main` and add the version to the list below. Use the
-[same workflow](../development/verification.md#alpha-releases) to publish a
+[same workflow](../development/verification.md#alpha-and-beta-releases) to publish a
 new version or correct the current release's notes.
 
 ## Versions
 
+- [v0.1.0-beta.1](v0.1.0-beta.1.md)
 - [v0.1.0-alpha.4](v0.1.0-alpha.4.md)
 - [v0.1.0-alpha.3](v0.1.0-alpha.3.md)
 - [v0.1.0-alpha.2](v0.1.0-alpha.2.md)

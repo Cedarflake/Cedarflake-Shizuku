@@ -79,7 +79,7 @@ function Get-ShizukuPackages([string]$Commit, [string]$Tag) {
 
 function Find-ShizukuMissingAssets($Release, $Files, $Commit) {
   if (!$Release.draft -or !$Release.prerelease -or $Release.target_commitish -cne $Commit) {
-    throw 'Only a draft for this exact alpha commit can receive packages.'
+    throw 'Only a draft for this exact prerelease commit can receive packages.'
   }
   foreach ($asset in $Release.assets) {
     if ($asset.name -cnotin $Files.Keys -or $asset.state -ne 'uploaded' -or
@@ -103,8 +103,8 @@ try {
   if (!$onMain -or (git status --porcelain)) { throw 'Run from a clean main checkout.' }
   Assert-ShizukuMain $sha
   $version = (Select-String -Path pubspec.yaml -Pattern '^version: (.+)$').Matches[0].Groups[1].Value
-  if ($version -cnotmatch '^([0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+)\+[0-9]+$') {
-    throw 'Expected an alpha version with a build number.'
+  if ($version -cnotmatch '^([0-9]+\.[0-9]+\.[0-9]+-(?:alpha|beta)\.[1-9][0-9]*)\+[0-9]+$') {
+    throw 'Expected an alpha or beta version with a build number.'
   }
   $tag = "v$($Matches[1])"
   $build = [int]$version.Split('+')[1]

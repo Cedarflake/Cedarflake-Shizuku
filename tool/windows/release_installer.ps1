@@ -120,9 +120,9 @@ function New-ShizukuInstallers {
   if ([Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture -ne 'X64' -or !$IsWindows) {
     throw 'Use x64 PowerShell on Windows.'
   }
-  if ($Version -cnotmatch '^([0-9]{1,3})\.([0-9]{1,3})\.[0-9]+-alpha\.[1-9][0-9]*$' -or
+  if ($Version -cnotmatch '^([0-9]{1,3})\.([0-9]{1,3})\.[0-9]+-(?:alpha|beta)\.[1-9][0-9]*$' -or
       [int]$Matches[1] -gt 255 -or [int]$Matches[2] -gt 255) {
-    throw 'Expected an alpha version with MSI-compatible major and minor numbers.'
+    throw 'Expected an alpha or beta version with MSI-compatible major and minor numbers.'
   }
   $major = [int]$Matches[1]
   $minor = [int]$Matches[2]

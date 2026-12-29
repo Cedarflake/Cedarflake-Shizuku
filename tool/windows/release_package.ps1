@@ -15,11 +15,12 @@ Assert-ShizukuInstallerPath $Payload $buildRoot
 $out = Split-Path -Parent (Split-Path -Parent $Payload)
 Assert-ShizukuInstallerPath $out $buildRoot
 $versionLine = (Select-String -LiteralPath "$root/pubspec.yaml" -Pattern '^version:').Line
-if ($versionLine -cnotmatch '^version: (([0-9]+)\.([0-9]+)\.([0-9]+)-alpha\.[1-9][0-9]*)\+([1-9][0-9]*)$') {
-  throw 'Expected a numbered alpha build.'
+if ($versionLine -cnotmatch '^version: (([0-9]+)\.([0-9]+)\.([0-9]+)-(alpha|beta)\.[1-9][0-9]*)\+([1-9][0-9]*)$') {
+  throw 'Expected a numbered alpha or beta build.'
 }
 $version = $Matches[1]
-$build = [int]$Matches[5]
+$channel = $Matches[5]
+$build = [int]$Matches[6]
 $exe = (Get-Item -LiteralPath "$Payload/cedarflake_shizuku.exe").VersionInfo
 if ("$($exe.FileMajorPart).$($exe.FileMinorPart).$($exe.FileBuildPart).$($exe.FilePrivatePart)" -cne
     "$($Matches[2]).$($Matches[3]).$($Matches[4]).$build") { throw 'Rebuild the correct Windows version first.' }
@@ -48,7 +49,7 @@ $files = foreach ($f in Get-ChildItem -LiteralPath $Payload -File -Recurse -Forc
 $payloadHash = [Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes(($inventory -join [char]10)))
 $identity = [ordered]@{
   schema = 1; repository = 'Cedarflake/Cedarflake-Shizuku'; tag = "v$version"
-  version = $version; build = $build; channel = 'alpha'; architecture = 'x64'
+  version = $version; build = $build; channel = $channel; architecture = 'x64'
   commit = $sha; run_id = [long]$env:GITHUB_RUN_ID; run_attempt = [int]$env:GITHUB_RUN_ATTEMPT
   local_changes = $dirty; payload_sha256 = [Convert]::ToHexString($payloadHash).ToLowerInvariant()
 }
